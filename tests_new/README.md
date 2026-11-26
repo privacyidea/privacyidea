@@ -31,10 +31,11 @@ The tests mirror the code: `privacyidea/lib/...` becomes `tests_new/lib/...`, `p
 
 ```
 tests_new/
-  conftest.py                  # app, app_context, clean_db, no_error_logs, markers
-  helpers/                     # code only, no tests
-    asserts.py                 # assert_auth, assert_error(code), ...
-    otp.py                     # RFC test vectors, TOTP helpers on a fixed clock
+  conftest.py                  # app, app_context, clean_db, no_error_logs, make_token, make_policy, network guard
+  helpers/                     # code only, its tests are in test_helpers.py
+    asserts.py                 # assert_accepted, assert_rejected, assert_error
+    records.py                 # last_audit_entry, authentication_log
+    otp.py                     # HOTP and TOTP values and the RFC test vectors
     keys/                      # fixed key pairs for push and certificates
     directories.py             # LDAP directories
     smartphone.py              # push and passkey client
@@ -42,14 +43,14 @@ tests_new/
     redis.py  smtp.py  ldap.py  radius.py  hsm.py  msca.py  http.py
 
   lib/                         # mirrors privacyidea/lib
-    conftest.py                # factories: make_token, make_policy, make_realm, ...
+    conftest.py                # fixtures only lib/ needs
     token/                     # test_auth_decision.py  test_query.py  test_failcounter.py ...
     tokens/                    # test_hotp.py  test_totp.py  push/test_enroll.py  push/test_challenge.py ...
     resolvers/                 # test_ldap_search.py  test_ldap_edit.py  test_sql.py ...
     policies/  conditional_access/  containers/  eventhandler/  auditmodules/  ...
 
   api/                         # one folder per module in privacyidea/api
-    conftest.py                # api, admin_api, user_api, realm and user fixtures
+    conftest.py                # api, admin_api, user_api, resolver1, realm1, realm2, cornelius
     validate/                  # test_check_user.py  test_check_serial.py  test_failcounter.py ...
     token/  policy/  auth/  container/  user/  realm/  system/  ...
     lib/                       # privacyidea/api/lib: test_prepolicy_enroll.py  test_postpolicy_*.py ...
@@ -146,13 +147,27 @@ Each fixture is listed here with what it provides, once it exists.
 | `app`         | session  | `conftest.py` | The Flask app with a freshly built schema, one per process                 |
 | `app_context` | function | `conftest.py` | A fresh app context with an empty `g`, app-local store and module caches   |
 | `clean_db`    | function | `conftest.py` | Empty tables and sequences from 1, apart from the config timestamp         |
+| `testdata`    | session  | `conftest.py` | Absolute path of the test data folder. Read only                           |
+| `no_error_logs` | function, autouse | `conftest.py` | Fails a test that logs an ERROR, unless it is marked `allow_error_log` |
+| `make_token`  | function | `conftest.py` | `make_token(tokentype="hotp", serial=, otpkey=OTPKEY, pin=, user=, **params)` |
+| `make_policy` | function | `conftest.py` | `make_policy(scope, action, name=, **params)`, returns the name            |
+| `api`         | function | `api/conftest.py` | A test client without authorization                                    |
+| `admin_api`   | function | `api/conftest.py` | A test client logged in through `/auth` as the internal admin `testadmin` |
+| `user_api`    | function | `api/conftest.py` | A test client logged in through `/auth` as `selfservice@realm1`        |
+| `resolver1`   | function | `api/conftest.py` | A passwd resolver on `testdata/passwords`                              |
+| `realm1`      | function | `api/conftest.py` | The default realm with `resolver1`                                     |
+| `realm2`      | function | `api/conftest.py` | A second realm with `resolver1`, so its users exist in both realms     |
+| `cornelius`   | function | `api/conftest.py` | `User("cornelius", "realm1")`                                          |
 
 A test that needs the database requests `clean_db`, directly or through another fixture. A test of pure logic requests
 none of them and runs without an app. The tables are emptied before each test, so a test without `clean_db` cannot
 disturb the tests that use it.
 
 Without `TEST_DATABASE_URL`, every process gets its own temporary SQLite file. With it, every xdist worker appends its
-name, as CI expects.
+name, as CI expects. The log file of the app goes to a temporary folder.
+
+The clock is set with the `time_machine` fixture of `time-machine`: `time_machine.move_to(moment, tick=False)`. OTP
+values come from `helpers/otp.py`, which computes them without privacyIDEA code.
 
 ## Moving tests from `tests/`
 

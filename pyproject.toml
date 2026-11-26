@@ -200,6 +200,7 @@ markers = [
     "migration: marks tests as database migration tests (run separately with -m migration)",
     "backup: marks backup/restore round-trip tests needing a live DB and client tools (run separately with -m backup)",
     "integration: tests_new only: talks to real servers, so the network guard lets it connect anywhere",
+    "allow_error_log: tests_new only: the test expects an ERROR log and checks it itself",
 ]
 filterwarnings = [
     "once::DeprecationWarning",

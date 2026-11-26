@@ -7,11 +7,13 @@ A test that needs the database requests ``clean_db``, directly or through anothe
 requests none of them and runs without an app.
 """
 import atexit
+import logging
 import os
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 # The database has to be chosen before privacyidea is imported: TestingConfig reads TEST_DATABASE_URL when its class
 # is defined.
@@ -46,12 +48,19 @@ from privacyidea.lib import health  # noqa: E402
 from privacyidea.lib.conditional_access.request_context import reset_ca_context  # noqa: E402
 from privacyidea.lib.conditional_access.session import close_ca_session  # noqa: E402
 from privacyidea.lib.lifecycle import call_finalizers  # noqa: E402
+from privacyidea.lib.policy import set_policy  # noqa: E402
 from privacyidea.lib.resolvers import LDAPIdResolver  # noqa: E402
+from privacyidea.lib.token import init_token  # noqa: E402
+from privacyidea.lib.tokenclass import TokenClass  # noqa: E402
+from privacyidea.lib.user import User  # noqa: E402
 from privacyidea.models import db, save_config_timestamp  # noqa: E402
+
+from .helpers.otp import OTPKEY  # noqa: E402
 
 TESTS_NEW = Path(__file__).resolve().parent
 REPOSITORY = TESTS_NEW.parent
-CONFIG_FILE = REPOSITORY / "tests" / "testdata" / "test_pi.cfg"
+TESTDATA = REPOSITORY / "tests" / "testdata"
+CONFIG_FILE = TESTDATA / "test_pi.cfg"
 LOCAL_HOSTS = ["127.0.0.1", "::1", "localhost"]
 
 
@@ -157,9 +166,16 @@ def _empty_all_tables() -> None:
 
 
 @pytest.fixture(scope="session")
-def app() -> Iterator[Flask]:
-    """One app per process, with a freshly built schema. Building it costs more than any single test."""
-    application = create_app("testing", CONFIG_FILE)
+def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
+    """
+    One app per process, with a freshly built schema. Building it costs more than any single test.
+
+    The log file goes to a temporary folder instead of the working directory. pytest captures the log records anyway.
+    """
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        # create_app reads settings from PRIVACYIDEA_* environment variables
+        monkeypatch.setenv("PRIVACYIDEA_PI_LOGFILE", str(tmp_path_factory.mktemp("log") / "privacyidea.log"))
+        application = create_app("testing", CONFIG_FILE)
     # First in the list, so it runs before the handlers of the app put their values on g
     application.before_request_funcs.setdefault(None, []).insert(0, _start_request_with_empty_g)
     with application.app_context():
@@ -195,3 +211,64 @@ def clean_db(app_context: None) -> None:
     _empty_all_tables()
     save_config_timestamp()
     db.session.commit()
+
+
+@pytest.fixture(scope="session")
+def testdata() -> Path:
+    """The folder with the test data files, as an absolute path. Tests read from it and never write to it."""
+    return TESTDATA
+
+
+@pytest.fixture(autouse=True)
+def no_error_logs(request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture) -> Iterator[None]:
+    """
+    Fail a test that logs an ERROR, unless it is marked ``allow_error_log``.
+
+    An error log is often the only trace of a failure that the code catches. A test that expects one says so with the
+    marker and checks the record itself.
+    """
+    yield
+    if request.node.get_closest_marker("allow_error_log"):
+        return
+    errors = [record for record in caplog.get_records("call") if record.levelno >= logging.ERROR]
+    if errors:
+        pytest.fail("Unexpected ERROR log: " + "; ".join(f"{record.name}: {record.getMessage()}" for record in errors),
+                    pytrace=False)
+
+
+@pytest.fixture
+def make_token(clean_db: None) -> Callable[..., TokenClass]:
+    """
+    Create a token through the library. Without arguments it is an HOTP token with the RFC 4226 key and counter 0.
+
+    ``make_token("spass", pin="test", user=cornelius)``. Further keyword arguments are passed to ``init_token``.
+    """
+    def make(tokentype: str = "hotp", *, serial: str | None = None, otpkey: str | None = OTPKEY,
+             pin: str | None = None, user: User | None = None, **params: Any) -> TokenClass:
+        token_params = {"type": tokentype, **params}
+        if serial is not None:
+            token_params["serial"] = serial
+        if otpkey is not None:
+            token_params["otpkey"] = otpkey
+        if pin is not None:
+            token_params["pin"] = pin
+        return init_token(token_params, user=user)
+    return make
+
+
+@pytest.fixture
+def make_policy(clean_db: None) -> Callable[..., str]:
+    """
+    Create a policy and return its name: ``make_policy(SCOPE.AUTH, {PolicyAction.PASSTHRU: True})``.
+
+    Further keyword arguments are passed to ``set_policy``. Without a name, the policies are named policy1, policy2, ...
+    """
+    count = 0
+
+    def make(scope: str, action: str | dict, *, name: str | None = None, **params: Any) -> str:
+        nonlocal count
+        count += 1
+        name = name or f"policy{count}"
+        set_policy(name=name, scope=scope, action=action, **params)
+        return name
+    return make
