@@ -42,7 +42,7 @@ import redis as redis_lib
 from passlib.hash import pbkdf2_sha512
 
 from privacyidea.lib.authcache import add_to_cache, delete_from_cache, verify_in_cache
-from privacyidea.lib.crypto import pass_hash, verify_pass_hash, verify_with_pepper
+from privacyidea.lib.crypto import hash_with_pepper, pass_hash, verify_pass_hash, verify_with_pepper
 from privacyidea.lib.cache.auth import _ttl_seconds, cache_enabled, add_to_cache as redis_add_to_cache
 from privacyidea.lib.framework import get_app_local_store
 from privacyidea.lib.policies.actions import PolicyAction
@@ -296,6 +296,15 @@ class RedisAuthCacheTestCase(MyTestCase):
             first_auth, last_auth = self._windows()
             self.assertFalse(verify_in_cache(self.username, self.realm, self.resolver, self.password,
                                              first_auth=first_auth, last_auth=last_auth))
+
+    def test_11ab2_a_peppered_entry_is_accepted_in_the_same_setup(self):
+        # Positive control for test_11ab: same pepper, same entry shape, only hashed with it.
+        with auth_cache_in_store(self._real_client), \
+                patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            redis_add_to_cache(self.username, self.realm, self.resolver, hash_with_pepper(self.password))
+            first_auth, last_auth = self._windows()
+            self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password,
+                                            first_auth=first_auth, last_auth=last_auth))
 
     def test_11ac_a_peppered_entry_is_deleted_by_its_password(self):
         with auth_cache_in_store(self._real_client), \

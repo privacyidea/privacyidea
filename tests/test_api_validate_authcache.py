@@ -12,16 +12,16 @@ success that was decided by the absence of a token or of a user are all kept out
 Each test ends with a control step, so every result is attributable to the cache and
 to nothing else.
 """
-from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 import datetime
 from unittest import mock
 
+from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from privacyidea.lib.authcache import add_to_cache
 from privacyidea.lib.challenge import get_challenges
-from privacyidea.lib.crypto import pass_hash, verify_with_pepper
+from privacyidea.lib.crypto import hash_with_pepper, pass_hash, verify_with_pepper
 from privacyidea.lib.error import ResourceNotFoundError
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, delete_policy, set_policy
@@ -32,6 +32,7 @@ from privacyidea.lib.tokens.pushtoken import (POLL_ONLY, PRIVATE_KEY_SERVER, PUB
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import b32encode_and_unicode, to_unicode
 from privacyidea.models import AuthCache, db
+from privacyidea.models.utils import utc_now
 from .base import MyApiTestCase
 
 
@@ -325,7 +326,7 @@ class AuthCacheCredentialTestCase(MyApiTestCase):
         set_policy("authcache", scope=SCOPE.AUTH, action=f"{PolicyAction.AUTH_CACHE}=4m")
         chosen = "live-check-chosen-pw"
         user = User("cornelius", self.realm1)
-        now = datetime.datetime.utcnow()
+        now = utc_now()
         with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
             row_id = AuthCache(user.login, user.realm, user.resolver, pass_hash(chosen),
                                first_auth=now - datetime.timedelta(minutes=1),
@@ -334,6 +335,18 @@ class AuthCacheCredentialTestCase(MyApiTestCase):
                                      db.session.commit()))
             res = self._validate({"user": "cornelius", "realm": self.realm1, "pass": chosen})
         self.assertFalse(res["result"]["value"], res)
+
+        # Positive control: the same entry hashed with the pepper does authenticate, so the
+        # failure above is caused by the missing pepper and by nothing else.
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            row_id = AuthCache(user.login, user.realm, user.resolver, hash_with_pepper(chosen),
+                               first_auth=now - datetime.timedelta(minutes=1),
+                               last_auth=now - datetime.timedelta(minutes=1)).save()
+            self.addCleanup(lambda: (AuthCache.query.filter(AuthCache.id == row_id).delete(),
+                                     db.session.commit()))
+            res = self._validate({"user": "cornelius", "realm": self.realm1, "pass": chosen})
+        self.assertTrue(res["result"]["value"], res)
+        self.assertEqual("Authenticated by AuthCache.", res["detail"]["message"])
         delete_policy("passthru")
 
     def test_08_otppin_userstore_caches_password_and_otp(self):

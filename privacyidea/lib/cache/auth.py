@@ -45,9 +45,10 @@ physically disappears the moment the policy stops honouring it.
 Data at rest
 ------------
 
-An entry holds a hash of the user's password, made with the algorithm and the
-parameters that ``PI_HASH_ALGO_LIST`` and ``PI_HASH_ALGO_PARAMS`` configure - a
-credential-derived secret that can be attacked offline if it leaks. Every entry
+An entry holds a hash of the user's password, made with the ``PI_PEPPER`` of the
+pi.cfg and with the algorithm and the parameters that ``PI_HASH_ALGO_LIST`` and
+``PI_HASH_ALGO_PARAMS`` configure - a credential-derived secret that can be
+attacked offline if it leaks together with the pepper. Every entry
 is therefore encrypted with the server's encryption key before it reaches Redis,
 so a dump of the Redis database yields nothing usable on its own.
 
