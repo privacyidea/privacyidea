@@ -34,15 +34,26 @@
       </ng-container>
     </app-details-header>
 
-    @if (authService.actionAllowed("delete")) {
+    @if (authService.actionAllowed("unassign") || authService.actionAllowed("delete")) {
       <div class="header-status-actions">
-        <button
-          (click)="deleteToken()"
-          class="action-button-delete-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>delete</mat-icon>
-          <span i18n="@@common.delete">Delete</span>
-        </button>
+        @if (authService.actionAllowed("unassign")) {
+          <button
+            (click)="unassignTokenFromSelf()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>person_remove</mat-icon>
+            <span i18n="@@common.unassign">Unassign</span>
+          </button>
+        }
+        @if (authService.actionAllowed("delete")) {
+          <button
+            (click)="deleteToken()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>delete</mat-icon>
+            <span i18n="@@common.delete">Delete</span>
+          </button>
+        }
       </div>
     }
 

@@ -478,6 +478,33 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
+  // A user can no longer list a token they unassigned, so the page leaves for the token list.
+  unassignTokenFromSelf(): void {
+    this.dialogService
+      .openDialog({
+        component: SimpleConfirmationDialogComponent,
+        data: {
+          title: $localize`:@@token.unassignToken:Unassign Token`,
+          items: [this.tokenSerial()],
+          itemType: "token",
+          confirmAction: { label: $localize`:@@common.unassign:Unassign`, value: true, type: "destruct" }
+        }
+      })
+      .afterClosed()
+      .subscribe({
+        next: (result) => {
+          if (result) {
+            this.tokenService.unassignUser(this.tokenSerial()).subscribe({
+              next: () => {
+                this.router.navigateByUrl(ROUTE_PATHS.TOKENS).then();
+                this.tokenSerial.set("");
+              }
+            });
+          }
+        }
+      });
+  }
+
   revokeToken(): void {
     this.dialogService
       .openDialog({

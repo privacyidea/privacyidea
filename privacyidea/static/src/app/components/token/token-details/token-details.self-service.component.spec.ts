@@ -49,6 +49,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { of } from "rxjs";
+import { ROUTE_PATHS } from "@app/route_paths";
 // NOTE: token-details.component must be loaded before the self-service component.
 // token-details-info.component imports TIMESTAMP_INFO_KEYS from token-details.component;
 // loading the info component first leaves the parent's @ViewChild(TokenDetailsInfoComponent)
@@ -114,6 +115,55 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
   it("offers the scroll-to-top button on its scroll container", () => {
     expect(fixture.nativeElement.querySelector(".details-container .scroll-to-top-fab")).not.toBeNull();
+  });
+
+  describe("unassigning the token", () => {
+    const unassignButton = (): HTMLButtonElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.textContent?.includes("Unassign")
+      );
+    const grantRights = (rights: string[]): void => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        role: "user",
+        rights
+      });
+      fixture.detectChanges();
+    };
+    const closeDialogWith = (result: boolean | undefined): void => {
+      (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({ afterClosed: () => of(result) });
+    };
+
+    it("offers the Unassign button only with the unassign right", () => {
+      grantRights([]);
+      expect(unassignButton()).toBeUndefined();
+
+      grantRights(["unassign"]);
+      expect(unassignButton()).toBeDefined();
+    });
+
+    it("unassigns after the confirmation and goes to the token list", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      const router = TestBed.inject(Router) as unknown as { navigateByUrl: jest.Mock };
+      grantRights(["unassign"]);
+      closeDialogWith(true);
+
+      unassignButton()!.click();
+
+      expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
+      expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
+      expect(component.tokenSerial()).toBe("");
+    });
+
+    it("does nothing when the confirmation is dismissed", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["unassign"]);
+      closeDialogWith(undefined);
+
+      unassignButton()!.click();
+
+      expect(tokenService.unassignUser).not.toHaveBeenCalled();
+    });
   });
 
   it("renders the passkey test for a passkey token", () => {
