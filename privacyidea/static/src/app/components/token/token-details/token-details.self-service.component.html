@@ -96,6 +96,19 @@
           [selfService]="true" />
       }
 
+      @if (showCertificateData()) {
+        <app-details-card
+          class="details-certificate-area"
+          title="Certificate"
+          i18n-title="@@token.certificate">
+          <app-certificate-data
+            [certificate]="certificateInfo()"
+            [pkcs12]="pkcs12Info()"
+            [rolloutState]="tokenDetails().rollout_state"
+            [serial]="tokenDetails().serial" />
+        </app-details-card>
+      }
+
       <app-token-details-info
         class="details-info-area"
         [detailData]="tokenDetailData"

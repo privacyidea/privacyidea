@@ -20,7 +20,9 @@ import { Component } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
+import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
+import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { TokenDetailsMachineComponent } from "@components/token/token-details/token-details-machine/token-details-machine.component";
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
@@ -44,6 +46,8 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     TokenDetailsAssignmentsComponent,
     TokenDetailsDescriptionComponent,
     TokenDetailsMachineComponent,
+    CertificateDataComponent,
+    DetailsCardComponent,
     DetailsHeaderComponent,
     MatButtonModule,
     MatIconModule,

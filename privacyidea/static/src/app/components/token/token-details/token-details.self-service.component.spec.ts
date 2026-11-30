@@ -166,6 +166,33 @@ describe("TokenDetailsSelfServiceComponent", () => {
     });
   });
 
+  describe("certificate card", () => {
+    const certificateCard = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
+
+    it("shows the certificate data of the user's certificate token", () => {
+      component.tokenDetails.set({
+        ...component.tokenDetails(),
+        tokentype: "certificate",
+        rollout_state: "enrolled",
+        info: { certificate: "-----BEGIN CERTIFICATE-----", pkcs12: "MIIK" }
+      });
+      fixture.detectChanges();
+
+      const cardText = certificateCard()?.textContent ?? "";
+      expect(cardText).toContain("Download Certificate");
+      expect(cardText).toContain("Download PKCS#12 File");
+      expect(cardText).toContain("Certificate (PEM)");
+    });
+
+    it("shows no card when hide_tokeninfo removed the certificate and the PKCS#12 file", () => {
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "certificate", rollout_state: "enrolled", info: {} });
+      fixture.detectChanges();
+
+      expect(certificateCard()).toBeNull();
+    });
+  });
+
   it("renders the passkey test for a passkey token", () => {
     component.tokenType.set("passkey");
     fixture.detectChanges();
