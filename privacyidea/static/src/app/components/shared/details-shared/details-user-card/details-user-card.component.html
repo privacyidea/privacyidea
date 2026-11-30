@@ -19,6 +19,43 @@
 <app-details-card
   title="User"
   i18n-title="@@common.user">
+  <ng-container ngProjectAs="[cardActions]">
+    @if (userRow(); as row) {
+      @if (showActions()) {
+        @if (row.value) {
+          @if (unassignAllowed()) {
+            <button
+              (click)="unassign.emit()"
+              aria-label="Unassign User"
+              class="yellow"
+              i18n-aria-label="@@container.unassignUser"
+              mat-icon-button>
+              <mat-icon>person_remove</mat-icon>
+            </button>
+          }
+        } @else if (assignAllowed()) {
+          @if (isEditing()) {
+            <app-edit-buttons
+              [cancelEdit]="cancelEdit.bind(this)"
+              [element]="row"
+              [isEditingInfo]="false"
+              [isEditingUser]="true"
+              [saveEdit]="saveEdit.bind(this)"
+              [shouldHideEdit]="true"
+              [toggleEdit]="startEdit.bind(this)"></app-edit-buttons>
+          } @else {
+            <button
+              (click)="startEdit()"
+              aria-label="Assign User"
+              i18n-aria-label="@@container.assignUser"
+              mat-icon-button>
+              <mat-icon>person_add</mat-icon>
+            </button>
+          }
+        }
+      }
+    }
+  </ng-container>
   <table
     [dataSource]="userData()"
     aria-label="User Detail Data Table"
@@ -38,108 +75,71 @@
         *matCellDef="let element"
         [ngClass]="tableUtilsService.getTdClassForKey(element.keyMap.key).concat(isEditing() ? ['padding-0'] : [])"
         mat-cell>
-        <div
-          class="value-row"
-          [class.value-row--editing]="isEditing()">
-          <div class="value-content">
-            @if (element.keyMap.key === userKey()) {
-              @if (isEditing()) {
-                <mat-form-field
-                  appearance="fill"
-                  class="input-width-m details-field-height"
-                  subscriptSizing="dynamic">
-                  <mat-label i18n="@@common.enterUser">Enter User</mat-label>
-                  <app-clearable-input
-                    (clearButtonClick)="userService.selectionFilter.set('')"
-                    [showClearButton]="userService.selectionFilter() !== ''">
-                    <input
-                      [value]="userService.selectionFilter()"
-                      (input)="userService.selectionFilter.set($any($event.target).value)"
-                      [matAutocomplete]="userAuto"
-                      matInput />
-                    <mat-autocomplete
-                      #userAuto="matAutocomplete"
-                      (optionSelected)="userService.selectionFilter.set($event.option.value)">
-                      @for (option of userService.selectionFilteredUsernames(); track option) {
-                        <mat-option [value]="option">{{ option }}</mat-option>
-                      }
-                    </mat-autocomplete>
-                  </app-clearable-input>
-                </mat-form-field>
-              } @else {
-                <app-copyable [copyText]="element.value">
-                  <a
-                    (click)="contentService.userSelected(element.value, userRealm())"
-                    (keydown.enter)="contentService.userSelected(element.value, userRealm())"
-                    (keydown.space)="$event.preventDefault(); contentService.userSelected(element.value, userRealm())"
-                    [appTruncationTooltip]="element.value"
-                    class="cell-truncate"
-                    role="button"
-                    tabindex="0">
-                    {{ element.value }}
-                  </a>
-                </app-copyable>
-              }
-            } @else if (element.keyMap.key === "user_realm") {
-              @if (isEditing()) {
-                <mat-form-field
-                  appearance="fill"
-                  class="input-width-m details-field-height"
-                  subscriptSizing="dynamic">
-                  <mat-label i18n="@@common.selectRealmUser">Select Realm of User</mat-label>
-                  <mat-select
-                    (selectionChange)="userService.selectedUserRealm.set($event.value)"
-                    [value]="userService.selectedUserRealm()"
-                    appAutofocus>
-                    @for (option of realmService.realmOptions(); track option) {
-                      <mat-option value="{{ option }}">{{ option }}</mat-option>
+        <div class="value-content">
+          @if (element.keyMap.key === userKey()) {
+            @if (isEditing()) {
+              <mat-form-field
+                appearance="fill"
+                class="input-width-m details-field-height"
+                subscriptSizing="dynamic">
+                <mat-label i18n="@@common.enterUser">Enter User</mat-label>
+                <app-clearable-input
+                  (clearButtonClick)="userService.selectionFilter.set('')"
+                  [showClearButton]="userService.selectionFilter() !== ''">
+                  <input
+                    [value]="userService.selectionFilter()"
+                    (input)="userService.selectionFilter.set($any($event.target).value)"
+                    [matAutocomplete]="userAuto"
+                    (keydown.enter)="saveOnEnter($event)"
+                    (keydown.escape)="cancelOnEscape()"
+                    matInput />
+                  <mat-autocomplete
+                    #userAuto="matAutocomplete"
+                    (optionSelected)="userService.selectionFilter.set($event.option.value)">
+                    @for (option of userService.selectionFilteredUsernames(); track option) {
+                      <mat-option [value]="option">{{ option }}</mat-option>
                     }
-                  </mat-select>
-                </mat-form-field>
-              } @else {
-                <app-copyable [copyText]="element.value">
-                  <span>{{ element.value }}</span>
-                </app-copyable>
-              }
+                  </mat-autocomplete>
+                </app-clearable-input>
+              </mat-form-field>
             } @else {
-              <span>{{ element.value }}</span>
+              <app-copyable [copyText]="element.value">
+                <a
+                  (click)="contentService.userSelected(element.value, userRealm())"
+                  (keydown.enter)="contentService.userSelected(element.value, userRealm())"
+                  (keydown.space)="$event.preventDefault(); contentService.userSelected(element.value, userRealm())"
+                  [appTruncationTooltip]="element.value"
+                  class="cell-truncate"
+                  role="button"
+                  tabindex="0">
+                  {{ element.value }}
+                </a>
+              </app-copyable>
             }
-          </div>
-          <div class="value-edit">
-            @if (element.keyMap.key === userKey() && showActions()) {
-              @if (element.value) {
-                @if (unassignAllowed()) {
-                  <button
-                    (click)="unassign.emit()"
-                    aria-label="Unassign User"
-                    class="yellow"
-                    i18n-aria-label="@@container.unassignUser"
-                    mat-icon-button>
-                    <mat-icon>person_remove</mat-icon>
-                  </button>
-                }
-              } @else if (assignAllowed()) {
-                @if (isEditing()) {
-                  <app-edit-buttons
-                    [cancelEdit]="cancelEdit.bind(this)"
-                    [element]="element"
-                    [isEditingInfo]="false"
-                    [isEditingUser]="true"
-                    [saveEdit]="saveEdit.bind(this)"
-                    [shouldHideEdit]="true"
-                    [toggleEdit]="startEdit.bind(this)"></app-edit-buttons>
-                } @else {
-                  <button
-                    (click)="startEdit()"
-                    aria-label="Assign User"
-                    i18n-aria-label="@@container.assignUser"
-                    mat-icon-button>
-                    <mat-icon>person_add</mat-icon>
-                  </button>
-                }
-              }
+          } @else if (element.keyMap.key === "user_realm") {
+            @if (isEditing()) {
+              <mat-form-field
+                appearance="fill"
+                class="input-width-m details-field-height"
+                subscriptSizing="dynamic">
+                <mat-label i18n="@@common.selectRealmUser">Select Realm of User</mat-label>
+                <mat-select
+                  (selectionChange)="userService.selectedUserRealm.set($event.value)"
+                  [value]="userService.selectedUserRealm()"
+                  appAutofocus>
+                  @for (option of realmService.realmOptions(); track option) {
+                    <mat-option value="{{ option }}">{{ option }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            } @else {
+              <app-copyable [copyText]="element.value">
+                <span>{{ element.value }}</span>
+              </app-copyable>
             }
-          </div>
+          } @else {
+            <span>{{ element.value }}</span>
+          }
         </div>
       </td>
     </ng-container>

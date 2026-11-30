@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass } from "@angular/common";
-import { Component, computed, inject, input, model, output } from "@angular/core";
+import { Component, computed, ElementRef, inject, input, model, output, viewChild } from "@angular/core";
 import { MatAutocomplete, MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatIconButton } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
@@ -66,6 +66,9 @@ export class DetailsUserCardComponent {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
+  private readonly userTrigger = viewChild(MatAutocompleteTrigger);
+  // Whether the user list was open when the current key went down, read before the list's trigger handles the key.
+  private userListOpenAtKeydown = false;
 
   readonly userData = input.required<EditableElement[]>();
   // The key of the row holding the user name; the realm row is "user_realm" on every page.
@@ -83,6 +86,7 @@ export class DetailsUserCardComponent {
   protected readonly userRealm = computed(
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
+  protected readonly userRow = computed(() => this.userData().find((detail) => detail.keyMap.key === this.userKey()));
   protected readonly showActions = computed(() => !this.blockEditing() || this.isEditing());
 
   protected startEdit(): void {
@@ -97,5 +101,33 @@ export class DetailsUserCardComponent {
 
   protected saveEdit(): void {
     this.assign.emit();
+  }
+
+  constructor() {
+    // A capture listener on the card runs before the trigger on the input, which closes the list on Escape or Enter
+    // and prevents the default of every Escape, so only here the state before the key is still known.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      "keydown",
+      () => (this.userListOpenAtKeydown = this.userTrigger()?.panelOpen ?? false),
+      { capture: true }
+    );
+  }
+
+  // Save and Cancel sit in the card header, before the fields in the focus order, so the user field also saves on Enter
+  // and cancels on Escape. While the user list is open, the keys belong to the list: Enter picks an option, Escape
+  // closes it.
+  protected saveOnEnter(event: Event): void {
+    if (this.userListOpenAtKeydown) {
+      return;
+    }
+    event.preventDefault();
+    this.saveEdit();
+  }
+
+  protected cancelOnEscape(): void {
+    if (this.userListOpenAtKeydown) {
+      return;
+    }
+    this.cancelEdit();
   }
 }

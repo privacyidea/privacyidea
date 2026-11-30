@@ -27,6 +27,8 @@ import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { UserService } from "@services/user/user.service";
 import { axe } from "@testing/axe";
 import { MockContentService, MockRealmService, MockTableUtilsService, MockUserService } from "@testing/mock-services";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
+import { By } from "@angular/platform-browser";
 import { DetailsUserCardComponent } from "./details-user-card.component";
 
 function row(key: string, value: string): EditableElement {
@@ -43,7 +45,7 @@ describe("DetailsUserCardComponent", () => {
   let realmService: MockRealmService;
 
   const icons = (): (string | undefined)[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".value-edit button mat-icon")).map((icon) =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".details-card-actions button mat-icon")).map((icon) =>
       icon.textContent?.trim()
     );
   const button = (label: string): HTMLButtonElement | null =>
@@ -90,6 +92,14 @@ describe("DetailsUserCardComponent", () => {
 
       expect(fixture.nativeElement.querySelectorAll("tr[mat-row]")).toHaveLength(3);
       expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("alice");
+    });
+
+    it("shows its actions in the card header, not in the user row", () => {
+      render({ userData: assignedUser, unassignAllowed: true });
+
+      const unassign = button("Unassign User")!;
+      expect(unassign.closest(".details-card-actions")).not.toBeNull();
+      expect(unassign.closest("table")).toBeNull();
     });
 
     it("finds the user row by the given key", () => {
@@ -163,6 +173,55 @@ describe("DetailsUserCardComponent", () => {
 
       expect(assign).toHaveBeenCalledTimes(1);
       expect(component.isEditing()).toBe(true);
+    });
+
+    describe("keys in the user field", () => {
+      const userInput = (): HTMLInputElement => fixture.nativeElement.querySelector("input[matInput]");
+      const press = (key: string): KeyboardEvent => {
+        const event = new KeyboardEvent("keydown", { key, cancelable: true });
+        userInput().dispatchEvent(event);
+        return event;
+      };
+      const openUserList = (): void => {
+        const trigger = fixture.debugElement.query(By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
+        jest.spyOn(trigger, "panelOpen", "get").mockReturnValue(true);
+      };
+
+      beforeEach(() => {
+        render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+      });
+
+      it("saves on Enter", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+
+        expect(press("Enter").defaultPrevented).toBe(true);
+        expect(assign).toHaveBeenCalledTimes(1);
+      });
+
+      it("leaves Enter to the open user list", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        openUserList();
+
+        press("Enter");
+
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it("cancels on Escape", () => {
+        press("Escape");
+
+        expect(component.isEditing()).toBe(false);
+      });
+
+      it("leaves Escape to the open user list", () => {
+        openUserList();
+
+        press("Escape");
+
+        expect(component.isEditing()).toBe(true);
+      });
     });
 
     it("leaves edit mode on cancel and clears the user filter", () => {
