@@ -28,6 +28,13 @@ def assert_rejected(response: TestResponse) -> dict[str, Any]:
     return response.get_json().get("detail") or {}
 
 
+def assert_challenge(response: TestResponse) -> dict[str, Any]:
+    """The PIN matched and a challenge was created. Returns ``detail`` with the transaction id."""
+    assert (response.status_code, _result(response)) == (
+        200, {"status": True, "value": False, "authentication": AUTH_RESPONSE.CHALLENGE})
+    return response.get_json()["detail"]
+
+
 def assert_error(response: TestResponse, status_code: int, error_code: int) -> None:
     """The request failed with this HTTP status and privacyIDEA error code. The message text is not checked."""
     result = _result(response)

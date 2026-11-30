@@ -33,9 +33,10 @@ The tests mirror the code: `privacyidea/lib/...` becomes `tests_new/lib/...`, `p
 tests_new/
   conftest.py                  # app, app_context, clean_db, no_error_logs, make_token, make_policy, network guard
   helpers/                     # code only, its tests are in test_helpers.py
-    asserts.py                 # assert_accepted, assert_rejected, assert_error
-    records.py                 # last_audit_entry, authentication_log
+    asserts.py                 # assert_accepted, assert_rejected, assert_challenge, assert_error
+    records.py                 # last_audit_entry, last_authentication_log_entry, authentication_log_reasons
     otp.py                     # HOTP and TOTP values and the RFC test vectors
+    clock.py                   # NOW, the fixed moment tests set the clock to
     keys/                      # fixed key pairs for push and certificates
     directories.py             # LDAP directories
     smartphone.py              # push and passkey client
@@ -51,7 +52,7 @@ tests_new/
 
   api/                         # one folder per module in privacyidea/api
     conftest.py                # api, admin_api, user_api, resolver1, realm1, realm2, cornelius
-    validate/                  # conftest.py (hotp_token)  test_check_user.py  test_check_serial.py  test_failcounter.py ...
+    validate/                  # conftest.py  test_check_user.py  test_check_serial.py  test_failcounter.py ...
     token/  policy/  auth/  container/  user/  realm/  system/  ...
     lib/                       # privacyidea/api/lib: test_prepolicy_enroll.py  test_postpolicy_*.py ...
 
@@ -159,6 +160,7 @@ Each fixture is listed here with what it provides, once it exists.
 | `realm2`      | function | `api/conftest.py` | A second realm with `resolver1`, so its users exist in both realms     |
 | `cornelius`   | function | `api/conftest.py` | `User("cornelius", "realm1")`                                          |
 | `hotp_token`  | function | `api/validate/conftest.py` | HOTP token `HOTP1` of cornelius, counter 0, PIN `helpers.otp.PIN` |
+| `controlled_clock` | function | `api/validate/conftest.py` | The clock starts at `helpers.clock.NOW` and runs                  |
 
 A test that needs the database requests `clean_db`, directly or through another fixture. A test of pure logic requests
 none of them and runs without an app. The tables are emptied before each test, so a test without `clean_db` cannot
@@ -170,11 +172,14 @@ name, as CI expects. The log file of the app goes to a temporary folder.
 The clock is set with the `time_machine` fixture of `time-machine`: `time_machine.move_to(moment, tick=False)`. OTP
 values come from `helpers/otp.py`, which computes them without privacyIDEA code.
 
-The local time zone is UTC in every test process. A test that changes the configuration while the clock is moved only
-moves it forward from the real time, for example `datetime.now(UTC) + timedelta(minutes=31)`: the configuration cache
-does not reload while the clock is before its last check.
+The local time zone is UTC in every test process. A file whose tests depend on the date requests
+`pytestmark = pytest.mark.usefixtures("controlled_clock")`. The clock then starts at `helpers.clock.NOW` before any
+other fixture runs, and a test moves it forward, for example `time_machine.move_to(NOW + timedelta(minutes=31))`. The
+configuration cache needs both: it does not reload while the clock is before its last check, and a stopped clock gives
+every change the time of the last check.
 
-pytest rewrites the assertions in `helpers/`, so a failing helper shows the compared values.
+pytest rewrites the assertions in `helpers/`, so a failing helper shows the compared values. Ruff checks `tests_new`
+with the pytest rules `PT` and `B011` on top of the project rules (`tests_new/ruff.toml`).
 
 ## Moving tests from `tests/`
 

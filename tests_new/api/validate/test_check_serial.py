@@ -7,17 +7,17 @@ Who may send ``otponly`` is tested in ``test_serial_authorization.py``.
 """
 import pytest
 
+from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.error import Error
 from privacyidea.lib.token import get_one_token
 from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
 from ...helpers.otp import PIN, hotp
-from ...helpers.records import last_audit_entry
+from ...helpers.records import authentication_log_reasons, last_audit_entry, last_authentication_log_entry
 
 
 def test_serial_with_pin_and_otp_value_is_accepted(api, hotp_token):
-
     response = api.post("/validate/check", data={"serial": "HOTP1", "pass": PIN + hotp(0)})
 
     detail = assert_accepted(response)
@@ -33,12 +33,21 @@ def test_token_without_owner_is_accepted_by_serial(api, make_token):
 
 
 def test_authentication_by_serial_is_audited_with_the_owner(api, hotp_token):
+    response = api.post("/validate/check", data={"serial": "HOTP1", "pass": PIN + hotp(0)})
 
-    api.post("/validate/check", data={"serial": "HOTP1", "pass": PIN + hotp(0)})
-
+    assert_accepted(response)
     entry = last_audit_entry()
     assert (entry.success, entry.authentication, entry.serial, entry.user, entry.realm) == (
         1, "ACCEPT", "HOTP1", "cornelius", "realm1")
+
+
+def test_authentication_by_serial_is_in_the_authentication_log_with_the_owner(api, hotp_token):
+    response = api.post("/validate/check", data={"serial": "HOTP1", "pass": PIN + hotp(0)})
+
+    assert_accepted(response)
+    entry = last_authentication_log_entry()
+    assert (entry.event_type, entry.serial, entry.username, entry.realm, authentication_log_reasons(entry)) == (
+        AuthEventType.LOGIN_SUCCESS, "HOTP1", "cornelius", "realm1", set())
 
 
 @pytest.mark.parametrize("password", [PIN + "000000", "wrong" + hotp(0)], ids=["wrong-otp-value", "wrong-pin"])
@@ -68,16 +77,24 @@ def test_unknown_serial_is_an_error(api, make_token):
 
 
 def test_user_and_serial_of_the_users_token_are_accepted(api, hotp_token):
-
     response = api.post("/validate/check", data={"user": "cornelius", "serial": "HOTP1", "pass": PIN + hotp(0)})
 
     assert_accepted(response)
 
 
-@pytest.mark.parametrize("owner", [None, ("cornelius", "realm2"), ("selfservice", "realm1")],
-                         ids=["no-owner", "same-login-in-another-realm", "another-user"])
-def test_user_and_serial_of_a_token_the_user_does_not_own_is_an_error(api, make_token, realm1, realm2, owner):
-    make_token(serial="HOTP1", pin=PIN, user=User(*owner) if owner else None)
+def test_user_and_serial_of_a_token_without_owner_is_an_error(api, make_token, realm1):
+    make_token(serial="HOTP1", pin=PIN)
+
+    response = api.post("/validate/check", data={"user": "cornelius", "serial": "HOTP1", "pass": PIN + hotp(0)})
+
+    assert_error(response, 400, Error.PARAMETER)
+    assert get_one_token(serial="HOTP1").token.count == 0
+
+
+@pytest.mark.parametrize(("login", "realm"), [("cornelius", "realm2"), ("selfservice", "realm1")],
+                         ids=["same-login-in-another-realm", "another-user"])
+def test_user_and_serial_of_a_token_of_another_user_is_an_error(api, make_token, realm1, realm2, login, realm):
+    make_token(serial="HOTP1", pin=PIN, user=User(login, realm))
 
     response = api.post("/validate/check", data={"user": "cornelius", "serial": "HOTP1", "pass": PIN + hotp(0)})
 

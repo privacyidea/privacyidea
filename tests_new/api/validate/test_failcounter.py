@@ -1,18 +1,23 @@
 # SPDX-FileCopyrightText: 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """/validate/check: which failed attempts count, when a token is blocked and when its fail counter starts again."""
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
+from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
 from privacyidea.lib.config import SYSCONF, set_privacyidea_config
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE
 from privacyidea.lib.token import get_one_token
 from privacyidea.lib.tokenclass import FAILCOUNTER_CLEAR_TIMEOUT
 
-from ...helpers.asserts import assert_accepted, assert_rejected
+from ...helpers.asserts import assert_accepted, assert_challenge, assert_rejected
+from ...helpers.clock import NOW
 from ...helpers.otp import PIN, hotp
+from ...helpers.records import authentication_log_reasons, last_authentication_log_entry
+
+pytestmark = pytest.mark.usefixtures("controlled_clock")
 
 MAXFAIL = 3
 
@@ -35,17 +40,12 @@ def three_tokens(make_token, cornelius, hotp_token):
 
 
 @pytest.fixture
-def blocked_token(api, hotp_token, time_machine) -> datetime:
-    """HOTP1 reached its maximum of failed attempts. Returns the time of the last attempt; the clock stands still."""
-    # Only forward from the real time: the configuration cache does not reload while the clock is before its last check
-    blocked_at = datetime.now(UTC)
-    time_machine.move_to(blocked_at, tick=False)
+def blocked_token(api, hotp_token):
+    """HOTP1 reached its maximum of MAXFAIL failed attempts shortly after NOW, through wrong OTP values."""
     hotp_token.set_maxfail(MAXFAIL)
     hotp_token.save()
     for _attempt in range(MAXFAIL):
         api.post("/validate/check", data={"user": "cornelius", "pass": PIN + "000000"})
-    assert failcounts("HOTP1") == [MAXFAIL]
-    return blocked_at
 
 
 @pytest.mark.parametrize(("inc_fail_count_on_false_pin", "expected"), [(True, [1, 1, 1]), (False, [0, 0, 0])],
@@ -73,25 +73,29 @@ def test_wrong_otp_value_counts_only_for_the_token_with_the_pin(api, three_token
 def test_accepted_authentication_resets_the_failcounter(api, hotp_token):
     set_failcount("HOTP1", 2)
 
-    assert_accepted(api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)}))
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})
 
+    assert_accepted(response)
     assert failcounts("HOTP1") == [0]
 
 
 @pytest.mark.parametrize("password", [PIN + hotp(0), PIN + "000000"], ids=["right", "wrong"])
 def test_blocked_token_rejects_every_password_and_counts_no_further(api, blocked_token, time_machine, password):
     # Without a clear timeout, the token stays blocked
-    time_machine.move_to(blocked_token + timedelta(days=1), tick=False)
+    time_machine.move_to(NOW + timedelta(days=1), tick=False)
 
     response = api.post("/validate/check", data={"user": "cornelius", "pass": password})
 
     assert_rejected(response)
     assert failcounts("HOTP1") == [MAXFAIL]
+    entry = last_authentication_log_entry()
+    assert (entry.event_type, authentication_log_reasons(entry)) == (
+        AuthEventType.NO_USABLE_TOKEN, {AuthEventReason.TOKEN_FAILCOUNT_EXCEEDED})
 
 
 def test_blocked_token_stays_blocked_until_the_clear_timeout(api, blocked_token, time_machine):
     set_privacyidea_config(FAILCOUNTER_CLEAR_TIMEOUT, 30)
-    time_machine.move_to(blocked_token + timedelta(minutes=29), tick=False)
+    time_machine.move_to(NOW + timedelta(minutes=29), tick=False)
 
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})
 
@@ -99,30 +103,38 @@ def test_blocked_token_stays_blocked_until_the_clear_timeout(api, blocked_token,
     assert failcounts("HOTP1") == [MAXFAIL]
 
 
-@pytest.mark.parametrize(("password", "accepted", "failcount"), [(PIN + hotp(0), True, 0), (PIN + "000000", False, 1)],
-                         ids=["right", "wrong"])
-def test_clear_timeout_resets_the_failcounter_before_the_check(api, blocked_token, time_machine, password, accepted,
-                                                               failcount):
+def test_after_the_clear_timeout_the_right_password_is_accepted(api, blocked_token, time_machine):
     set_privacyidea_config(FAILCOUNTER_CLEAR_TIMEOUT, 30)
-    time_machine.move_to(blocked_token + timedelta(minutes=31), tick=False)
+    time_machine.move_to(NOW + timedelta(minutes=31), tick=False)
 
-    response = api.post("/validate/check", data={"user": "cornelius", "pass": password})
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})
 
-    (assert_accepted if accepted else assert_rejected)(response)
-    assert failcounts("HOTP1") == [failcount]
+    assert_accepted(response)
+    assert failcounts("HOTP1") == [0]
+
+
+def test_after_the_clear_timeout_a_wrong_password_counts_from_zero(api, blocked_token, time_machine):
+    set_privacyidea_config(FAILCOUNTER_CLEAR_TIMEOUT, 30)
+    time_machine.move_to(NOW + timedelta(minutes=31), tick=False)
+
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + "000000"})
+
+    assert_rejected(response)
+    assert failcounts("HOTP1") == [1]
 
 
 def test_wrong_otponly_value_counts_as_a_failed_attempt(admin_api, hotp_token):
-    for _attempt in range(2):
-        admin_api.post("/validate/check", data={"serial": "HOTP1", "otponly": "1", "pass": "000000"})
+    response = admin_api.post("/validate/check", data={"serial": "HOTP1", "otponly": "1", "pass": "000000"})
 
-    assert failcounts("HOTP1") == [2]
+    assert_rejected(response)
+    assert failcounts("HOTP1") == [1]
 
 
 def test_otponly_is_rejected_for_a_blocked_token(admin_api, blocked_token):
     response = admin_api.post("/validate/check", data={"serial": "HOTP1", "otponly": "1", "pass": hotp(0)})
 
     assert_rejected(response)
+    assert failcounts("HOTP1") == [MAXFAIL]
 
 
 @pytest.fixture
@@ -135,24 +147,35 @@ def challenge_tokens(make_token, make_policy, cornelius):
 
 
 def trigger_challenge(api, pin: str) -> str:
-    response = api.post("/validate/check", data={"user": "cornelius", "pass": pin})
-    return response.get_json()["detail"]["transaction_id"]
+    """Send the PIN of cornelius and return the transaction id of the challenge."""
+    return api.post("/validate/check", data={"user": "cornelius", "pass": pin}).get_json()["detail"]["transaction_id"]
 
 
 def test_triggering_a_challenge_does_not_count(api, challenge_tokens):
-    trigger_challenge(api, "pin1")
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": "pin1"})
 
+    assert assert_challenge(response)["serial"] == "CR1"
     assert failcounts("CR1", "CR2") == [5, 5]
 
 
-@pytest.mark.parametrize(("otp_value", "expected"), [("000000", [6, 5]), (hotp(0), [0, 5])],
-                         ids=["wrong-answer-counts", "right-answer-resets"])
-def test_answer_changes_only_the_failcounter_of_the_challenged_token(api, challenge_tokens, otp_value, expected):
+def test_wrong_answer_counts_only_for_the_challenged_token(api, challenge_tokens):
     transaction_id = trigger_challenge(api, "pin1")
 
-    api.post("/validate/check", data={"user": "cornelius", "transaction_id": transaction_id, "pass": otp_value})
+    response = api.post("/validate/check", data={"user": "cornelius", "transaction_id": transaction_id,
+                                                 "pass": "000000"})
 
-    assert failcounts("CR1", "CR2") == expected
+    assert_rejected(response)
+    assert failcounts("CR1", "CR2") == [6, 5]
+
+
+def test_right_answer_resets_only_the_failcounter_of_the_challenged_token(api, challenge_tokens):
+    transaction_id = trigger_challenge(api, "pin1")
+
+    response = api.post("/validate/check", data={"user": "cornelius", "transaction_id": transaction_id,
+                                                 "pass": hotp(0)})
+
+    assert_accepted(response)
+    assert failcounts("CR1", "CR2") == [0, 5]
 
 
 def test_wrong_answer_counts_for_every_challenged_token(api, make_token, make_policy, cornelius):
@@ -162,8 +185,10 @@ def test_wrong_answer_counts_for_every_challenged_token(api, make_token, make_po
     make_token(serial="CR2", pin=PIN, user=cornelius)
     transaction_id = trigger_challenge(api, PIN)
 
-    api.post("/validate/check", data={"user": "cornelius", "transaction_id": transaction_id, "pass": "000000"})
+    response = api.post("/validate/check", data={"user": "cornelius", "transaction_id": transaction_id,
+                                                 "pass": "000000"})
 
+    assert_rejected(response)
     assert failcounts("CR1", "CR2") == [1, 1]
 
 
@@ -176,5 +201,5 @@ def test_increase_failcounter_on_challenge_follows_the_realm_of_the_owner(api, h
 
     response = api.post("/validate/check", data={"serial": "HOTP1", "pass": PIN})
 
-    assert response.get_json()["result"]["authentication"] == "CHALLENGE"
+    assert assert_challenge(response)["serial"] == "HOTP1"
     assert failcounts("HOTP1") == [failcount]

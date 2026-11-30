@@ -112,6 +112,7 @@ def test_connection_to_localhost_is_allowed():
 def test_integration_test_may_connect_to_another_host():
     with socket.socket() as client:
         client.settimeout(0.01)
-        # The connection itself fails, but it is attempted instead of blocked
-        with pytest.raises(OSError):
+        # The connection itself fails, but it is attempted instead of blocked. Whether it times out or the host is
+        # unreachable depends on the network, so any OSError counts; the guard would raise a RuntimeError.
+        with pytest.raises(OSError):  # noqa: PT011
             client.connect(OTHER_HOST)
