@@ -434,6 +434,16 @@ describe("TokenDetailsComponent", () => {
       fixture.detectChanges();
       expect(rolloverButton()).toBeUndefined();
     });
+
+    it("is disabled on a revoked token", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      expect(rolloverButton()?.disabled).toBe(false);
+
+      component.tokenIsRevoked.set(true);
+      fixture.detectChanges();
+
+      expect(rolloverButton()?.disabled).toBe(true);
+    });
   });
 
   it("rolloverTokenTypes contains the expected token types", () => {

@@ -204,6 +204,23 @@ describe("TokenDetailsSelfServiceComponent", () => {
     expect(headerButton("Rollover")).toBeUndefined();
   });
 
+  it("disables Rollover on a revoked token", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: ["token_rollover", "enrollTOTP"],
+      token_rollover: { totp: [""] }
+    });
+    component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+    fixture.detectChanges();
+    expect(headerButton("Rollover")?.disabled).toBe(false);
+
+    component.tokenIsRevoked.set(true);
+    fixture.detectChanges();
+
+    expect(headerButton("Rollover")?.disabled).toBe(true);
+  });
+
   describe("unassigning the token", () => {
 
     it("offers the Unassign button only with the unassign right", () => {
@@ -212,6 +229,16 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       grantRights(["unassign"]);
       expect(headerButton("Unassign")).toBeDefined();
+    });
+
+    it("disables Unassign on a revoked token", () => {
+      grantRights(["unassign"]);
+      expect(headerButton("Unassign")?.disabled).toBe(false);
+
+      component.tokenIsRevoked.set(true);
+      fixture.detectChanges();
+
+      expect(headerButton("Unassign")?.disabled).toBe(true);
     });
 
     it("unassigns after the confirmation and goes to the token list", () => {

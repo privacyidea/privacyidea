@@ -106,6 +106,7 @@
       @if (rolloverAllowed()) {
         <button
           (click)="rolloverToken()"
+          [disabled]="tokenIsRevoked()"
           class="action-button-secondary button-width-l"
           mat-stroked-button>
           <mat-icon>sync</mat-icon>
