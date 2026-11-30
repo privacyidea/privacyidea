@@ -462,8 +462,8 @@ def _user_in_user_store(user: User | None) -> User | None:
 def _owner_started_enrollment(challenge: Challenge | ChallengeDTO, owner: User) -> bool:
     """
     Whether the owner is the user the enrollment of the challenge was created for. A container challenge stores this
-    user, as the completion of the enrollment checks it too. A token challenge stores no user, and the owner of the
-    token is the user it was enrolled for.
+    user, as the completion of the enrollment checks it too. A token challenge stores no user, so for a token only
+    its current owner is checked.
 
     :param challenge: The challenge of the enrollment
     :param owner: The owner of the token or container
@@ -763,11 +763,15 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
     # request.
     challenges = get_challenges(transaction_id=transaction_id)
     owner = _user_in_user_store(_enrollment_owner(challenges[0])) if challenges else None
+    # The log entry of a refusal is for the owner only if the request acts for the owner. A container owner who
+    # did not start the enrollment did not send this request.
+    log_user = request.User
 
     # Only the owner of the enrolled token or container can cancel the enrollment. The refusals before
     # confirm_attempt below do not settle on the attempt of the transaction, so each is logged as an attempt of its
     # own: no challenge, no owner in a user store, a container owner who did not start the enrollment, a request
-    # that names a different user, and the conditional access gate, the API key and the authorization of the owner.
+    # that names a different user, the conditional access gate and the authorization policy of the owner. A request
+    # without the API key that the owner needs is refused with the error and without an entry, as every request.
     # The enrollment stays as it is.
     success = False
     refusal_event = AuthEventType.ENROLLMENT_CANCELED_FAIL
@@ -782,6 +786,7 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
         log.warning(f"The owner of the container of transaction_id {transaction_id} is not the user the enrollment "
                     f"was created for. The cancellation is refused.")
     else:
+        log_user = owner
         if request.User and request.User.login and request.User != owner:
             log_authentication(AuthEventType.ENROLLMENT_CANCELED_FAIL, request, user=request.User,
                                transaction_id=transaction_id)
@@ -811,13 +816,14 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
             details.update(time_limit.reply_dict)
             refusal_event = AuthEventType.NOT_AUTHORIZED
             refusal_reasons = [time_limit.reason]
-    user = owner or request.User
+    user = log_user
 
     if success:
         details["message"] = _("Cancelled enrollment via multichallenge")
         message = _("Cancelled enrollment via multichallenge for transaction_id ") + f"{transaction_id}"
     else:
-        details["message"] = _("Failed to cancel enrollment via multichallenge")
+        # A refusal by the authentication limits keeps its own message, as on the other paths
+        details.setdefault("message", _("Failed to cancel enrollment via multichallenge"))
         message = _("Failed to cancel enrollment via multichallenge for transaction_id ") + f"{transaction_id}"
 
     ret = send_result(success, rid=2, details=details)

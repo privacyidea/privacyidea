@@ -38,7 +38,7 @@ from privacyidea.lib.policydecorators import (libpolicy,
                                               auth_lastauth,
                                               auth_cache,
                                               reset_all_user_tokens, force_challenge_response)
-from privacyidea.lib.tokenclass import AuthenticationMode, TokenClass
+from privacyidea.lib.tokenclass import AuthenticationMode, TokenClass, ANSWERED_ENROLLMENT_CHALLENGE_KEY
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import (is_true, create_tag_dict,
                                    redacted_phone_number, redacted_email)
@@ -226,12 +226,12 @@ def _mark_further_enrollment_challenge(token_object: TokenClass, options: dict, 
     for the answer to an enrollment challenge then also apply to the answer of the last step.
 
     :param token_object: The token that answered the challenge and created the further challenge
-    :param options: The options of the request, with the data of the answered challenge at the key "data"
+    :param options: The options of the request. TokenClass.check_challenge_response sets
+        ANSWERED_ENROLLMENT_CHALLENGE_KEY in them when it answers the challenge of an enrollment via multichallenge.
     :param reply_dict: The reply with the transaction id of the further challenge
     """
-    answered_data = options.get("data") or {}
     transaction_id = reply_dict.get("transaction_id")
-    if not answered_data.get(PolicyAction.ENROLL_VIA_MULTICHALLENGE) or not transaction_id:
+    if not options.get(ANSWERED_ENROLLMENT_CHALLENGE_KEY) or not transaction_id:
         return
     from privacyidea.lib.challenge import get_challenges
     for challenge in get_challenges(serial=token_object.token.serial, transaction_id=transaction_id):
@@ -821,6 +821,9 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
         matching_challenge = False
         further_challenge = False
         for token_object in challenge_response_token_list:
+            # TokenClass.check_challenge_response sets the key again when this token answers the challenge of an
+            # enrollment via multichallenge
+            options.pop(ANSWERED_ENROLLMENT_CHALLENGE_KEY, None)
             if token_object.check_challenge_response(passw=passw, options=options) >= 0:
                 reply_dict["serial"] = token_object.token.serial
                 matching_challenge = True

@@ -1495,6 +1495,9 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                     entries = assert_authentication_log([AuthEventType.ENROLLMENT_CANCELED_FAIL],
                                                         transaction_id=transaction_id)
                     self.assertNotEqual(attempt_id, entries[AuthEventType.ENROLLMENT_CANCELED_FAIL].attempt_id)
+                    # The entry is for the user the request names, not for an owner the request does not act for
+                    self.assertEqual(user_parameters.get("user"),
+                                     entries[AuthEventType.ENROLLMENT_CANCELED_FAIL].username or None)
 
     def test_18_cancel_enrollment_log_reason(self):
         """
@@ -1616,6 +1619,10 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                         self.assertNotEqual(True, result.get("value"), res.json)
                         self.assertNotEqual(AUTH_RESPONSE.ACCEPT, result.get("authentication"), res.json)
                         self.assertEqual(1, len(get_tokens(serial=serial)))
+                    if restriction == "authentication limit":
+                        # The response keeps the message of the limit, as for an authentication
+                        self.assertEqual("Only 1 failed authentications per 1:00:00 allowed.",
+                                         res.json["detail"]["message"], res.json)
 
     def test_21_cancel_enrollment_serial_of_challenge_only(self):
         """

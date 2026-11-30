@@ -685,7 +685,8 @@ the enrollment by sending ``cancel_enrollment=1`` together with the ``transactio
 ``/validate/check``. The token or container that was created for the enrollment is removed
 and the authentication succeeds. The client must send the cancellation before the challenge
 expires. After that, the server refuses the cancellation, and the token or container stays.
-The server also refuses the cancellation if the token or container has no owner in a user store.
+The server also refuses the cancellation if the token or container has no owner in a user store, or if the owner of
+the container is not the user who started the enrollment.
 
 A successful cancellation completes the login of the owner of the token or container, also if the request does not
 name the user. The conditional access rules of the owner apply to it, and so do the policies

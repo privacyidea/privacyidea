@@ -99,6 +99,7 @@ INTERNAL_OPTION_KEYS = frozenset({
     # so it cannot be used to bypass authentication.
     "push_triggered",  # set by create_challenges_from_tokens
     "valid_token_num",  # server-set count of already-valid tokens (check_token_list -> pushtoken)
+    "answered_enrollment_challenge",  # set by TokenClass.check_challenge_response for the further challenge
 })
 
 # The following user-agents (with versions) do not need extra unquoting
