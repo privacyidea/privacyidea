@@ -25,7 +25,7 @@ import ssl
 import time
 from collections.abc import Callable, Iterable
 from urllib.parse import quote_plus, urlsplit
-from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import escape as xml_escape  # nosec B406 # escapes text for a payload, parses no XML
 
 import requests
 from flask import current_app
