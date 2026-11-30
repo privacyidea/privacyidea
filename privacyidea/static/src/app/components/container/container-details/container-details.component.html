@@ -39,9 +39,9 @@
     <app-details-header
       [serial]="containerSerial()"
       entityLabel="Container"
+      i18n-entityLabel="@@common.container"
       [showAuditButton]="authService.actionAllowed('auditlog')"
       [auditRoute]="ROUTE_PATHS.AUDIT"
-      auditTooltip="Show container in audit log"
       (auditClick)="showContainerAuditLog()">
     </app-details-header>
     <div

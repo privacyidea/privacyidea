@@ -23,13 +23,13 @@
     <app-details-header
       [serial]="tokenSerial()"
       entityLabel="Token"
+      i18n-entityLabel="@@common.token"
       [showAuditButton]="authService.actionAllowed('auditlog')"
       [auditRoute]="ROUTE_PATHS.AUDIT"
-      auditTooltip="Show token in audit log"
       (auditClick)="showTokenAuditLog()">
       <ng-container headerExtra>
         @if ((tokenType() === "passkey" || tokenType() === "hotp") && isAttachedToMachine()) {
-          <h3 i18n="@@token.offline">(Offline)</h3>
+          <span i18n="@@token.offline">(Offline)</span>
         }
       </ng-container>
     </app-details-header>
