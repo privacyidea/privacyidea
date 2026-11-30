@@ -528,8 +528,8 @@ topic.
   the policy nothing changes and existing push tokens keep their RSA keys. If you allow `secp256r1`, be aware that a
   node of an older version that handles the second enrollment step creates a broken token, so allow it only after all
   privacyIDEA nodes run 3.15. A push token with an ECDSA key cannot be exported to an older privacyIDEA version.
-  `secp256r1` requires a privacyIDEA Authenticator that supports ECDSA push tokens. If the policy allows only
-  `secp256r1`, older apps cannot enroll.
+  `secp256r1` requires the privacyIDEA Authenticator 4.9.0 or higher. If the policy allows only `secp256r1`,
+  older apps cannot enroll.
 
 ## Update from 3.13 to 3.14
 

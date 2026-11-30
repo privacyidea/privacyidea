@@ -614,12 +614,13 @@ order of the list. If the policy is not set, only ``rsa_4096`` is allowed.
 
 If matching policies have different priorities, their values are merged and the values of the policy with the
 higher priority come first. If two matching policies of the same highest priority define different lists, the
-enrollment fails with a policy error.
+enrollment fails with a policy error. A value other than ``rsa_4096`` or ``secp256r1`` also makes the enrollment fail
+with a policy error.
 
-``secp256r1`` requires a privacyIDEA Authenticator version that supports ECDSA push tokens. Older apps ignore this
-setting and use RSA. If the policy allows only ``secp256r1``, the enrollment with an older app fails and the user is
-asked to update the app. The token keeps waiting for the enrollment: after the update, the user deletes the failed
-token in the app and scans the same QR code again.
+``secp256r1`` requires the privacyIDEA Authenticator 4.9.0 or higher. Older apps ignore this setting and use RSA. If the
+policy allows only ``secp256r1``, the enrollment with an older app fails and the user is asked to update the app. The
+token keeps waiting for the enrollment: after the update, the user deletes the failed token in the app and scans the
+same QR code again.
 
 .. note:: If the policy does not allow ``rsa_4096``, versions of the privacyIDEA Authenticator before 4.8.0 may show
    only "Status code: 400" and no hint to update the app. The same applies if the policy

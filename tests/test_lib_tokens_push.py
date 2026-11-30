@@ -2839,7 +2839,7 @@ class PushTokenTestCase(MyTestCase):
         self.assertTrue(definition.get("ordered"), definition)
         self.assertEqual(["secp256r1", "rsa_4096"], definition.get("value"))
         self.assertIn("preferred in the selected order", definition["desc"])
-        self.assertIn("Older apps need rsa_4096", definition["desc"])
+        self.assertIn("secp256r1 needs the privacyIDEA Authenticator app 4.9.0 or higher", definition["desc"])
         self.assertEqual("PUSH", definition.get("group"))
 
 

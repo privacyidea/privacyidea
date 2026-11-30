@@ -13,7 +13,8 @@ Version 3.15
   * Push tokens can use ECDSA P-256 keys instead of RSA 4096. The new enrollment policy `push_key_algorithms` selects
     the allowed algorithms (default `rsa_4096`), the selected order is the preference and the app takes the first one
     it supports. The enrollment URL tells the app what the server supports, older apps ignore this and keep using RSA.
-    The token details in the WebUI show the key algorithm (#2943)
+    ECDSA keys need the privacyIDEA Authenticator 4.9.0 or higher. The token details in the WebUI show the key
+    algorithm (#2943)
 
   Enhancements:
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before

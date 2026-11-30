@@ -791,7 +791,8 @@ class PushTokenClass(TokenClass):
                            PushAction.KEY_ALGORITHMS: {
                                'type': 'str',
                                'desc': _("Key algorithms the app may use for push tokens, preferred in the "
-                                         "selected order. Older apps need rsa_4096."),
+                                         "selected order. secp256r1 needs the privacyIDEA Authenticator app "
+                                         "4.9.0 or higher."),
                                'group': "PUSH",
                                'multiple': True,
                                'ordered': True,
