@@ -87,6 +87,15 @@ export class DetailsUserCardComponent {
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
   protected readonly userRow = computed(() => this.userData().find((detail) => detail.keyMap.key === this.userKey()));
+  // Saving needs both: the realm and the user to search in it.
+  protected readonly canSave = computed(
+    () => this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== ""
+  );
+  // The user row as the edit buttons get it, with the save condition as its validity.
+  protected readonly editElement = computed(() => {
+    const row = this.userRow();
+    return row ? { ...row, valid: this.canSave } : undefined;
+  });
   protected readonly showActions = computed(() => !this.blockEditing() || this.isEditing());
 
   protected startEdit(): void {
@@ -121,7 +130,9 @@ export class DetailsUserCardComponent {
       return;
     }
     event.preventDefault();
-    this.saveEdit();
+    if (this.canSave()) {
+      this.saveEdit();
+    }
   }
 
   protected cancelOnEscape(): void {

@@ -164,8 +164,28 @@ describe("DetailsUserCardComponent", () => {
       expect(button("Cancel")).not.toBeNull();
     });
 
+    const chooseUser = (realm: string, user: string): void => {
+      userService.selectedUserRealm.set(realm);
+      userService.selectionFilter.set(user);
+      fixture.detectChanges();
+    };
+
+    it("disables Save until both the realm and the user are chosen", () => {
+      render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+
+      chooseUser("", "");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("realm1", "");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("", "alice");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("realm1", "alice");
+      expect(button("Save")!.disabled).toBe(false);
+    });
+
     it("emits assign on save and leaves the request to the page", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+      chooseUser("realm1", "alice");
       const assign = jest.fn();
       component.assign.subscribe(assign);
 
@@ -189,6 +209,17 @@ describe("DetailsUserCardComponent", () => {
 
       beforeEach(() => {
         render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+        chooseUser("realm1", "alice");
+      });
+
+      it("does not save on Enter while the user is missing", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        chooseUser("realm1", "");
+
+        press("Enter");
+
+        expect(assign).not.toHaveBeenCalled();
       });
 
       it("saves on Enter", () => {

@@ -20,7 +20,7 @@
   title="User"
   i18n-title="@@common.user">
   <ng-container ngProjectAs="[cardActions]">
-    @if (userRow(); as row) {
+    @if (editElement(); as row) {
       @if (showActions()) {
         @if (row.value) {
           @if (unassignAllowed()) {
