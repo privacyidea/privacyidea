@@ -58,8 +58,8 @@ export const tokenDetailsRightsMap = [
 ];
 
 export const userDetailsKeyMap = [
-  { key: "username", label: $localize`:@@common.user:User` },
   { key: "user_realm", label: $localize`:@@common.realm:Realm` },
+  { key: "username", label: $localize`:@@common.user:User` },
   { key: "assignment_date", label: $localize`:@@token.lastAssigned:Last Assigned` },
   { key: "resolver", label: $localize`:@@common.resolver:Resolver` },
   { key: "user_id", label: $localize`:@@common.userId:User ID` }

@@ -137,6 +137,16 @@ describe("DetailsUserCardComponent", () => {
       expect(fixture.nativeElement.querySelector("input[matInput]")).not.toBeNull();
     });
 
+    it("puts the focus on the realm selection when editing starts", async () => {
+      render({ userData: noUser, assignAllowed: true });
+
+      button("Assign User")!.click();
+      fixture.detectChanges();
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector("mat-select"));
+    });
+
     it("keeps save and cancel while it is the field being edited", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
 

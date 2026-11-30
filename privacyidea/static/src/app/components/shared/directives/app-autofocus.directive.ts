@@ -27,15 +27,16 @@ export class AutofocusDirective implements AfterViewInit {
 
   ngAfterViewInit(): void {
     queueMicrotask(() => {
-      const host = this.el.nativeElement;
-      const focusable =
+      const host: HTMLElement = this.el.nativeElement;
+      // A mat-select takes the focus on its host element, which carries the tabindex; its trigger cannot be focused.
+      const hostFocusable =
         host instanceof HTMLInputElement ||
         host instanceof HTMLTextAreaElement ||
-        host instanceof HTMLSelectElement
-          ? host
-          : (host.querySelector(
-              "input, textarea, [matInput], [matSelect], .mat-mdc-select-trigger"
-            ) as HTMLElement | null);
+        host instanceof HTMLSelectElement ||
+        (host.hasAttribute("tabindex") && host.tabIndex >= 0);
+      const focusable = hostFocusable
+        ? host
+        : (host.querySelector("input, textarea, [matInput], mat-select") as HTMLElement | null);
       focusable?.focus();
     });
   }

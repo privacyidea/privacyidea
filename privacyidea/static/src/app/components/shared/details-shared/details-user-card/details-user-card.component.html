@@ -56,7 +56,6 @@
                       [value]="userService.selectionFilter()"
                       (input)="userService.selectionFilter.set($any($event.target).value)"
                       [matAutocomplete]="userAuto"
-                      appAutofocus
                       matInput />
                     <mat-autocomplete
                       #userAuto="matAutocomplete"
@@ -90,7 +89,8 @@
                   <mat-label i18n="@@common.selectRealmUser">Select Realm of User</mat-label>
                   <mat-select
                     (selectionChange)="userService.selectedUserRealm.set($event.value)"
-                    [value]="userService.selectedUserRealm()">
+                    [value]="userService.selectedUserRealm()"
+                    appAutofocus>
                     @for (option of realmService.realmOptions(); track option) {
                       <mat-option value="{{ option }}">{{ option }}</mat-option>
                     }

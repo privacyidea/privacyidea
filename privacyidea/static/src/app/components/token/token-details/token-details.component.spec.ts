@@ -201,6 +201,11 @@ describe("TokenDetailsComponent", () => {
     expect(component.isAttachedToMachine()).toBe(true);
   });
 
+  it("lists the realm before the user in the User card", () => {
+    const keys = component.userData().map((row) => row.keyMap.key);
+    expect(keys.indexOf("user_realm")).toBeLessThan(keys.indexOf("username"));
+  });
+
   it("saveUser assigns the selected user and realm, then resets the selection and leaves edit mode", () => {
     const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
