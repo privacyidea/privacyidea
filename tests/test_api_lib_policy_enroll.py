@@ -1532,7 +1532,7 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         delete_policy("push_pol2")
         delete_policy("pia_scheme")
 
-    def test_22a_push_key_algorithms(self):
+    def test_22a_push_key_algorithms(self) -> None:
         from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
         g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
         env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
@@ -1572,7 +1572,7 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         finally:
             delete_policies(["push_keys", "push_keys_base"])
 
-    def test_22b_push_key_algorithms_rejects_an_unknown_value(self):
+    def test_22b_push_key_algorithms_rejects_an_unknown_value(self) -> None:
         from privacyidea.lib.tokens.push_types import PushAction
         g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
         env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
@@ -1592,7 +1592,7 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         finally:
             delete_policies(["push_keys", "push_keys_base"])
 
-    def test_22c_push_key_algorithms_keep_the_policy_order(self):
+    def test_22c_push_key_algorithms_keep_the_policy_order(self) -> None:
         from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
         g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
         env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()

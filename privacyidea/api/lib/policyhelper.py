@@ -154,7 +154,6 @@ def get_pushtoken_add_config(g, params=None, user_obj=None):
                                 user_object=user).allowed()
     params[PushAction.USE_PIA_SCHEME] = use_pia_scheme
 
-    # The key algorithms the smartphone may use, only RSA 4096 without a policy.
     # The value is always overwritten, so the request can not inject an algorithm.
     params[PushAction.KEY_ALGORITHMS] = _get_push_key_algorithms(g, user)
     return params

@@ -133,7 +133,8 @@ class PushTokenTestCase(MyTestCase):
     ec_smartphone_key = SmartphoneKey.ec()
     ec_server_key = ServerKey.ec()
 
-    def _create_push_token(self, smartphone_key: SmartphoneKey = None, server_key: ServerKey = None):
+    def _create_push_token(self, smartphone_key: SmartphoneKey | None = None,
+                           server_key: ServerKey | None = None) -> PushTokenClass:
         smartphone_key = smartphone_key or self.smartphone_key
         server_key = server_key or self.server_key
         token_param = {"type": "push", "genkey": 1}
@@ -153,7 +154,7 @@ class PushTokenTestCase(MyTestCase):
         """Remove the token even if the test fails, so it does not leak into later tests."""
         self.addCleanup(lambda: get_tokens(serial=serial) and remove_token(serial))
 
-    def _poll_request(self, serial, smartphone_key: SmartphoneKey = None):
+    def _poll_request(self, serial: str, smartphone_key: SmartphoneKey | None = None) -> Request:
         """Build the signed request the smartphone sends to poll for challenges."""
         smartphone_key = smartphone_key or self.smartphone_key
         timestamp = datetime.now(UTC).isoformat()
@@ -836,12 +837,12 @@ class PushTokenTestCase(MyTestCase):
         self._check_authenticate_smartphone(self.smartphone_key, self.server_key)
 
     @responses.activate
-    def test_04a_api_authenticate_smartphone_with_ec_keys(self):
+    def test_04a_api_authenticate_smartphone_with_ec_keys(self) -> None:
         # The same flow with an ECDSA P-256 key pair on both sides: the server signs the
         # challenge sent via firebase with ECDSA and verifies the smartphone's ECDSA answer
         self._check_authenticate_smartphone(self.ec_smartphone_key, self.ec_server_key)
 
-    def _check_authenticate_smartphone(self, smartphone_key: SmartphoneKey, server_key: ServerKey):
+    def _check_authenticate_smartphone(self, smartphone_key: SmartphoneKey, server_key: ServerKey) -> None:
         # Create rolled out push token
         self.setUp_user_realms()
         # create FireBase Service and policies
@@ -2763,7 +2764,7 @@ class PushTokenTestCase(MyTestCase):
         delete_policy("push_config")
         delete_smsgateway(self.firebase_config_name)
 
-    def test_25_build_smartphone_data_signs_with_ecdsa_for_an_ec_server_key(self):
+    def test_25_build_smartphone_data_signs_with_ecdsa_for_an_ec_server_key(self) -> None:
         token = self._create_push_token(self.ec_smartphone_key, self.ec_server_key)
         self._remove_token_on_cleanup(token.get_serial())
         nonce = "ECNONCE7Q2KX4M"
@@ -2781,7 +2782,7 @@ class PushTokenTestCase(MyTestCase):
         self.assertRaises(InvalidSignature, verify_b32_signature, public_key,
                           smartphone_data["signature"], sign_string + "|tampered")
 
-    def test_26_poll_with_an_ec_smartphone_key_returns_ecdsa_signed_challenges(self):
+    def test_26_poll_with_an_ec_smartphone_key_returns_ecdsa_signed_challenges(self) -> None:
         self.setUp_user_realms()
         set_policy("push_config", scope=SCOPE.ENROLL,
                    action=f"{PushAction.FIREBASE_CONFIG}={POLL_ONLY},"
@@ -2807,7 +2808,7 @@ class PushTokenTestCase(MyTestCase):
         self.assertRaisesRegex(PrivacyIDEAError, "Could not verify signature!", PushTokenClass.api_endpoint,
                                self._poll_request(serial, SmartphoneKey.ec()), g)
 
-    def test_27_firebase_token_update_with_an_ec_smartphone_key(self):
+    def test_27_firebase_token_update_with_an_ec_smartphone_key(self) -> None:
         g = FakeFlaskG()
         token = self._create_push_token(self.ec_smartphone_key, self.ec_server_key)
         serial = token.get_serial()
@@ -2829,7 +2830,7 @@ class PushTokenTestCase(MyTestCase):
         self.assertTrue(res[1]["result"]["value"], res)
         self.assertEqual("fbtoken-after-ec-update", token.get_tokeninfo("firebase_token"))
 
-    def test_28_enrollment_policy_offers_the_key_algorithms(self):
+    def test_28_enrollment_policy_offers_the_key_algorithms(self) -> None:
         enroll_policies = PushTokenClass.get_class_info(key="policy")[SCOPE.ENROLL]
         self.assertTrue(PushAction.KEY_ALGORITHMS in enroll_policies, f"{PushAction.KEY_ALGORITHMS} is not defined")
         definition = enroll_policies[PushAction.KEY_ALGORITHMS]
@@ -2842,10 +2843,10 @@ class PushTokenTestCase(MyTestCase):
         self.assertIn("secp256r1 needs the privacyIDEA Authenticator app 4.9.0 or higher", definition["desc"])
         self.assertEqual("PUSH", definition.get("group"))
 
-
     def test_29_smartphone_key_algorithms_ignore_deeply_nested_capabilities(self) -> None:
         # A string nested far beyond the parser's recursion limit must not raise but is ignored
         self.assertIsNone(_get_smartphone_key_algorithms("[" * 100000))
+
 
 class PushCapabilitiesTestCase(MyTestCase):
     """The capability advertisement and the canonical bytes it is signed over.

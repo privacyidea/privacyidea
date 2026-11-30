@@ -245,6 +245,45 @@ describe("TokenDetailsInfoComponent", () => {
       expect(textareas().map((t) => t.value)).toEqual(["1"]);
     });
 
+    describe("of a push token without a stored key_algorithm", () => {
+      const startEditingOldPushToken = () => {
+        component.detailData.set([makeDetailEl("tokentype", "push")]);
+        component.infoData.set([makeInfoEl({ a: "1" })] as unknown as EditableElement[]);
+        startEditing();
+      };
+      const rowOf = (key: string): HTMLElement => {
+        const dt = Array.from(
+          fixture.nativeElement.querySelectorAll("dl.info-grid dt") as NodeListOf<HTMLElement>
+        ).find((e) => (e.textContent ?? "").trim() === `${key}:`) as HTMLElement;
+        return dt.nextElementSibling as HTMLElement;
+      };
+      const deleteButton = (row: HTMLElement) => row.querySelector("button[aria-label='Delete Information']");
+
+      it("shows neither an input nor a delete button for the key_algorithm row, unlike the other rows", () => {
+        startEditingOldPushToken();
+
+        const ordinary = rowOf("a");
+        expect(ordinary.querySelector("textarea")).not.toBeNull();
+        expect(deleteButton(ordinary)).not.toBeNull();
+
+        const synthesized = rowOf("key_algorithm");
+        expect(synthesized.textContent?.trim()).toBe("RSA 4096");
+        expect(synthesized.querySelector("textarea")).toBeNull();
+        expect(deleteButton(synthesized)).toBeNull();
+      });
+
+      it("does not send key_algorithm when saving", () => {
+        startEditingOldPushToken();
+        tokenService.tokenSerial.set("SER");
+        type(textareas()[0], "changed");
+
+        component.saveInfo(component.infoData()[0] as EditableElement<Record<string, string>>);
+
+        expect(component["infoDraft"]()).not.toHaveProperty("key_algorithm");
+        expect(tokenService.setTokenInfos).toHaveBeenCalledWith("SER", { a: "changed" }, [], []);
+      });
+    });
+
     it("writes typed values to the draft and leaves the value of the token untouched", () => {
       startEditing();
       type(textareas()[0], "changed");

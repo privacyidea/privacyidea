@@ -203,7 +203,7 @@ def _submit_push_message(gateway, identifier, device_token, payload):
 # signature byte-identical for those apps. In enrollment step 2 a newer app reports
 # its own capabilities, but the server only reads them to name the app's key algorithms
 # in an error message and does not store them, so it cannot tailor the payload per
-# token; folding this into a single signed payload with two-way negotiation is future work.
+# token. Folding this into a single signed payload with two-way negotiation is future work.
 SERVER_PUSH_CAPABILITIES = {PushCapability.DECLINE_REASON: True}
 # The advertised set is invariant, so serialise it once for the wire field.
 SERVER_PUSH_CAPABILITIES_JSON = json.dumps(SERVER_PUSH_CAPABILITIES)
@@ -1043,7 +1043,6 @@ class PushTokenClass(TokenClass):
             extra_data["serial"] = self.get_serial()
             extra_data["sslverify"] = sslverify
             extra_data["poll_only"] = push_gateway_identifier == POLL_ONLY
-            # Tell the smartphone what this server can do at the enrollment
             extra_data["capabilities"] = SERVER_ENROLLMENT_CAPABILITIES_JSON
             # The key algorithms the policy wants, in the order of preference. Only when the policy
             # wants anything else than only RSA 4096, an app without the parameter uses RSA 4096.

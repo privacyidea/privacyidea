@@ -3328,7 +3328,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
     ec_smartphone_key = SmartphoneKey.ec()
     serial_push = "PIPU7K3Q"
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.setUp_user_realms()
 
@@ -3340,7 +3340,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
             action += f",{PushAction.KEY_ALGORITHMS}={key_algorithms}"
         set_policy("push_key_config", scope=SCOPE.ENROLL, action=action)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         if get_tokens(serial=self.serial_push):
             remove_token(self.serial_push)
         delete_policies(["push_key_config"])
@@ -3440,7 +3440,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         """The query parameters of the enrollment URL, each with the list of its values."""
         return parse_qs(urlsplit(url).query)
 
-    def test_01_default_policy_url_is_the_old_url_plus_capabilities(self):
+    def test_01_default_policy_url_is_the_old_url_plus_capabilities(self) -> None:
         self._set_push_policy()
         detail = self._init_push_token()
         url = detail["pushurl"]["value"]
@@ -3461,7 +3461,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertIsInstance(load_server_public_key(token.get_tokeninfo("public_key_server")), RSAPublicKey)
         self.assertEqual(PushKeyAlgorithm.RSA_4096, token.get_tokeninfo("key_algorithm"))
 
-    def test_02_ec_policy_and_ec_smartphone_key_create_an_ecdsa_token(self):
+    def test_02_ec_policy_and_ec_smartphone_key_create_an_ecdsa_token(self) -> None:
         self._set_push_policy(PushKeyAlgorithm.SECP256R1)
         detail = self._init_push_token()
         url = detail["pushurl"]["value"]
@@ -3514,7 +3514,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
             self.assertTrue(res.json["result"]["value"], res.json)
         self.assertEqual("fbtoken-rotated", get_one_token(serial=self.serial_push).get_tokeninfo("firebase_token"))
 
-    def test_03_existing_rsa_token_keeps_working_after_the_policy_switches_to_ec(self):
+    def test_03_existing_rsa_token_keeps_working_after_the_policy_switches_to_ec(self) -> None:
         self._set_push_policy()
         self._enroll(self.smartphone_key)
         # A token enrolled before the policy existed has no allowed key algorithms stored
@@ -3527,7 +3527,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         token = get_one_token(serial=self.serial_push)
         self.assertIsInstance(load_server_public_key(token.get_tokeninfo("public_key_server")), RSAPublicKey)
 
-    def test_04_policy_with_both_algorithms_accepts_an_rsa_smartphone_key(self):
+    def test_04_policy_with_both_algorithms_accepts_an_rsa_smartphone_key(self) -> None:
         self._set_push_policy(f"{PushKeyAlgorithm.RSA_4096} {PushKeyAlgorithm.SECP256R1}")
         detail = self._init_push_token()
         # The QR code lists the algorithms in the order of the policy value
@@ -3542,7 +3542,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertIsInstance(load_server_public_key(token.get_tokeninfo("public_key_server")), RSAPublicKey)
         self._authenticate(self.smartphone_key)
 
-    def test_05_ec_only_policy_rejects_an_rsa_smartphone_key_with_an_update_hint(self):
+    def test_05_ec_only_policy_rejects_an_rsa_smartphone_key_with_an_update_hint(self) -> None:
         self._set_push_policy(PushKeyAlgorithm.SECP256R1)
         detail = self._init_push_token()
 
@@ -3558,7 +3558,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
         self.assertEqual(detail["enrollment_credential"], token.get_tokeninfo("enrollment_credential"))
 
-    def test_06_ec_key_on_another_curve_is_rejected(self):
+    def test_06_ec_key_on_another_curve_is_rejected(self) -> None:
         self._set_push_policy(f"{PushKeyAlgorithm.RSA_4096} {PushKeyAlgorithm.SECP256R1}")
         detail = self._init_push_token()
 
@@ -3568,7 +3568,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
         self.assertEqual(detail["enrollment_credential"], token.get_tokeninfo("enrollment_credential"))
 
-    def test_07_policy_definitions_contain_the_key_algorithms(self):
+    def test_07_policy_definitions_contain_the_key_algorithms(self) -> None:
         with self.app.test_request_context(f'/policy/defs/{SCOPE.ENROLL}', method='GET',
                                            headers={'Authorization': self.at}):
             res = self.app.full_dispatch_request()
@@ -3583,7 +3583,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual([PushKeyAlgorithm.SECP256R1, PushKeyAlgorithm.RSA_4096], definition.get("value"))
         self.assertIn("selected order", definition["desc"])
 
-    def test_08_enrollment_url_announces_what_the_server_can(self):
+    def test_08_enrollment_url_announces_what_the_server_can(self) -> None:
         # The capabilities say what the server can, independent of what the policy wants
         self._set_push_policy(PushKeyAlgorithm.SECP256R1)
         query = self._query(self._init_push_token()["pushurl"]["value"])
@@ -3591,7 +3591,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual([PushKeyAlgorithm.SECP256R1], query["key_algorithm"])
         self.assertEqual(["1"], query["v"])
 
-    def test_09_disallowed_key_names_the_algorithms_of_the_app(self):
+    def test_09_disallowed_key_names_the_algorithms_of_the_app(self) -> None:
         self._set_push_policy(PushKeyAlgorithm.SECP256R1)
         detail = self._init_push_token()
 
@@ -3610,7 +3610,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual(detail["enrollment_credential"], token.get_tokeninfo("enrollment_credential"))
         self.assertFalse(token.get_tokeninfo("public_key_server"))
 
-    def test_10_step2_capabilities_of_all_app_generations_are_accepted(self):
+    def test_10_step2_capabilities_of_all_app_generations_are_accepted(self) -> None:
         # The server reads the capabilities of the app defensively, nothing in them leads to an error
         self._set_push_policy(f"{PushKeyAlgorithm.RSA_4096} {PushKeyAlgorithm.SECP256R1}")
         for app, extra_fields in [("4.7.x without capabilities", {}),
@@ -3631,7 +3631,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
                 finally:
                     remove_token(self.serial_push)
 
-    def test_11_new_app_fulfils_the_wish(self):
+    def test_11_new_app_fulfils_the_wish(self) -> None:
         self._set_push_policy(f"{PushKeyAlgorithm.SECP256R1} {PushKeyAlgorithm.RSA_4096}")
         detail = self._init_push_token()
 
@@ -3647,7 +3647,7 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual("secp256r1", server_public_key.curve.name)
         self.assertEqual(PushKeyAlgorithm.SECP256R1, token.get_tokeninfo("key_algorithm"))
 
-    def test_12_qr_lists_the_key_algorithms_in_the_policy_order(self):
+    def test_12_qr_lists_the_key_algorithms_in_the_policy_order(self) -> None:
         rsa_key = PushKeyAlgorithm.RSA_4096.value
         ec_key = PushKeyAlgorithm.SECP256R1.value
         for policy_value, expected in [(f"{ec_key} {rsa_key}", [f"{ec_key},{rsa_key}"]),
