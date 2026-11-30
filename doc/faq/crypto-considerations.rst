@@ -61,6 +61,27 @@ This way a database administrator is not able to inject rogue password hashes.
 
 The admin password hashing is performed in *lib.crypto:hash_with_pepper*.
 
+Authentication Cache
+~~~~~~~~~~~~~~~~~~~~
+
+If the policy ``auth_cache`` is set (see :ref:`policy_auth_cache`), privacyIDEA
+caches the credential of a successful authentication as a hash. The hash has
+its own derivation with the pepper from the pi.cfg file and is bound to the
+user, the realm and the resolver. This holds for the database and for the Redis
+storage of the authentication cache.
+
+This way a database administrator is not able to create a valid hash for a
+password of their choice without the pi.cfg file, and a database dump alone
+does not allow an offline attack on the hash of the cached user store password.
+A cached hash can neither be used as an administrator password hash nor
+authenticate another user. This holds only if ``PI_PEPPER`` is set to a secret
+value. Entries that were created with an older derivation or another pepper do
+not match anymore.
+
+The authentication cache hashing is performed in
+*lib.crypto:hash_auth_cache_entry* and checked in
+*lib.crypto:verify_auth_cache_entry*.
+
 .. _faq_crypto_audit:
 
 Audit Signing

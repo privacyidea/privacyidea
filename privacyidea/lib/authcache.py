@@ -23,13 +23,12 @@ import datetime
 import logging
 import re
 
-from passlib.exc import PasswordSizeError
 from sqlalchemy import update, select, delete
 
 from ..models import AuthCache, db
 from ..models.utils import utc_now
 from .cache import auth as redis_auth_cache
-from .crypto import pass_hash, verify_pass_hash
+from .crypto import hash_auth_cache_entry, verify_auth_cache_entry
 from .utils import parse_timedelta
 
 log = logging.getLogger(__name__)
@@ -76,12 +75,6 @@ def get_idle_limit(value: str) -> datetime.timedelta:
     return min(first_offset, last_offset)
 
 
-def _hash_password(password):
-    # The same hash algorithm and parameters the rest of privacyIDEA uses for passwords
-    # and PINs, so PI_HASH_ALGO_LIST and PI_HASH_ALGO_PARAMS apply here as well.
-    return pass_hash(password)
-
-
 def add_to_cache(username: str, realm: str, resolver: str, password: str,
                  max_age_seconds: int = None) -> int:
     """
@@ -96,17 +89,12 @@ def add_to_cache(username: str, realm: str, resolver: str, password: str,
         Only Redis can act on it - a database row has no lifetime of its own and
         is removed by the cleanup job instead.
     :return: the id of the database row, or 0 if the entry went to Redis (which
-        has no row to identify) or if the password was too long to hash and so
-        was not cached at all
+        has no row to identify)
     """
-    try:
-        auth_hash = _hash_password(password)
-    except PasswordSizeError:
-        # The authentication has already succeeded at this point. A password that the hash
-        # algorithm refuses to take simply does not get cached, it does not fail the request.
-        log.info(f"Not caching the authentication of {username!s}@{realm!s}: the password is "
-                 "longer than the hash algorithm accepts.")
-        return 0
+    # The same hash algorithm and parameters the rest of privacyIDEA uses for passwords
+    # and PINs, so PI_HASH_ALGO_LIST and PI_HASH_ALGO_PARAMS apply here as well. What is
+    # hashed is bound to the user and peppered with PI_PEPPER.
+    auth_hash = hash_auth_cache_entry(username, realm, resolver, password)
     log.debug(f'Adding record to auth cache: ({username!r}, {realm!r}, {resolver!r})')
     if redis_auth_cache.add_to_cache(username, realm, resolver, auth_hash, max_age_seconds):
         return 0
@@ -161,15 +149,14 @@ def delete_from_cache(username: str, realm: str, resolver: str, password: str,
                 delete_entry = True
             elif last_valid_cache_time and cached_auth.first_auth < last_valid_cache_time:
                 delete_entry = True
-            elif verify_pass_hash(password, cached_auth.authentication):
+            elif verify_auth_cache_entry(cached_auth.authentication, username, realm, resolver, password):
                 delete_entry = True
 
         except ValueError:
             # The stored value can not be read: either no configured algorithm recognises
             # it, or one does but the value is malformed. passlib raises UnknownHashError
             # for the first and a plain ValueError for the second, and both mean the entry
-            # can never verify again. An over-long password does not arrive here, because
-            # verify_pass_hash() answers that with False.
+            # can never verify again.
             log.debug(f"Unreadable authcache entry for user {username!s}@{realm!s}.")
             delete_entry = True
         if delete_entry:
@@ -235,7 +222,7 @@ def verify_in_cache(username, realm, resolver, password, first_auth=None, last_a
 
     for cached_auth in cached_auths:
         try:
-            result = verify_pass_hash(password, cached_auth.authentication)
+            result = verify_auth_cache_entry(cached_auth.authentication, username, realm, resolver, password)
         except ValueError:
             # Both an unrecognised and a malformed stored value land here, see
             # delete_from_cache()
