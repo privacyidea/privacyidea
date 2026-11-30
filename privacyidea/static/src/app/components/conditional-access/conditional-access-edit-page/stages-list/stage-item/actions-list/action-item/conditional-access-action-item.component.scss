@@ -51,6 +51,12 @@
   color: var(--mat-sys-error);
 }
 
+  // The re-trigger checkbox keeps its offset for the select's outline when it wraps below the select, so a smaller gap
+// between the lines keeps the space above it as it was.
+.ca-action-type-row {
+  row-gap: 8px;
+}
+
 // The checkbox and its info icon stay together as one control beside the action select: the icon follows the label it
 // explains, and where the row is short of room the label wraps inside the checkbox rather than the control moving to a
 // row of its own. It moves below the select only once less than 240px are left. It starts below the room for the
