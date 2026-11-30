@@ -272,7 +272,7 @@ describe("EnrollSmsComponent", () => {
       await flushFixture(fixture);
 
       expect(gatewayField()).not.toBeNull();
-      await pickOption(fixture, matSelectAt(fixture), 2);
+      await pickOption(fixture, matSelectAt(fixture), 1);
 
       expect(component.smsGateway()).toBe("gw2");
       const args = component.buildEnrollmentArgs(basicOptions);
@@ -407,6 +407,58 @@ describe("EnrollSmsComponent", () => {
       await rollover({ state: "pending" });
 
       expect(gatewayField()).toBeNull();
+    });
+  });
+
+  describe("clear button of the gateway", () => {
+    const setDefault = (id?: string) =>
+      (systemServiceMock.systemConfigResource as HttpResourceRef<SystemConfigResourceValue>).value.set(
+        id ? MockPiResponse.fromValue({ "sms.identifier": id }) : MockPiResponse.fromValue({})
+      );
+    const clearButton = () => fixture.nativeElement.querySelector("app-clear-button") as HTMLElement | null;
+    const open = async () => {
+      fixture.componentRef.setInput("enrollmentPolicies", loadedPolicies({ sms_gateways: ["gw1", "gw2"] }));
+      await flushFixture(fixture);
+    };
+
+    afterEach(clearOverlays);
+
+    it("offers no empty option in the select", async () => {
+      setDefault("gw1");
+      await open();
+      matSelectAt(fixture).open();
+      await flushFixture(fixture);
+
+      const options = Array.from(document.querySelectorAll("mat-option")).map((o) => o.textContent?.trim());
+      expect(options).toEqual(["gw1", "gw2"]);
+    });
+
+    it("shows the clear button only with a system default and a picked gateway", async () => {
+      setDefault("gw1");
+      await open();
+      expect(component.smsGateway()).toBe("gw1");
+      expect(clearButton()).not.toBeNull();
+
+      component.smsGateway.set("");
+      await flushFixture(fixture);
+      expect(clearButton()).toBeNull();
+
+      setDefault();
+      component.smsGateway.set("gw2");
+      await flushFixture(fixture);
+      expect(clearButton()).toBeNull();
+    });
+
+    it("empties the gateway on click and stays valid", async () => {
+      setDefault("gw1");
+      await open();
+
+      (clearButton()!.querySelector("button") as HTMLButtonElement).click();
+      await flushFixture(fixture);
+
+      expect(component.smsGateway()).toBe("");
+      expect(component.smsGatewayForm().valid()).toBe(true);
+      expect(clearButton()).toBeNull();
     });
   });
 

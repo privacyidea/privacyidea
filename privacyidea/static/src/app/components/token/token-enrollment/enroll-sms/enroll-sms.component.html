@@ -47,17 +47,18 @@
           gateway here.</mat-hint
         >
         <mat-select [formField]="smsGatewayForm">
-          @if (defaultSMSGatewayIsSet()) {
-            <mat-option
-              value=""
-              i18n="@@token.useSystemSmsGateway"
-              >Use the system wide SMS gateway</mat-option
-            >
-          }
           @for (option of smsGatewayOptions(); track option) {
             <mat-option [value]="option">{{ option }}</mat-option>
           }
         </mat-select>
+        @if (smsGateway() && defaultSMSGatewayIsSet()) {
+          <app-clear-button
+            (clearButtonClick)="clearGateway()"
+            [disabled]="smsGatewayForm().disabled()"
+            i18n-toolTipText="@@token.useSystemSmsGateway"
+            toolTipText="Use the system wide SMS gateway"
+            matSuffix></app-clear-button>
+        }
         @if (hasError(smsGatewayForm, ERR.required)) {
           <mat-error i18n="@@token.smsGatewayRequired">SMS Gateway is <strong>required</strong>.</mat-error>
         }

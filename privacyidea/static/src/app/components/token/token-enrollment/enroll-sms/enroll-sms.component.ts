@@ -20,11 +20,12 @@ import { Component, computed, forwardRef, inject, input, linkedSignal, OnInit, s
 import { disabled, form, FormField, required, validate } from "@angular/forms/signals";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { MatOption } from "@angular/material/core";
-import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
+import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 import { MatSelect } from "@angular/material/select";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { SmsApiPayloadMapper, SmsEnrollmentData } from "@app/mappers/token-api-payload/sms-token-api-payload.mapper";
+import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { EnrollmentArgs, EnrollTokenBase } from "@components/token/token-enrollment/enroll-token-base";
 import { loadedEnrollmentPolicies, sameEntries } from "@components/token/token-enrollment/enrollment-policy-values";
@@ -47,7 +48,19 @@ export interface SmsEnrollmentOptions extends TokenEnrollmentData {
 @Component({
   selector: "app-enroll-sms",
   standalone: true,
-  imports: [MatCheckbox, MatFormField, MatInput, MatLabel, MatSelect, MatOption, MatHint, MatError, FormField],
+  imports: [
+    MatCheckbox,
+    MatFormField,
+    MatInput,
+    MatLabel,
+    MatSelect,
+    MatOption,
+    MatHint,
+    MatError,
+    FormField,
+    ClearButtonComponent,
+    MatSuffix
+  ],
   templateUrl: "./enroll-sms.component.html",
   providers: [{ provide: EnrollTokenBase, useExisting: forwardRef(() => EnrollSmsComponent) }]
 })
@@ -138,6 +151,12 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   });
 
   defaultSMSGatewayIsSet = computed(() => !!this.defaultGatewayId());
+
+  /** Empty means "use the system gateway", the clear button is only offered when the server accepts that. */
+  clearGateway(): void {
+    this.smsGateway.set("");
+    this.smsGatewayForm().markAsDirty();
+  }
 
   ngOnInit(): void {
     const data = this.enrollmentData();
