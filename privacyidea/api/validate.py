@@ -126,7 +126,7 @@ from privacyidea.lib.remembered_device import (consume_remember_device_cookie, u
                                                CookieAction, PERSISTENT_COOKIE_NAME, RememberStatus,
                                                handle_device_theft, token_usability, MissReason)
 from privacyidea.api.register import register_blueprint
-from privacyidea.lib.applications.offline import MachineApplication
+from privacyidea.lib.applications.offline import MachineApplication, OFFLINE_TOKEN_TYPES
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.challenge import get_challenges, extract_answered_challenges, cancel_enrollment_via_multichallenge
 from privacyidea.lib.config import ensure_no_config_object, get_privacyidea_node
@@ -349,6 +349,11 @@ def offlinerefill():
             log.info(f"Failed to offline refill: {message_list}")
             raise ParameterError(_("The token is not valid."))
         token_attachments = list_machine_tokens(serial=serial, application="offline")
+        if token_attachments and token.type.lower() not in OFFLINE_TOKEN_TYPES:
+            # The token is attached to the offline application, but its type has no offline values to renew. The
+            # answer is the generic one, only the authentication log names the reason.
+            reason = AuthEventReason.NOT_AN_OFFLINE_TOKEN
+            raise ParameterError(_("Token is not an offline token or refill token is incorrect"))
         if token_attachments:
             # TODO: Currently we do not distinguish, if a token had more than one offline attachment
             if (token.type.lower() in ["webauthn", "passkey"]

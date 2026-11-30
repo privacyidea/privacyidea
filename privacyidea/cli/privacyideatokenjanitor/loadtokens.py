@@ -42,9 +42,12 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE
 
+from typing import TextIO
+
 from flask.cli import AppGroup
 import click
 
+from privacyidea.lib.error import TokenImportException
 from privacyidea.lib.token import import_token
 
 
@@ -60,7 +63,8 @@ loadtokens_cli = AppGroup("load")
                    "'no_check' : Every token is parsed, ignoring HMAC\n"
                    "'check_fail_soft' : Skip tokens with invalid HMAC\n"
                    "'check_fail_hard' : Only import tokens if all HMAC are valid.")
-def loadtokens(pskc, preshared_key_hex, validate_mac):
+@click.pass_context
+def loadtokens(ctx: click.Context, pskc: TextIO, preshared_key_hex: str | None, validate_mac: str) -> None:
     """
     Loads token data from the PSKC file.
     """
@@ -68,9 +72,13 @@ def loadtokens(pskc, preshared_key_hex, validate_mac):
 
     file_contents = pskc.read()
 
-    tokens, not_parsed_tokens = parsePSKCdata(file_contents,
-                                              preshared_key_hex=preshared_key_hex,
-                                              validate_mac=validate_mac)
+    try:
+        tokens, not_parsed_tokens = parsePSKCdata(file_contents,
+                                                  preshared_key_hex=preshared_key_hex,
+                                                  validate_mac=validate_mac)
+    except TokenImportException as error:
+        click.secho(f"Error: {error.message} No tokens were imported.", fg="red", err=True)
+        ctx.exit(1)
     success = 0
     failed = 0
     failed_tokens = []
@@ -85,7 +93,7 @@ def loadtokens(pskc, preshared_key_hex, validate_mac):
             print(f"--- Failed to import token. {e!s}")
 
     if not_parsed_tokens:
-        print("The following tokens were not read from the PSKC file"
-              f" because they could not be validated: {not_parsed_tokens!s}")
+        print("The following tokens were not imported, because their MAC is not valid or a value is not a number: "
+              f"{not_parsed_tokens!s}")
     print(f"Successfully imported {success!s} tokens.")
     print(f"Failed to import {failed!s} tokens: {failed_tokens!s}")

@@ -38,6 +38,8 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AUTH_
                                                                            AuthEventType, build_reason_detail,
                                                                            order_request_reasons)
 from privacyidea.lib.crypto import pass_hash, verify_pass_hash
+from privacyidea.lib.error import PolicyError
+from privacyidea.lib.utils import is_utf8_encodable
 from privacyidea.lib.challenge import consume_challenge, get_challenges
 from privacyidea.lib import _
 from privacyidea.lib.tokenclass import ClientMode, TokenClass
@@ -256,6 +258,10 @@ def generic_challenge_response_reset_pin(wrapped_function, *args, **kwds):
                               AUTH_EVENT_TYPE_KEY: AuthEventType.LOGIN_SUCCESS}
             else:
                 # The PIN is presented the first time.
+                if not is_utf8_encodable(args[1]):
+                    # A PIN that UTF-8 cannot encode can not be stored. It is refused like a character that the PIN
+                    # contents policy does not allow, and the challenge stays open for another PIN.
+                    raise PolicyError("Not allowed character in PIN!")
                 # Verify if the PIN adheres to the PIN policies. This is always in the normal user context
                 g = options.get("g")
                 request_logged_in_user = getattr(g, "logged_in_user", None)

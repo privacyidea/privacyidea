@@ -28,7 +28,8 @@ from privacyidea.lib.policydecorators import (libpolicy,
 from privacyidea.lib.tokenclass import DATE_FORMAT, Tokenkind, TokenClass, lock_token_row
 from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.user import User
-from privacyidea.lib.utils import (BASE58, hexlify_and_unicode, check_serial_valid, text_column_equals)
+from privacyidea.lib.utils import (BASE58, hexlify_and_unicode, check_serial_valid, refuse_unencodable_pin,
+                                   text_column_equals)
 from privacyidea.models import (db, Token, TokenInfo, TokenOwner)
 
 from privacyidea.lib.token.const import PI_TOKEN_SERIAL_RANDOM, B32_ALPHABET, LOST_TOKEN_FOR
@@ -191,8 +192,15 @@ def init_token(param: dict, user: User = None, tokenrealms: list[str] = None, to
     :return: token object or None. Its attribute ``newly_created`` is True if the token was created by this call and
         False if an existing token was updated.
     :rtype: TokenClass
+    :raises PolicyError: if UTF-8 cannot encode the PIN, or the mOTP PIN of an mOTP token. An existing token stays as
+        it was.
     """
+    # Checked before the first write: a rollover would otherwise change the key and the owner first
+    refuse_unencodable_pin(param.get("pin"))
     token_type = param.get("type") or "hotp"
+    if token_type.lower() == "motp":
+        # The mOTP token stores the parameter motppin as its user PIN
+        refuse_unencodable_pin(param.get("motppin"))
     # Check for unsupported token type
     token_types = get_enrollable_token_types()
     if token_type.lower() not in token_types:

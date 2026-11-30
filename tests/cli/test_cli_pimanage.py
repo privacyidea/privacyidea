@@ -1909,8 +1909,23 @@ class PIManageTokenTestCase(CliTestCase):
             os.unlink(import_file.name)
         self.assertEqual(1, result.exit_code, result.output)
         self.assertIsInstance(result.exception, SystemExit, result.exception)
-        self.assertIn("Unknown token type 'unknowntype' of token token02.", result.output)
+        self.assertIn("Unknown token type in line 2.", result.output)
         self.assertRaises(ResourceNotFoundError, get_one_token, serial="token01")
+
+    def test_04b_pimanage_token_import_does_not_read_the_otp_length_of_a_password_token(self):
+        # A password token takes its OTP length from the password, so the empty fourth column imports
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as import_file:
+            import_file.write("token01, 3132333435363738393031323334353637383930, hotp, 6\n"
+                              "token02, mypassword, pw, \n")
+        try:
+            result = self.app.test_cli_runner().invoke(pi_manage, ["token", "import", import_file.name])
+        finally:
+            os.unlink(import_file.name)
+        self.assertEqual(0, result.exit_code, result.output)
+        self.assertEqual(6, get_one_token(serial="token01").token.otplen)
+        self.assertEqual(len("mypassword"), get_one_token(serial="token02").token.otplen)
+        remove_token("token01")
+        remove_token("token02")
 
     def test_05_pimanage_token_import_into_realm_given_in_upper_case(self):
         # Realm names are case-insensitive, the tokens get the realm also if the name is given in another case

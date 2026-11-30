@@ -128,7 +128,7 @@ from privacyidea.lib.user import (get_user_from_param, get_default_realm,
 from privacyidea.lib.utils import (parse_timedelta, is_true,
                                    generate_charlists_from_pin_policy,
                                    get_module_class, check_module_allowed,
-                                   determine_logged_in_userparams, parse_string_to_dict)
+                                   determine_logged_in_userparams, parse_string_to_dict, refuse_unencodable_pin)
 from privacyidea.lib.pinhandling.base import PIN_HANDLERS
 from privacyidea.config import ConfigKey
 
@@ -850,6 +850,37 @@ def enroll_pin(request=None, action=None):
     return True
 
 
+def refuse_unencodable_pins(request: Request = None, action: str = None) -> bool:
+    """
+    This policy function refuses a request that sets a PIN that UTF-8 cannot encode, for example with a lone surrogate
+    character. The PIN is refused like a character that the PIN contents policy does not allow.
+
+    It decorates ``/token/init``, ``/token/assign`` and ``/token/setpin``, and checks only the parameters that the
+    endpoint stores as a PIN: "otppin", "userpin" and "sopin" for setting the PIN (``action`` SETPIN), "pin"
+    everywhere else, and also "motppin" for an mOTP token (``action`` "init"). The endpoint ignores the other
+    parameters, so their values are not checked.
+
+    On ``/token/assign`` and ``/token/setpin`` it runs before the other policy functions. On ``/token/init`` it runs
+    directly after check_token_init, which checks the rights on an existing token and writes the type of the token
+    to the request data: the type of an existing token, else the requested type or hotp. So the type of a token is
+    not told to a caller without rights on it. In both cases it runs before the pre event handlers, so a refused
+    request changes nothing.
+
+    :raises PolicyError: if one of the checked parameters cannot be encoded
+    """
+    params = request.all_data
+    if action == PolicyAction.SETPIN:
+        pin_parameters = ["otppin", "userpin", "sopin"]
+    else:
+        pin_parameters = ["pin"]
+        # The mOTP token stores the parameter motppin as its user PIN
+        if action == "init" and (params.get("type") or "hotp").lower() == "motp":
+            pin_parameters.append("motppin")
+    for key in pin_parameters:
+        refuse_unencodable_pin(params.get(key))
+    return True
+
+
 def init_token_defaults(request=None, action=None):
     """
     This policy function is used as a decorator for the API init function.
@@ -859,6 +890,8 @@ def init_token_defaults(request=None, action=None):
     params = request.all_data
     ttype = params.get("type") or "hotp"
     token_class = get_token_class(ttype)
+    if token_class is None:
+        raise ParameterError(f"Unknown token type: {ttype}")
     default_settings = token_class.get_default_settings(g, params)
     log.debug(f"Adding default settings {default_settings!s} for token type {ttype!s}")
     request.all_data.update(default_settings)

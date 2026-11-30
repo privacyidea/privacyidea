@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.serialization import pkcs7
 from flask import current_app
 from sqlalchemy import select
+from sqlalchemy.orm import InstrumentedAttribute
 
 from privacyidea.lib.crypto import (decryptPassword, encryptPassword,
                                     FAILED_TO_DECRYPT_PASSWORD, is_censored, censor_dict)
@@ -455,6 +456,21 @@ def check_censored_password(identifier: str, saved: dict, action: str, server: s
     check_stored_secret_settings("SMTP server", identifier, saved_settings, requested, "password", action)
 
 
+def _check_encrypted_length(encrypted_value: str, column: InstrumentedAttribute, name: str) -> None:
+    """
+    Refuse an encrypted value that is longer than its database column. Some databases refuse such a value with an
+    internal error, others cut it, and then it can not be decrypted.
+
+    :param encrypted_value: the encrypted value, the hexlified IV and data
+    :param column: the column of the SMTP server table that stores the value
+    :param name: the name of the value for the error message
+    :raises ParameterError: if the encrypted value does not fit into the column
+    """
+    column_length = column.property.columns[0].type.length
+    if len(encrypted_value) > column_length:
+        raise ParameterError(f"The {name} is too long.")
+
+
 def add_smtpserver(identifier, server: str = None, port: int = 25, username: str = "", password: str = "",
                    sender: str = "", description: str = "", tls: bool = False, timeout: int = TIMEOUT,
                    enqueue_job: bool = False, smime: bool = False, dont_send_on_error: bool = False,
@@ -503,6 +519,7 @@ def add_smtpserver(identifier, server: str = None, port: int = 25, username: str
         encrypted_password = None
     else:
         encrypted_password = encryptPassword(password)
+        _check_encrypted_length(encrypted_password, SMTPServerDB.password, "password")
     if is_censored(private_key_password):
         private_key_password = None
 
@@ -511,6 +528,8 @@ def add_smtpserver(identifier, server: str = None, port: int = 25, username: str
     encrypted_private_key_password = private_key_password
     if private_key_password:
         encrypted_private_key_password = encryptPassword(private_key_password)
+        _check_encrypted_length(encrypted_private_key_password, SMTPServerDB.private_key_password,
+                                "private key password")
 
     if smtp_server:
         # Update existing entry

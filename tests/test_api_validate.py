@@ -4419,3 +4419,25 @@ class AuthenticationPolicyWithoutActionsTestCase(MyApiTestCase):
         self.assertEqual(200, response.status_code, response.json)
         self.assertFalse(response.json["result"]["value"], response.json)
         self.assertEqual("The user has no tokens assigned", response.json["detail"]["message"], response.json)
+
+
+class PinThatUtf8CanNotEncodeTestCase(MyApiTestCase):
+    """A PIN with a lone surrogate character, which JSON allows but UTF-8 can not encode, is a wrong PIN."""
+
+    def test_01_validate_check_answers_like_a_wrong_pin(self):
+        serial = "SURROGATE1"
+        init_token({"serial": serial, "type": "hotp", "otpkey": self.otpkey, "pin": "test"})
+        self.addCleanup(remove_token, serial)
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"serial": serial, "pass": "\ud800" + self.valid_otp_values[0]}):
+            response = self.app.full_dispatch_request()
+        self.assertEqual(200, response.status_code, response.json)
+        self.assertFalse(response.json["result"]["value"], response.json)
+        self.assertEqual("wrong otp pin", response.json["detail"]["message"], response.json)
+        self.assertEqual(1, get_one_token(serial=serial).token.failcount)
+
+        # The same OTP value with the right PIN still works
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"serial": serial, "pass": "test" + self.valid_otp_values[0]}):
+            response = self.app.full_dispatch_request()
+        self.assertTrue(response.json["result"]["value"], response.json)

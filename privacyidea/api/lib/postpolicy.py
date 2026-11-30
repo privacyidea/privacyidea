@@ -82,7 +82,7 @@ from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.tokens.passkeytoken import PasskeyTokenClass
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import (create_img, get_version, AUTH_RESPONSE,
-                                   get_plugin_info_from_useragent, is_true)
+                                   get_plugin_info_from_useragent, is_true, is_utf8_encodable)
 from .policyhelper import get_remember_device_duration, name_conflicting_action
 from .prepolicy import check_max_token_user, check_max_token_realm, fido2_enroll, rss_age, container_registration_config
 from ...lib.challenge import get_challenges
@@ -1056,7 +1056,9 @@ def autoassign(request, response):
 
                 for token in realm_tokens:
                     (res, pin, otp) = token.split_pin_pass(password)
-                    if res:
+                    # A PIN that UTF-8 cannot encode can not be set, so the token can not be assigned with it. The
+                    # OTP value is not checked, so the counter does not move, and the answer is the failed one.
+                    if res and is_utf8_encodable(pin):
                         pin_check = True
                         if list(autoassign_values)[0] == AUTOASSIGNVALUE.USERSTORE:
                             # If the autoassign policy is set to userstore, we need to check against the userstore.

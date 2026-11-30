@@ -9,9 +9,10 @@ from .base import MyTestCase
 from privacyidea.lib.importotp import (parseOATHcsv, parseYubicoCSV,
                                        parseSafeNetXML,
                                        parsePSKCdata, GPGImport)
+from privacyidea.lib.config import get_token_classes
 from privacyidea.lib.error import TokenImportException
 from privacyidea.lib.token import remove_token
-from privacyidea.lib.token import init_token
+from privacyidea.lib.token import get_one_token, import_token, init_token
 from privacyidea.lib.importotp import export_pskc
 from privacyidea.lib.utils import hexlify_and_unicode
 
@@ -524,6 +525,38 @@ ALADDINXML_WITHOUT_TOKENS = '''
         </Token>
         '''
 
+# A TOTP Key in plain text with the serial S1. The fields take the values of the elements.
+PSKC_TOTP_TEMPLATE = ('<?xml version="1.0" encoding="UTF-8"?>'
+                      '<KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">{before}'
+                      '<KeyPackage><DeviceInfo><SerialNo>S1</SerialNo></DeviceInfo>'
+                      '<Key Id="S1" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:totp">'
+                      '<AlgorithmParameters><ResponseFormat Length="{length}" Encoding="DECIMAL"/>'
+                      '</AlgorithmParameters>'
+                      '<Data><Secret><PlainValue>MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=</PlainValue></Secret>'
+                      '<Counter><PlainValue>{counter}</PlainValue></Counter>'
+                      '<TimeInterval><PlainValue>{interval}</PlainValue></TimeInterval>'
+                      '<TimeDrift><PlainValue>{drift}</PlainValue></TimeDrift></Data></Key>{inside}</KeyPackage>'
+                      '</KeyContainer>')
+
+
+def pskc_totp(length: str = "6", counter: str = "0", interval: str = "30", drift: str = "0", before: str = "",
+              inside: str = "") -> str:
+    return PSKC_TOTP_TEMPLATE.format(length=length, counter=counter, interval=interval, drift=drift, before=before,
+                                     inside=inside)
+
+
+PSKC_CONTAINER = ('<?xml version="1.0" encoding="UTF-8"?>'
+                  '<KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">{packages}</KeyContainer>')
+
+
+def pskc_key(serial: str, token_type: str, length: str = "6", data: str = "") -> str:
+    """A KeyPackage with a plain secret and the given elements in Data."""
+    return (f'<KeyPackage><Key Id="{serial}" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:{token_type}">'
+            f'<AlgorithmParameters><ResponseFormat Length="{length}" Encoding="DECIMAL"/></AlgorithmParameters>'
+            f'<Data><Secret><PlainValue>MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=</PlainValue></Secret>{data}</Data></Key>'
+            '</KeyPackage>')
+
+
 OATHCSV = '''
         tok1, 1212
         tok2, 1212, totp, 6
@@ -622,8 +655,193 @@ class ImportOTPTestCase(MyTestCase):
         self.assertEqual(tokens.get("tok3").get("user").get("resolver"), "resolver3")
 
     def test_00_import_oath_unknown_token_type(self):
-        with self.assertRaisesRegex(TokenImportException, "Unknown token type 'nosuchtype' of token tok2."):
+        with self.assertRaisesRegex(TokenImportException, "Unknown token type in line 2."):
             parseOATHcsv("tok1, 1212, hotp, 6\ntok2, 1212, nosuchtype, 6\n")
+
+    def test_00_import_oath_broken_lines(self):
+        # The message names the line number. The line holds the OTP key, and in a line without a serial the first
+        # column is the key.
+        key = "3132333435363738393031323334353637383930"
+        for csv, message in ((f"tok1, {key}, totp, 6, abc\n", "Line 1 contains a value that is not valid."),
+                             (f"tok1, {key}, daypassword, 6, soon\n", "Line 1 contains a value that is not valid."),
+                             (f"# a comment\ntok1, {key}, hotp, six\n", "Line 2 contains a value that is not valid."),
+                             (f"tok1, {key}, hotp, \n", "Line 1 contains a value that is not valid."),
+                             (f"{key}, hotp, 6\n", "Unknown token type in line 1."),
+                             ("# version: 2\nuser1, resolver1\n", "Line 2 has fewer than four columns: version 2 "
+                                                                  "needs the user, the resolver, the realm and the "
+                                                                  "serial.")):
+            with self.subTest(csv=csv):
+                with self.assertRaises(TokenImportException) as context:
+                    parseOATHcsv(csv)
+                self.assertEqual(message, context.exception.message)
+
+    def test_00_import_errors_name_no_imported_value(self):
+        # An import error reaches the HTTP response and the audit log. It names a line, a KeyPackage or the serial of
+        # a Key, but no other value of the file, because the value can be a key.
+        key = "3132333435363738393031323334353637383930"
+        secret_cell = "x" + key
+        broken_inputs = {}
+        token_classes = {token_class.get_class_type(): token_class for token_class in get_token_classes()}
+        self.assertIn("hotp", token_classes)
+        for token_type, token_class in sorted(token_classes.items()):
+            # The fourth column is the OTP length for the types that keep it in their parameters. The other types
+            # read the OCRA suite or the TANs there, take the OTP length from the password, or do not use an OTP
+            # length (passkey).
+            if "otplen" in token_class.get_import_csv(["tok1", key, token_type, "6"]):
+                broken_inputs[f"oath {token_type} column 4"] = (parseOATHcsv,
+                                                               f"tok1, {key}, {token_type}, {secret_cell}\n")
+            # Only these types have a fifth column: the counter or the time step
+            if token_type in ("hotp", "totp", "daypassword"):
+                broken_inputs[f"oath {token_type} column 5"] = (parseOATHcsv,
+                                                               f"tok1, {key}, {token_type}, 6, {secret_cell}\n")
+        # A missing key column moves the key into the type column
+        broken_inputs["oath key as type"] = (parseOATHcsv, f"tok1, , {key}\n")
+        # A line without a serial has the key in the first column
+        broken_inputs["oath line without a serial"] = (parseOATHcsv, f"{key}, hotp, 6\n")
+        # A shifted line moves the AES key into the column of the public ID
+        broken_inputs["yubico key as public id"] = (
+            parseYubicoCSV, f"Yubico OTP,12/11/2013 11:10,1,{key},ab86c04de6a3,{key},,,0,0,0,0\n")
+        broken_inputs["yubico static key"] = (parseYubicoCSV, f"508326,,,{secret_cell},,2013-12-12T08:44:34,\n")
+        broken_inputs["safenet entity"] = (
+            parseSafeNetXML, f'<?xml version="1.0"?><!DOCTYPE Tokens [<!ENTITY x{key} SYSTEM '
+                             f'"http://example.com/{key}">]><Tokens>&x{key};</Tokens>')
+        broken_inputs["safenet syntax"] = (parseSafeNetXML, f'<Tokens><Token serial="S1"><Seed>{key}</Seed></Tokens>')
+        broken_inputs["pskc wrong key"] = (lambda data: parsePSKCdata(data, preshared_key_hex="00" * 16,
+                                                                      validate_mac="no_check"), XML_PSKC_AES)
+        broken_inputs["pskc iteration count"] = (
+            lambda data: parsePSKCdata(data, password="qwerty"),
+            XML_PSKC_PASSWORD_PREFIX.replace("<IterationCount>1000<", f"<IterationCount>{secret_cell}<"))
+        broken_inputs["pskc tag name"] = (parsePSKCdata, pskc_totp(inside=f"<x:k{key}:y>v</x:k{key}:y>"))
+        for name, (parser, data) in broken_inputs.items():
+            with self.subTest(name=name):
+                with self.assertRaises(TokenImportException) as context:
+                    parser(data)
+                self.assertNotIn(key, context.exception.message)
+                self.assertNotIn("AAECAwQFBgcICQoLDA0OD", context.exception.message)
+
+    def test_00_import_broken_files(self):
+        public_id_not_modhex = ("Yubico OTP,12/11/2013 11:10,1,xyzxyzxyzxyz,fcacd6b5d23b,"
+                                "c0e7b8c8f1ff31b2d0d4a2e8a0c4f8e1,,,0,0,0,0,0,0,0,0,0,0\n")
+        with self.assertRaisesRegex(TokenImportException, "The public ID in line 1 is not modhex."):
+            parseYubicoCSV(public_id_not_modhex)
+
+        with self.assertRaisesRegex(TokenImportException, "entity declarations and external references are not "
+                                                          "allowed"):
+            parseSafeNetXML('<?xml version="1.0"?><!DOCTYPE Tokens [<!ENTITY a "b">]><Tokens>&a;</Tokens>')
+        # A DTD without an entity is accepted
+        self.assertEqual({}, parseSafeNetXML('<?xml version="1.0"?><!DOCTYPE Tokens []><Tokens></Tokens>'))
+
+        container = ('<?xml version="1.0"?><KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">'
+                     '<KeyPackage>{key}</KeyPackage></KeyContainer>')
+        for key in ('<Key Id="X1"></Key>',
+                    '<Key Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:hotp"></Key>',
+                    ''):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(TokenImportException,
+                                            "The KeyPackage number 1 has no Key with the attributes Algorithm and Id."):
+                    parsePSKCdata(container.format(key=key))
+        with self.assertRaisesRegex(TokenImportException,
+                                    "The Key X1 has no AlgorithmParameters with a ResponseFormat Length."):
+            parsePSKCdata(container.format(key='<Key Id="X1" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:hotp">'
+                                               '</Key>'))
+
+    def test_00_import_broken_files_name_the_place(self):
+        password_file = XML_PSKC_PASSWORD_PREFIX
+        rows = {
+            "yubico static key not hex": (parseYubicoCSV, "508326,,,9e2fd386224a7f77e9b5aee77546403x,,2013-12-12,\n",
+                                          "The AES key in line 1 is not valid."),
+            "yubico static key length": (parseYubicoCSV, "508326,,,9e2fd386,,2013-12-12,\n",
+                                         "The AES key in line 1 is not valid."),
+            "pskc no key derivation method": (
+                parsePSKCdata, pskc_totp(before="<EncryptionKey><DerivedKey></DerivedKey></EncryptionKey>"),
+                "The DerivedKey has no KeyDerivationMethod with an Algorithm."),
+            "pskc no salt": (parsePSKCdata, password_file.replace("<Salt>", "<NoSalt>").replace("</Salt>", "</NoSalt>"),
+                             "The KeyDerivationMethod needs a Salt, a KeyLength and an IterationCount."),
+            "pskc iteration count": (parsePSKCdata, password_file.replace("<IterationCount>1000<",
+                                                                          "<IterationCount>many<"),
+                                     "The Salt, the KeyLength or the IterationCount of the KeyDerivationMethod is "
+                                     "not valid."),
+            "pskc iteration count zero": (parsePSKCdata, password_file.replace("<IterationCount>1000<",
+                                                                               "<IterationCount>0<"),
+                                          "The Salt, the KeyLength or the IterationCount of the KeyDerivationMethod "
+                                          "is not valid."),
+            "pskc tag in a key package": (parsePSKCdata, pskc_totp(inside="<a:b:c>v</a:b:c>"),
+                                          "The KeyPackage number 1 contains a tag name with more than one colon."),
+            "pskc tag outside a key package": (parsePSKCdata, pskc_totp(before="<a:b:c>v</a:b:c>"),
+                                               "The PSKC data contains a tag name with more than one colon."),
+        }
+        for name, (parser, data, message) in rows.items():
+            with self.subTest(name=name):
+                with self.assertRaises(TokenImportException) as context:
+                    if parser is parsePSKCdata:
+                        parser(data, password="qwerty")
+                    else:
+                        parser(data)
+                self.assertEqual(message, context.exception.message)
+
+        # Values that work today give the same result: an empty element gives no value, and the time drift that a
+        # TOTP token stores after a resynchronization is a decimal number
+        tokens, _ = parsePSKCdata(pskc_totp(length="", counter="", interval="60", drift="-15.0"))
+        self.assertEqual({"type": "totp", "otplen": 6, "hashlib": "sha1",
+                          "otpkey": "3132333435363738393031323334353637383930", "counter": "", "timeStep": "60",
+                          "timeShift": "-15.0"}, tokens["S1"])
+
+    def test_00_import_oath_fourth_column_of_password_and_passkey_tokens(self):
+        # A password token takes its OTP length from the password, and a passkey token has none. The fourth column is
+        # not read for them, so any value there imports. A HOTP token stores the OTP length.
+        key = "3132333435363738393031323334353637383930"
+        tokens = parseOATHcsv(f"OK1, {key}, hotp, 6\nPW1, mypassword, pw, \nREG1, regcode, registration, x\n"
+                              f"PK1, {key}, passkey, six\n")
+        self.assertEqual(["OK1", "PW1", "REG1", "PK1"], list(tokens))
+        for serial, params in tokens.items():
+            params["user"] = {}
+            import_token(serial, params)
+        self.assertEqual(6, get_one_token(serial="OK1").token.otplen)
+        self.assertEqual(len("mypassword"), get_one_token(serial="PW1").token.otplen)
+        for serial in tokens:
+            remove_token(serial)
+        with self.assertRaises(TokenImportException) as context:
+            parseOATHcsv(f"OK1, {key}, hotp, 6\nPW1, {key}, spass, \n")
+        self.assertEqual("Line 2 contains a value that is not valid.", context.exception.message)
+
+    def test_00_import_pskc_skips_a_key_with_a_number_that_is_not_valid(self):
+        # A HOTP or TOTP Key whose OTP length or counter is not a number is not imported, the other Keys are. A
+        # password token takes its OTP length from the password. The time step and the time drift are not checked.
+        packages = (pskc_key("GOOD1", "hotp", data="<Counter><PlainValue>3</PlainValue></Counter>")
+                    + pskc_key("BADCOUNTER", "hotp", data="<Counter><PlainValue>ten</PlainValue></Counter>")
+                    + pskc_key("BADLENGTH", "totp", length="six")
+                    + pskc_key("PW1", "pw", length="six")
+                    + pskc_key("TOTP1", "totp", data="<TimeInterval><PlainValue>1m</PlainValue></TimeInterval>"
+                                                     "<TimeDrift><PlainValue>None</PlainValue></TimeDrift>")
+                    + pskc_key("TOTP2", "totp", data="<TimeInterval><PlainValue>30.0</PlainValue></TimeInterval>"))
+        tokens, not_imported = parsePSKCdata(PSKC_CONTAINER.format(packages=packages))
+        self.assertEqual(["GOOD1", "PW1", "TOTP1", "TOTP2"], list(tokens))
+        self.assertEqual(["BADCOUNTER", "BADLENGTH"], not_imported)
+        self.assertEqual("3", tokens["GOOD1"]["counter"])
+        self.assertEqual(("1m", "None"), (tokens["TOTP1"]["timeStep"], tokens["TOTP1"]["timeShift"]))
+        self.assertEqual("30.0", tokens["TOTP2"]["timeStep"])
+
+        # Two Keys of one device can have the same serial. A later Key that is imported replaces the skipped one, as
+        # it replaces an earlier Key that is imported, so the serial is not reported as not imported.
+        tokens, not_imported = parsePSKCdata(PSKC_CONTAINER.format(
+            packages=pskc_key("DUP1", "hotp", data="<Counter><PlainValue>ten</PlainValue></Counter>")
+            + pskc_key("DUP1", "hotp", data="<Counter><PlainValue>4</PlainValue></Counter>")))
+        self.assertEqual("4", tokens["DUP1"]["counter"])
+        self.assertEqual([], not_imported)
+        # The last Key with a serial decides also when it is the one that is not imported
+        tokens, not_imported = parsePSKCdata(PSKC_CONTAINER.format(
+            packages=pskc_key("DUP2", "hotp", data="<Counter><PlainValue>4</PlainValue></Counter>")
+            + pskc_key("DUP2", "hotp", data="<Counter><PlainValue>ten</PlainValue></Counter>")))
+        self.assertEqual({}, tokens)
+        self.assertEqual(["DUP2"], not_imported)
+
+        # With a MAC that is not valid, no Key is imported, and the skipped Key is still named
+        xml_wrong_mac = XML_PSKC_AES.replace("Su+NvtQfmvfJzF6bmQiJqoLRExc=", "Su+NvtQfmvfJzF6XYZiJqoLRExc=")
+        tokens, not_imported = parsePSKCdata(xml_wrong_mac + pskc_key("BADCOUNTER", "hotp", data="<Counter>"
+                                                                      "<PlainValue>ten</PlainValue></Counter>"),
+                                             preshared_key_hex="12345678901234567890123456789012")
+        self.assertEqual({}, tokens)
+        self.assertEqual(["987654321", "BADCOUNTER"], sorted(not_imported))
 
     def test_01_import_aladdin_xml(self):
         self.assertRaises(TokenImportException, parseSafeNetXML, 'no xml')
@@ -762,6 +980,27 @@ class ImportOTPTestCase(MyTestCase):
 
 
 class GPGTestCase(MyTestCase):
+
+    @unittest.skipIf(not gpg_available, "'gpg' binary not available")
+    def test_00_gpg_error_names_no_imported_value(self):
+        # The message gives the status of the decryption. The output of gpg can repeat a part of the data, for example
+        # an armor header that is not valid.
+        key = "3132333435363738393031323334353637383930"
+        gpg_import = GPGImport({"PI_GNUPG_HOME": "tests/testdata/gpg"})
+        for data in (f"tok1, {key}, hotp\n", f"-----BEGIN PGP MESSAGE-----\n\n{key}\n-----END PGP MESSAGE-----\n",
+                     f"-----BEGIN PGP MESSAGE-----\nX{key}\n\nabc\n-----END PGP MESSAGE-----\n"):
+            with self.subTest(data=data[:40]):
+                with self.assertRaises(TokenImportException) as context:
+                    gpg_import.decrypt(data)
+                self.assertTrue(context.exception.message.startswith("GPG decryption failed: "),
+                                context.exception.message)
+                self.assertNotIn(key, context.exception.message)
+
+    def test_00_gpg_decrypt_without_the_gpg_folder(self):
+        gpg_import = GPGImport({"PI_GNUPG_HOME": "tests/testdata/no-such-gpg-folder"})
+        with self.assertRaisesRegex(TokenImportException,
+                                    "the GPG folder tests/testdata/no-such-gpg-folder .PI_GNUPG_HOME. does not exist"):
+            gpg_import.decrypt("data")
 
     @unittest.skipIf(not gpg_available, "'gpg' binary not available")
     def test_00_gpg_decrypt(self):

@@ -30,13 +30,19 @@ from privacyidea.lib.error import ResolverError
 from privacyidea.lib.realm import set_realm
 from privacyidea.lib.resolver import save_resolver
 from privacyidea.lib.resolvers.PasswdIdResolver import IdResolver as PasswdIdResolver
-from privacyidea.lib.token import enable_token, get_one_token, init_token
+from privacyidea.lib.token import enable_token, get_one_token, get_tokens, init_token, remove_token
 from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import get_version_number
 from privacyidea.models.token import TokenOwner
 
 OTP_KEY = "3132333435363738393031323334353637383930"
+PSKC_PACKAGE = ('<KeyPackage><Key Id="{serial}" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:hotp">'
+                '<AlgorithmParameters><ResponseFormat Length="6" Encoding="DECIMAL"/></AlgorithmParameters>'
+                '<Data><Secret><PlainValue>MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=</PlainValue></Secret>'
+                '<Counter><PlainValue>{counter}</PlainValue></Counter></Data></Key></KeyPackage>')
+PSKC_CONTAINER = ('<?xml version="1.0" encoding="UTF-8"?>'
+                  '<KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">{packages}</KeyContainer>')
 
 
 class PITokenJanitorLoadTestCase(CliTestCase):
@@ -55,6 +61,36 @@ class PITokenJanitorLoadTestCase(CliTestCase):
         result = runner.invoke(pi_token_janitor, ["--version"])
         self.assertEqual(0, result.exit_code, result.output)
         self.assertIn(f"privacyIDEA {get_version_number()}", result.output)
+
+    def _load(self, content: str) -> Result:
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as pskc_file:
+            pskc_file.write(content)
+        try:
+            return self.app.test_cli_runner().invoke(pi_token_janitor, ["load", pskc_file.name])
+        finally:
+            os.unlink(pskc_file.name)
+
+    def test_03_load_a_pskc_file_that_the_parser_refuses(self):
+        # The error comes without a traceback, and no token is imported, also not the good Key before the broken one
+        result = self._load(PSKC_CONTAINER.format(packages=PSKC_PACKAGE.format(serial="GOOD1", counter="3")
+                                                  + "<KeyPackage></KeyPackage>"))
+        self.assertEqual(1, result.exit_code, result.output)
+        self.assertIsInstance(result.exception, SystemExit, result.exception)
+        self.assertIn("Error: The KeyPackage number 2 has no Key with the attributes Algorithm and Id. No tokens "
+                      "were imported.", result.output)
+        self.assertEqual([], get_tokens())
+
+    def test_04_load_a_pskc_file_with_a_good_and_a_bad_key(self):
+        # A Key with a counter that is not a number is not imported and is named, the good Key is imported
+        result = self._load(PSKC_CONTAINER.format(packages=PSKC_PACKAGE.format(serial="GOOD1", counter="3")
+                                                  + PSKC_PACKAGE.format(serial="BAD1", counter="ten")))
+        self.assertEqual(0, result.exit_code, result.output)
+        self.assertIn("Successfully imported 1 tokens.", result.output)
+        self.assertIn("The following tokens were not imported, because their MAC is not valid or a value is not a "
+                      "number: ['BAD1']", result.output)
+        self.assertEqual(["GOOD1"], [token.get_serial() for token in get_tokens()])
+        self.assertEqual(3, get_one_token(serial="GOOD1").token.count)
+        remove_token("GOOD1")
 
 
 class TokenJanitorFindTestCase(CliTestCase):

@@ -149,7 +149,8 @@ def parseOATHcsv(csv):
         log.debug(f"the file is version {version}.")
 
     log.debug(f"the file contains {len(csv_array):d} lines.")
-    for line in csv_array:
+    # The messages name the line number, not the serial: in a line without a serial, the first column holds the key
+    for line_number, line in enumerate(csv_array, start=1):
         # Do not parse comment lines
         if line.startswith("#"):
             continue
@@ -162,6 +163,9 @@ def parseOATHcsv(csv):
         # Import the user
         user = {}
         if version == "2":
+            if len(values) < 4:
+                raise TokenImportException(f"Line {line_number} has fewer than four columns: version 2 needs the "
+                                           "user, the resolver, the realm and the serial.")
             # extract the user from the first three columns
             user["username"] = values.pop(0).strip()
             user["resolver"] = values.pop(0).strip()
@@ -183,8 +187,17 @@ def parseOATHcsv(csv):
 
             tok_class = get_token_class(ttype)
             if not tok_class:
-                raise TokenImportException(f"Unknown token type '{ttype}' of token {serial}.")
-            params = tok_class.get_import_csv(values)
+                raise TokenImportException(f"Unknown token type in line {line_number}.")
+            try:
+                params = tok_class.get_import_csv(values)
+                # The token import stores the OTP length as a number. It is checked only for the token types whose
+                # parameters keep it: the password, passkey, OCRA and TAN tokens do not read the fourth column for it.
+                # The value stays text.
+                if isinstance(params.get("otplen"), str):
+                    int(params["otplen"])
+            except (ValueError, IndexError) as error:
+                # For example a time step or an OTP length that is not a number
+                raise TokenImportException(f"Line {line_number} contains a value that is not valid.") from error
             # The parameters hold the OTP key of the token, so only the serial and the type are logged
             log.debug(f"read the line of the token {serial!s} of type {ttype!s}")
 
@@ -243,7 +256,7 @@ def parseYubicoCSV(csv):
     csv_array = csv.split('\n')
 
     log.debug(f"the file contains {len(csv_array):d} tokens.")
-    for line in csv_array:
+    for line_number, line in enumerate(csv_array, start=1):
         values = line.split(',')
         public_id = ""
         if len(values) >= 6:
@@ -263,8 +276,11 @@ def parseYubicoCSV(csv):
                     log.warning(f"No public ID in line {line!r}")
                     continue
 
-                serial_int = int(binascii.hexlify(modhex_decode(public_id)),
-                                 16)
+                try:
+                    serial_int = int(binascii.hexlify(modhex_decode(public_id)), 16)
+                except (KeyError, ValueError) as error:
+                    # The message names the line, not the value: in a shifted line the column holds the AES key
+                    raise TokenImportException(f"The public ID in line {line_number} is not modhex.") from error
 
                 if typ.lower() == "yubico otp":
                     ttype = "yubikey"
@@ -312,7 +328,11 @@ def parseYubicoCSV(csv):
                     # Static
                     typ = "pw"
                     serial = f"UBSM{serial!s}_{slot!s}"
-                    key = _create_static_password(key)
+                    try:
+                        key = _create_static_password(key)
+                    except ValueError as error:
+                        # A key that is not hex, or that has a length that AES does not take
+                        raise TokenImportException(f"The AES key in line {line_number} is not valid.") from error
                     otplen = len(key)
                     log.warning("We can not enroll a static mode, since we do"
                                 " not know the private identify and so we do"
@@ -350,8 +370,15 @@ def parseSafeNetXML(xml):
     try:
         elem_tokencontainer = etree.fromstring(xml)
     except etree.ParseError as e:
+        # The message of the XML parser names a position in the data, not a value
         log.debug(traceback.format_exc())
         raise TokenImportException(f'Could not parse XML data: {e!s}')
+    except ValueError as e:
+        # defusedxml refuses entity declarations with EntitiesForbidden, which is a ValueError. Its message names the
+        # entity and its system ID, which are values of the file.
+        log.debug(traceback.format_exc())
+        raise TokenImportException("Could not parse XML data: entity declarations and external references are not "
+                                   "allowed.") from e
 
     if getTagName(elem_tokencontainer) != "Tokens":
         raise TokenImportException("No toplevel element Tokens")
@@ -398,6 +425,25 @@ def parseSafeNetXML(xml):
     return TOKENS
 
 
+def _has_numbers_for_import(token: dict) -> bool:
+    """
+    Check the values of a HOTP or TOTP Key that the token import converts with int(): the OTP length and the counter.
+    An empty value gives no value. The import does not convert the time step and the time drift, so they are not
+    checked. The values stay text.
+
+    :param token: the parameters of the token from the Key
+    :return: False if the token import of the Key would fail for one of the values
+    """
+    for key in ("otplen", "counter"):
+        value = token.get(key)
+        if isinstance(value, str) and value:
+            try:
+                int(value)
+            except ValueError:
+                return False
+    return True
+
+
 def strip_prefix_from_soup(xml_soup):
     """
     We strip prefixes from the XML tags.
@@ -410,12 +456,21 @@ def strip_prefix_from_soup(xml_soup):
     :param xml_soup: Beautiful Soup XML with tags with prefixes
     :type xml_soup: Beautiful Soup object
     :return: Beautiful Soup without prefixes in the tags
+    :raises TokenImportException: if a tag name has more than one colon
     """
-    # strip the prefixes from the tags!
+    # The tags come in the order of the document, so a KeyPackage gets its number before its child tags
+    package_number = 0
     for tag in xml_soup.find_all():
         if tag.name.find(":") >= 1:
-            prefix, name = tag.name.split(":")
+            _prefix, _separator, name = tag.name.partition(":")
+            if ":" in name:
+                # A tag name has one namespace prefix at most. The message names no value of the file.
+                position = (f"The KeyPackage number {package_number}" if tag.find_parent("keypackage")
+                            else "The PSKC data")
+                raise TokenImportException(f"{position} contains a tag name with more than one colon.")
             tag.name = name
+        if tag.name == "keypackage":
+            package_number += 1
 
     return xml_soup
 
@@ -428,21 +483,32 @@ def derive_key(xml, password):
     :param xml: The XML
     :param password: the password
     :return: The derived key, hexlified
+    :raises TokenImportException: if there is no password, or the KeyDerivationMethod is missing or not valid
     """
     if not password:
         raise TokenImportException("The XML KeyContainer specifies a derived "
                               "encryption key, but no password given!")
 
     keymeth = xml.keycontainer.encryptionkey.derivedkey.keyderivationmethod
+    if keymeth is None or not keymeth.has_attr("algorithm"):
+        raise TokenImportException("The DerivedKey has no KeyDerivationMethod with an Algorithm.")
     derivation_algo = keymeth["algorithm"].split("#")[-1]
     if derivation_algo.lower() != "pbkdf2":
         raise TokenImportException("We only support PBKDF2 as Key derivation "
                               "function!")
-    salt = keymeth.find("salt").text.strip()
-    keylength = keymeth.find("keylength").text.strip()
-    rounds = keymeth.find("iterationcount").text.strip()
-    r = pbkdf2_hmac('sha1', to_utf8(password), base64.b64decode(salt),
-                    rounds=int(rounds), keylen=int(keylength))
+    salt = keymeth.find("salt")
+    keylength = keymeth.find("keylength")
+    rounds = keymeth.find("iterationcount")
+    if salt is None or keylength is None or rounds is None:
+        raise TokenImportException("The KeyDerivationMethod needs a Salt, a KeyLength and an IterationCount.")
+    try:
+        r = pbkdf2_hmac('sha1', to_utf8(password), base64.b64decode(salt.text.strip()),
+                        rounds=int(rounds.text.strip()), keylen=int(keylength.text.strip()))
+    except ValueError as error:
+        # For example an IterationCount that is not a number, or a Salt that is not base64. The message names no
+        # value of the file.
+        raise TokenImportException("The Salt, the KeyLength or the IterationCount of the KeyDerivationMethod is not "
+                                   "valid.") from error
     return binascii.hexlify(r)
 
 
@@ -471,12 +537,15 @@ def parsePSKCdata(xml_data,
         - 'no_check' : Hmac of tokens are not checked, every token is parsed.
 
     :return: tuple of a dictionary of token dictionaries and a list of serial of not imported tokens
-        { serial : { otpkey , counter, .... }}, [serial, serial, ...]
+        { serial : { otpkey , counter, .... }}, [serial, serial, ...]. A HOTP or TOTP Key with an OTP length or a
+        counter that is not a number is not imported.
     """
 
     abort = False
 
     not_imported_serials = []
+    # Keys that are not imported because the token import of a value would fail
+    skipped_serials = []
     tokens = {}
     with warnings.catch_warnings():
         # PSKC is XML, but we parse it with BeautifulSoup's lenient HTML parser
@@ -496,7 +565,7 @@ def parsePSKCdata(xml_data,
         preshared_key_hex = derive_key(xml, password)
 
     key_packages = xml.keycontainer.find_all("keypackage")
-    for key_package in key_packages:
+    for package_number, key_package in enumerate(key_packages, start=1):
         token = {}
         key = key_package.key
         try:
@@ -504,6 +573,9 @@ def parsePSKCdata(xml_data,
         except Exception as exx:
             log.debug(f"Can not get manufacturer string {exx!s}")
 
+        if key is None or not key.has_attr("algorithm") or not key.has_attr("id"):
+            raise TokenImportException(f"The KeyPackage number {package_number} has no Key with the attributes "
+                                       "Algorithm and Id.")
         algo = key["algorithm"]
         serial = key["id"]
 
@@ -527,7 +599,10 @@ def parsePSKCdata(xml_data,
         token["type"] = t_type
 
         parameters = key.algorithmparameters
-        token["otplen"] = parameters.responseformat["length"] or 6
+        response_format = parameters.responseformat if parameters is not None else None
+        if response_format is None or not response_format.has_attr("length"):
+            raise TokenImportException(f"The Key {serial} has no AlgorithmParameters with a ResponseFormat Length.")
+        token["otplen"] = response_format["length"] or 6
         # token["hashlib"] = parameters.suite or "sha1"
 
         hash_lib = "sha1"
@@ -583,11 +658,15 @@ def parsePSKCdata(xml_data,
                         not_imported_serials.append(serial)
                         continue
 
+        except TokenImportException:
+            raise
         except Exception as exx:
+            # The answer does not repeat the message of the exception, because it can contain a part of the decrypted
+            # data
             log.error(f"Failed to import tokendata: {exx!s}")
             log.debug(traceback.format_exc())
-            raise TokenImportException("Failed to import tokendata. Wrong "
-                                  f"encryption key? {exx}")
+            raise TokenImportException(f"Failed to import tokendata of the Key {serial}. Wrong encryption "
+                                       "key?") from exx
 
         if token["type"] in ["hotp", "totp"] and key.data.counter:
             token["counter"] = key.data.counter.text.strip()
@@ -597,11 +676,25 @@ def parsePSKCdata(xml_data,
             if key.data.timedrift:
                 token["timeShift"] = key.data.timedrift.text.strip()
 
+        if token["type"] in ["hotp", "totp"] and not _has_numbers_for_import(token):
+            # The token import of this Key would fail. The Key is not imported, the other Keys are. As for the Keys
+            # that are imported, the last Key with a serial decides.
+            log.warning("A HOTP or TOTP Key has an OTP length or a counter that is not a number. The Key is not "
+                        "imported.")
+            tokens.pop(serial, None)
+            skipped_serials.append(serial)
+            continue
+
         tokens[serial] = token
 
+    # A later Key with the same serial that is imported replaces a skipped Key
+    skipped_serials = list(dict.fromkeys(serial for serial in skipped_serials if serial not in tokens))
     if abort:
         not_imported_serials = tokens.keys()
         tokens = {}  # reset tokens
+    if skipped_serials:
+        # These Keys are not imported in every validation mode
+        not_imported_serials = [*not_imported_serials, *skipped_serials]
 
     return tokens, not_imported_serials
 
@@ -659,12 +752,17 @@ class GPGImport:
         :type input_data: str or bytes
         :return: The decrypted input_data
         :rtype: str
+        :raises TokenImportException: if the GPG folder does not exist or the decryption fails
         """
+        if not hasattr(self, "gpg"):
+            raise TokenImportException(f"GPG decryption failed: the GPG folder {self.gnupg_home} (PI_GNUPG_HOME) "
+                                       "does not exist.")
         decrypted = self.gpg.decrypt(message=input_data)
 
         if not decrypted.ok:
             log.error(f"GPG Decryption failed: {decrypted.status} ({decrypted.stderr})")
-            raise TokenImportException(f"GPG decryption failed: {decrypted.stderr}")
+            # The output of gpg can repeat a part of the data, the status names the result only
+            raise TokenImportException(f"GPG decryption failed: {decrypted.status}")
 
         return to_unicode(decrypted.data)
 

@@ -571,3 +571,22 @@ class SMTPServerExportImportTestCase(MyTestCase):
         self.assertEqual(465, stored.port)
         self.assertEqual(30, stored.timeout)
         delete_smtpserver("valid")
+
+    def test_06_passwords_that_do_not_fit_into_the_column_are_refused(self):
+        from privacyidea.lib.smtpserver import list_smtpservers
+        # The encrypted value is the hex IV, a colon and the hex AES-CBC data: 95 bytes fit into 255 characters,
+        # 96 bytes need 257
+        add_smtpserver("longpassword", server="mail.example", sender="pi@example.com", password="a" * 95,
+                       private_key_password="b" * 95)
+        self.assertEqual("a" * 95, list_smtpservers("longpassword")["longpassword"]["password"])
+        for settings, message in (({"password": "a" * 96}, "The password is too long."),
+                                  ({"private_key_password": "b" * 96}, "The private key password is too long.")):
+            with self.subTest(message=message):
+                with self.assertRaises(ParameterError) as cm:
+                    add_smtpserver("longpassword", server="mail.example", sender="pi@example.com", **settings)
+                self.assertIn(message, cm.exception.message)
+                with self.assertRaises(ParameterError):
+                    add_smtpserver("newserver", server="mail.example", sender="pi@example.com", **settings)
+        self.assertEqual("a" * 95, list_smtpservers("longpassword")["longpassword"]["password"])
+        self.assertEqual([], get_smtpservers(identifier="newserver"))
+        delete_smtpserver("longpassword")
