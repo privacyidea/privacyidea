@@ -45,13 +45,16 @@ export class MockAuditService implements AuditServiceInterface {
   pageSize = linkedSignal({ source: this.activeFilter, computation: () => 10 });
   pageIndex = linkedSignal({
     source: () => ({ filterValue: this.activeFilter(), pageSize: this.pageSize() }),
-    computation: () => 0
+    computation: () => 1
   });
   auditResource = new MockHttpResourceRef<PiResponse<Audit> | undefined>(
     MockPiResponse.fromValue<Audit>({ auditcolumns: [], auditdata: [], count: 0, current: 0 })
   );
   sort = signal<Sort>({ active: "time", direction: "desc" });
   isDownloading = signal(false);
+  timestampFrom = signal<string | null>(null);
+  timestampTo = signal<string | null>(null);
+  rangeTimeMode = signal(false);
   clearFilter = jest.fn().mockImplementation(() => {
     this.activeFilter.set(new FilterValue());
   });

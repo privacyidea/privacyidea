@@ -2,7 +2,10 @@
 This test file tests the lib.tokens.smstoken
 """
 import datetime
+from email import message_from_string
 import logging
+import re
+import time
 
 from unittest import mock
 from dateutil.tz import tzlocal
@@ -10,7 +13,7 @@ from testfixtures import log_capture
 
 from privacyidea.lib import _
 from privacyidea.lib.config import (set_privacyidea_config, set_prepend_pin,
-                                    delete_privacyidea_config)
+                                    delete_privacyidea_config, get_from_config)
 from privacyidea.lib.policy import set_policy, SCOPE, PolicyClass
 from privacyidea.lib.realm import set_realm
 from privacyidea.lib.resolver import save_resolver
@@ -22,8 +25,9 @@ from privacyidea.lib.tokens.emailtoken import log as email_log
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import is_true
 from privacyidea.models import Token, Config
+from privacyidea.models.utils import utc_now
 from . import smtpmock
-from .base import MyTestCase, FakeFlaskG, FakeAudit
+from .base import MyTestCase, FakeFlaskG, FakeAudit, non_utc_time_zone
 
 PWFILE = "tests/testdata/passwords"
 TEMPLATE_FILE = "tests/testdata/emailtemplate.html"
@@ -370,6 +374,24 @@ class EmailTokenTestCase(MyTestCase):
         self.assertTrue(r, r)
 
     @smtpmock.activate
+    def test_18c_otp_is_not_logged(self):
+        # Sending the OTP by email does not write it to the log, neither in the message nor in the subject
+        smtpmock.setdata(response={"pi_tester@privacyidea.org": (200, "OK")})
+        add_smtpserver("emaillog", "localhost")
+        set_privacyidea_config("email.identifier", "emaillog")
+        token = init_token({"type": "email", "serial": "EMAILLOG01", "email": "pi_tester@privacyidea.org"})
+        try:
+            with self.assertLogs("privacyidea", level="DEBUG") as captured:
+                self.assertTrue(token.create_challenge("123456098714")[0])
+        finally:
+            remove_token("EMAILLOG01")
+            delete_privacyidea_config("email.identifier")
+            delete_smtpserver("emaillog")
+        sent_body = message_from_string(smtpmock.get_sent_message()).get_payload(decode=True).decode()
+        sent_otp = re.search(r"\b[0-9]{6}\b", sent_body).group(0)
+        self.assertNotIn(sent_otp, "\n".join(captured.output))
+
+    @smtpmock.activate
     def test_18a_challenge_request_dynamic(self):
         smtpmock.setdata(response={"pi_tester@privacyidea.org": (200, 'OK')})
         transactionid = "123456098712"
@@ -635,3 +657,58 @@ class EmailTokenTestCase(MyTestCase):
 
         # Clean up
         remove_token("PIEM_DYN_TEST1")
+
+    def test_26_no_autoresync(self):
+        # The server generates every value it sends, so a value in the sync window is never one it sent. The
+        # autoresync does not run for the token, and leftovers of older versions are ignored and removed.
+        set_privacyidea_config("AutoResync", True)
+        self.addCleanup(delete_privacyidea_config, "AutoResync")
+        token = init_token({"type": "email", "serial": "PIEM_NORESYNC", "otpkey": self.otpkey,
+                           "email": "hans@dampf.com"})
+        self.addCleanup(remove_token, "PIEM_NORESYNC")
+        token.set_sync_window(10)
+        token.set_count_window(5)
+        token.token.save()
+
+        # counter 8 and 9 are in the sync window, but outside the count window
+        self.assertEqual(-1, token.check_otp("399871"))
+        self.assertEqual(-1, token.check_otp("520489"))
+        self.assertNotIn("otp1c", token.get_tokeninfo())
+        self.assertNotIn("dueDate", token.get_tokeninfo())
+        self.assertNotIn("autoresync", token.auth_details)
+        self.assertEqual(0, token.get_otp_count())
+
+        # A leftover of an older version does not make the token wait for a resync
+        token.write_tokeninfo("otp1c", 8)
+        token.write_tokeninfo("dueDate", int(time.time()) + 600)
+        self.assertFalse(token.has_pending_autoresync())
+
+        # A correct value in the count window removes the leftover
+        self.assertEqual(2, token.check_otp("359152"))
+        self.assertNotIn("otp1c", token.get_tokeninfo())
+        self.assertNotIn("dueDate", token.get_tokeninfo())
+
+    @smtpmock.activate
+    def test_27_challenge_valid_until_carries_utc_offset(self):
+        smtpmock.setdata(response={"valid-until@tokens.example.org": (200, 'OK')})
+        # An earlier test may leave an email.identifier behind that points to a deleted SMTP server
+        for key in ("email.identifier", "email.mailserver", "email.tls"):
+            old_value = get_from_config(key)
+            self.addCleanup(set_privacyidea_config if old_value is not None else delete_privacyidea_config,
+                            *((key, old_value) if old_value is not None else (key,)))
+        delete_privacyidea_config("email.identifier")
+        set_privacyidea_config("email.mailserver", "localhost")
+        set_privacyidea_config("email.tls", False)
+        token = init_token({"type": "email", "serial": "PIEM_VALID_UNTIL",
+                            "email": "valid-until@tokens.example.org", "otpkey": self.otpkey})
+        validity = int(get_from_config("email.validtime", 120))
+
+        with non_utc_time_zone():
+            before = utc_now()
+            success, _message, _transaction_id, reply_dict = token.create_challenge()
+
+        self.assertTrue(success)
+        self.assert_valid_until_is_utc(reply_dict["attributes"]["valid_until"], validity, before)
+
+        # Clean up
+        remove_token("PIEM_VALID_UNTIL")

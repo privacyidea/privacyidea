@@ -25,6 +25,7 @@ import { MatCardModule } from "@angular/material/card";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
+import { MatTooltip } from "@angular/material/tooltip";
 import { MatPaginator } from "@angular/material/paginator";
 import {
   MatCell,
@@ -51,10 +52,12 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { AuditComponent } from "./audit.component";
+import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 
 @Component({
   selector: "app-audit-self-service",
   imports: [
+    FilterByLabelPipe,
     InfoHintComponent,
     MatSuffix,
     FilterAutocompleteDirective,
@@ -81,6 +84,7 @@ import { AuditComponent } from "./audit.component";
     RouterLink,
     MatButtonModule,
     MatIcon,
+    MatTooltip,
     ScrollToTopDirective,
     ClearableInputComponent,
     ScrollEdgesDirective,

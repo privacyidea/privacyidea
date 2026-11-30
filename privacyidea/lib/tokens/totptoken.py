@@ -49,6 +49,10 @@ from privacyidea.lib.tokens.hotptoken import HotpTokenClass
 
 log = logging.getLogger(__name__)
 
+# The shortest time for an autoresync of a TOTP token, in time steps: the token shows each of the two values for one
+# time step, and one more time step is left for the requests
+AUTORESYNC_MIN_TIME_STEPS = 3
+
 
 class TotpTokenClass(HotpTokenClass):
     # In contrast to the HOTP the counter does not contain the next OTP value,
@@ -357,13 +361,19 @@ class TotpTokenClass(HotpTokenClass):
             res = -1
             return res
 
+        resynced = False
         if -1 == res:
             # _autosync: test if two consecutive otps have been provided
             res = self._autosync(hmac2Otp, anOtpVal)
+            resynced = res != -1
 
         if res != -1:
             # on success, we have to save the last attempt
-            self.set_otp_count(res)
+            if not self.advance_otp_count(res):
+                # Another request used this OTP value first, so it is as spent as it is for a later replay.
+                log.info(f"The OTP value of token {self.token.serial} was used by another request.")
+                return -1
+            self._record_otp_match(resynced)
             # We could also store it temporarily
             # self.auth_details["matched_otp_counter"] = res
 
@@ -387,71 +397,58 @@ class TotpTokenClass(HotpTokenClass):
             self.write_tokeninfo('timeShift', new_shift)
         return res
 
-    @log_with(log)
-    def _autosync(self, hmac2Otp, anOtpVal):
+    def get_autoresync_timeout(self) -> int:
         """
-        synchronize the token based on two otp values automatically.
-        If the OTP is invalid, that OTP counter is stored.
-        If an old OTP counter is stored, it is checked, if the new
-        OTP value is the next value after this counter.
+        Get the time in seconds in which the next OTP value can complete an autoresync. This is the
+        AutoResyncTimeout, but at least AUTORESYNC_MIN_TIME_STEPS time steps, so that a short timeout does not prevent
+        the autoresync of a TOTP token.
 
-        internal method to realize the _autosync within the
-        checkOtp method
-
-        :param hmac2Otp: the hmac object (with reference to the token secret)
-        :type hmac2Otp: hmac object
-        :param anOtpVal: the actual otp value
-        :type anOtpVal: string
-        :return: counter or -1 if otp does not exist
-        :rtype:  int
+        :return: The timeout in seconds
         """
-        res = -1
-        autosync = get_from_config("AutoResync", False, return_bool=True)
-        # if _autosync is not enabled: do nothing
-        if autosync is False:
-            return res
+        return max(self.get_sync_timeout(), AUTORESYNC_MIN_TIME_STEPS * self.timestep)
 
-        info = self.get_tokeninfo()
-        syncWindow = self.get_sync_window()
+    def _check_sync_window(self, hmac2Otp, anOtpVal) -> int:
+        """
+        Check the OTP value in the sync window, in both directions around the current time counter.
 
-        # check if the otpval is valid in the sync scope
-        res = hmac2Otp.checkOtp(anOtpVal, syncWindow, symetric=True)
-        log.debug(f"checked otpval in syncwindow ({syncWindow!r}): {res!r}")
-
-        if res != -1:
-            # if former is defined
-            if "otp1c" in info:
-                # check if this is consecutive
-                otp1c = int(info.get("otp1c"))
-                otp2c = res
-                log.debug(f"otp1c: {otp1c!r}, otp2c: {otp2c!r}")
-                if (otp1c + 1) != otp2c:
-                    log.debug(f"Autoresync failed for token {self.token.serial!s}. OTP values too far apart.")
-                    res = -1
-                elif otp2c <= self.token.count:
-                    # The resync was done with previous (old) OTP values
-                    log.debug(f"Autoresync failed for token {self.token.serial!s}. Previous OTP values used.")
-                    res = -1
-                else:
-                    log.info(f"Autoresync successful for token {self.token.serial!s}.")
-                    server_time = time.time()
-                    counter = self._time2counter(server_time, self.timestep)
-
-                    shift = otp2c - counter
-                    info["timeShift"] = shift
-                    self.set_tokeninfo(info)
-
-                # now clean the resync data
-                del info["otp1c"]
-                self.set_tokeninfo(info)
-
-            else:
-                log.debug(f"setting otp1c: {res!s}")
-                info["otp1c"] = res
-                self.set_tokeninfo(info)
-                res = -1
-
+        :param hmac2Otp: The HmacOtp object of the check
+        :param anOtpVal: The OTP value to check
+        :return: The counter of the matching value or -1
+        """
+        sync_window = self.get_sync_window()
+        res = hmac2Otp.checkOtp(anOtpVal, sync_window, symetric=True)
+        log.debug(f"checked otpval in syncwindow ({sync_window!r}): {res!r}")
         return res
+
+    def _max_autoresync_gap(self) -> int:
+        """
+        How many time steps the second OTP value of an autoresync may be after the first one. It is bounded by one
+        side of the time window of the token and by the autoresync timeout, so a long AutoResyncTimeout alone does
+        not widen it. The timeout is at least three time steps, so the gap is at least one and, with the default time
+        window of 180 seconds and a time step of 30 seconds, six.
+
+        :return: The largest difference of the two counters
+        """
+        return min(max(1, self.timewindow // self.timestep), self.get_autoresync_timeout() // self.timestep)
+
+    def _is_next_counter(self, first: int, second: int) -> bool:
+        """
+        The second OTP value may skip codes, but must be newer than the first one and within the maximum gap.
+
+        :param first: The counter of the first OTP value
+        :param second: The counter of the second OTP value
+        :return: True if the second value can complete the autoresync
+        """
+        return 1 <= second - first <= self._max_autoresync_gap()
+
+    def _is_used_counter(self, counter: int) -> bool:
+        """
+        Whether the counter was used already, so that the autoresync can not be done with previous OTP values.
+
+        :param counter: The counter of the OTP value
+        :return: True if the counter is not above the token counter
+        """
+        return counter <= self.token.count
 
     @log_with(log)
     def resync(self, otp1, otp2, options=None):

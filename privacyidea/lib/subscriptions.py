@@ -38,17 +38,19 @@ import traceback
 import requests
 from sqlalchemy import func, select, true, update
 
+from privacyidea.config import ConfigKey
 from privacyidea.lib import lazy_gettext
 from privacyidea.lib.config import get_from_config, set_privacyidea_config
 from privacyidea.lib.crypto import Sign
 from privacyidea.lib.error import SubscriptionError
 from privacyidea.lib.framework import get_app_config_value, get_app_local_store
 from privacyidea.lib.integrations import (AGENT_TO_INTEGRATION, DASHBOARD_INTEGRATIONS, PRODUCTS,
-                                          product_names, resolve_product)
+                                          product_names, resolve_metered_product, resolve_product)
 from privacyidea.lib.token import get_tokens
 from .log import log_with
 from .utils import get_plugin_info_from_useragent, get_version_number, is_true
 from ..models import ClientApplication, Subscription, db
+from ..models.utils import utc_isoformat, utc_now
 
 EXPIRE_MESSAGE = lazy_gettext("My subscription has expired.")
 SUBSCRIPTION_DATE_FORMAT = "%Y-%m-%d"
@@ -83,7 +85,7 @@ SIGN_FORMAT = """{application}
 # the Authenticator App) is never counted or enforced against a limit at all.
 APPLICATIONS = {product.id: product.free_users for product in PRODUCTS.values()}
 
-get_metered_application = resolve_product
+get_metered_application = resolve_metered_product
 get_subscription_owner = resolve_product
 
 # Client user-agents shown on the dashboard subscription overview, each as its own row,
@@ -483,9 +485,9 @@ def get_plugin_subscription_status(token_users: int | None = None) -> list[dict]
         subscription = subscriptions_by_app.get(owning_application)
         state_info = _subscription_state(subscription, now, token_users)
         overview.append({"application": plugin,
-                         "in_use": _is_in_use(bool(subscription), last_seen, now),
+                         "in_use": _is_in_use(bool(subscription), last_seen, utc_now()),
                          "subscription": state_info.state,
-                         "last_seen": last_seen,
+                         "last_seen": utc_isoformat(last_seen),
                          "date_till": state_info.date_till,
                          "days_left": state_info.days_left,
                          # Versions seen in the user-agents, newest first.
@@ -789,10 +791,10 @@ def check_subscription(application, max_free_subscriptions=None):
         without a subscription file. If not given, the default is used.
     :return: bool
     """
-    # Metered clients (e.g. pam-passkey, FreeRADIUS) count against another application's
+    # Metered clients (e.g. pam-passkey) count against another application's
     # subscription; resolve to that application before looking up its subscription and
-    # free limit. A client that is not metered resolves to a name that is no application
-    # of its own, falls through below and may always authenticate.
+    # free limit. A client that is not metered (e.g. FreeRADIUS) resolves to a name that
+    # is no application of its own, falls through below and may always authenticate.
     application = get_metered_application(application)
     # A product with no free-tier limit (APPLICATIONS[application] is None) is never
     # counted or enforced at all, see privacyidea.lib.integrations.
@@ -861,19 +863,28 @@ def check_signature(subscription):
     if vendor != os.path.basename(vendor):
         raise SubscriptionError("Invalid vendor in the subscription.",
                                 application=subscription.get("application"))
-    enckey = get_app_config_value("PI_ENCFILE", "/etc/privacyidea/enckey")
-    dirname = os.path.dirname(enckey)
-    # In dirname we are searching for <vendor>.pem
-    filename = f"{dirname!s}/{vendor!s}.pem"
+    # Without a configured key folder, the public key is searched next to the encryption key.
+    key_directory = get_app_config_value(ConfigKey.SUBSCRIPTION_KEY_DIRECTORY)
+    if not key_directory:
+        key_directory = os.path.dirname(get_app_config_value(ConfigKey.ENCFILE, "/etc/privacyidea/enckey"))
+    filename = os.path.join(key_directory, f"{vendor}.pem")
+
+    # A missing, unreadable, empty or invalid key file is a configuration error, so the log names the file.
+    try:
+        with open(filename, 'rb') as key_file:
+            sign_obj = Sign(private_key=None, public_key=key_file.read())
+        if sign_obj.public is None:
+            raise ValueError("The file is empty.")
+    except (OSError, ValueError) as error:
+        log.warning(f"Could not load the public key {filename} to verify the subscription: {error}")
+        raise SubscriptionError("Verifying the signature of your subscription failed.",
+                                application=subscription.get("application")) from error
 
     try:
         # remove the minutes 00:00:00
         subscription["date_from"] = subscription.get("date_from").strftime(SUBSCRIPTION_DATE_FORMAT)
         subscription["date_till"] = subscription.get("date_till").strftime(SUBSCRIPTION_DATE_FORMAT)
         sign_string = SIGN_FORMAT.format(**subscription)
-        with open(filename, 'rb') as key_file:
-            sign_obj = Sign(private_key=None, public_key=key_file.read())
-
         signature = subscription.get('signature', '100')
         r = sign_obj.verify(sign_string, signature, verify_old_sigs=True)
         subscription["date_from"] = datetime.datetime.strptime(

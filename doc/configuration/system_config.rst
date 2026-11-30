@@ -99,19 +99,28 @@ provides a wrong OTP value. AutoResync works like this:
   field ``otp1c``.
 
 * Now the user needs to authenticate a second time within the time-interval
-  given in **Auto resync timeout** with the next successive OTP value.
+  given in **Auto resync timeout** with a newer OTP value.
 
-* The system checks if the counter of the second OTP value is the successive
-  value to ``otp1c``.
+* The system checks if the counter of the second OTP value follows ``otp1c``.
+  A HOTP token needs the next value. A TOTP token also accepts a later value
+  if the user skipped some. The counters of the two values may differ by at
+  most the number of time steps of the time window of the token and of the
+  **Auto resync timeout**, whichever is smaller. With the default time window
+  of 180 seconds and a time step of 30 seconds, this is six values.
 
-* If it is, the token counter is set and the user is successfully authenticated.
+* Both OTP values must be newer than the last OTP value used. A value that was
+  used already does not start or complete an AutoResync.
 
-.. note:: AutoResync works for all HOTP and TOTP based tokens including SMS and
-   Email tokens. For TOTP tokens the **Auto resync timeout** is not used: the
-   second OTP value must belong to the time step directly after the remembered
-   one and lie within the sync window around the current time, which limits the
-   resync to about two time steps. Day password tokens are not resynchronized
-   automatically.
+* If the second value follows, the token counter is set and the user is
+  successfully authenticated.
+
+.. note:: AutoResync works for HOTP and TOTP based tokens. SMS and Email tokens
+   are excluded, since privacyIDEA sends every value itself and their counter
+   can not fall behind. privacyIDEA uses at least three time steps as
+   **Auto resync timeout** for TOTP tokens. The token shows a new value only
+   once per time step, so a shorter timeout would not leave the user time to
+   read the next value and to send the requests. Day password and TAN tokens are
+   not resynchronized automatically.
 
 
 .. index:: usercache
@@ -286,11 +295,10 @@ OTP length of newly enrolled tokens
 
 This is the default length of the OTP value of OATH-based tokens like SMS,
 Email, TOTP and HOTP. It is used when the enrollment request contains no OTP
-length, e.g. an API request without ``otplen``. The current WebUI always sends
-an OTP length for HOTP and TOTP tokens (6 unless changed in the dialog), so
-there this value only applies to Email and SMS tokens; the previous WebUI sends
-6 for every token type. An ``hotp_otplen`` or ``totp_otplen`` policy replaces
-the sent value on the server.
+length, e.g. an API request without ``otplen``. The current WebUI presets the
+OTP length in its HOTP and TOTP enrollment forms with this value; the previous
+WebUI sends 6 for every token type. An ``hotp_otplen`` or ``totp_otplen``
+policy replaces the sent value on the server.
 
 Count Window of newly enrolled tokens
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

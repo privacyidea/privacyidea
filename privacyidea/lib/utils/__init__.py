@@ -27,6 +27,7 @@ This module is tested in tests/test_lib_utils.py
 
 import base64
 import binascii
+import functools
 import hashlib
 import html
 import logging
@@ -37,13 +38,20 @@ import time
 import traceback
 from dataclasses import dataclass, field, replace
 from datetime import time as dt_time
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, UTC
 from enum import StrEnum
 from importlib import import_module
 from importlib import metadata
+from typing import TYPE_CHECKING, Any
 
 import segno
 import sqlalchemy
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql import operators
+from sqlalchemy.sql.elements import Grouping
+from sqlalchemy.sql.operators import OperatorType
+from sqlalchemy.sql.visitors import InternalTraversal
+from sqlalchemy.types import TypeDecorator
 from dateutil.parser import parse as parse_date_string
 from dateutil.tz import tzlocal, tzutc
 from netaddr import IPAddress, IPNetwork, AddrFormatError
@@ -52,6 +60,9 @@ from privacyidea.config import ConfigKey
 from privacyidea.lib.error import ParameterError, ResourceNotFoundError, PolicyError
 from privacyidea.lib.conditional_access.authentication_event_types import strip_internal_classification
 from privacyidea.lib.framework import get_app_config_value, get_base_url
+
+if TYPE_CHECKING:
+    from privacyidea.models import Config
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +100,10 @@ def check_time_in_range(time_range, check_time=None):
     DOW being the day of the week: Mon, Tue, Wed, Thu, Fri, Sat, Sun
     hh: 00-23
     mm: 00-59
+
+    A day range can wrap around the end of the week: "Sat-Mon" means Saturday, Sunday and Monday.
+    A time range can cross midnight: "Fri: 22-6" means Friday 22:00 to Saturday 06:00. The hours after
+    midnight belong to the day on which the range starts.
 
     If time is omitted the current time is used: time.localtime()
 
@@ -140,15 +155,25 @@ def check_time_in_range(time_range, check_time=None):
         else:
             time_end = dt_time(te[0])
 
-        if time_start > time_end:
-            log.error(f"Invalid time range. Start time is greater than end time: {t}")
-            raise ParameterError("Invalid time format!")
+        start_day = dow_index[dow_start]
+        end_day = dow_index[dow_end]
 
-        # check the day and the time
-        if (dow_index.get(dow_start) <= check_day <= dow_index.get(dow_end)
-                and
-                time_start <= check_hour <= time_end):
-            time_match = True
+        def day_in_range(day: int) -> bool:
+            # A day range like Sat-Mon wraps around the end of the week
+            if start_day <= end_day:
+                return start_day <= day <= end_day
+            return day >= start_day or day <= end_day
+
+        if time_start <= time_end:
+            if day_in_range(check_day) and time_start <= check_hour <= time_end:
+                time_match = True
+        else:
+            # A time range like 22-6 crosses midnight. The hours after midnight belong to the day on which the
+            # range starts, so "Fri: 22-6" is the night from Friday 22:00 to Saturday 06:00.
+            previous_day = 7 if check_day == 1 else check_day - 1
+            if ((day_in_range(check_day) and check_hour >= time_start)
+                    or (day_in_range(previous_day) and check_hour <= time_end)):
+                time_match = True
 
     return time_match
 
@@ -968,6 +993,120 @@ def get_client_ip(request, proxy_settings):
     return get_client_ip_info(request, proxy_settings).ip
 
 
+def get_remote_user_header_proxies(proxies: Any) -> tuple[IPNetwork, ...]:
+    """
+    The networks of the proxies that can pass the authenticated user in the header that
+    ``PI_REMOTE_USER_HEADER`` names. They come from ``PI_REMOTE_USER_HEADER_PROXIES``: a list of IP addresses and
+    networks, or a string with the entries separated by commas or whitespace, as for
+    ``PI_CONDITIONAL_ACCESS_NEVER_BLOCK``. An environment variable gives a list in JSON, for example
+    ``PRIVACYIDEA_PI_REMOTE_USER_HEADER_PROXIES=["192.168.255.242"]``.
+
+    If an entry is not an IP address or network, the whole setting is not used and the result is empty, so
+    privacyIDEA ignores the header. The error is logged once for each value of the setting.
+
+    :param proxies: the value of ``PI_REMOTE_USER_HEADER_PROXIES``
+    :return: the networks, or an empty tuple
+    """
+    if not proxies:
+        return ()
+    if isinstance(proxies, str):
+        entries = tuple(re.split(r"[,\s]+", proxies.strip()))
+    elif isinstance(proxies, (list, tuple)):
+        entries = tuple(str(entry).strip() for entry in proxies)
+    else:
+        # For example a number from a JSON environment variable, which is no network spelling
+        entries = (str(proxies),)
+    return _parse_remote_user_header_proxies(entries)
+
+
+@functools.lru_cache(maxsize=8)
+def _parse_remote_user_header_proxies(entries: tuple[str, ...]) -> tuple[IPNetwork, ...]:
+    """
+    Parse the entries of ``PI_REMOTE_USER_HEADER_PROXIES``. The result is cached, so a malformed setting is logged
+    once and not for every request.
+
+    :param entries: the IP addresses and networks, as strings
+    :return: the networks, or an empty tuple if an entry is not an IP address or network
+    """
+    networks = []
+    for entry in entries:
+        if not entry:
+            continue
+        try:
+            networks.append(IPNetwork(entry))
+        except (AddrFormatError, ValueError, TypeError):
+            log.error(f"The entry {entry!r} of {ConfigKey.REMOTE_USER_HEADER_PROXIES} is not an IP address or "
+                      f"network. privacyIDEA ignores the header from {ConfigKey.REMOTE_USER_HEADER} until the "
+                      "setting is fixed.")
+            return ()
+    return tuple(networks)
+
+
+def resolve_remote_user_from_header(request, header_name: str | None, proxies: Any) -> str | None:
+    """
+    Determine the REMOTE_USER for *request* from a configurable HTTP header,
+    the way an authenticating reverse proxy in front of privacyIDEA passes it.
+
+    gunicorn (and thus the Docker image, which runs Caddy in front of gunicorn)
+    never populates the WSGI ``REMOTE_USER`` variable, so the ``remote_user``
+    login has no effect behind an HTTP reverse proxy: only Apache ``mod_wsgi``
+    and nginx with uWSGI (``uwsgi_param REMOTE_USER $remote_user;``) work. An
+    authenticating proxy can instead pass the verified user name in a request
+    header. This function turns such a header into the REMOTE_USER that the
+    ``remote_user`` policy already evaluates.
+
+    The header is only trusted from a proxy in ``PI_REMOTE_USER_HEADER_PROXIES``
+    (see :func:`get_remote_user_header_proxies`). The ``OverrideAuthorizationClient``
+    system setting is not used: it lists the hosts that can map the client IP, for
+    example RADIUS servers, and such a host must not be able to log in as any user.
+    The TCP peer is read and matched as :func:`get_client_ip_info` reads and matches
+    it: an IPv4 address and its IPv4-mapped IPv6 form are the same host, and a
+    link-local peer is matched without its zone.
+
+    A request that arrives with its own ``REMOTE_USER`` (Apache, uWSGI) keeps
+    that value: the header never overrides an upstream web server.
+
+    :param request: the Flask request
+    :param header_name: the name of the HTTP header with the authenticated user, from ``PI_REMOTE_USER_HEADER``
+    :param proxies: the value of ``PI_REMOTE_USER_HEADER_PROXIES``
+    :return: the user name from the header, or None if the request has no usable header value or the peer is not
+        a listed proxy
+    """
+    if not header_name or not proxies:
+        return None
+    if request.remote_user:
+        # An upstream web server (Apache mod_wsgi, nginx with uWSGI) already
+        # authenticated this request. Its REMOTE_USER is authoritative, and a
+        # request header must never override it.
+        return None
+    header_value = request.headers.get(header_name)
+    if not header_value:
+        return None
+    networks = get_remote_user_header_proxies(proxies)
+    if not networks:
+        return None
+    peer_ip = request.remote_addr
+    if not peer_ip:
+        log.warning(f"Ignoring the remote user header {header_name!r}: the request has no peer address, for "
+                    "example because it arrived on a Unix socket. The header needs a TCP connection from a proxy "
+                    f"in {ConfigKey.REMOTE_USER_HEADER_PROXIES}.")
+        return None
+    # A scoped link-local peer ("fe80::1%eth0") loses its zone, as in the X-Forwarded-For check.
+    peer = _parse_hop_address(peer_ip)
+    if peer is None:
+        log.warning(f"Ignoring the remote user header {header_name!r}: the peer address {peer_ip!r} is not an IP "
+                    "address.")
+        return None
+    # An IPv4 peer and its IPv4-mapped IPv6 form ("::ffff:10.1.2.3") are the
+    # same host, in the network entry as in the peer address.
+    if any(_ip_in_network(peer, network) for network in networks):
+        return header_value
+    # DEBUG and not INFO: any client can send the header, and a line for each request would flood the log.
+    log.debug(f"Ignoring the remote user header {header_name!r}: the peer {peer_ip} is not in "
+              f"{ConfigKey.REMOTE_USER_HEADER_PROXIES}.")
+    return None
+
+
 def check_ip_in_policy(client_ip: str, policy: list[str]) -> tuple[bool, bool]:
     """
     This checks, if the given client IP is contained in a list like
@@ -999,39 +1138,31 @@ def check_ip_in_policy(client_ip: str, policy: list[str]) -> tuple[bool, bool]:
     return client_found, client_excluded
 
 
-def reload_db(timestamp, db_ts):
+def reload_db(loaded_db_timestamp: str | None, db_ts: "Config | None") -> bool:
     """
-    Check if the configuration database should be reloaded. This is verified
-    by comparing the chache timestamp and the database timestamp
+    Check if the configuration has to be reloaded from the database.
 
-    :param timestamp: cache timestamp
-    :type timestamp: timestamp
-    :param db_ts: database timestamp
-    :type db_ts: Config Object with timestamp str in .Value
+    The database holds the time of the last configuration change, as written by
+    the node that made the change. The configuration is reloaded if this value
+    differs from the value that was read together with the currently loaded
+    configuration. The value is not compared with the local clock, so a change is
+    noticed whatever the clock difference between the nodes and however long the
+    last reload took.
 
-    :return: bool
+    :param loaded_db_timestamp: the database timestamp that was read with the
+        currently loaded configuration, None if no configuration is loaded yet
+    :param db_ts: the database timestamp, a Config object with the timestamp
+        string in ``.Value``, or None if the database has no timestamp
+    :return: True if the configuration has to be reloaded
     """
-    internal_timestamp = ''
-    if timestamp:
-        internal_timestamp = timestamp.strftime("%s")
-    rdb = False
-    # Reason to reload
-    if db_ts and db_ts.Value.startswith("2016-"):
-        # If there is an old timestamp in the database
-        rdb = True
-        log.debug("Old timestamp. We need to reread policies "
-                  "from DB.")
-    if not (timestamp and db_ts):
-        # If values are not initialized
-        rdb = True
-        log.debug("Values are not initialized. We need to reread "
-                  "policies from DB.")
-    if db_ts and db_ts.Value >= internal_timestamp:
-        # If the DB contents is newer
-        rdb = True
-        log.debug("timestamp in DB newer. We need to reread policies "
-                  "from DB.")
-    return rdb
+    if loaded_db_timestamp is None or db_ts is None:
+        log.debug("Configuration or database timestamp not initialized. We need to reread the configuration "
+                  "from the database.")
+        return True
+    if db_ts.Value != loaded_db_timestamp:
+        log.debug("The configuration in the database has changed. We need to reread it.")
+        return True
+    return False
 
 
 def reduce_realms(all_realms, policies):
@@ -1068,6 +1199,67 @@ def is_true(value):
     :return: Boolean
     """
     return value in [1, "1", True, "True", "true", "TRUE"]
+
+
+def validate_path_identifier(identifier: str, kind: str, reserved: tuple[str, ...] = ()) -> None:
+    """
+    Reject an identifier that could be stored but never addressed by the API again.
+
+    The REST API addresses most resources by their identifier in a single path segment
+    (e.g. ``/smtpserver/<identifier>``). A WSGI server percent-decodes ``PATH_INFO`` before
+    routing, so a ``/`` in the name can not be escaped on the way in and the route no longer
+    matches. The same goes for ``.`` and ``..``, which path normalisation removes, and for
+    control characters, which have no business in a URL at all.
+
+    A name that equals a fixed route of the same resource (e.g. ``/smtpserver/send_test_email``)
+    can not be addressed either, because the router prefers the fixed route over
+    ``/smtpserver/<identifier>``. Pass these names as ``reserved``.
+
+    The restriction is deliberately narrow: spaces, dots, ``#``, ``?`` and non-ASCII letters
+    all survive the round trip once the client encodes them.
+
+    :param identifier: the identifier to check
+    :param kind: the kind of resource, used in the error message (e.g. "SMTP server")
+    :param reserved: the names of fixed routes next to ``/<identifier>`` of this resource
+    :raises ParameterError: if the identifier could not be addressed by the API
+    """
+    for character in ("/", "\\"):
+        if character in identifier:
+            raise ParameterError(f"The {kind} identifier must not contain {character!r}: the API addresses "
+                                 f"it by its name in the URL path, where such a name can not be reached.")
+    if any(ord(character) < 32 or ord(character) == 127 for character in identifier):
+        raise ParameterError(f"The {kind} identifier must not contain control characters: the API "
+                             f"addresses it by its name in the URL path.")
+    if identifier in (".", ".."):
+        raise ParameterError(f"{identifier!r} is not a usable {kind} identifier: the API addresses it by "
+                             f"its name in the URL path, where it would be removed as a path segment.")
+    if identifier in reserved:
+        raise ParameterError(f"{identifier!r} is not a usable {kind} identifier: the API uses this name "
+                             f"for a route of its own.")
+
+
+def check_stored_secret_settings(kind: str, identifier: str, saved_settings: dict, requested_settings: dict,
+                                 secret_name: str, action: str) -> None:
+    """
+    Make sure that a stored secret is used only with the connection settings it was saved with.
+
+    A client that never received the secret sends the ``__CENSORED__`` placeholder instead, which means "use the
+    stored secret". The stored secret is used only if the request keeps the settings that define where and as whom
+    the secret is used. A requested value of ``None`` means that the setting is not changed.
+
+    :param kind: the kind of definition, used in the error message (e.g. "RADIUS server")
+    :param identifier: the identifier of the saved definition
+    :param saved_settings: the saved values of the connection settings
+    :param requested_settings: the requested values of the same settings
+    :param secret_name: the name of the secret, used in the error message (e.g. "secret")
+    :param action: what the secret is needed for, used in the error message (e.g. "save")
+    :raises ParameterError: if a requested setting differs from the saved one
+    """
+    changed = [key for key, value in requested_settings.items()
+               if value is not None and value != saved_settings.get(key)]
+    if changed:
+        raise ParameterError(f"These settings differ from the saved {kind} '{identifier}': {', '.join(changed)}. "
+                             f"Enter the {secret_name} to {action} the changed settings.")
 
 
 def int_to_hex(serial):
@@ -1278,15 +1470,109 @@ def convert_wildcard_to_sql_like(value: str, wildcard: str = "*") -> str:
     return "%".join(escape_sql_like(part) for part in value.split(wildcard))
 
 
-def convert_timestamp_to_utc(timestamp):
+class _OracleLikePattern(TypeDecorator):
     """
-    Convert a timezone-aware datetime object to a naive UTC datetime.
+    The type of the value :func:`text_column_equals` compares a column with. On Oracle, where the comparison is a
+    ``LIKE``, the metacharacters of the value are escaped. Every other database gets the value as it is.
+    """
+    impl = sqlalchemy.UnicodeText
+    cache_ok = True
 
-    :param timestamp: datetime object that should be converted
-    :type timestamp: timezone-aware datetime object
-    :return: timezone-naive datetime object
+    def __init__(self, column_type: sqlalchemy.types.TypeEngine):
+        super().__init__()
+        self.column_type = column_type
+        self.impl = column_type
+
+    def process_bind_param(self, value: str | None, dialect: sqlalchemy.engine.Dialect) -> str | None:
+        if dialect.name == "oracle" and value is not None:
+            return escape_sql_like(value)
+        return value
+
+
+class _TextColumnEquals(sqlalchemy.ColumnElement):
+    """The condition :func:`text_column_equals` returns, compiled for the database it runs on."""
+    inherit_cache = True
+    type = sqlalchemy.Boolean()
+    # A condition already: without this, a database with no boolean type, such as Oracle, gets an appended "= 1"
+    _is_implicitly_boolean = True
+    _traverse_internals = [("column", InternalTraversal.dp_clauseelement),
+                           ("value", InternalTraversal.dp_clauseelement)]
+
+    def __init__(self, column: sqlalchemy.ColumnElement, value: str):
+        self.column = column
+        self.value = sqlalchemy.bindparam(None, value, type_=_OracleLikePattern(column.type), unique=True)
+
+    @property
+    def _from_objects(self) -> list[sqlalchemy.FromClause]:
+        # The table of the column joins the FROM list, also when no other part of the statement names it
+        return self.column._from_objects
+
+    def self_group(self, against: OperatorType | None = None) -> sqlalchemy.ColumnElement:
+        # Both forms are a comparison, like "a = b": inside an operator of the same or a higher precedence, for
+        # example "== false()", the condition needs parentheses
+        if operators.is_precedent(operators.eq, against):
+            return Grouping(self)
+        return self
+
+
+@compiles(_TextColumnEquals)
+def _compile_text_column_equals(element: _TextColumnEquals, compiler: sqlalchemy.sql.compiler.SQLCompiler,
+                                **kw: Any) -> str:
+    return f"{compiler.process(element.column, **kw)} = {compiler.process(element.value, **kw)}"
+
+
+@compiles(_TextColumnEquals, "oracle")
+def _compile_text_column_equals_on_oracle(element: _TextColumnEquals, compiler: sqlalchemy.sql.compiler.SQLCompiler,
+                                          **kw: Any) -> str:
+    return (f"{compiler.process(element.column, **kw)} LIKE {compiler.process(element.value, **kw)} "
+            f"ESCAPE '{SQL_LIKE_ESCAPE}'")
+
+
+def text_column_equals(column: sqlalchemy.ColumnElement, value: str) -> sqlalchemy.ColumnElement[bool]:
+    """
+    Compare a text column with *value*, also where the column is a CLOB.
+
+    Every database compares with ``=``, except Oracle. Oracle stores long text, such as the token info value, as a
+    CLOB, which it can neither compare with ``=`` (ORA-00932) nor convert to a string beyond 4000 bytes (ORA-22835).
+    There the comparison is a ``LIKE`` with the metacharacters of *value* escaped, which matches the value exactly
+    and with case, like ``=`` does on Oracle. SQLAlchemy chooses the form when it compiles the statement.
+
+    :param column: the text column
+    :param value: the value the column has to hold
+    :return: the condition
+    """
+    return _TextColumnEquals(column, value)
+
+
+def convert_timestamp_to_utc(timestamp: datetime) -> datetime:
+    """
+    Convert a datetime object to a naive UTC datetime.
+
+    A naive value is taken as the local time of the server and converted from it. Use this function for a value
+    that was read from the clock of the server. For a value that is already naive UTC, e.g. read from a timestamp
+    column, use :func:`naive_utc`, which returns a naive value unchanged.
+
+    :param timestamp: datetime object that should be converted, timezone-aware or naive local time of the server
+    :return: timezone-naive datetime object in UTC
     """
     return timestamp.astimezone(tzutc()).replace(tzinfo=None)
+
+
+def naive_utc(value: datetime) -> datetime:
+    """
+    Normalize a datetime to naive UTC, matching how timestamp columns are stored. A timezone-aware value is
+    converted to UTC and stripped of its tzinfo. A naive value is assumed to already be in UTC and returned unchanged.
+    This lets callers pass either form without risking a naive-vs-aware comparison against the column.
+
+    Use this function for a value that is aware or already naive UTC, e.g. a parsed request parameter or a column
+    value. For a naive value in the local time of the server, use :func:`convert_timestamp_to_utc`.
+
+    :param value: timezone-aware datetime or naive UTC datetime
+    :return: timezone-naive datetime object in UTC
+    """
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
 
 
 def censor_connect_string(connect_string):
@@ -1523,13 +1809,22 @@ def get_module_class(package_name, class_name, check_method=None):
     return klass
 
 
+@functools.cache
+def _get_installed_version() -> str:
+    return metadata.version("privacyidea")
+
+
 def get_version_number():
     """
     returns the privacyidea version
+
+    The lookup parses the package metadata, and every API response contains the version. The version of the running
+    code does not change until the process restarts, so the lookup runs once per process. A failed lookup runs again on
+    the next call.
     """
     version = "unknown"
     try:
-        version = metadata.version("privacyidea")
+        version = _get_installed_version()
     except metadata.PackageNotFoundError as e:
         log.info(f"We are not able to determine the privacyidea version number: {e}")
     return version
@@ -1818,7 +2113,10 @@ def parse_string_to_dict(s, split_char=":"):
     return d
 
 
-ua_re = re.compile(r'^(?P<agent>[a-zA-Z0-9_-]+)(/(?P<version>\d+[\d.]*))?(\s(?P<comment>.*))?')
+# The name of the client application at the start of a user agent string. The policy check on save uses the same
+# pattern, so that a user agent in a policy can match the name that is read from a request.
+USER_AGENT_NAME_PATTERN = r"[a-zA-Z0-9_-]+"
+ua_re = re.compile(rf'^(?P<agent>{USER_AGENT_NAME_PATTERN})(/(?P<version>\d+[\d.]*))?(\s(?P<comment>.*))?')
 
 
 def get_plugin_info_from_useragent(useragent):

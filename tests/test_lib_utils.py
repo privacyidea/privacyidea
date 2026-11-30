@@ -17,6 +17,7 @@ from privacyidea.lib.error import PolicyError, ParameterError
 from privacyidea.lib.utils import (parse_timelimit,
                                    check_time_in_range, parse_proxy,
                                    check_proxy, get_client_ip_info, MAX_IP_CHAIN_HOPS, MAX_IP_CHAIN_HOP_LENGTH,
+                                   resolve_remote_user_from_header, get_remote_user_header_proxies,
                                    reduce_realms, is_true,
                                    parse_date, get_data_from_params, parse_legacy_time,
                                    int_to_hex, parse_time_offset_from_now, censor_connect_string,
@@ -36,11 +37,15 @@ from privacyidea.lib.utils import (parse_timelimit,
                                    get_plugin_info_from_useragent, get_computer_name_from_user_agent,
                                    get_useragent_name,
                                    redacted_email, redacted_phone_number,
-                                   convert_wildcard_to_sql_like, SQL_LIKE_ESCAPE)
+                                   convert_wildcard_to_sql_like, SQL_LIKE_ESCAPE, reload_db,
+                                   get_version, get_version_number, validate_path_identifier,
+                                   check_stored_secret_settings)
 from privacyidea.lib.params import require_in
 from privacyidea.lib import utils as privacyidea_utils
 from privacyidea.lib.utils import check_module_allowed
 from privacyidea.lib.tokenclass import AUTH_DATE_FORMAT
+from privacyidea.models import Config
+from privacyidea.models.config import PRIVACYIDEA_TIMESTAMP
 from .base import MyTestCase, OverrideConfigTestCase
 
 
@@ -51,6 +56,13 @@ class ClientIpRequestMock:
     access_route: list[str] = field(default_factory=list)
     blueprint: str | None = "token_blueprint"
     all_data: dict = field(default_factory=dict)
+
+
+@dataclass
+class RemoteUserRequestMock(ClientIpRequestMock):
+    """The request attributes that resolve_remote_user_from_header reads, in addition to the client IP ones."""
+    remote_user: str | None = None
+    headers: dict = field(default_factory=lambda: {"X-Forwarded-User": "cornelius"})
 
 
 class UtilsTestCase(MyTestCase):
@@ -120,6 +132,35 @@ class UtilsTestCase(MyTestCase):
 
         # Nonsense will not match
         self.assertRaises(ParameterError, check_time_in_range, "Mon-Wrong: asd-17:30", t)
+
+    def test_03b_check_time_in_range_wrap_around(self):
+        # Week of April 4th, 2016: Mon 4th, Fri 8th, Sat 9th, Sun 10th, Mon 11th
+        def at(day, hour, minute=0):
+            return datetime(2016, 4, day, hour=hour, minute=minute)
+
+        # A day range over the end of the week
+        self.assertTrue(check_time_in_range("Sat-Mon: 8-18", at(9, 12)))
+        self.assertTrue(check_time_in_range("Sat-Mon: 8-18", at(10, 12)))
+        self.assertTrue(check_time_in_range("Sat-Mon: 8-18", at(11, 12)))
+        self.assertFalse(check_time_in_range("Sat-Mon: 8-18", at(5, 12)))
+        self.assertFalse(check_time_in_range("Sat-Mon: 8-18", at(8, 12)))
+        self.assertFalse(check_time_in_range("Sat-Mon: 8-18", at(11, 19)))
+        # The other ranges of a policy still match
+        self.assertTrue(check_time_in_range("Sun-Tue: 0-6, Wed-Fri: 9-17", at(8, 10)))
+
+        # A time range over midnight belongs to the day on which it starts
+        self.assertTrue(check_time_in_range("Fri: 22-6", at(8, 22)))
+        self.assertTrue(check_time_in_range("Fri: 22-6", at(8, 23, 59)))
+        self.assertTrue(check_time_in_range("Fri: 22-6", at(9, 0)))
+        self.assertTrue(check_time_in_range("Fri: 22-06:00", at(9, 6)))
+        self.assertFalse(check_time_in_range("Fri: 22-6", at(9, 6, 1)))
+        self.assertFalse(check_time_in_range("Fri: 22-6", at(8, 5)))
+        self.assertFalse(check_time_in_range("Fri: 22-6", at(8, 21, 59)))
+        self.assertFalse(check_time_in_range("Fri: 22-6", at(9, 22)))
+        # Both at once: the night from Sunday to Monday follows the week wrap
+        self.assertTrue(check_time_in_range("Sat-Sun: 22-6", at(11, 3)))
+        self.assertFalse(check_time_in_range("Sat-Sun: 22-6", at(9, 3)))
+        self.assertTrue(check_time_in_range("Sun-Sat: 22-6", at(4, 3)))
 
     def test_04a_parse_proxy(self):
         self.assertEqual(parse_proxy(""), set())
@@ -1063,6 +1104,107 @@ class UtilsTestCase(MyTestCase):
                 self.assertEqual("REMOTE_ADDR_UNMAPPED", info.source)
                 self.assertNotIn("CLIENT_PARAM", [hop.source for hop in info.chain])
 
+    def test_23r_remote_user_header_trusted_only_from_a_listed_proxy(self):
+        # The header is honoured only from a peer in PI_REMOTE_USER_HEADER_PROXIES. The setting is a list of
+        # addresses and networks, or a string with the entries separated by commas.
+        request = RemoteUserRequestMock(remote_addr="10.0.0.1")
+        for proxies in ("10.0.0.1", "192.0.2.7, 10.0.0.0/24", ["10.0.0.1"], ("192.0.2.7", "10.0.0.0/8")):
+            with self.subTest(proxies=proxies):
+                self.assertEqual("cornelius", resolve_remote_user_from_header(request, "X-Forwarded-User", proxies))
+        # A peer that is not in the list cannot pass a user. Any client can send the header, so the ignored header
+        # is only logged at debug level.
+        request = RemoteUserRequestMock(remote_addr="203.0.113.9")
+        for proxies in ("10.0.0.1", ["10.0.0.0/24", "192.0.2.0/24"]):
+            with self.subTest(proxies=proxies):
+                with self.assertLogs("privacyidea.lib.utils", level="DEBUG") as logs:
+                    self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", proxies))
+                header_records = [record for record in logs.records if "remote user header" in record.getMessage()]
+                self.assertEqual(["DEBUG"], [record.levelname for record in header_records])
+
+    def test_23s_remote_user_header_never_overrides_the_web_server(self):
+        # An upstream web server (Apache mod_wsgi, nginx with uWSGI) authenticated the request and
+        # set REMOTE_USER: a request header does not override it.
+        request = RemoteUserRequestMock(remote_user="admin")
+        self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.1"))
+        # Without a header name or without proxies, the header is off.
+        request = RemoteUserRequestMock()
+        for header_name, proxies in (("", "10.0.0.1"), (None, "10.0.0.1"), ("X-Forwarded-User", ""),
+                                     ("X-Forwarded-User", None), ("X-Forwarded-User", [])):
+            with self.subTest(header_name=header_name, proxies=proxies):
+                self.assertIsNone(resolve_remote_user_from_header(request, header_name, proxies))
+
+    def test_23t_remote_user_header_edge_cases(self):
+        # No header or an empty header value is no user name.
+        for headers in ({}, {"X-Forwarded-User": ""}):
+            with self.subTest(headers=headers):
+                request = RemoteUserRequestMock(headers=headers)
+                self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.1"))
+        # A request without a peer address, for example from a Unix socket, cannot be checked against the list.
+        # The warning names the reason.
+        for remote_addr in ("", None):
+            with self.subTest(remote_addr=remote_addr):
+                request = RemoteUserRequestMock(remote_addr=remote_addr)
+                with self.assertLogs("privacyidea.lib.utils", level="WARNING") as logs:
+                    self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.1"))
+                self.assertEqual(1, len(logs.output))
+                self.assertIn("the request has no peer address", logs.output[0])
+        # A peer address that is not an IP address does not raise.
+        request = RemoteUserRequestMock(remote_addr="not-an-ip-address")
+        with self.assertLogs("privacyidea.lib.utils", level="WARNING") as logs:
+            self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.1"))
+        self.assertIn("is not an IP address", logs.output[0])
+        # A malformed proxy setting does not raise, and the header is ignored.
+        request = RemoteUserRequestMock(remote_addr="10.0.0.1")
+        with self.assertLogs("privacyidea.lib.utils", level="ERROR"):
+            self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.1, no-ip"))
+        # An IPv6 proxy list matches an IPv6 peer, and an IPv4 list does not.
+        request = RemoteUserRequestMock(remote_addr="2001:db8::1")
+        self.assertEqual("cornelius", resolve_remote_user_from_header(request, "X-Forwarded-User", "2001:db8::/32"))
+        self.assertIsNone(resolve_remote_user_from_header(request, "X-Forwarded-User", "10.0.0.0/8"))
+
+    def test_23u_remote_user_header_reads_the_peer_as_the_client_ip_check_does(self):
+        # The peer is read and matched as for X-Forwarded-For: an IPv4 address and its IPv4-mapped IPv6
+        # form are the same proxy, in the peer and in the entry, and a link-local peer matches without its zone.
+        for peer, proxies, trusted in (
+                ("::ffff:10.0.0.1", "::ffff:10.0.0.1", True),
+                ("10.0.0.1", "::ffff:10.0.0.1", True),
+                ("::ffff:10.0.0.1", "10.0.0.1", True),
+                ("::ffff:10.0.0.1", "::/0", True),
+                ("fe80::1%eth0", "fe80::/10", True),
+                ("10.0.0.1", "::/0", False),
+                ("fe80::1%eth0", "10.0.0.0/8", False),
+        ):
+            with self.subTest(peer=peer, proxies=proxies):
+                request = RemoteUserRequestMock(remote_addr=peer, access_route=["192.0.2.43"])
+                # The same entry as the first network of an OverrideAuthorizationClient path gives the same result.
+                client_ip_source = get_client_ip_info(request, f"{proxies} > 0.0.0.0/0").source
+                self.assertEqual(trusted, client_ip_source == "X_FORWARDED_FOR")
+                self.assertEqual("cornelius" if trusted else None,
+                                 resolve_remote_user_from_header(request, "X-Forwarded-User", proxies))
+
+    def test_23v_remote_user_header_proxies_setting(self):
+        privacyidea_utils._parse_remote_user_header_proxies.cache_clear()
+        # The setting is a list, or a string with the entries separated by commas or whitespace. Empty
+        # entries are ignored.
+        for proxies in (" 10.0.0.1 , 192.0.2.0/24, ", "10.0.0.1 192.0.2.0/24", "10.0.0.1,\n192.0.2.0/24"):
+            with self.subTest(proxies=proxies):
+                self.assertEqual((IPNetwork("10.0.0.1/32"), IPNetwork("192.0.2.0/24")),
+                                 get_remote_user_header_proxies(proxies))
+        self.assertEqual((IPNetwork("10.0.0.1/32"), IPNetwork("2001:db8::/32")),
+                         get_remote_user_header_proxies(["10.0.0.1", "2001:db8::/32"]))
+        for empty in (None, "", [], ()):
+            with self.subTest(empty=empty):
+                self.assertEqual((), get_remote_user_header_proxies(empty))
+        # If an entry is not an IP address or network, the whole setting is not used. The error is logged
+        # once for each value of the setting and not again for each request.
+        for malformed in ("10.0.0.1, not-a-network", ["10.0.0.1", "fe80::1%eth0"], 10):
+            with self.subTest(malformed=malformed):
+                with self.assertLogs("privacyidea.lib.utils", level="ERROR") as logs:
+                    self.assertEqual((), get_remote_user_header_proxies(malformed))
+                    self.assertEqual((), get_remote_user_header_proxies(malformed))
+                self.assertEqual(1, len(logs.output))
+                self.assertIn("is not an IP address or network", logs.output[0])
+
     def test_24_sanity_name_check(self):
         self.assertTrue(sanity_name_check('Hello_World'))
         with self.assertRaisesRegex(Exception, "non conformant characters in the name"):
@@ -1400,6 +1542,45 @@ class UtilsTestCase(MyTestCase):
         self.assertEqual("****-******01", redacted_phone_number("01"))
         self.assertEqual("****-********", redacted_phone_number(""))
 
+    def test_40_reload_db(self):
+        loaded = "1791456789.123456"
+        # Nothing loaded yet, or no timestamp in the database
+        self.assertTrue(reload_db(None, Config(PRIVACYIDEA_TIMESTAMP, loaded)))
+        self.assertTrue(reload_db(loaded, None))
+        # The database timestamp is the one read with the loaded configuration
+        self.assertFalse(reload_db(loaded, Config(PRIVACYIDEA_TIMESTAMP, loaded)))
+        # A later change, also within the same second
+        self.assertTrue(reload_db(loaded, Config(PRIVACYIDEA_TIMESTAMP, "1791456789.523456")))
+        # A change written by a node whose clock is behind
+        self.assertTrue(reload_db(loaded, Config(PRIVACYIDEA_TIMESTAMP, "1791456779.000001")))
+
+    def test_41_version_number_is_looked_up_once(self):
+        # The process keeps the version of its first lookup, also when the installed package changes later.
+        privacyidea_utils._get_installed_version.cache_clear()
+        try:
+            with mock.patch.object(privacyidea_utils.metadata, "version", return_value="3.14.1") as version_lookup:
+                self.assertEqual("3.14.1", get_version_number())
+                version_lookup.return_value = "3.14.2"
+                self.assertEqual("3.14.1", get_version_number())
+                self.assertEqual("privacyIDEA 3.14.1", get_version())
+            version_lookup.assert_called_once_with("privacyidea")
+        finally:
+            privacyidea_utils._get_installed_version.cache_clear()
+
+    def test_42_failed_version_lookup_is_not_kept(self):
+        # A failed lookup gives "unknown", and the next call looks up the version again.
+        privacyidea_utils._get_installed_version.cache_clear()
+        try:
+            with mock.patch.object(privacyidea_utils.metadata, "version",
+                                   side_effect=[privacyidea_utils.metadata.PackageNotFoundError("privacyidea"),
+                                                "3.14.1"]) as version_lookup:
+                self.assertEqual("unknown", get_version_number())
+                self.assertEqual("3.14.1", get_version_number())
+                self.assertEqual("3.14.1", get_version_number())
+            self.assertEqual(2, version_lookup.call_count)
+        finally:
+            privacyidea_utils._get_installed_version.cache_clear()
+
 
 class ModuleAllowlistTestCase(MyTestCase):
     """
@@ -1495,3 +1676,77 @@ class UtilsTestCaseOverrideConfig(OverrideConfigTestCase):
         for k, v in data.items():
             res = get_computer_name_from_user_agent(k)
             self.assertEqual(v, res)
+
+
+class ValidatePathIdentifierTestCase(MyTestCase):
+
+    def test_valid_identifiers(self):
+        for identifier in ["server1", "My Mailserver", "mail.example.com", "a#b?c", "Mailserver-Köln", "..."]:
+            validate_path_identifier(identifier, "SMTP server")
+
+    def test_invalid_identifiers(self):
+        for identifier in ["team/mail", "/", "team\\mail", "tab\tname", "new\nline", "del\x7f", ".", ".."]:
+            with self.assertRaises(ParameterError, msg=repr(identifier)) as cm:
+                validate_path_identifier(identifier, "SMTP server")
+            self.assertIn("SMTP server", cm.exception.message)
+
+    def test_reserved_identifiers(self):
+        with self.assertRaises(ParameterError) as cm:
+            validate_path_identifier("send_test_email", "SMTP server", reserved=("send_test_email",))
+        self.assertIn("the API uses this name for a route of its own", cm.exception.message)
+        # Only the exact name is reserved, and only if it is passed
+        validate_path_identifier("send_test_email2", "SMTP server", reserved=("send_test_email",))
+        validate_path_identifier("Send_Test_Email", "SMTP server", reserved=("send_test_email",))
+        validate_path_identifier("send_test_email", "RADIUS server", reserved=("test_request",))
+
+
+class CheckStoredSecretSettingsTestCase(MyTestCase):
+    saved_settings = {"server": "1.2.3.4", "port": 1812}
+
+    def test_unchanged_settings(self):
+        check_stored_secret_settings("RADIUS server", "radius1", self.saved_settings,
+                                     {"server": "1.2.3.4", "port": 1812}, "secret", "save")
+        # None means that the setting is not changed
+        check_stored_secret_settings("RADIUS server", "radius1", self.saved_settings,
+                                     {"server": None, "port": None}, "secret", "save")
+
+    def test_changed_settings(self):
+        with self.assertRaises(ParameterError) as cm:
+            check_stored_secret_settings("RADIUS server", "radius1", self.saved_settings,
+                                         {"server": "5.6.7.8", "port": 1645}, "secret", "test")
+        self.assertEqual("These settings differ from the saved RADIUS server 'radius1': server, port. "
+                         "Enter the secret to test the changed settings.", cm.exception.message)
+        with self.assertRaises(ParameterError) as cm:
+            check_stored_secret_settings("SMTP server", "mail1", {"server": "mail.example.com", "port": 25},
+                                         {"server": "mail.example.com", "port": 587}, "password", "save")
+        self.assertEqual("These settings differ from the saved SMTP server 'mail1': port. "
+                         "Enter the password to save the changed settings.", cm.exception.message)
+
+
+class ImportEntriesTestCase(MyTestCase):
+
+    def test_01_all_entries_imported(self):
+        from privacyidea.lib.utils.export import import_entries
+        imported = import_entries([("a", {"id": 1}), ("b", {"id": 2})], lambda name, data: data["id"], "things")
+        self.assertEqual(["a", "b"], imported)
+
+    def test_02_failed_entry_does_not_stop_the_others(self):
+        from privacyidea.lib.error import ConfigAdminError
+        from privacyidea.lib.utils.export import import_entries
+
+        def import_entry(name, data):
+            if name == "bad":
+                raise ParameterError("not valid")
+            return 1
+
+        with mock.patch("privacyidea.lib.utils.export.db.session.rollback") as rollback:
+            with self.assertRaises(ConfigAdminError) as cm:
+                import_entries([("bad", {}), ("good", {})], import_entry, "things")
+        rollback.assert_called_once()
+        self.assertIn('Could not import the following things: "bad" (', cm.exception.message)
+        self.assertIn("not valid", cm.exception.message)
+        self.assertIn("Successfully imported: ['good'].", cm.exception.message)
+
+        # The caller can choose the exception
+        with self.assertRaises(PolicyError):
+            import_entries([("bad", {})], import_entry, "policies", error_class=PolicyError)

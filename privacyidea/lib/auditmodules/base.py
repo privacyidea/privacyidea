@@ -53,9 +53,11 @@ storage.
 
 import logging
 import traceback
+from dataclasses import dataclass
 
 from privacyidea.lib.log import log_with
 from privacyidea.lib.utils import truncate_comma_list
+from privacyidea.models.utils import utc_now
 import datetime
 
 log = logging.getLogger(__name__)
@@ -63,6 +65,22 @@ log = logging.getLogger(__name__)
 # Audit keys whose value is a list of items, e.g. the serials of all tokens a request
 # used. They are shortened per item rather than cut at the end.
 COMMA_LIST_KEYS = frozenset(["policies", "serial", "container_serial"])
+
+
+@dataclass(frozen=True)
+class TimeInterval:
+    """
+    A time interval to filter a timestamp column of the audit log, read from an ISO 8601 time interval
+    ``start/end`` by :func:`privacyidea.lib.audit.read_time_intervals`.
+
+    :param start: The inclusive lower bound as naive UTC datetime, None for an open start
+    :param end: The upper bound as naive UTC datetime, None for an open end
+    :param end_exclusive: Whether ``end`` is compared exclusively. An end given in whole seconds includes
+        its whole second, so it is moved one second on and compared exclusively.
+    """
+    start: datetime.datetime | None
+    end: datetime.datetime | None
+    end_exclusive: bool
 
 
 class Paginate:
@@ -87,19 +105,19 @@ class Audit:  # pragma: no cover
 
     is_readable = False
 
-    def __init__(self, config=None, startdate=None):
+    def __init__(self, config: dict | None = None, startdate: datetime.datetime | None = None) -> None:
         """
         Create a new audit object.
 
         :param config: The web config is passed to the audit module, so that
                        the special module implementation can get its configuration.
         :type config: dict
-        :param startdate: The datetime of the beginning of the request
+        :param startdate: The datetime of the beginning of the request, naive UTC
         :type startdate: datetime.datetime
         :return: Audit object
         """
         self.name = "AuditBase"
-        self.audit_data = {'startdate': startdate or datetime.datetime.now()}
+        self.audit_data = {'startdate': startdate or utc_now()}
         self.config = config or {}
         self.private = b""
         self.public = b""
@@ -156,7 +174,7 @@ class Audit:  # pragma: no cover
                 'missing_line', 'resolver', 'thread_id', 'container_serial', 'container_type']
 
     def get_total(self, param: dict, admin_params: dict | None = None, AND: bool = True, display_error: bool = True,
-                  timelimit: datetime.timedelta | None = None) -> int:
+                  timelimit: datetime.timedelta | None = None, exact_params: dict[str, str] | None = None) -> int:
         """
         This method returns the total number of audit entries
         in the audit store
@@ -229,7 +247,7 @@ class Audit:  # pragma: no cover
         :return:
         """
         for k, v in param.items():
-            if k not in self.audit_data:
+            if self.audit_data.get(k) is None:
                 # We need to create the entry
                 self.audit_data[k] = v
             else:
@@ -277,7 +295,8 @@ class Audit:  # pragma: no cover
 #        pass
 
     def search(self, search_dict: dict, admin_params: dict | None = None, page_size: int = 15, page: int = 1,
-               sortorder: str = "asc", timelimit: datetime.timedelta | None = None):
+               sortorder: str = "asc", timelimit: datetime.timedelta | None = None,
+               exact_params: dict[str, str] | None = None):
         """
         This function is used to search audit events.
 
@@ -293,15 +312,19 @@ class Audit:  # pragma: no cover
         :param page: The page number
         :param sortorder: "asc" - ascending or "desc" - descending
         :param timelimit: Only audit entries newer than this timedelta will be searched
+        :param exact_params: Filter parameters that are compared for equality, without the "!" and "*" operators of
+            *search_dict*, such as the identity of a user
         """
         return Paginate()
 
-    def get_count(self, search_dict, timedelta=None, success=None):
+    def get_count(self, search_dict, timedelta=None, success=None, exact_params: dict[str, str] | None = None):
         """
         Returns the number of found log entries.
         E.g. used for checking the timelimit.
 
         :param param: List of filter parameters
+        :param exact_params: Filter parameters that are compared for equality, without the "!" and "*" operators of
+            *search_dict*, such as the identity of a user
         :return: number of found entries
         """
         return 0
@@ -317,7 +340,8 @@ class Audit:  # pragma: no cover
         pass
 
     def search_query(self, search_dict: dict, admin_params: dict | None = None, page_size: int = 15, page: int = 1,
-                     sortorder: str = "asc", sortname: str = "number", timelimit: datetime.timedelta | None = None):
+                     sortorder: str = "asc", sortname: str = "number", timelimit: datetime.timedelta | None = None,
+                     exact_params: dict[str, str] | None = None):
         """
         This function returns the audit log as an iterator on the result
         """

@@ -3,10 +3,14 @@ This test file tests the lib.tokens.yubikeytoken
 
 """
 import logging
+from unittest import mock
+
 from testfixtures import log_capture
 
 from testfixtures import LogCapture
-from .base import MyTestCase
+from datetime import datetime, UTC, timedelta
+from .base import MyTestCase, non_utc_time_zone
+from .compare_helpers import recorded_compare_digest
 from privacyidea.lib.tokens.yubikeytoken import (YubikeyTokenClass,
                                                  yubico_api_signature,
                                                  yubico_check_api_signature)
@@ -181,6 +185,24 @@ class YubikeyTokenTestCase(MyTestCase):
         self.assertEqual(yubico_check_api_signature(data, api_key,
                                                     signature), True)
         self.assertEqual(yubico_check_api_signature(data, api_key), True)
+
+    def test_09a_api_signature_is_compared_in_constant_time(self):
+        """The given and the expected API signature are compared in constant time."""
+        api_key = "LqeG/IZscF1f7/oGQBqNnGY7MLk="
+        data = {"otp": "ececegecejeeedehfftnecrrfcfibfbklhvetghgrvtjdtvv",
+                "nonce": "blablafoo",
+                "timestamp": "time"}
+        expected = yubico_api_signature(data, api_key)
+        given = "A" * len(expected)
+
+        with recorded_compare_digest() as spy:
+            self.assertFalse(yubico_check_api_signature(data, api_key, given))
+        self.assertTrue(spy.saw(expected, given))
+
+        # A missing signature is still refused, and the right one still verifies
+        self.assertFalse(yubico_check_api_signature(data, api_key))
+        data["h"] = expected
+        self.assertTrue(yubico_check_api_signature(data, api_key))
 
     def test_10_api_endpoint(self):
         fixed = "ebedeeefegeheiej"
@@ -392,6 +414,20 @@ class YubikeyTokenTestCase(MyTestCase):
         # Clean up
         remove_token(token.token.serial)
 
+    def test_23_otp_value_used_by_another_request(self):
+        """The OTP value verifies, but another request advanced the counter past it first."""
+        serial = "UBAM_LOSTRACE"
+        db_token = Token(serial, tokentype="yubikey")
+        db_token.save()
+        token = YubikeyTokenClass(db_token)
+        token.set_otpkey(self.otpkey)
+        token.set_otplen(48)
+        token.save()
+
+        with mock.patch.object(YubikeyTokenClass, "advance_otp_count", return_value=False):
+            self.assertEqual(-1, token.check_otp(self.valid_otps[0]))
+        remove_token(serial)
+
     def test_97_wrong_tokenid(self):
         db_token = Token.query.filter(Token.serial == self.serial1).first()
         token = YubikeyTokenClass(db_token)
@@ -445,3 +481,37 @@ class YubikeyTokenTestCase(MyTestCase):
                 self.assertTrue(r > old_r, (r, old_r))
                 old_r = r
             token.delete_token()
+
+    def test_23_response_timestamp_is_utc(self):
+        fixed = "ebedeeefegeheiej"
+        otpkey = "cc17a4d77eaed96e9d14b5c87a02e718"
+        otp = "ebedeeefegeheiejtjtrutblehenfjljrirgdihrfuetljtt"
+        init_token({"type": "yubikey",
+                    "otpkey": otpkey,
+                    "otplen": len(otp),
+                    "yubikey.prefix": fixed,
+                    "serial": "UBAM87654321_1"})
+
+        env = EnvironBuilder(method='GET', headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        apiid = "utc-client.example.org"
+        set_privacyidea_config(f"yubikey.apiid.{apiid!s}", "1YMEbMZijD3DzL21UfKGnOOI13c=")
+        req.all_data = {'id': apiid, "otp": otp, "nonce": "utc nonce value"}
+
+        with non_utc_time_zone():
+            before = datetime.now(UTC).replace(tzinfo=None)
+            text_type, result = YubikeyTokenClass.api_endpoint(req, g)
+            after = datetime.now(UTC).replace(tzinfo=None)
+
+        self.assertEqual("plain", text_type)
+        self.assertIn("status=OK", result)
+        lines = dict(line.split("=", 1) for line in result.splitlines() if "=" in line)
+        # The format is kept: the literal "Z" is followed by the microseconds
+        timestamp = datetime.strptime(lines["timestamp"], "%Y-%m-%dT%H:%M:%SZ%f")
+        # The format only holds whole seconds before the "Z", so allow a second of slack
+        self.assertGreaterEqual(timestamp, before - timedelta(seconds=1), lines["timestamp"])
+        self.assertLessEqual(timestamp, after, lines["timestamp"])
+
+        remove_token("UBAM87654321_1")

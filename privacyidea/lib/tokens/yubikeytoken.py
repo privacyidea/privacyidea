@@ -52,6 +52,7 @@ This code is tested in tests/test_lib_tokens_yubikey.py
 
 import logging
 
+from privacyidea.lib.crypto import safe_compare
 from privacyidea.lib.error import EnrollmentError
 from privacyidea.lib.log import log_with
 from privacyidea.lib.policydecorators import challenge_response_allowed
@@ -62,6 +63,7 @@ from privacyidea.lib.decorators import check_token_locked, check_token_otp_lengt
 from privacyidea.lib.params import get_optional
 import datetime
 import base64
+from typing import Any
 import hmac
 from hashlib import sha1
 from privacyidea.lib.config import get_from_config
@@ -130,7 +132,8 @@ def yubico_check_api_signature(data, api_key, signature=None):
     """
     if not signature:
         signature = data.get('h')
-    return signature == yubico_api_signature(data, api_key)
+    expected_signature = yubico_api_signature(data, api_key)
+    return isinstance(signature, str) and safe_compare(signature, expected_signature)
 
 
 class YubikeyTokenClass(TokenClass):
@@ -151,6 +154,11 @@ class YubikeyTokenClass(TokenClass):
     @staticmethod
     def get_class_prefix():
         return "UBAM"
+
+    @staticmethod
+    def get_setting_type(key: str) -> str:
+        # The API keys of the clients that call the validation endpoint
+        return "password" if key.startswith("yubikey.apiid.") else ""
 
     @staticmethod
     @log_with(log)
@@ -352,8 +360,12 @@ class YubikeyTokenClass(TokenClass):
         log.debug(f'compare counter to database counter: {self.token.count!r}')
         if count_int >= self.token.count:
             res = count_int
-            # on success we save the used counter
-            self.inc_otp_counter(res)
+            # on success we save the used counter. The failcounter reset that inc_otp_counter would do is done by
+            # check_token_list on success.
+            if not self.advance_otp_count(res + 1):
+                # Another request used this OTP value first, so it is as spent as it is for a later replay.
+                log.info(f"The OTP value of token {self.token.serial} was used by another request.")
+                return -1
 
         return res
 
@@ -369,7 +381,7 @@ class YubikeyTokenClass(TokenClass):
         return api_key
 
     @classmethod
-    def api_endpoint(cls, request, g):
+    def api_endpoint(cls, request: Any, g: Any) -> tuple[str, str]:
         """
         This provides a function to be plugged into the API endpoint
         /ttype/yubikey which is defined in api/ttype.py
@@ -397,7 +409,7 @@ class YubikeyTokenClass(TokenClass):
         signature = get_optional(request.all_data, "h")
         status = "MISSING_PARAMETER"
 
-        timestamp = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ%f")
+        timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ%f")
         data = {'otp': otp,
                 'nonce': nonce,
                 'status': status,

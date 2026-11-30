@@ -23,7 +23,8 @@ import datetime
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.realm import get_ordered_resolvers
 from privacyidea.models import UserCache, db
-from sqlalchemy import and_, delete, select
+from privacyidea.models.utils import utc_now
+from sqlalchemy import ColumnElement, and_, delete, insert, select
 
 log = logging.getLogger(__name__)
 EXPIRATION_SECONDS = "UserCacheExpiration"
@@ -114,7 +115,7 @@ def delete_user_cache(resolver: str = None, username: str = None, expired: bool 
     return row_count
 
 
-def add_to_cache(username, used_login, resolver, user_id):
+def add_to_cache(username: str, used_login: str, resolver: str, user_id: str) -> None:
     """
     Add the given record to the user cache, if it is enabled.
     The user cache is considered disabled if the config option
@@ -125,10 +126,30 @@ def add_to_cache(username, used_login, resolver, user_id):
     :param user_id: ID of the user in its resolver
     """
     if is_cache_enabled():
-        timestamp = datetime.datetime.now()
+        timestamp = utc_now()
         log.debug(f'Adding record to cache: ({username!r}, {used_login!r}, {resolver!r}, {user_id!r}, {timestamp!r})')
         record = UserCache(username, used_login, resolver, user_id, timestamp)
         record.save()
+
+
+def add_many_to_cache(resolver: str, login_by_user_id: dict[str, str]) -> None:
+    """
+    Add the login names of several users of one resolver to the user cache with one insert and one commit,
+    if the user cache is enabled. As for a ``User`` built from a resolver and a user ID, the login name is
+    also the used login.
+
+    :param resolver: The name of the resolver
+    :param login_by_user_id: The login name by user ID. Empty login names and user IDs are not added.
+    """
+    records = [{"username": login, "used_login": login, "resolver": resolver, "user_id": user_id}
+               for user_id, login in login_by_user_id.items() if login and user_id]
+    if not records or not is_cache_enabled():
+        return
+    timestamp = utc_now()
+    for record in records:
+        record["timestamp"] = timestamp
+    db.session.execute(insert(UserCache), records)
+    db.session.commit()
 
 
 def retrieve_latest_entry(filter_condition):
@@ -145,8 +166,25 @@ def retrieve_latest_entry(filter_condition):
     return result
 
 
-def create_filter(username=None, used_login=None, resolver=None,
-                  user_id=None, expired=False):
+def get_cached_usernames(resolver: str, user_ids: list[str]) -> dict[str, str]:
+    """
+    Return the login names the user cache holds for the given users of one resolver, with one query. As in
+    :py:func:`user_init`, expired entries do not count and the latest entry of a user wins.
+
+    :param resolver: The name of the resolver
+    :param user_ids: The IDs of the users in the resolver, few enough for one ``IN`` clause
+    :return: The login name by user ID, for the users the user cache holds
+    """
+    if not is_cache_enabled() or not user_ids:
+        return {}
+    stmt = (select(UserCache.user_id, UserCache.username)
+            .where(create_filter(resolver=resolver), UserCache.user_id.in_(user_ids))
+            .order_by(UserCache.timestamp))
+    return {user_id: username for user_id, username in db.session.execute(stmt)}
+
+
+def create_filter(username: str | None = None, used_login: str | None = None, resolver: str | None = None,
+                  user_id: str | None = None, expired: bool | None = False) -> ColumnElement[bool] | None:
     """
     Build and return a SQLAlchemy query that searches the UserCache cache for a combination
     of username, resolver and user ID. This also takes the expiration time into account.
@@ -165,10 +203,10 @@ def create_filter(username=None, used_login=None, resolver=None,
     if expired:
         cache_time = get_cache_time()
         conditions.append(
-            UserCache.timestamp < datetime.datetime.now() - cache_time)
+            UserCache.timestamp < utc_now() - cache_time)
     elif expired is False:
         cache_time = get_cache_time()
-        conditions.append(UserCache.timestamp >= datetime.datetime.now() - cache_time)
+        conditions.append(UserCache.timestamp >= utc_now() - cache_time)
 
     if username:
         conditions.append(UserCache.username == username)
@@ -243,7 +281,8 @@ def user_init(wrapped_function, self):
             # cache entry associating foo with resolverA before checking the cache entries
             # of resolverB. Otherwise, we could end up with a cache that associates foo with
             # resolverB even though it should be associated with resolverA.
-            if self._locate_user_in_resolver(resolvername):
+            # A user built from a uid and a resolver (e.g. a token owner) has no login name to look for.
+            if self.login and self._locate_user_in_resolver(resolvername):
                 break
     # Either we could not determine a resolver or we could, but the user is not in cache.
     # We need to get additional information from the userstore.
