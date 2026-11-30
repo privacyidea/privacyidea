@@ -20,9 +20,9 @@
 import { expect, Page } from "@playwright/test";
 import { test } from "./support/test";
 import { SELF_PASS, SELF_USER, selfTest } from "./support/self-service";
-import { ALL_PAGES, SCREEN, SELF_PAGES, ZOOMS } from "./support/routes";
+import { ALL_PAGES, PageRoute, SCREEN, SELF_PAGES, TABLE_PAGES, ZOOMS } from "./support/routes";
 import { DETAIL_PAGES, openFirstRecord } from "./support/records";
-import { openPage, settle, settleContent } from "./support/helpers";
+import { expectTableOrState, openPage, settle, settleContent } from "./support/helpers";
 
 // Controls that belong together stay together: a form field in a table cell fills its row like its neighbours, the
 // info icon that explains a checkbox stays on the checkbox's row, the label of an outlined field stays inside the
@@ -114,24 +114,51 @@ test.describe("conditional access action", () => {
 // .mdc-floating-label--float-above). A label that has not floated yet is checked where it goes on focus.
 const FLOAT_ABOVE_OUTLINE = 6.75;
 
+// What a check measured on a page: the number of labelled outlined fields it looked at, and what it found wrong.
+interface FieldMeasurement {
+  measured: number;
+  problems: string[];
+}
+
+// The pages that show no labelled outlined field. On every other page a check that measures no field has lost track
+// of Material's markup (a renamed class) and would pass without checking anything.
+const PAGES_WITHOUT_LABELLED_FIELDS = new Set<string>(["dashboard", "subscription", "ui settings", "news"]);
+
+// A table page whose list is empty shows its empty state instead of the filter field, so it may have no field at all.
+async function showsList(page: Page, route: PageRoute): Promise<boolean> {
+  return !TABLE_PAGES.includes(route) || (await expectTableOrState(page));
+}
+
+function expectFieldsMeasured(pageName: string, measured: number): void {
+  if (PAGES_WITHOUT_LABELLED_FIELDS.has(pageName)) {
+    expect(measured, "labelled outlined fields on a page listed without any").toBe(0);
+  } else {
+    expect(measured, "labelled outlined fields measured").toBeGreaterThan(0);
+  }
+}
+
 // The labels of outlined fields that reach above their field's own box, where a sticky header, a clipping container
 // or a scrolling dialog body can cover or cut them off. A field without a label has nothing to float.
-async function labelsOutsideTheirField(page: Page, root = "body"): Promise<string[]> {
+async function labelsOutsideTheirField(page: Page, root = "body"): Promise<FieldMeasurement> {
   return page.evaluate(
-    ({ root, floatAbove }) =>
-      [...document.querySelectorAll<HTMLElement>(`${root} .mat-form-field-appearance-outline`)].flatMap((field) => {
-        const label = field.querySelector<HTMLElement>(".mdc-floating-label");
-        const outline = field.querySelector<HTMLElement>(".mat-mdc-text-field-wrapper");
-        const box = field.getBoundingClientRect();
-        if (!label || !outline || box.height === 0) {
-          return [];
-        }
+    ({ root, floatAbove }) => {
+      const fields = [...document.querySelectorAll<HTMLElement>(`${root} .mat-form-field-appearance-outline`)].filter(
+        (field) =>
+          field.querySelector(".mdc-floating-label") &&
+          field.querySelector(".mat-mdc-text-field-wrapper") &&
+          field.getBoundingClientRect().height > 0
+      );
+      const problems = fields.flatMap((field) => {
+        const label = field.querySelector<HTMLElement>(".mdc-floating-label")!;
+        const outline = field.querySelector<HTMLElement>(".mat-mdc-text-field-wrapper")!;
         const labelTop = label.classList.contains("mdc-floating-label--float-above")
           ? label.getBoundingClientRect().top
           : outline.getBoundingClientRect().top - floatAbove;
-        const above = box.top - labelTop;
+        const above = field.getBoundingClientRect().top - labelTop;
         return above > 0.5 ? [`${label.textContent?.trim()}: ${above.toFixed(1)}px above its field`] : [];
-      }),
+      });
+      return { measured: fields.length, problems };
+    },
     { root, floatAbove: FLOAT_ABOVE_OUTLINE }
   );
 }
@@ -140,7 +167,11 @@ test.describe("outlined field labels stay inside their field", () => {
   for (const route of ALL_PAGES) {
     test(route.name, async ({ page }) => {
       await openPage(page, route.path);
-      expect(await labelsOutsideTheirField(page)).toEqual([]);
+      const result = await labelsOutsideTheirField(page);
+      if (await showsList(page, route)) {
+        expectFieldsMeasured(route.name, result.measured);
+      }
+      expect(result.problems).toEqual([]);
     });
   }
 
@@ -148,7 +179,9 @@ test.describe("outlined field labels stay inside their field", () => {
     test(detail.name, async ({ page }) => {
       const notOpened = await openFirstRecord(page, detail);
       test.skip(!!notOpened, notOpened);
-      expect(await labelsOutsideTheirField(page)).toEqual([]);
+      const result = await labelsOutsideTheirField(page);
+      expectFieldsMeasured(detail.name, result.measured);
+      expect(result.problems).toEqual([]);
     });
   }
 
@@ -162,7 +195,9 @@ test.describe("outlined field labels stay inside their field", () => {
     const dialog = page.locator("mat-dialog-container");
     await expect(dialog.locator(".mat-form-field-appearance-outline").first()).toBeVisible();
     await settle(page);
-    expect(await labelsOutsideTheirField(page, "mat-dialog-container")).toEqual([]);
+    const result = await labelsOutsideTheirField(page, "mat-dialog-container");
+    expectFieldsMeasured("copy policy dialog", result.measured);
+    expect(result.problems).toEqual([]);
     await page.keyboard.press("Escape");
   });
 });
@@ -174,7 +209,9 @@ selfTest.describe("self-service: outlined field labels stay inside their field",
     selfTest(route.name, async ({ page }) => {
       await page.goto(route.path, { waitUntil: "networkidle" });
       await settleContent(page);
-      expect(await labelsOutsideTheirField(page)).toEqual([]);
+      const result = await labelsOutsideTheirField(page);
+      expectFieldsMeasured(route.name, result.measured);
+      expect(result.problems).toEqual([]);
     });
   }
 });
@@ -184,7 +221,7 @@ selfTest.describe("self-service: outlined field labels stay inside their field",
 // must be the only labelled field of the row's item that holds it; a control beside a group of stacked fields is not
 // beside any one of them. Controls taller than the outline, and those on another line of a wrapped row, are left out.
 // 2px is what the hand-set offsets for a hint line leave: they take a step of the spacing scale for its height.
-async function controlsOffTheOutline(page: Page): Promise<string[]> {
+async function controlsOffTheOutline(page: Page): Promise<FieldMeasurement> {
   return page.evaluate(() => {
     const OUTLINE = ".mat-mdc-text-field-wrapper";
     const LABELLED =
@@ -205,12 +242,14 @@ async function controlsOffTheOutline(page: Page): Promise<string[]> {
         .trim()
         .slice(0, 40);
     const problems: string[] = [];
+    let measured = 0;
     for (const field of document.querySelectorAll(LABELLED)) {
       const outlineElement = field.querySelector(OUTLINE)!;
       const outline = outlineElement.getBoundingClientRect();
       if (!shown(outlineElement, outline)) {
         continue;
       }
+      measured++;
       const middle = (outline.top + outline.bottom) / 2;
       const label = field.querySelector(".mdc-floating-label")?.textContent?.trim();
       const seen = new Set<Element>();
@@ -249,7 +288,7 @@ async function controlsOffTheOutline(page: Page): Promise<string[]> {
         }
       }
     }
-    return problems;
+    return { measured, problems };
   });
 }
 
@@ -278,7 +317,11 @@ test.describe("controls beside an outlined field sit on the middle of its outlin
     test(route.name, async ({ page }) => {
       await openPage(page, route.path);
       await openAllPanels(page);
-      expect(await controlsOffTheOutline(page)).toEqual([]);
+      const result = await controlsOffTheOutline(page);
+      if (await showsList(page, route)) {
+        expectFieldsMeasured(route.name, result.measured);
+      }
+      expect(result.problems).toEqual([]);
     });
   }
 
@@ -287,7 +330,9 @@ test.describe("controls beside an outlined field sit on the middle of its outlin
       const notOpened = await openFirstRecord(page, detail);
       test.skip(!!notOpened, notOpened);
       await openAllPanels(page);
-      expect(await controlsOffTheOutline(page)).toEqual([]);
+      const result = await controlsOffTheOutline(page);
+      expectFieldsMeasured(detail.name, result.measured);
+      expect(result.problems).toEqual([]);
     });
   }
 });
