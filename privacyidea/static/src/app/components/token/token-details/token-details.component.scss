@@ -72,6 +72,8 @@
 .details-verify-card {
   display: block;
   margin-top: 8px;
+  // With the grid's own top margin, the cards below keep the 16px gap the grid has between its cards.
+  margin-bottom: 8px;
 }
 
 .details-grid {
