@@ -111,23 +111,24 @@
     }
   </mat-form-field>
 
-  <div class="checkbox-beside-field">
-    <mat-checkbox
-      [formField]="ldapForm.NOREFERRALS"
-      i18n="@@machine.referralsNotTracked"
-      ><p>Referrals are not tracked (anonymously)</p></mat-checkbox
-    >
-  </div>
+  <mat-divider class="span-2" />
   @if (canEdit()) {
     <button
       (click)="preassignActiveDirectoryAttributes()"
-      class="action-button-secondary"
+      class="action-button-secondary preassign-button"
       mat-stroked-button
       type="button">
       <mat-icon>auto_fix_high</mat-icon>
       <span i18n="@@machine.preAssignActive">Pre-assign Active Directory Attributes</span>
     </button>
   }
+  <div class="span-2">
+    <mat-checkbox
+      [formField]="ldapForm.NOREFERRALS"
+      i18n="@@machine.referralsNotTracked"
+      ><p>Referrals are not tracked (anonymously)</p></mat-checkbox
+    >
+  </div>
 
   <mat-form-field>
     <mat-label i18n="@@machine.idAttribute">ID Attribute</mat-label>
