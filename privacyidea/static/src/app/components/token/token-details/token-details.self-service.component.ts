@@ -20,6 +20,7 @@ import { NgClass } from "@angular/common";
 import { Component, computed } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
+import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
@@ -53,6 +54,7 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     MatButtonModule,
     NgClass,
     MatIconModule,
+    MatProgressSpinner,
     ScrollToTopDirective
   ],
   providers: [DetailsEditRegistry],

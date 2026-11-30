@@ -113,6 +113,17 @@ describe("TokenDetailsSelfServiceComponent", () => {
     expect(fixture.nativeElement.textContent).toContain("Mock serial");
   });
 
+  it("shows a spinner instead of the page until the token details have loaded", () => {
+    const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+    tokenService.tokenDetailResource.value.set(undefined as never);
+    tokenService.tokenDetailResource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("mat-progress-spinner")).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+  });
+
   it("offers the scroll-to-top button on its scroll container", () => {
     expect(fixture.nativeElement.querySelector(".details-container .scroll-to-top-fab")).not.toBeNull();
   });

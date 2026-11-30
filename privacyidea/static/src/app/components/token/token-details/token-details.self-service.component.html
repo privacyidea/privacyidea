@@ -16,6 +16,19 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+@if (showInitialLoading()) {
+  <div
+    aria-label="Details"
+    class="details-container details-container--loading"
+    i18n-aria-label="@@common.details"
+    role="status">
+    <mat-progress-spinner
+      [diameter]="40"
+      aria-label="Loading"
+      i18n-aria-label="@@common.loading"
+      mode="indeterminate" />
+  </div>
+} @else {
 <div
   appScrollToTop
   class="details-container">
@@ -145,3 +158,4 @@
     </div>
   </div>
 </div>
+}
