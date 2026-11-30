@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
@@ -85,4 +86,10 @@ describe("EditAdminConditionsComponent", () => {
     input.dispatchEvent(enter);
     expect(spy).toHaveBeenCalledWith({ adminuser: ["admin1", "admin3"] });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });
