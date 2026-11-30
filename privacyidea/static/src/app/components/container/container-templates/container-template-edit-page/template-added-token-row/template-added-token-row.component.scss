@@ -9,8 +9,9 @@
 .token-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 16px;
-  margin-right: 8px;
+  margin-top: 8px;
 
   button {
     background: transparent;
