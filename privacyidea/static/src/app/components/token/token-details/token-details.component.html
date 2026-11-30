@@ -183,13 +183,16 @@
         [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
     }
 
-    <app-token-details-user
+    <app-details-user-card
       class="details-card--user"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-      [isEditingInfo]="isEditingInfo"
-      [isEditingUser]="isEditingUser"
-      [tokenSerial]="tokenSerial"
-      [userData]="userData"></app-token-details-user>
+      userKey="username"
+      [userData]="userData()"
+      [assignAllowed]="authService.actionAllowed('assign')"
+      [unassignAllowed]="authService.actionAllowed('unassign')"
+      [blockEditing]="isAnyEditingOrRevoked()"
+      [(isEditing)]="isEditingUser"
+      (assign)="saveUser()"
+      (unassign)="unassignUser()" />
 
     <app-token-details-assignments
       [tokenDetails]="tokenDetails()"

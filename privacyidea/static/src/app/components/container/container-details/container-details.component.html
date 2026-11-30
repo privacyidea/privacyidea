@@ -102,10 +102,16 @@
         </div>
       </app-details-card>
 
-      <app-container-details-user
+      <app-details-user-card
         class="details-card--user"
-        [host]="this"
-        [userData]="userData()" />
+        userKey="user_name"
+        [userData]="userData()"
+        [assignAllowed]="authService.actionAllowed('container_assign_user')"
+        [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+        [blockEditing]="isAnyEditing()"
+        [(isEditing)]="isEditingUser"
+        (assign)="saveUser()"
+        (unassign)="unassignUser()" />
 
 
       <app-container-details-description

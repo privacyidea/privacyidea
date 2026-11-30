@@ -153,12 +153,8 @@ describe("ContainerDetailsComponent", () => {
         isEditing: signal(false)
       }
     ]);
-    const element = component.userData()[0];
 
-    expect(component.isEditingUser()).toBe(false);
-
-    component.toggleContainerEdit(element);
-    expect(component.isEditingUser()).toBe(true);
+    component.isEditingUser.set(true);
     userService.selectedUserRealm.set("realmUser");
     fixture.detectChanges();
     userService.selectionFilter.set("alice");
@@ -172,23 +168,6 @@ describe("ContainerDetailsComponent", () => {
       userRealm: "realmUser"
     });
     expect(component.isEditingUser()).toBe(false);
-  });
-
-  it("cancelContainerEdit for user_name toggles isEditingUser", () => {
-    component.userData.set([
-      {
-        keyMap: { key: "user_name", label: "User Name" },
-        value: "alice",
-        isEditing: signal(true)
-      }
-    ]);
-    const element = component.userData()[0];
-    component.isEditingUser.set(true);
-
-    component.cancelContainerEdit(element);
-
-    expect(component.isEditingUser()).toBe(false);
-    expect(element.isEditing()).toBe(false);
   });
 
   it("selectedStates linkedSignal defaults to [] when containerDetails has no states", () => {
@@ -352,66 +331,6 @@ describe("ContainerDetailsComponent", () => {
       // The effect checks for empty containers and navigates
       // Since we're testing the wiring, just verify navigateByUrl is callable
       expect(navigateSpy).toBeDefined();
-    });
-  });
-
-  describe("saveContainerEdit switch cases", () => {
-    it("saves user when key is 'user_name'", () => {
-      jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
-
-      const element: EditableElement = {
-        keyMap: { key: "user_name" },
-        value: "alice",
-        isEditing: signal(true)
-      };
-
-      userService.selectionFilter.set("alice");
-      userService.selectedUserRealm.set("realmUser");
-
-      component.saveContainerEdit(element);
-
-      expect(containerService.assignUser).toHaveBeenCalled();
-    });
-
-    it("does not call realms or states save for unknown keys", () => {
-      const saveSpy = jest.spyOn(containerService, "setContainerDescription");
-      const assignSpy = jest.spyOn(containerService, "assignUser");
-
-      const element: EditableElement = {
-        keyMap: { key: "type" },
-        value: "generic",
-        isEditing: signal(true)
-      };
-
-      component.saveContainerEdit(element);
-
-      expect(saveSpy).not.toHaveBeenCalled();
-      expect(assignSpy).not.toHaveBeenCalled();
-      expect(element.isEditing()).toBe(false);
-    });
-
-    it("does not handle 'realms' case (removed)", () => {
-      const element: EditableElement = {
-        keyMap: { key: "realms" },
-        value: ["realm1"],
-        isEditing: signal(true)
-      };
-
-      // Should not throw and should just toggle isEditing
-      component.saveContainerEdit(element);
-      expect(element.isEditing()).toBe(false);
-    });
-
-    it("does not handle 'states' case (removed)", () => {
-      const element: EditableElement = {
-        keyMap: { key: "states" },
-        value: ["active"],
-        isEditing: signal(true)
-      };
-
-      // Should not throw and should just toggle isEditing
-      component.saveContainerEdit(element);
-      expect(element.isEditing()).toBe(false);
     });
   });
 

@@ -41,6 +41,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
+import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { TokenDetails, TokenService, TokenServiceInterface, TokenTypeKey } from "@services/token/token.service";
 import { tokenTypes } from "@utils/token.utils";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
@@ -63,6 +64,7 @@ import { NgClass } from "@angular/common";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
@@ -80,7 +82,6 @@ import { TokenDetailsInfoComponent } from "./token-details-info/token-details-in
 import { TokenDetailsMachineComponent } from "./token-details-machine/token-details-machine.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
-import { TokenDetailsUserComponent } from "./token-details-user/token-details-user.component";
 import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment.component";
 import {
   SshMachineAssignDialogData,
@@ -92,7 +93,7 @@ import {
     StickyHeaderDirective,
     MatIcon,
     NgClass,
-    TokenDetailsUserComponent,
+    DetailsUserCardComponent,
     TokenDetailsInfoComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,
@@ -122,6 +123,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
   private readonly auditService: AuditServiceInterface = inject(AuditService);
@@ -307,7 +309,6 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  @ViewChild(TokenDetailsUserComponent) userChild?: TokenDetailsUserComponent;
   @ViewChild(TokenDetailsInfoComponent) infoChild?: TokenDetailsInfoComponent;
   @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
   @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
@@ -334,7 +335,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     await this.editRegistry.saveAll();
     if (this.isEditingUser()) {
-      this.userChild?.saveUser();
+      this.saveUser();
     }
     if (this.isEditingInfo()) {
       const infoElement = this.infoData().find((d) => d.keyMap.key === "info");
@@ -410,6 +411,31 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   resetFailCount(): void {
     this.tokenService.resetFailCount(this.tokenSerial()).subscribe({
+      next: () => {
+        this.tokenDetailResource.reload();
+      }
+    });
+  }
+
+  saveUser(): void {
+    this.tokenService
+      .assignUser({
+        tokenSerial: this.tokenSerial(),
+        username: this.userService.selectionUsernameFilter(),
+        realm: this.userService.selectedUserRealm()
+      })
+      .subscribe({
+        next: () => {
+          this.userService.selectionFilter.set("");
+          this.userService.selectedUserRealm.set("");
+          this.isEditingUser.set(false);
+          this.tokenDetailResource.reload();
+        }
+      });
+  }
+
+  unassignUser(): void {
+    this.tokenService.unassignUser(this.tokenSerial()).subscribe({
       next: () => {
         this.tokenDetailResource.reload();
       }

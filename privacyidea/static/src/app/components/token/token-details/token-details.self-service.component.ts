@@ -29,7 +29,6 @@ import { TokenDetailsCountersComponent } from "./token-details-counters/token-de
 import { TokenDetailsDescriptionComponent } from "./token-details-description/token-details-description.component";
 import { TokenDetailsInfoComponent } from "./token-details-info/token-details-info.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
-import { TokenDetailsUserSelfServiceComponent } from "./token-details-user/token-details-user.self-service.component";
 import { TokenDetailsComponent } from "./token-details.component";
 import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment.component";
 
@@ -37,7 +36,6 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
   selector: "app-token-details-self-service",
   standalone: true,
   imports: [
-    TokenDetailsUserSelfServiceComponent,
     TokenDetailsInfoComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,

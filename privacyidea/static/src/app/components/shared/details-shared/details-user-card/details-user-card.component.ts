@@ -17,74 +17,85 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass } from "@angular/common";
-import { Component, computed, inject, input, WritableSignal } from "@angular/core";
+import { Component, computed, inject, input, model, output } from "@angular/core";
 import { MatAutocomplete, MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatIconButton } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
-import { MatCell, MatColumnDef, MatRow, MatTable, MatTableModule } from "@angular/material/table";
+import { MatTableModule } from "@angular/material/table";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
+import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 import { EditableElement, EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
-import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
-import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 
-export interface ContainerDetailsUserHost {
-  isEditingInfo: WritableSignal<boolean>;
-  isEditingUser: WritableSignal<boolean>;
-  isAnyEditing(): boolean;
-  unassignUser(): void;
-  cancelContainerEdit(element: EditableElement): void;
-  saveContainerEdit(element: EditableElement): void;
-  toggleContainerEdit(element: EditableElement): void;
-}
-
+// The User card of the token and container details. It shows the owner and the fields to choose one; the page sends
+// the assign and unassign requests, so the card works for any object a user can own.
 @Component({
-  selector: "app-container-details-user",
+  selector: "app-details-user-card",
   standalone: true,
   imports: [
-    TruncationTooltipDirective,
-    NgClass,
-    MatFormFieldModule,
-    MatInput,
-    MatSelectModule,
-    MatAutocomplete,
-    MatAutocompleteTrigger,
-    MatTableModule,
-    MatCell,
-    MatColumnDef,
-    MatRow,
-    MatTable,
-    MatIcon,
-    MatIconButton,
+    AutofocusDirective,
     ClearableInputComponent,
     CopyableComponent,
+    DetailsCardComponent,
     EditButtonsComponent,
-    DetailsCardComponent
+    MatAutocomplete,
+    MatAutocompleteTrigger,
+    MatFormFieldModule,
+    MatIcon,
+    MatIconButton,
+    MatInput,
+    MatSelectModule,
+    MatTableModule,
+    NgClass,
+    TruncationTooltipDirective
   ],
-  templateUrl: "./container-details-user.component.html",
-  styleUrl: "./container-details-user.component.scss"
+  templateUrl: "./details-user-card.component.html",
+  styleUrl: "./details-user-card.component.scss"
 })
-export class ContainerDetailsUserComponent {
+export class DetailsUserCardComponent {
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
-  protected readonly authService: AuthServiceInterface = inject(AuthService);
 
-  readonly host = input.required<ContainerDetailsUserHost>();
   readonly userData = input.required<EditableElement[]>();
+  // The key of the row holding the user name; the realm row is "user_realm" on every page.
+  readonly userKey = input.required<string>();
+  readonly assignAllowed = input(false);
+  readonly unassignAllowed = input(false);
+  // True while any field of the page is edited, this card included, or the object is locked.
+  readonly blockEditing = input(false);
+  readonly isEditing = model(false);
 
-  // The user-link realm is the value of the separate "user_realm" row, not a
-  // property of the "user_name" row, so it must be looked up across userData.
+  // The page assigns the user from UserService.selectionUsernameFilter and selectedUserRealm.
+  readonly assign = output<void>();
+  readonly unassign = output<void>();
+
   protected readonly userRealm = computed(
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
+  protected readonly showActions = computed(() => !this.blockEditing() || this.isEditing());
+
+  protected startEdit(): void {
+    this.isEditing.set(true);
+    this.realmService.defaultRealmResource.reload();
+  }
+
+  protected cancelEdit(): void {
+    this.isEditing.set(false);
+    this.userService.selectionFilter.set("");
+  }
+
+  protected saveEdit(): void {
+    this.assign.emit();
+  }
 }

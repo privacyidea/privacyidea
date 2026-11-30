@@ -201,6 +201,33 @@ describe("TokenDetailsComponent", () => {
     expect(component.isAttachedToMachine()).toBe(true);
   });
 
+  it("saveUser assigns the selected user and realm, then resets the selection and leaves edit mode", () => {
+    const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    userSvc.selectionUsernameFilter.set("alice");
+    userSvc.selectedUserRealm.set("realmA");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+
+    expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: "Mock serial", username: "alice", realm: "realmA" });
+    expect(userSvc.selectionFilter()).toBe("");
+    expect(userSvc.selectedUserRealm()).toBe("");
+    expect(component.isEditingUser()).toBe(false);
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("unassignUser unassigns the user and reloads the details", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+
+    component.unassignUser();
+
+    expect(tokenSvc.unassignUser).toHaveBeenCalledWith("Mock serial");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
   it("toggleActive calls service and reloads the resource", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
@@ -458,7 +485,7 @@ describe("TokenDetailsComponent", () => {
     const handle = { isEditing: signal(true), save: jest.fn(), cancel: jest.fn() };
     component["editRegistry"].register(handle);
 
-    component.userChild = { saveUser: jest.fn() } as unknown as TokenDetailsComponent["userChild"];
+    const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
     component.isEditingUser.set(true);
 
     component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as TokenDetailsComponent["infoChild"];
@@ -467,7 +494,7 @@ describe("TokenDetailsComponent", () => {
     await expect(component.saveAllInlineEdits()).resolves.toBe(true);
 
     expect(handle.save).toHaveBeenCalled();
-    expect(component.userChild!.saveUser).toHaveBeenCalled();
+    expect(saveUserSpy).toHaveBeenCalled();
     expect(component.infoChild!.saveInfo).toHaveBeenCalledWith(component.infoData()[0]);
   });
 
@@ -480,13 +507,13 @@ describe("TokenDetailsComponent", () => {
 
     it("saveAllInlineEdits saves nothing while an inline field is invalid", async () => {
       const handle = registerInvalidField();
-      component.userChild = { saveUser: jest.fn() } as unknown as TokenDetailsComponent["userChild"];
+      const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
       component.isEditingUser.set(true);
 
       await expect(component.saveAllInlineEdits()).resolves.toBe(false);
 
       expect(handle.save).not.toHaveBeenCalled();
-      expect(component.userChild!.saveUser).not.toHaveBeenCalled();
+      expect(saveUserSpy).not.toHaveBeenCalled();
     });
 
     it("saveAllInlineEdits saves nothing while the info 'add' row is incomplete", async () => {
