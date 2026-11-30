@@ -114,9 +114,12 @@
         (unassign)="unassignUser()" />
 
 
-      <app-container-details-description
+      <app-details-description-card
         [description]="str(containerDetails().description)"
-        [blockEditing]="isAnyEditing()" />
+        [maxLength]="descriptionMaxLength"
+        [editable]="authService.actionAllowed('container_description')"
+        [blockEditing]="isAnyEditing()"
+        (save)="saveDescription($event)" />
 
       <div class="token-pair">
         <app-details-card class="details-card--add-token">

@@ -1,0 +1,26 @@
+@use "table";
+
+:host {
+  display: contents;
+}
+
+// The host is `display: contents`, so the card itself is the item of the page's card grid. It fills the rest of the row
+// up to the width m, instead of keeping the full width and wrapping onto its own row beside a neighbouring card.
+.details-card--description {
+  @include table.card-width(m);
+  box-sizing: border-box;
+  flex: 1 1 28rem;
+  min-width: 0;
+  align-self: flex-start;
+  min-height: 160.5px;
+}
+
+// Long unbroken values (e.g. "WWWW…") must wrap, not overflow the card. The background and padding are the fill
+// field's, so the shown text sits where the typed text sits while editing.
+.description-text {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 20px 16px;
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--border-radius);
+}

@@ -65,6 +65,7 @@ import { NgClass } from "@angular/common";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
@@ -79,7 +80,6 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
 import { TokenDetailsCountersComponent } from "./token-details-counters/token-details-counters.component";
-import { TokenDetailsDescriptionComponent } from "./token-details-description/token-details-description.component";
 import { TokenDetailsInfoComponent } from "./token-details-info/token-details-info.component";
 import { TokenDetailsMachineComponent } from "./token-details-machine/token-details-machine.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
@@ -102,7 +102,7 @@ import {
     TokenDetailsStatusComponent,
     TokenDetailsCountersComponent,
     TokenDetailsAssignmentsComponent,
-    TokenDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     MatButton,
     RouterLink,
     ScrollToTopDirective,
@@ -453,6 +453,14 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           this.tokenDetailResource.reload();
         }
       });
+  }
+
+  saveDescription(description: string): void {
+    this.tokenService.saveTokenDetail(this.tokenSerial(), "description", description).subscribe({
+      next: () => {
+        this.tokenDetailResource.reload();
+      }
+    });
   }
 
   unassignUser(): void {

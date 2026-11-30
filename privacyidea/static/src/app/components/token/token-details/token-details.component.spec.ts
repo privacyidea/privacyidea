@@ -223,6 +223,16 @@ describe("TokenDetailsComponent", () => {
     expect(reloadSpy).toHaveBeenCalled();
   });
 
+  it("saveDescription saves the description and reloads the details", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+
+    component.saveDescription("new description");
+
+    expect(tokenSvc.saveTokenDetail).toHaveBeenCalledWith("Mock serial", "description", "new description");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
   it("unassignUser unassigns the user and reloads the details", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();

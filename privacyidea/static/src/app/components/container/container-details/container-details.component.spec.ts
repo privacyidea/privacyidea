@@ -143,6 +143,16 @@ describe("ContainerDetailsComponent", () => {
     expect(containerService.addTokenToContainer).toHaveBeenCalledWith("container1", "Mock Serial");
   });
 
+  it("saveDescription saves the description and reloads the container", () => {
+    const saveSpy = jest.spyOn(containerService, "setContainerDescription").mockReturnValue(of({}) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.saveDescription("new text");
+
+    expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
   it("enters user edit mode, saves, and exits", () => {
     jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
 

@@ -139,11 +139,12 @@
         [token]="tokenDetails()"></app-token-details-actions>
 
       @if (descriptionRow(); as desc) {
-        <app-token-details-description
-          [element]="desc"
-          [editable]="isEditableElement(desc.keyMap.key)"
-          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-          [selfService]="true" />
+        <app-details-description-card
+        [description]="desc.value"
+        [maxLength]="tokenService.maxDescriptionLength"
+        [editable]="isEditableElement(desc.keyMap.key)"
+        [blockEditing]="isAnyEditingOrRevoked()"
+        (save)="saveDescription($event)" />
       }
 
       @if (showCertificateData()) {

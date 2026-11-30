@@ -218,26 +218,6 @@ $description-width: 18rem;
   }
 }
 
-// Description card of the token and container details: card width m, like its neighbours. The textarea
-// (input-width-xl, up to 616px) fills the card, so the text in view mode and the field have the same width;
-// longer text wraps to more rows instead of widening the card.
-@mixin details-description-card {
-  align-self: flex-start;
-  flex: 0 1 var(--card-width-m);
-  min-height: 160.5px;
-
-  // Long unbroken values (e.g. "WWWW…") must wrap, not overflow the card.
-  // Mirror the fill form-field's background and text padding so the displayed
-  // characters sit in the same position as when editing the input.
-  .description-text {
-    display: block;
-    overflow-wrap: anywhere;
-    padding: 20px 16px;
-    background: var(--mat-sys-surface-container);
-    border-radius: var(--border-radius);
-  }
-}
-
 // Sizes the standalone state panel (empty, denied, error) for a table that owns its
 // page: the panel claims the footprint the table would have had, so it reads as the
 // page content rather than as a small island at the top of an empty content area.

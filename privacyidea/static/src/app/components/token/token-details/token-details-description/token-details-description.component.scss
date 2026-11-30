@@ -1,9 +1,0 @@
-@use "table";
-
-:host {
-  display: contents;
-}
-
-.details-card--description {
-  @include table.details-description-card;
-}

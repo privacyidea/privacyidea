@@ -42,11 +42,16 @@
         (keydown.meta.enter)="field.commit()"
         (keydown.escape)="field.cancel()"
         [formField]="descriptionForm"
+        appAutofocus
         i18n-placeholder="@@common.enterDescription"
         matInput
         placeholder="Enter description"
         rows="3"></textarea>
       <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
+      <mat-hint align="end">{{ draft().length }} / {{ maxLength() }} </mat-hint>
+      @if (hasError(descriptionForm, ERR.maxLength)) {
+        <mat-error i18n="@@token.descriptionMust">Description must not exceed {{ maxLength() }} characters.</mat-error>
+      }
     </mat-form-field>
   } @else {
     <span class="description-text">{{ description() || "-" }}</span>

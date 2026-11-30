@@ -23,6 +23,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
@@ -30,7 +31,6 @@ import { TokenDetailsMachineComponent } from "@components/token/token-details/to
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
 import { TokenDetailsCountersComponent } from "./token-details-counters/token-details-counters.component";
-import { TokenDetailsDescriptionComponent } from "./token-details-description/token-details-description.component";
 import { TokenDetailsInfoComponent } from "./token-details-info/token-details-info.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
 import { TokenDetailsComponent } from "./token-details.component";
@@ -46,7 +46,7 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     TokenDetailsStatusComponent,
     TokenDetailsCountersComponent,
     TokenDetailsAssignmentsComponent,
-    TokenDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     TokenDetailsMachineComponent,
     CertificateDataComponent,
     DetailsCardComponent,

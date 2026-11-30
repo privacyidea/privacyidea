@@ -36,7 +36,6 @@ import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
 import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
-import { ContainerDetailsDescriptionComponent } from "@components/container/container-details/container-details-description/container-details-description.component";
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
@@ -46,6 +45,7 @@ import { DetailsCardComponent } from "@components/shared/details-shared/details-
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { infoDetailsKeyMap } from "@components/token/token-details/token-details.constants";
 import { FilterValue } from "@core/models/filter_value/filter_value";
@@ -118,7 +118,7 @@ interface TokenOption {
     DetailFieldComponent,
     ContainerDetailsStatesComponent,
     ContainerDetailsRealmsComponent,
-    ContainerDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
     ContainerAddTokenComponent,
     MatProgressSpinner
@@ -147,6 +147,7 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
   containerDetailResource = this.containerService.containerDetailsResource;
+  protected readonly descriptionMaxLength = this.containerService.maxDescriptionLength;
   containerDetails: WritableSignal<ContainerDetailData> = linkedSignal({
     source: this.containerDetailResource.value,
     computation: (containerDetailResourceValue, previous) => {
@@ -338,6 +339,14 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
           this.containerDetailResource.reload();
         }
       });
+  }
+
+  saveDescription(description: string): void {
+    this.containerService.setContainerDescription(this.containerSerial(), description).subscribe({
+      next: () => {
+        this.containerDetailResource.reload();
+      }
+    });
   }
 
   unassignUser() {
