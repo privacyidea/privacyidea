@@ -1097,6 +1097,16 @@ describe("SmsApiPayloadMapper", () => {
     expect(result.readNumberDynamically).toBe(false);
   });
 
+  it.each([
+    ["enrolled", true],
+    ["verify", false],
+    ["", false]
+  ])("fromTokenDetailsToEnrollmentData keeps the stored gateway only for rollout state %p", (state, kept) => {
+    const details = { tokentype: "sms", rollout_state: state, info: { "sms.identifier": "gwX" }, serial: "S1" };
+    const result = mapper.fromTokenDetailsToEnrollmentData(details as unknown as TokenDetails);
+    expect(result.storedGatewayKept).toBe(kept);
+  });
+
   it("fromTokenDetailsToEnrollmentData maps TokenDetails to SmsEnrollmentData dynamic phone", () => {
     const details = {
       tokentype: "sms",

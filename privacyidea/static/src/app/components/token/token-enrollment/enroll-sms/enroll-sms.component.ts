@@ -73,14 +73,17 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   /**
    * The server refuses any sms.identifier without an sms_gateways policy for the target. Then the field is not
    * offered and no gateway is sent, so the server uses its default gateway. A container template has no target
-   * ("unrestricted"), there any gateway can be stored.
+   * ("unrestricted"), there any gateway can be stored. A rollover of an enrolled token keeps its stored gateway,
+   * the server ignores sms.identifier then, so the field is not offered either.
    */
   readonly gatewayRestricted = computed(() => this.policyGateways().length > 0);
+  private readonly storedGatewayKept = computed(() => !!this.enrollmentData()?.storedGatewayKept);
   private readonly gatewaySelectable = computed(
-    () => this.gatewayRestricted() || this.enrollmentPolicies().state === "unrestricted"
+    () =>
+      !this.storedGatewayKept() && (this.gatewayRestricted() || this.enrollmentPolicies().state === "unrestricted")
   );
   readonly gatewayFieldShown = computed(
-    () => this.gatewaySelectable() || this.enrollmentPolicies().state === "pending"
+    () => !this.storedGatewayKept() && (this.gatewaySelectable() || this.enrollmentPolicies().state === "pending")
   );
   private readonly defaultGatewayId = computed<string | undefined>(() =>
     this.systemService.systemConfigResource.hasValue()
@@ -105,7 +108,7 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   readNumberDynamicallyForm = form(this.readNumberDynamically);
   smsGatewayForm = form(this.smsGateway, (f) => {
     // Empty means "use the system gateway", which the server accepts when one is set.
-    required(f, { when: () => this.gatewayRestricted() && !this.defaultSMSGatewayIsSet() });
+    required(f, { when: () => this.gatewaySelectable() && this.gatewayRestricted() && !this.defaultSMSGatewayIsSet() });
     disabled(f, () => this.disabled() || this.enrollmentPolicies().state === "pending");
   });
 

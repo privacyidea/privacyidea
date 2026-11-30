@@ -20,8 +20,8 @@ Version 3.15
     like the hash algorithm, OTP length or SMS gateways, for the selected user, realm or token instead of the
     logged-in administrator. The new endpoint `GET /token/init/policies` returns these values. A container template
     sets the two-step enrollment and the SMS gateway of its tokens regardless of these policies, which apply when the
-    template is used. An empty SMS gateway uses the system default gateway, and a rollover no longer sends a stored
-    SMS gateway that the policies do not allow (#6253)
+    template is used. An empty SMS gateway uses the system default gateway. The rollover of an enrolled SMS token
+    offers no gateway, the token keeps its gateway (#6253)
 
 Version 3.14.1
 

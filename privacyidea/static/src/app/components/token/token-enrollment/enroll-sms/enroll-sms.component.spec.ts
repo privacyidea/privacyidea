@@ -357,7 +357,60 @@ describe("EnrollSmsComponent", () => {
     });
   });
 
-  describe("stored gateway of a rollover", () => {
+  describe("rollover of an enrolled token", () => {
+    const setDefault = (id?: string) =>
+      (systemServiceMock.systemConfigResource as HttpResourceRef<SystemConfigResourceValue>).value.set(
+        id ? MockPiResponse.fromValue({ "sms.identifier": id }) : MockPiResponse.fromValue({})
+      );
+    const rollover = async (policies: EnrollmentPolicyState) => {
+      fixture.componentRef.setInput("enrollmentData", {
+        type: "sms",
+        smsGateway: "gwX",
+        storedGatewayKept: true
+      } as SmsEnrollmentData);
+      fixture.componentRef.setInput("enrollmentPolicies", policies);
+      component.phoneNumber.set("+12345678");
+      await flushFixture(fixture);
+    };
+    const gatewayField = () => fixture.nativeElement.querySelector("mat-select");
+    const payload = () => {
+      const args = component.buildEnrollmentArgs(basicOptions);
+      expect(args).not.toBeNull();
+      return args!.mapper.toApiPayload(args!.data);
+    };
+
+    it("offers no gateway and sends none for a stored gateway that is not on the policy list", async () => {
+      setDefault("gw0");
+      await rollover(loadedPolicies({ sms_gateways: ["gwY"] }));
+
+      expect(gatewayField()).toBeNull();
+      expect(Object.keys(payload())).not.toContain("sms.identifier");
+    });
+
+    it("needs no gateway pick without a system default", async () => {
+      setDefault();
+      await rollover(loadedPolicies({ sms_gateways: ["gwY"] }));
+
+      expect(gatewayField()).toBeNull();
+      expect(Object.keys(payload())).not.toContain("sms.identifier");
+    });
+
+    it("sends no gateway for a stored gateway that is on the policy list", async () => {
+      setDefault();
+      await rollover(loadedPolicies({ sms_gateways: ["gwX", "gwY"] }));
+
+      expect(gatewayField()).toBeNull();
+      expect(Object.keys(payload())).not.toContain("sms.identifier");
+    });
+
+    it("offers no gateway while the policies load", async () => {
+      await rollover({ state: "pending" });
+
+      expect(gatewayField()).toBeNull();
+    });
+  });
+
+  describe("stored gateway of a rollover of a token that is still being enrolled", () => {
     const setDefault = (id?: string) =>
       (systemServiceMock.systemConfigResource as HttpResourceRef<SystemConfigResourceValue>).value.set(
         id ? MockPiResponse.fromValue({ "sms.identifier": id }) : MockPiResponse.fromValue({})
