@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { axe } from "@testing/axe";
 import { ElementRef, OutputEmitterRef, QueryList } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
@@ -216,5 +217,23 @@ describe("EventConditionListComponent", () => {
 
     expect(focusSpy).toHaveBeenCalled();
     jest.useRealTimers();
+  });
+
+  it("names the action button of each row with its condition", () => {
+    fixture.componentRef.setInput("toolTipText", "Remove condition");
+    fixture.detectChanges();
+    const names = Array.from(fixture.nativeElement.querySelectorAll("button.action-button")).map((b) =>
+      (b as HTMLElement).getAttribute("aria-label")
+    );
+    expect(names).toEqual(["Remove condition: condA", "Remove condition: condB"]);
+  });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.componentRef.setInput("toolTipText", "Remove condition");
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // axe only sees the clear buttons while a value is set
+    expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(1);
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });
 });

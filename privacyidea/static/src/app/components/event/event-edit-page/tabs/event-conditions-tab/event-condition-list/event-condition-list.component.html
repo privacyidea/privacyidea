@@ -135,9 +135,11 @@
         }
         <button
           (click)="onActionButtonClicked(conditionName); $event.stopPropagation()"
+          [attr.aria-label]="toolTipText() + ': ' + conditionName"
           [matTooltip]="toolTipText()"
           class="action-button"
-          mat-icon-button>
+          mat-icon-button
+          type="button">
           <mat-icon>{{ action() }}</mat-icon>
         </button>
       </div>
