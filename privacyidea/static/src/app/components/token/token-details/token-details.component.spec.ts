@@ -252,37 +252,29 @@ describe("TokenDetailsComponent", () => {
     expect(tokenSvc.revokeToken).not.toHaveBeenCalled();
   });
 
-  it("attachSshToMachineDialog opens dialog and reloads applications on close", async () => {
+  it("attachSshToMachineDialog opens the dialog with the token data and leaves the reload to it", () => {
     const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
     reloadSpy.mockClear();
+    matDialogOpen.mockClear();
 
     component.attachSshToMachineDialog();
-    await Promise.resolve();
-    await Promise.resolve();
 
-    expect(matDialogOpen).toHaveBeenCalled();
-    expect(reloadSpy).toHaveBeenCalled();
+    expect(matDialogOpen).toHaveBeenCalledTimes(1);
+    const data = matDialogOpen.mock.calls[0][1].data;
+    expect(data.tokenSerial).toBe("Mock serial");
+    expect(data.tokenType).toBe(component.tokenType());
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
-  it("attachHotpToMachineDialog opens dialog and reloads applications on close", async () => {
+  it("attachHotpToMachineDialog opens the dialog with the serial and leaves the reload to it", () => {
     const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
     reloadSpy.mockClear();
-
-    component.attachHotpToMachineDialog();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(matDialogOpen).toHaveBeenCalled();
-    expect(reloadSpy).toHaveBeenCalled();
-  });
-
-  it("attachHotpToMachineDialog does not reload when dialog returns falsy", () => {
-    matDialogOpen.mockReturnValueOnce({ afterClosed: () => of(null) });
-    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
-    reloadSpy.mockClear();
+    matDialogOpen.mockClear();
 
     component.attachHotpToMachineDialog();
 
+    expect(matDialogOpen).toHaveBeenCalledTimes(1);
+    expect(matDialogOpen.mock.calls[0][1].data).toEqual({ tokenSerial: "Mock serial" });
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 
@@ -413,29 +405,27 @@ describe("TokenDetailsComponent", () => {
     });
   });
 
-  it("attachPasskeyToMachine logs an error when the request fails", () => {
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  it("attachPasskeyToMachine handles a failed request without reloading", () => {
+    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
+    reloadSpy.mockClear();
     jest
       .spyOn(machineSvc, "postAssignMachineToToken")
       .mockReturnValueOnce(throwError(() => new Error("boom")));
 
-    component.attachPasskeyToMachine();
-
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(() => component.attachPasskeyToMachine()).not.toThrow();
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
-  it("removePasskeyFromMachine logs an error when the request fails", () => {
+  it("removePasskeyFromMachine handles a failed request without reloading", () => {
     machineSvc.tokenApplications.set([{ id: 5 } as TokenApplication]);
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
+    reloadSpy.mockClear();
     jest
       .spyOn(machineSvc, "deleteAssignMachineToToken")
       .mockReturnValueOnce(throwError(() => new Error("boom")));
 
-    component.removePasskeyFromMachine();
-
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(() => component.removePasskeyFromMachine()).not.toThrow();
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("showTokenAuditLog sets the audit filter with the token serial", () => {

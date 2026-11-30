@@ -43,7 +43,6 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TokenDetails, TokenService, TokenServiceInterface, TokenTypeKey } from "@services/token/token.service";
 import { tokenTypes } from "@utils/token.utils";
-import { lastValueFrom } from "rxjs";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
@@ -482,29 +481,12 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       tokenType: this.tokenType(),
       tokenDetails: this.tokenDetails()
     };
-    this.dialogService
-      .openDialog({ component: TokenSshMachineAssignDialogComponent, data: data })
-      .afterClosed()
-      .subscribe((request) => {
-        if (!request) return;
-        lastValueFrom(request).then(() => {
-          this.machineService.tokenApplicationResource.reload();
-        });
-      });
+    this.dialogService.openDialog({ component: TokenSshMachineAssignDialogComponent, data: data });
   }
 
   attachHotpToMachineDialog(): void {
     const data: HotpMachineAssignDialogData = { tokenSerial: this.tokenSerial() };
-    this.dialogService
-      .openDialog({ component: TokenHotpMachineAssignDialogComponent, data: data })
-      .afterClosed()
-      .subscribe((request) => {
-        if (request) {
-          lastValueFrom(request).then(() => {
-            this.machineService.tokenApplicationResource.reload();
-          });
-        }
-      });
+    this.dialogService.openDialog({ component: TokenHotpMachineAssignDialogComponent, data: data });
   }
 
   attachPasskeyToMachine(): void {
@@ -519,8 +501,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => {
           this.machineService.tokenApplicationResource.reload();
         },
-        error: (error) => {
-          console.error("Error during assignment request:", error);
+        error: () => {
+          // MachineService has already shown the error.
         }
       });
   }
@@ -537,8 +519,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => {
           this.machineService.tokenApplicationResource.reload();
         },
-        error: (error) => {
-          console.error("Error during unassignment request:", error);
+        error: () => {
+          // MachineService has already shown the error.
         }
       });
   }

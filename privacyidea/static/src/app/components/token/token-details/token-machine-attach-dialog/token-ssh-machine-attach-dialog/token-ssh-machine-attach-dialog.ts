@@ -31,11 +31,9 @@ import { MatSelectModule } from "@angular/material/select";
 
 import { MatButtonModule } from "@angular/material/button";
 import { MatInputModule } from "@angular/material/input";
-import { PiResponse } from "@app/app.component";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
-import { Observable } from "rxjs";
 
 export interface SshMachineAssignDialogData {
   tokenSerial: string;
@@ -63,7 +61,7 @@ export interface SshMachineAssignDialogData {
 })
 export class TokenSshMachineAssignDialogComponent extends AbstractDialogComponent<
   SshMachineAssignDialogData,
-  Observable<PiResponse<number>> | null
+  boolean | null
 > {
   /// Data for the dialog ///
   private applicationService: ApplicationServiceInterface = inject(ApplicationService);
@@ -205,11 +203,11 @@ export class TokenSshMachineAssignDialogComponent extends AbstractDialogComponen
         this.machineService.machinesResource.reload();
         this.machineService.tokenApplicationResource.reload();
       },
-      error: (error) => {
-        console.error("Error during assignment request:", error);
+      error: () => {
+        // MachineService has already shown the error.
       }
     });
-    this.dialogRef.close(request);
+    this.dialogRef.close(true);
   }
 
   onCancel(): void {
