@@ -98,11 +98,11 @@ class MotpTokenClass(TokenClass):
                'ui_enroll': ["admin", "user"],
                'policy': {
                    SCOPE.ADMIN: {
-                       PolicyAction.FORCE_SERVER_GENERATE: {'type': 'bool',
+                       PolicyAction.FORCE_SERVER_GENERATE: {'permissive': False, 'type': 'bool',
                                                             'desc': MotpTokenClass.desc_key_gen}
                    },
                    SCOPE.USER: {
-                       PolicyAction.FORCE_SERVER_GENERATE: {'type': 'bool',
+                       PolicyAction.FORCE_SERVER_GENERATE: {'permissive': False, 'type': 'bool',
                                                             'desc': MotpTokenClass.desc_key_gen}
                    },
                    SCOPE.ENROLL: {

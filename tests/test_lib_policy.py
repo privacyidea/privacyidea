@@ -21,7 +21,7 @@ from privacyidea.lib.policies.conditions import (PolicyConditionClass, Condition
                                                  ConditionHandleMissingData)
 from privacyidea.lib.policy import (set_policy, delete_policy, delete_policies,
                                     import_policies, export_policies,
-                                    get_static_policy_definitions, get_policy_action_menus,
+                                    get_static_policy_definitions, get_policy_action_menus, get_rights_without_policies,
                                     _action_definitions_for_scope,
                                     PolicyClass, SCOPE, enable_policy,
                                     PolicyError, MAIN_MENU,
@@ -1114,13 +1114,46 @@ class PolicyTestCase(MyTestCase):
             with self.assertRaises(TypeError):
                 action_menus["new_action"] = (MAIN_MENU.CONFIG,)
 
-            # Without policies in the scope, the rights are all actions in the order of the policy definitions,
-            # and the menus are those of all actions
-            self.assertEqual(list(definitions),
+            # Without policies in the scope, the rights are all actions in the order of the policy definitions
+            # except the restrictive ones, and the menus are those of the actions that are rights
+            expected_rights = [action for action, definition in definitions.items()
+                               if definition.get("permissive", True)]
+            self.assertEqual(expected_rights,
                              policy_class.ui_get_rights(scope, logged_in_user.get("realm"),
                                                         logged_in_user["username"]))
-            expected_menus = {menu for definition in definitions.values() for menu in definition.get("mainmenu", [])}
+            expected_menus = {menu for action in expected_rights for menu in definitions[action].get("mainmenu", [])}
             self.assertEqual(expected_menus, set(policy_class.ui_get_main_menus(logged_in_user)))
+            # The AUDIT menu still comes from the "auditlog" action, not from other actions
+            self.assertIn(MAIN_MENU.AUDIT, expected_menus)
+
+    def test_19c_restrictive_actions(self):
+        delete_all_policies()
+        policy_class = PolicyClass()
+        for scope, logged_in_user in ((SCOPE.ADMIN, {"username": "admin", "role": SCOPE.ADMIN}),
+                                      (SCOPE.USER, {"username": "cornelius", "realm": self.realm1,
+                                                    "role": SCOPE.USER})):
+            definitions = _action_definitions_for_scope(scope)
+            restrictive = {a for a, d in definitions.items() if d.get("permissive", True) is False}
+            # Every <type>_force_server_generate action is restrictive. Other restrictive actions are allowed.
+            force_actions = {a for a in definitions if a.endswith(f"_{PolicyAction.FORCE_SERVER_GENERATE}")}
+            self.assertTrue(force_actions, scope)
+            self.assertEqual(set(), force_actions - restrictive, scope)
+            rights = policy_class.ui_get_rights(scope, logged_in_user.get("realm"), logged_in_user["username"])
+            self.assertEqual([], [a for a in rights if a in restrictive], scope)
+            self.assertIn("setrandompin", rights)
+            self.assertIn("otp_pin_set_random", rights)
+            self.assertEqual(rights, list(get_rights_without_policies(scope)))
+            # get_policy_action_menus still knows all actions
+            self.assertTrue(restrictive <= set(get_policy_action_menus(scope)))
+
+        self.assertIn("enrollHOTP", policy_class.ui_get_rights(SCOPE.ADMIN, None, "admin"))
+        set_policy("restrictive_admin", scope=SCOPE.ADMIN,
+                   action=["hotp_force_server_generate", "enrollHOTP"])
+        rights = policy_class.ui_get_rights(SCOPE.ADMIN, None, "admin")
+        self.assertIn("hotp_force_server_generate", rights)
+        self.assertIn("enrollHOTP", rights)
+        self.assertNotIn("totp_force_server_generate", rights)
+        delete_policy("restrictive_admin")
 
     def test_20_search_values(self):
         P = PolicyClass()

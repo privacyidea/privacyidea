@@ -1121,7 +1121,7 @@ class PolicyClass:
             # We do not have any policies in this scope, so we return all
             # possible actions in this scope.
             log.debug("No policies defined, so we set all rights.")
-            rights = get_policy_action_menus(scope)
+            rights = get_rights_without_policies(scope)
         rights = list(rights)
         log.debug(f"returning the admin rights: {rights!s}")
         return rights
@@ -1939,6 +1939,10 @@ def get_static_policy_definitions(scope=None):
     # "group": ment to be used for grouping actions for better finding
     # "mainmenu": list of enabled Menus. If this action is set, this menu
     #                 is visible in the WebUI
+    # "permissive": False marks a bool action that restricts something, like "hotp_force_server_generate". The
+    #               server treats it as not set when the scope has no active policies, so ui_get_rights leaves it
+    #               out of the rights it returns in that case. Missing means True. Only relevant for SCOPE.ADMIN and
+    #               SCOPE.USER, where no policies means every permissive action is allowed.
 
     pol = {
         SCOPE.REGISTER: {
@@ -3558,6 +3562,23 @@ def get_policy_action_menus(scope: str) -> MappingProxyType:
     """
     return MappingProxyType({action: tuple(definition.get("mainmenu", []))
                              for action, definition in _action_definitions_for_scope(scope).items()})
+
+
+@functools.lru_cache(maxsize=2)
+def get_rights_without_policies(scope: str) -> tuple[str, ...]:
+    """
+    Return the actions a user or admin has in a scope without any active policy: all actions of the scope in the
+    order of the policy definitions, except the restrictive ones (definition key "permissive" is False). A
+    restrictive action like "hotp_force_server_generate" only takes effect when a policy sets it, so it must not be
+    part of the rights without policies.
+
+    Like :func:`get_policy_action_menus`, this is built once per scope and process.
+
+    :param scope: SCOPE.ADMIN or SCOPE.USER
+    :return: The action names
+    """
+    return tuple(action for action, definition in _action_definitions_for_scope(scope).items()
+                 if definition.get("permissive", True))
 
 
 def get_action_values_from_options(scope, action, options):

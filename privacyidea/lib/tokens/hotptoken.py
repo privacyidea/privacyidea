@@ -200,6 +200,7 @@ class HotpTokenClass(TokenClass):
                                        'value': [6, 8],
                                        'desc': HotpTokenClass.desc_otp_len},
                        PolicyAction.FORCE_SERVER_GENERATE: {
+                           'permissive': False,
                            'type': 'bool',
                            'desc': HotpTokenClass.desc_key_gen},
                        'hotp_2step': {'type': 'str',
@@ -218,7 +219,7 @@ class HotpTokenClass(TokenClass):
                        'hotp_2step': {'type': 'str',
                                       'value': ['allow', 'force'],
                                       'desc': HotpTokenClass.desc_two_step_admin},
-                       PolicyAction.FORCE_SERVER_GENERATE: {'type': 'bool',
+                       PolicyAction.FORCE_SERVER_GENERATE: {'permissive': False, 'type': 'bool',
                                                             'desc': HotpTokenClass.desc_key_gen}
                    }
                }
