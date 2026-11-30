@@ -103,7 +103,7 @@ from privacyidea.api.lib.postpolicy import (postpolicy,
                                             no_detail_on_success, autoassign,
                                             offline_info,
                                             add_user_detail_to_response,
-                                            mangle_challenge_response, is_authorized,
+                                            mangle_challenge_response, is_authorized, raise_if_not_authorized,
                                             multichallenge_enroll_via_validate, preferred_client_mode,
                                             issue_remembered_device, RememberedDeviceRequest)
 from privacyidea.api.lib.prepolicy import (prepolicy, set_realm,
@@ -128,11 +128,13 @@ from privacyidea.lib.remembered_device import (consume_remember_device_cookie, u
 from privacyidea.api.register import register_blueprint
 from privacyidea.lib.applications.offline import MachineApplication
 from privacyidea.lib.auth import ROLE
+from privacyidea.lib.cache import ChallengeDTO
 from privacyidea.lib.challenge import get_challenges, extract_answered_challenges, cancel_enrollment_via_multichallenge
 from privacyidea.lib.config import ensure_no_config_object, get_privacyidea_node
-from privacyidea.lib.container import find_container_for_token, find_container_by_serial, check_container_challenge
+from privacyidea.lib.container import (find_container_for_token, find_container_by_serial, check_container_challenge,
+                                       get_container_owner)
 from privacyidea.lib.error import (ParameterError, PolicyError, ResourceNotFoundError, Error, AuthError, UserError,
-                                   TokenAdminError, EnrollmentError, ValidateError, ResolverError)
+                                   TokenAdminError, EnrollmentError, ValidateError, ResolverError, PrivacyIDEAError)
 from privacyidea.lib.event import event
 from privacyidea.lib.machine import list_machine_tokens, get_auth_items, attach_token
 from privacyidea.lib.policy import Match
@@ -151,6 +153,7 @@ from privacyidea.lib.tokens.pushtoken import PushAction
 from privacyidea.lib.tokens.webauthntoken import (WebAuthnTokenClass, require_fido2_assertion,
                                                  require_fido2_registration)
 from privacyidea.lib.user import log_used_user, User, split_user
+from privacyidea.models import Challenge
 from privacyidea.lib.utils import get_plugin_info_from_useragent, AUTH_RESPONSE
 from privacyidea.lib.utils import is_true, get_computer_name_from_user_agent
 from .lib.policyhelper import (check_last_auth_policy, get_realm_for_authentication, get_request_identity,
@@ -165,7 +168,8 @@ from ..lib.conditional_access.authentication_event_types import (AuthEventType, 
                                                                 LOG_TRANSACTION_ID_KEY)
 from ..lib.autoresync import LOG_AUTORESYNC_KEY
 from ..lib.conditional_access.request_context import (continue_attempt, confirm_attempt,
-                                                      confirm_attempt_for_serials, get_ca_context)
+                                                      confirm_attempt_for_serials, get_ca_context,
+                                                      recheck_conditional_access_gate)
 from ..lib.decorators import (check_user_serial_or_cred_id_in_request)
 from ..lib.fido2.challenge import (create_fido2_challenge, verify_fido2_challenge, ChallengeExpiredError,
                                    record_fido2_login_success)
@@ -405,6 +409,32 @@ def _challenge_owner(challenge) -> User:
         return User()
 
 
+def _enrollment_owner(challenge: Challenge | ChallengeDTO) -> User:
+    """
+    Resolve the owner of the token or container of an enrollment challenge.
+
+    Returns an empty :class:`User` when the token or container has no owner, or when the owner can not be resolved,
+    for example because its resolver no longer exists. An error of the user store is not caught: the request fails
+    with it, as every request does that can not reach the user store.
+
+    :param challenge: The challenge of the enrollment
+    :return: The owner, or an empty user
+    :raises ResolverError: if the user store does not answer
+    """
+    owner = None
+    try:
+        if challenge.get_data().get("type") == "container":
+            owner = get_container_owner(challenge.serial)
+        else:
+            token = get_one_token(serial=challenge.serial, silent_fail=True)
+            owner = token.user if token else None
+    except ResolverError:
+        raise
+    except PrivacyIDEAError as error:
+        log.info(f"Could not resolve the owner of the enrollment {challenge.serial}: {error!r}")
+    return owner or User()
+
+
 @validate_blueprint.route('/check', methods=['POST', 'GET'])
 @validate_blueprint.route('/radiuscheck', methods=['POST', 'GET'])
 @postpolicy(issue_remembered_device, request=request)
@@ -504,6 +534,8 @@ def check():
         ``enroll_via_multichallenge`` flow without authenticating.
         The challenge of the enrollment must not be expired, and the
         enrolled token or container must have an owner in a user store.
+        A ``serial`` in the request must be the serial of the enrolled
+        token or container.
 
     The request selects the method it is answered with, in this order:
     ``credential_id`` (FIDO2), then ``serial``, then ``user`` with
@@ -688,34 +720,44 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
 
     # The enrollment challenge belongs to the user it was created for. Resolve that owner from the challenge, so
     # the cancellation, its response and its log entry are tied to that user rather than to a user named in the
-    # request. An owner that can not be resolved, for example because its user store fails, gives an empty user.
+    # request.
     challenges = get_challenges(transaction_id=transaction_id)
-    challenge_user = _challenge_owner(challenges[0]) if challenges else User()
+    owner = _enrollment_owner(challenges[0]) if challenges else User()
+    owner_in_user_store = bool(owner.login and owner.exist())
 
-    # A request that names a different user than the one the enrollment was created for does not act on this
-    # enrollment. Like every refused cancellation, it is logged as an attempt of its own: the request did not show
-    # that it belongs to the login of the enrollment.
-    if request.User and request.User.login and challenge_user and request.User != challenge_user:
-        log_authentication(AuthEventType.ENROLLMENT_CANCELED_FAIL, request, user=request.User,
-                           transaction_id=transaction_id)
-        raise PolicyError(_("The user does not match the enrollment."))
-
-    user = challenge_user or request.User
-
-    # Only the owner of the enrolled token or container can cancel the enrollment. An enrollment without an owner
-    # in a user store stays as it is, and the cancellation fails. A refused cancellation does not settle on the
-    # attempt of the transaction, so it is logged as an attempt of its own.
+    # Only the owner of the enrolled token or container can cancel the enrollment. Three refusals come before the
+    # request acts on the transaction: no challenge, no owner in a user store, and a request that names a different
+    # user. They do not settle on the attempt of the transaction, so each is logged as an attempt of its own. The
+    # enrollment stays as it is.
     success = False
     if not challenges:
         log.warning(f"No challenge found for transaction_id {transaction_id}. The cancellation is refused.")
-    elif not (challenge_user and challenge_user.login and challenge_user.exist()):
+    elif not owner_in_user_store:
         log.warning(f"The token or container of transaction_id {transaction_id} has no owner that can be resolved "
                     f"in a user store. The cancellation is refused.")
     else:
+        if request.User and request.User.login and request.User != owner:
+            log_authentication(AuthEventType.ENROLLMENT_CANCELED_FAIL, request, user=request.User,
+                               transaction_id=transaction_id)
+            raise PolicyError(_("The user does not match the enrollment."))
+
+        # A successful cancellation ends the login of the owner. Like a request that names the owner, it is subject
+        # to the conditional access gate and to the authorization policies of the owner, and both are checked
+        # before the enrollment is removed.
+        request.User = owner
+        g.audit_object.log({"user": owner.login, "realm": owner.realm, "resolver": owner.resolver,
+                            "serial": challenges[0].serial})
+        rejection = recheck_conditional_access_gate()
+        if rejection is not None:
+            return rejection
+        raise_if_not_authorized(request)
+
         # Cancelling the enrollment step of a chain is a step of that chain: the request acts on this very
-        # transaction, so it settles the attempt claimed for it rather than starting one of its own.
+        # transaction, so it settles the attempt claimed for it rather than starting one of its own. A refusal of
+        # the library, for example for an expired challenge, is therefore logged with the attempt of the enrollment.
         confirm_attempt(transaction_id)
         success = cancel_enrollment_via_multichallenge(transaction_id)
+    user = owner if owner_in_user_store else request.User
 
     details = {}
     if success:
@@ -847,6 +889,16 @@ def _handle_fido2_auth(context: dict, credential_id: str):
             context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
             _record_context_reason(context, AuthEventReason.CHALLENGE_UNKNOWN_TRANSACTION, token.get_serial())
             context["serial_list"].append(token.get_serial())
+            return  # Result remains False
+
+        # The registration completes the login of the user the enrollment was created for. As for the cancellation
+        # of the enrollment, the token needs an owner in a user store.
+        if not (user.login and user.exist()):
+            log.warning(f"The registration for token {token.get_serial()} answers an enrollment, but the token has no "
+                        f"owner that can be resolved in a user store.")
+            context["details"]["message"] = "No user found for the token with the given credential ID!"
+            context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
+            context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
             return  # Result remains False
 
         # Enrollment
@@ -1019,6 +1071,20 @@ def _require_otponly_session(serial: str) -> None:
         raise refusal
 
 
+def _answers_enrollment_challenge(serial: str) -> bool:
+    """
+    Whether the request answers a challenge of an enrollment via multichallenge of the token with the given serial.
+
+    :param serial: The serial of the token
+    :return: True if the transaction of the request holds an enrollment challenge of the token
+    """
+    transaction_id = get_optional_one_of(request.all_data, ["transaction_id", "state"])
+    if not transaction_id:
+        return False
+    return any(challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)
+               for challenge in get_challenges(serial=serial, transaction_id=transaction_id))
+
+
 def _handle_serial_auth(context: dict, serial: str):
     """
     Handles authentication with serial provided
@@ -1051,6 +1117,16 @@ def _handle_serial_auth(context: dict, serial: str):
             # Not one of the shared pre-policies, since /auth disables the push wait
             pushtoken_validate(request, None)
             context["options"][PushAction.WAIT] = request.all_data[PushAction.WAIT]
+
+    # The answer to an enrollment challenge completes the login of the user the enrollment was created for. As for
+    # the cancellation of the enrollment, the token needs an owner in a user store.
+    if _answers_enrollment_challenge(serial) and not (user and user.login and user.exist()):
+        log.warning(f"The token {serial} answers an enrollment challenge, but has no owner that can be resolved in a "
+                    f"user store.")
+        context["details"]["message"] = _("No user found for the token.")
+        context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
+        context[AUTH_EVENT_SERIALS_KEY] = [serial]
+        return  # Result remains False
 
     if user and user.exist():
         # A refused answer is still a step of the attempt of the challenge it answers, as in the token layer

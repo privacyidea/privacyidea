@@ -925,6 +925,52 @@ class PasskeyAPITest(PasskeyAPITestBase):
         remove_token(spass_token.get_serial())
         remove_token(passkey_serial)
 
+    def test_09b_enroll_passkey_via_multichallenge_owner_not_in_user_store(self):
+        """
+        The registration of a passkey that an enrollment via multichallenge started completes the login only if the
+        token has an owner in a user store. With an owner that the user store does not know, the registration fails,
+        and the token stays in the rollout state.
+        """
+        spass_token = init_token({"type": "spass", "pin": "1"}, self.user)
+        self.addCleanup(remove_token, spass_token.get_serial())
+        self.set_policy_with_cleanup("enroll_passkey", scope=SCOPE.AUTH, action="enroll_via_multichallenge=PASSKEY")
+        with patch('privacyidea.lib.fido2.challenge.get_fido2_nonce') as get_nonce:
+            get_nonce.return_value = self.registration_challenge
+            with self.app.test_request_context('/validate/check', method='POST',
+                                               data={"user": self.user.login, "pass": "1"}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(AUTH_RESPONSE.CHALLENGE, res.json["result"]["authentication"], res.json)
+                passkey_serial = res.json["detail"]["serial"]
+                transaction_id = res.json["detail"]["multi_challenge"][0]["transaction_id"]
+        self.addCleanup(lambda: [remove_token(token.get_serial()) for token in get_tokens(serial=passkey_serial)])
+
+        # The owner of the passkey token is a user id that the user store does not know
+        owner = db.session.query(TokenOwner).filter_by(token_id=get_one_token(serial=passkey_serial).token.id).one()
+        owner.user_id = "9999"
+        owner.save()
+
+        data = {
+            "attestationObject": self.registration_attestation,
+            "clientDataJSON": self.registration_client_data,
+            "credential_id": self.credential_id,
+            "rawId": self.credential_id,
+            "authenticatorAttachment": self.authenticator_attachment,
+            FIDO2PolicyAction.RELYING_PARTY_ID: self.rp_id,
+            "transaction_id": transaction_id,
+            "type": "passkey",
+            "serial": passkey_serial
+        }
+        with self.app.test_request_context('/validate/check', method='POST', data=data, headers=self.pk_headers):
+            res = self.app.full_dispatch_request()
+            self.assertEqual(200, res.status_code, res.json)
+            self.assertFalse(res.json["result"]["value"], res.json)
+            self.assertEqual(AUTH_RESPONSE.REJECT, res.json["result"]["authentication"], res.json)
+        self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=passkey_serial).rollout_state)
+        auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
+                                                     transaction_id=transaction_id, same_attempt=False)
+        assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN], serials={passkey_serial},
+                                        transaction_id=transaction_id, endpoint='/validate/check')
+
     def test_10_auth_success(self):
         """
         To use a passkey with /auth, the challenge is initiated via /validate/initialize and

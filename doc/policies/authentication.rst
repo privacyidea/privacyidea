@@ -687,6 +687,10 @@ and the authentication succeeds. The client must send the cancellation before th
 expires. After that, the server refuses the cancellation, and the token or container stays.
 The server also refuses the cancellation if the token or container has no owner in a user store.
 
+A successful cancellation completes the login of the owner of the token or container, also if the request does not
+name the user. The conditional access rules and the authorization policies of the owner apply to it. If the request
+contains a ``serial``, it must be the serial of the token or container of the enrollment.
+
 If this policy is not set, the user has to enroll the token or container. This is the default.
 
 .. versionadded:: 3.12

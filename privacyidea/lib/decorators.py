@@ -119,6 +119,16 @@ class check_user_serial_or_cred_id_in_request:
                 raise ParameterError(_("Invalid serial number."))
             if "%" in user:
                 raise ParameterError(_("Invalid user."))
+            if cancel_enrollment and serial:
+                # A cancellation acts only on the token or container of its challenge. The check runs before the
+                # event handlers, which read the serial from the request.
+                # Deferred import: lib.challenge pulls in the ORM models and the challenge cache.
+                from privacyidea.lib.challenge import get_challenges
+                transaction_id = get_optional(self.request.all_data, "transaction_id")
+                challenge_serials = ({challenge.serial for challenge in get_challenges(transaction_id=transaction_id)}
+                                     if transaction_id else set())
+                if serial not in challenge_serials:
+                    raise ParameterError(_("The serial does not match the enrollment."))
 
             f_result = func(*args, **kwds)
             return f_result

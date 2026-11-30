@@ -66,7 +66,7 @@ from privacyidea.config import ConfigKey
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.config import (get_multichallenge_enrollable_types, get_token_class, get_privacyidea_node)
 from privacyidea.lib.crypto import get_sign_object
-from privacyidea.lib.error import PolicyError, PrivacyIDEAError, ValidateError
+from privacyidea.lib.error import PolicyError, PrivacyIDEAError, ValidateError, UserError, TokenAdminError
 from privacyidea.lib.info.rss import FETCH_DAYS
 from privacyidea.lib.machine import get_auth_items
 from privacyidea.lib.policy import (DEFAULT_ANDROID_APP_URL, DEFAULT_IOS_APP_URL, DEFAULT_PREFERRED_CLIENT_MODE_LIST,
@@ -1116,11 +1116,19 @@ def container_create_via_multichallenge(request: Request, content: dict, contain
                                        user_object=user).action_values(unique=True, write_to_audit_log=False)
         template_name = list(template_policies)[0] if template_policies else None
 
-        init_result = init_container({"type": container_type, "user": user.login, "realm": user.realm,
-                                      "template_name": template_name})
+        init_result = init_container({"type": container_type, "template_name": template_name})
         template_tokens = init_result["template_tokens"]
         container_serial = init_result.get("container_serial")
         container = find_container_by_serial(container_serial)
+        # The container belongs to the user who passed the first step, with the same user id and resolver. Without
+        # this owner, the enrollment can not be completed or cancelled, so the container is not kept.
+        try:
+            container.add_user(user)
+        except (UserError, TokenAdminError) as error:
+            log.warning(f"Could not assign the container {container_serial} to the user {user}: {error}. The "
+                        f"container is not enrolled via multichallenge.")
+            container.delete()
+            return content
         # Template tokens are created later to be sure that the registration policies are set. Otherwise, we would
         # create and afterward delete the tokens if the registration fails.
     elif len(containers) == 1:
@@ -1403,6 +1411,20 @@ def is_authorized(request, response):
         # This can happen with the validate/radiuscheck endpoint
         return response
 
+    raise_if_not_authorized(request)
+    return response
+
+
+def raise_if_not_authorized(request: Request) -> None:
+    """
+    Refuse the request if the AUTHZ policy authorized=deny_access applies to the user of the request.
+
+    :func:`is_authorized` calls it for the response of an authentication. A view calls it directly when it has to
+    decide before it changes anything, for example before the cancellation of an enrollment deletes the token.
+
+    :param request: The request object
+    :raises ValidateError: if the policy denies the authentication
+    """
     authorized_pol = Match.user(g, scope=SCOPE.AUTHZ, action=PolicyAction.AUTHORIZED,
                                 user_object=request.User).action_values(unique=True, allow_white_space_in_action=True)
 
@@ -1411,8 +1433,6 @@ def is_authorized(request, response):
             # Raises the error
             _reject_not_authorized(request, AuthEventReason.AUTHORIZATION_DENIED, _policy_names(authorized_pol),
                                    ValidateError("User is not authorized to authenticate under these conditions."))
-
-    return response
 
 
 def check_verify_enrollment(request, response):
