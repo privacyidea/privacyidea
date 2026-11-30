@@ -36,11 +36,19 @@
         </button>
       </mat-chip-row>
     }
-    <input
-      [matChipInputFor]="grid"
-      [formField]="draftField"
-      [matChipInputSeparatorKeyCodes]="separatorKeyCodes"
-      (matChipInputTokenEnd)="onTokenEnd($event)" />
+    <span
+      class="chip-input-row"
+      [attr.role]="gridRole() ? 'row' : null">
+      <span
+        class="chip-input-cell"
+        [attr.role]="gridRole() ? 'gridcell' : null">
+        <input
+          [matChipInputFor]="grid"
+          [formField]="draftField"
+          [matChipInputSeparatorKeyCodes]="separatorKeyCodes"
+          (matChipInputTokenEnd)="onTokenEnd($event)" />
+      </span>
+    </span>
   </mat-chip-grid>
 </mat-form-field>
 
