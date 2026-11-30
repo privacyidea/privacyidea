@@ -75,6 +75,15 @@
             <span i18n="@@token.revoke">Revoke</span>
           </button>
         }
+        @if (rolloverAllowed()) {
+          <button
+            (click)="rolloverToken()"
+            class="action-button-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>sync</mat-icon>
+            <span i18n="@@common.rollover">Rollover</span>
+          </button>
+        }
         @if (authService.actionAllowed("unassign")) {
           <button
             (click)="unassignTokenFromSelf()"

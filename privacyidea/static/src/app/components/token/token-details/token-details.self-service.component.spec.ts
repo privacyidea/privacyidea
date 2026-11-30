@@ -189,6 +189,21 @@ describe("TokenDetailsSelfServiceComponent", () => {
     });
   });
 
+  it("offers Rollover with token_rollover and the right to enroll the token type", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: ["token_rollover", "enrollTOTP"],
+      token_rollover: { totp: [""] }
+    });
+    component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+    fixture.detectChanges();
+    expect(headerButton("Rollover")).toBeDefined();
+
+    grantRights(["token_rollover"]);
+    expect(headerButton("Rollover")).toBeUndefined();
+  });
+
   describe("unassigning the token", () => {
 
     it("offers the Unassign button only with the unassign right", () => {

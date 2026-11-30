@@ -103,11 +103,7 @@
           <span i18n="@@token.lostToken">Lost This Token?</span>
         </button>
       }
-      @if (
-        authService.actionAllowed("token_rollover") &&
-        authService.tokenRollover().indexOf(tokenType()) >= 0 &&
-        rolloverTokenTypes().indexOf(tokenTypeKey()) >= 0
-      ) {
+      @if (rolloverAllowed()) {
         <button
           (click)="rolloverToken()"
           class="action-button-secondary button-width-l"

@@ -400,6 +400,42 @@ describe("TokenDetailsComponent", () => {
     expect(component.settableInfoKeys()).toEqual([]);
   });
 
+  describe("rollover button", () => {
+    const rolloverButton = (): HTMLButtonElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.textContent?.includes("Rollover")
+      );
+    const showTotpWithRights = (rights: string[]): void => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights,
+        token_rollover: { totp: [""] }
+      });
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+      fixture.detectChanges();
+    };
+
+    it("is shown with token_rollover and the right to enroll the token type", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      expect(rolloverButton()).toBeDefined();
+    });
+
+    it("is hidden without the right to enroll the token type, which the server also requires", () => {
+      showTotpWithRights(["token_rollover", "enrollHOTP"]);
+      expect(rolloverButton()).toBeUndefined();
+    });
+
+    it("is hidden for a type the webui token_rollover policy does not list", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.update((data) => ({
+        ...data!,
+        token_rollover: { hotp: [""] }
+      }));
+      fixture.detectChanges();
+      expect(rolloverButton()).toBeUndefined();
+    });
+  });
+
   it("rolloverTokenTypes contains the expected token types", () => {
     const types = component["rolloverTokenTypes"]() as string[];
     expect(types).toContain("totp");

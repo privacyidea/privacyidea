@@ -68,6 +68,7 @@ export class TokenDetailsSelfServiceComponent extends TokenDetailsComponent {
   protected readonly hasHeaderActions = computed(
     () =>
       this.toggleActiveAllowed() ||
+      this.rolloverAllowed() ||
       this.authService.actionAllowed("revoke") ||
       this.authService.actionAllowed("unassign") ||
       this.authService.actionAllowed("delete")

@@ -144,6 +144,14 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenDetails().rollout_state === "verify" &&
       this.authService.actionAllowed(`enroll${this.tokenType().toUpperCase()}` as PolicyAction)
   );
+  // The server rolls a token over like a new enrollment, so it also needs the right to enroll the token type.
+  protected readonly rolloverAllowed = computed(
+    () =>
+      this.authService.actionAllowed("token_rollover") &&
+      this.authService.actionAllowed(`enroll${this.tokenType().toUpperCase()}` as PolicyAction) &&
+      this.authService.tokenRollover().includes(this.tokenType()) &&
+      this.rolloverTokenTypes().includes(this.tokenTypeKey())
+  );
   tokenIsActive = this.tokenService.tokenIsActive;
   tokenIsRevoked = this.tokenService.tokenIsRevoked;
   tokenSerial = this.tokenService.tokenSerial;
