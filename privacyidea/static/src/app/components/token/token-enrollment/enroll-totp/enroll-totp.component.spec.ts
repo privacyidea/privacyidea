@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatSelectChange } from "@angular/material/select";
 
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
@@ -62,6 +63,12 @@ describe("EnrollTotpComponent", () => {
   let component: EnrollTotpComponent;
   let fixture: ComponentFixture<EnrollTotpComponent>;
   let systemService: MockSystemService;
+
+  // What the template sees on a pick in the panel: mat-select emits selectionChange only on a user selection.
+  const userPick = (selectIndex: number, value: unknown) => {
+    const select = matSelectAt(fixture, selectIndex);
+    select.selectionChange.emit(new MatSelectChange(select, value));
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -143,12 +150,14 @@ describe("EnrollTotpComponent", () => {
   });
 
   describe("a choice that a locking policy overrode", () => {
+    afterEach(clearOverlays);
+
     const pick = () => {
       fixture.detectChanges();
       component.hashAlgorithm.set("sha256");
-      component.hashAlgorithmForm().markAsDirty();
+      userPick(1, "sha256");
       component.otpLength.set(8);
-      component.otpLengthForm().markAsDirty();
+      userPick(0, 8);
       TestBed.tick();
     };
     const loadPolicies = (state: EnrollmentPolicyState) => {
@@ -156,6 +165,32 @@ describe("EnrollTotpComponent", () => {
       fixture.detectChanges();
       TestBed.tick();
     };
+
+    it("keeps a value picked again after the lock ended that equals the preset when the preset changes later", async () => {
+      await pickOption(fixture, matSelectAt(fixture, 2), 1);
+      loadPolicies(loadedPolicies({ defaults: { timeStep: "60" } }));
+      loadPolicies(loadedPolicies());
+      expect(component.timeStep()).toBe(30);
+
+      // Picking the already selected option emits no change, so the user switches away and back to the preset.
+      await pickOption(fixture, matSelectAt(fixture, 2), 1);
+      await pickOption(fixture, matSelectAt(fixture, 2), 0);
+      systemService.systemConfig.set({ [TOTP_TIME_STEP]: "60" });
+      await flushFixture(fixture);
+
+      expect(component.timeStep()).toBe(30);
+    });
+
+    it("shows a later preset after the lock ended without a new pick", async () => {
+      await pickOption(fixture, matSelectAt(fixture, 2), 1);
+      loadPolicies(loadedPolicies({ defaults: { timeStep: "60" } }));
+      loadPolicies(loadedPolicies());
+
+      systemService.systemConfig.set({ [TOTP_TIME_STEP]: "60" });
+      await flushFixture(fixture);
+
+      expect(component.timeStep()).toBe(60);
+    });
 
     it("is not restored when the policy no longer locks the field", () => {
       pick();

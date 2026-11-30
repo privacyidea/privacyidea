@@ -28,7 +28,6 @@ import {
   OnDestroy,
   OnInit,
   signal,
-  untracked,
   viewChild,
   WritableSignal
 } from "@angular/core";
@@ -90,10 +89,10 @@ import {
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
-import { Debouncer } from "@utils/debounce.utils";
+import { DEBOUNCE_MS } from "@utils/debounce.utils";
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
 import { clearField, hasError, touchAll } from "@utils/form-state.utils";
-import { firstValueFrom, lastValueFrom, merge, Observable, of, Subject, switchMap, tap } from "rxjs";
+import { firstValueFrom, lastValueFrom, map, merge, Observable, of, Subject, switchMap, tap, timer } from "rxjs";
 import { EnrollmentPoliciesLoad, enrollmentPolicyState, loadEnrollmentPolicies } from "./enrollment-policy-values";
 import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 import {
@@ -238,14 +237,22 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
       }
   );
 
+  private readonly selectedUsername = computed(() => this.enrollmentOwner().user);
   /**
    * The username the policy target is built from. A typed name is applied after the debounce delay, so that
    * not every keystroke requests the policies. A user found in the user list, a cleared user and the login of a
    * self-service user apply at once.
    */
-  private readonly policyUsername = linkedSignal(() => this.loginOwner()?.user ?? "");
-  private readonly policyUsernameDebouncer = new Debouncer(this.policyUsername);
-  private readonly selectedUsername = computed(() => this.enrollmentOwner().user);
+  private readonly policyUsername = toSignal(
+    toObservable(this.selectedUsername).pipe(
+      switchMap((name) =>
+        !name || name === this.loginOwner()?.user || this.userService.users().some((user) => user.username === name)
+          ? of(name)
+          : timer(DEBOUNCE_MS).pipe(map(() => name))
+      )
+    ),
+    { initialValue: this.loginOwner()?.user ?? "" }
+  );
   /** True while the typed name is not yet part of the policy target, the policies are then outdated. */
   private readonly policyUsernamePending = computed(() => this.selectedUsername() !== this.policyUsername());
   private readonly policyUsernamePending$ = toObservable(this.policyUsernamePending);
@@ -449,18 +456,6 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     effect(() => {
       this.containerService.selectedContainerSerial.set(this.selectedContainer());
     });
-    effect(() => {
-      const username = this.selectedUsername();
-      untracked(() => {
-        if (username === this.policyUsername()) {
-          this.policyUsernameDebouncer.cancel();
-        } else if (!username || this.userService.users().some((user) => user.username === username)) {
-          this.policyUsernameDebouncer.set(username);
-        } else {
-          this.policyUsernameDebouncer.schedule(username);
-        }
-      });
-    });
   }
 
   ngOnInit(): void {
@@ -474,7 +469,6 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.policyUsernameDebouncer.cancel();
     this.containerService.compatibleWithSelectedTokenType.set(null);
     this.pendingChangesService.clearAllRegistrations();
   }

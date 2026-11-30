@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatSelectChange } from "@angular/material/select";
 
 import { HotpApiPayloadMapper } from "@app/mappers/token-api-payload/hotp-token-api-payload.mapper";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
@@ -67,6 +68,12 @@ describe("EnrollHotpComponent", () => {
       ]
     }).compileComponents();
   });
+
+  // What the template sees on a pick in the panel: mat-select emits selectionChange only on a user selection.
+  const userPick = (selectIndex: number, value: unknown) => {
+    const select = matSelectAt(fixture, selectIndex);
+    select.selectionChange.emit(new MatSelectChange(select, value));
+  };
 
   function createAndInit() {
     fixture = TestBed.createComponent(EnrollHotpComponent);
@@ -144,12 +151,14 @@ describe("EnrollHotpComponent", () => {
   });
 
   describe("a choice that a locking policy overrode", () => {
+    afterEach(clearOverlays);
+
     const pick = () => {
       createAndInit();
       component.hashAlgorithm.set("sha256");
-      component.hashAlgorithmForm().markAsDirty();
+      userPick(1, "sha256");
       component.otpLength.set(8);
-      component.otpLengthForm().markAsDirty();
+      userPick(0, 8);
       TestBed.tick();
     };
     const loadPolicies = (state: EnrollmentPolicyState) => {
@@ -157,6 +166,34 @@ describe("EnrollHotpComponent", () => {
       fixture.detectChanges();
       TestBed.tick();
     };
+
+    it("keeps a value picked again after the lock ended that equals the preset when the preset changes later", async () => {
+      createAndInit();
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      loadPolicies(loadedPolicies({ defaults: { hashlib: "sha512" } }));
+      loadPolicies(loadedPolicies());
+      expect(component.hashAlgorithm()).toBe("sha1");
+
+      // Picking the already selected option emits no change, so the user switches away and back to the preset.
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      await pickOption(fixture, matSelectAt(fixture, 1), 0);
+      systemService.systemConfig.set({ [HOTP_HASHLIB]: "sha512" });
+      await flushFixture(fixture);
+
+      expect(component.hashAlgorithm()).toBe("sha1");
+    });
+
+    it("shows a later preset after the lock ended without a new pick", async () => {
+      createAndInit();
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      loadPolicies(loadedPolicies({ defaults: { hashlib: "sha512" } }));
+      loadPolicies(loadedPolicies());
+
+      systemService.systemConfig.set({ [HOTP_HASHLIB]: "sha512" });
+      await flushFixture(fixture);
+
+      expect(component.hashAlgorithm()).toBe("sha512");
+    });
 
     it("is not restored when the policy no longer locks the field", () => {
       pick();

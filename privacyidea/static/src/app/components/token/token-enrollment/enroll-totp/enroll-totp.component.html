@@ -50,7 +50,7 @@
 
       <mat-form-field class="input-width-l">
         <mat-label i18n="@@token.otpLength">OTP Length</mat-label>
-        <mat-select [formField]="otpLengthForm">
+        <mat-select [formField]="otpLengthForm" (selectionChange)="otpLengthChosen.set(true)">
           @for (len of otpLengthOptions; track len) {
             <mat-option [value]="len">{{ len }}</mat-option>
           }
@@ -65,7 +65,7 @@
 
       <mat-form-field class="input-width-l">
         <mat-label i18n="@@token.hashAlgorithm">Hash Algorithm</mat-label>
-        <mat-select [formField]="hashAlgorithmForm">
+        <mat-select [formField]="hashAlgorithmForm" (selectionChange)="hashAlgorithmChosen.set(true)">
           @for (alg of hashAlgorithmOptions; track alg.value) {
             <mat-option [value]="alg.value">{{ alg.viewValue }}</mat-option>
           }
@@ -78,7 +78,7 @@
 
       <mat-form-field class="input-width-l">
         <mat-label i18n="@@token.timestep">Timestep</mat-label>
-        <mat-select [formField]="timeStepForm">
+        <mat-select [formField]="timeStepForm" (selectionChange)="timeStepChosen.set(true)">
           @for (step of timeStepOptions; track step) {
             <mat-option [value]="step">{{ step }}</mat-option>
           }

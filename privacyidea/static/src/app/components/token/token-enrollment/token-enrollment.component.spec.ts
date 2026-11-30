@@ -1115,7 +1115,8 @@ describe("TokenEnrollmentComponent", () => {
         const hotp = () =>
           wizardFixture.debugElement.query(By.directive(EnrollHotpComponent)).componentInstance as EnrollHotpComponent;
         // The pick equals the preset, so only the chosen flag keeps it.
-        hotp().hashAlgorithmForm().markAsDirty();
+        // The wizard renders no hotp fields, so the test calls what the field's selectionChange calls.
+        hotp()["hashAlgorithmChosen"].set(true);
         TestBed.tick();
         wizardComponent.enrolledDialogData.set(lastStepData());
         wizardComponent["inputsResetPending"] = true;
@@ -1757,6 +1758,22 @@ describe("TokenEnrollmentComponent", () => {
 
         answer({ require_description: false });
         await result;
+        expect(tokenService.enrollToken).toHaveBeenCalledTimes(1);
+      });
+
+      it("checks the policy state once while waiting for the response instead of re-checking in a loop", async () => {
+        const { fresh, answer } = startLoading();
+        const loadingChecks = jest.spyOn(fresh, "enrollmentPoliciesLoading");
+        const result = fresh.enrollToken();
+        for (let i = 0; i < 50; i++) {
+          await Promise.resolve();
+        }
+        const checksWhileWaiting = loadingChecks.mock.calls.length;
+
+        // Answer before asserting, so that a wait loop spinning in microtasks ends instead of hanging the worker.
+        answer({});
+        await result;
+        expect(checksWhileWaiting).toBe(1);
         expect(tokenService.enrollToken).toHaveBeenCalledTimes(1);
       });
 

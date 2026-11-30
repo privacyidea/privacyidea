@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatSelectChange } from "@angular/material/select";
 
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
@@ -55,6 +56,12 @@ describe("EnrollDaypasswordComponent", () => {
   let component: EnrollDaypasswordComponent;
   let fixture: ComponentFixture<EnrollDaypasswordComponent>;
   let systemService: MockSystemService;
+
+  // What the template sees on a pick in the panel: mat-select emits selectionChange only on a user selection.
+  const userPick = (selectIndex: number, value: unknown) => {
+    const select = matSelectAt(fixture, selectIndex);
+    select.selectionChange.emit(new MatSelectChange(select, value));
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -274,12 +281,14 @@ describe("EnrollDaypasswordComponent", () => {
   });
 
   describe("a choice that a locking policy overrode", () => {
+    afterEach(clearOverlays);
+
     const pick = () => {
       fixture.detectChanges();
       component.hashAlgorithm.set("sha256");
-      component.hashAlgorithmForm().markAsDirty();
+      userPick(1, "sha256");
       component.otpLength.set(8);
-      component.otpLengthForm().markAsDirty();
+      userPick(0, 8);
       TestBed.tick();
     };
     const loadPolicies = (state: EnrollmentPolicyState) => {
@@ -287,6 +296,40 @@ describe("EnrollDaypasswordComponent", () => {
       fixture.detectChanges();
       TestBed.tick();
     };
+
+    const timeStepInput = () => fixture.nativeElement.querySelector("input[placeholder^='For example']");
+
+    it("keeps values picked again after the lock ended that equal the preset when the preset changes later", async () => {
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      await typeInto(fixture, timeStepInput(), "12h");
+      loadPolicies(loadedPolicies({ defaults: { hashlib: "sha512", timeStep: "48h" } }));
+      loadPolicies(loadedPolicies());
+      expect(component.hashAlgorithm()).toBe("sha1");
+      expect(component.timeStep()).toBe("24h");
+
+      // Picking the already selected option emits no change, so the user switches away and back to the preset.
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      await pickOption(fixture, matSelectAt(fixture, 1), 0);
+      await typeInto(fixture, timeStepInput(), "24h");
+      systemService.systemConfig.set({ [DAYPASSWORD_HASHLIB]: "sha512", [DAYPASSWORD_TIME_STEP]: "12h" });
+      await flushFixture(fixture);
+
+      expect(component.hashAlgorithm()).toBe("sha1");
+      expect(component.timeStep()).toBe("24h");
+    });
+
+    it("shows later presets after the lock ended without a new pick", async () => {
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      await typeInto(fixture, timeStepInput(), "12h");
+      loadPolicies(loadedPolicies({ defaults: { hashlib: "sha512", timeStep: "48h" } }));
+      loadPolicies(loadedPolicies());
+
+      systemService.systemConfig.set({ [DAYPASSWORD_HASHLIB]: "sha512", [DAYPASSWORD_TIME_STEP]: "12h" });
+      await flushFixture(fixture);
+
+      expect(component.hashAlgorithm()).toBe("sha512");
+      expect(component.timeStep()).toBe("12h");
+    });
 
     it("is not restored when the policy no longer locks the field", () => {
       pick();
