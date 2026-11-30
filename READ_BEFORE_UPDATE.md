@@ -83,8 +83,9 @@
   to 18:00.
 
 * **The authentication cache is now peppered.** The `auth_cache` policy hashes the cached credential with `PI_PEPPER`
-  from your `pi.cfg`, like the passwords of local administrators, in the database and in the Redis storage. With a
-  secret `PI_PEPPER`, a database dump alone no longer allows an offline attack on the cached password hash. All
+  from your `pi.cfg` and binds it to the user, realm and resolver, in the database and in the Redis storage. With a
+  secret `PI_PEPPER`, a database dump alone no longer allows an offline attack on the cached password hash, and a
+  cached hash can neither be used for another user nor as the password of a local administrator. All
   existing cache entries become invalid. They stay until the policy window ends or
   `pi-manage config authcache cleanup` removes them. Changing `PI_PEPPER` later also invalidates
   all cache entries.

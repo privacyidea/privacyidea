@@ -42,7 +42,8 @@ import redis as redis_lib
 from passlib.hash import pbkdf2_sha512
 
 from privacyidea.lib.authcache import add_to_cache, delete_from_cache, verify_in_cache
-from privacyidea.lib.crypto import hash_with_pepper, pass_hash, verify_pass_hash, verify_with_pepper
+from privacyidea.lib.crypto import (_auth_cache_secret, hash_auth_cache_entry, hash_with_pepper, pass_hash,
+                                    verify_auth_cache_entry, verify_pass_hash, verify_with_pepper)
 from privacyidea.lib.cache.auth import _ttl_seconds, cache_enabled, add_to_cache as redis_add_to_cache
 from privacyidea.lib.framework import get_app_local_store
 from privacyidea.lib.policies.actions import PolicyAction
@@ -283,25 +284,31 @@ class RedisAuthCacheTestCase(MyTestCase):
             add_to_cache(self.username, self.realm, self.resolver, self.password)
             stored = self._stored_hashes()
             self.assertEqual(1, len(stored))
-            self.assertTrue(verify_with_pepper(stored[0], self.password))
+            self.assertTrue(verify_auth_cache_entry(stored[0], self.username, self.realm, self.resolver,
+                                                    self.password))
             self.assertFalse(verify_pass_hash(self.password, stored[0]))
+            self.assertFalse(verify_with_pepper(stored[0], self.password))
             first_auth, last_auth = self._windows()
             self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password,
                                             first_auth=first_auth, last_auth=last_auth))
 
-    def test_11ab_an_entry_hashed_without_the_pepper_is_not_accepted(self):
+    def test_11ab_an_entry_hashed_without_the_cache_derivation_is_not_accepted(self):
+        # Neither an unpeppered hash nor one made like a local admin password is accepted
         with auth_cache_in_store(self._real_client), \
                 patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
             redis_add_to_cache(self.username, self.realm, self.resolver, pass_hash(self.password))
+            redis_add_to_cache(self.username, self.realm, self.resolver, hash_with_pepper(self.password))
             first_auth, last_auth = self._windows()
             self.assertFalse(verify_in_cache(self.username, self.realm, self.resolver, self.password,
                                              first_auth=first_auth, last_auth=last_auth))
 
     def test_11ab2_a_peppered_entry_is_accepted_in_the_same_setup(self):
-        # Positive control for test_11ab: same pepper, same entry shape, only hashed with it.
+        # Positive control for test_11ab: same pepper, same entry shape, only hashed the way
+        # the authentication cache hashes.
         with auth_cache_in_store(self._real_client), \
                 patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
-            redis_add_to_cache(self.username, self.realm, self.resolver, hash_with_pepper(self.password))
+            redis_add_to_cache(self.username, self.realm, self.resolver,
+                               hash_auth_cache_entry(self.username, self.realm, self.resolver, self.password))
             first_auth, last_auth = self._windows()
             self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password,
                                             first_auth=first_auth, last_auth=last_auth))
@@ -315,12 +322,33 @@ class RedisAuthCacheTestCase(MyTestCase):
             self.assertEqual(1, delete_from_cache(self.username, self.realm, self.resolver, self.password))
             self.assertEqual([], self._stored_hashes())
 
+    def test_11ad_an_entry_does_not_authenticate_another_user(self):
+        # A writer of the Redis database who can not decrypt the entries can still copy
+        # them under the key of another user, realm or resolver.
+        others = [("mallory", self.realm, self.resolver),
+                  (self.username, "otherrealm", self.resolver),
+                  (self.username, self.realm, "otherresolver")]
+        with auth_cache_in_store(self._real_client), \
+                patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            add_to_cache(self.username, self.realm, self.resolver, self.password)
+            for username, realm, resolver in others:
+                self.assertTrue(self._real_client.copy(self._key(),
+                                                       f"pi:authcache:v1:{username}:{realm}:{resolver}"))
+            first_auth, last_auth = self._windows()
+            for username, realm, resolver in others:
+                self.assertFalse(verify_in_cache(username, realm, resolver, self.password,
+                                                 first_auth=first_auth, last_auth=last_auth))
+            # Positive control: the entry still authenticates the user it was made for
+            self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password,
+                                            first_auth=first_auth, last_auth=last_auth))
+
     def test_11a_an_entry_of_another_configured_algorithm_verifies(self):
         # The entries are read with every algorithm of PI_HASH_ALGO_LIST, exactly as on the
         # database path, so an installation that reorders the list keeps its cached entries.
         with auth_cache_in_store(self._real_client):
             redis_add_to_cache(self.username, self.realm, self.resolver,
-                               pbkdf2_sha512.using(rounds=1000).hash(self.password))
+                               pbkdf2_sha512.using(rounds=1000).hash(
+                                   _auth_cache_secret(self.username, self.realm, self.resolver, self.password)))
             first_auth, last_auth = self._windows()
             # The wrong password comes first on purpose: a miss goes on to
             # delete_from_cache(), which reads the entry with the second of the two
