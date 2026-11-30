@@ -968,8 +968,11 @@ class PasskeyAPITest(PasskeyAPITestBase):
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=passkey_serial).rollout_state)
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
                                                      transaction_id=transaction_id, same_attempt=False)
-        assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN], serials={passkey_serial},
-                                        transaction_id=transaction_id, endpoint='/validate/check')
+        # The entry names the owner by the user id of the token, which the user store does not resolve to a login name
+        unresolved_owner = User(uid="9999", resolver=self.resolvername1, realm=self.realm1)
+        assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN], user=unresolved_owner,
+                                        serials={passkey_serial}, transaction_id=transaction_id,
+                                        endpoint='/validate/check')
 
     def test_10_auth_success(self):
         """

@@ -24,6 +24,7 @@ from testfixtures import log_capture
 from privacyidea.lib import _
 from privacyidea.lib.applications.offline import REFILLTOKEN_LENGTH
 from privacyidea.lib.authcache import _hash_password
+from privacyidea.lib.cache import flush_user_cache
 from privacyidea.lib.challenge import get_challenges
 from privacyidea.lib.config import (set_privacyidea_config,
                                     get_inc_fail_count_on_false_pin,
@@ -1542,6 +1543,8 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                     serial, transaction_id, _attempt_id = self._enrollment_challenge(kind)
                     with contextlib.ExitStack() as patches:
                         if failure == "empty login name":
+                            # The user cache would answer the login name without asking the user store
+                            flush_user_cache()
                             patches.enter_context(mock.patch.object(PasswdIdResolver, "getUsername", return_value=""))
                             patches.enter_context(mock.patch.object(PasswdIdResolver, "lookup_username",
                                                                     side_effect=user_store_error))
@@ -1744,6 +1747,8 @@ class MultiChallengeEnrollTest(MyApiTestCase):
 
                 with contextlib.ExitStack() as patches:
                     if owner_state == "user store does not answer":
+                        # The user cache would answer the login name without asking the user store
+                        flush_user_cache()
                         patches.enter_context(mock.patch.object(PasswdIdResolver, "getUsername", return_value=""))
                         patches.enter_context(mock.patch.object(
                             PasswdIdResolver, "lookup_username",
