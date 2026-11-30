@@ -22,6 +22,7 @@ import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { DialogService } from "@services/dialog/dialog.service";
 import { AdditionalCondition, PolicyService, SectionOptionKey } from "@services/policies/policies.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
@@ -165,6 +166,80 @@ describe("EditAdditionalConditionsComponent", () => {
     fixture.detectChanges();
 
     expect(component.availableKeys()).toEqual([]);
+  });
+
+  it("renders named edit and delete buttons that are not nested in another control", () => {
+    const row: HTMLElement = fixture.nativeElement.querySelector(".additional-condition-row");
+    expect(row.getAttribute("role")).toBeNull();
+    expect(row.querySelector('button[aria-label="Edit condition serial"]')).toBeTruthy();
+    expect(row.querySelector('button[aria-label="Delete condition serial"]')).toBeTruthy();
+  });
+
+  it("removes the condition with the delete button", () => {
+    const spy = jest.spyOn(component.policyEdit, "emit");
+    fixture.nativeElement.querySelector('button[aria-label="Delete condition serial"]').click();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ conditions: [] }));
+  });
+
+  it("does not start an edit when the row itself is clicked", () => {
+    fixture.nativeElement.querySelector(".additional-condition-row").click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBeNull();
+  });
+
+  it("toggles the edit form with the edit button", () => {
+    const edit: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-label="Edit condition serial"]');
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBe(0);
+    expect(edit.getAttribute("aria-pressed")).toBe("true");
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBeNull();
+  });
+
+  it("passes the axe accessibility checks with a condition listed", async () => {
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
+
+  describe("removing a condition while another one is edited", () => {
+    const first: AdditionalCondition = ["token", "serial", "equals", "A", true, "condition_is_false"];
+    const second: AdditionalCondition = ["token", "serial", "equals", "B", true, "condition_is_false"];
+    const third: AdditionalCondition = ["token", "serial", "equals", "C", true, "condition_is_false"];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [first, second, third] });
+      fixture.detectChanges();
+    });
+
+    it("keeps editing the same condition when a row above it is removed", () => {
+      const spy = jest.spyOn(component.policyEdit, "emit");
+      component.startEditCondition(second, 1);
+      component.removeCondition(0);
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [second, third] });
+      fixture.detectChanges();
+      expect(component.editIndex()).toBe(0);
+
+      setCondition({ value: "B-edited" });
+      component.saveCondition();
+
+      expect(spy).toHaveBeenLastCalledWith({
+        conditions: [["token", "serial", "equals", "B-edited", true, "condition_is_false"], third]
+      });
+    });
+
+    it("leaves the edit alone when a row below it is removed", () => {
+      component.startEditCondition(first, 0);
+      component.removeCondition(2);
+      expect(component.editIndex()).toBe(0);
+    });
+
+    it("closes the form when the condition being edited is removed", () => {
+      component.startEditCondition(second, 1);
+      component.removeCondition(1);
+      expect(component.editIndex()).toBeNull();
+      expect(component.showAddConditionForm()).toBe(false);
+    });
   });
 
   it("should remove a condition and emit the updated list", () => {
