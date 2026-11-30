@@ -77,7 +77,7 @@ class WebhookMigrationTestBase(MigrationTestBase):
     """
 
     REVISION = "e1f2a3b4c5d6"
-    PARENT_REVISION = "56529818c956"
+    PARENT_REVISION = "c8d5f2a7b914"
 
     @pytest.fixture(autouse=True)
     def schema_at_this_revision(self, clean_database):

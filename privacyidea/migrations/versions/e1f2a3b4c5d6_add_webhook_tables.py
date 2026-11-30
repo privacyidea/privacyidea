@@ -60,7 +60,7 @@ it, ours or not.
 See https://github.com/privacyidea/privacyidea/issues/5751
 
 Revision ID: e1f2a3b4c5d6
-Revises: 56529818c956
+Revises: c8d5f2a7b914
 Create Date: 2026-08-20 00:00:00.000000
 
 """
@@ -129,7 +129,7 @@ def _marked(column):
 
 # revision identifiers, used by Alembic.
 revision = 'e1f2a3b4c5d6'
-down_revision = '56529818c956'
+down_revision = 'c8d5f2a7b914'
 branch_labels = None
 depends_on = None
 
