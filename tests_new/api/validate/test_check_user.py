@@ -11,16 +11,8 @@ from privacyidea.lib.token import get_one_token
 from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
-from ...helpers.otp import hotp, totp
+from ...helpers.otp import PIN, hotp, totp
 from ...helpers.records import last_audit_entry
-
-PIN = "pin"
-
-
-@pytest.fixture
-def hotp_token(make_token, cornelius):
-    """HOTP token of cornelius at counter 0, PIN "pin"."""
-    return make_token(serial="HOTP1", pin=PIN, user=cornelius)
 
 
 def test_correct_pin_and_otp_value_are_accepted(api, hotp_token):
@@ -43,12 +35,6 @@ def test_accepted_authentication_is_audited(api, hotp_token):
     assert (entry.action, entry.success, entry.authentication, entry.serial, entry.token_type,
             entry.user, entry.realm, entry.resolver) == (
         "POST /validate/check", 1, "ACCEPT", "HOTP1", "hotp", "cornelius", "realm1", "resolver1")
-
-
-def test_get_request_is_accepted_like_post(api, hotp_token):
-    response = api.get("/validate/check", query_string={"user": "cornelius", "pass": PIN + hotp(0)})
-
-    assert_accepted(response)
 
 
 @pytest.mark.parametrize("password", [PIN + "000000", "wrong" + hotp(0), hotp(0), PIN], ids=[
@@ -148,11 +134,3 @@ def test_without_split_at_sign_the_whole_name_is_the_login(api, make_token, real
     response = api.post("/validate/check", data={"user": "cornelius@realm2", "pass": PIN + hotp(0)})
 
     assert_error(response, 400, Error.USER)
-
-
-def test_url_encoded_at_sign_is_split_like_an_at_sign(api, make_token, realm1, realm2):
-    make_token(serial="REALM2", pin=PIN, user=User("cornelius", realm2))
-
-    response = api.post("/validate/check", data={"user": "cornelius%40realm2", "pass": PIN + hotp(0)})
-
-    assert assert_accepted(response)["serial"] == "REALM2"

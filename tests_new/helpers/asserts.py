@@ -15,17 +15,17 @@ def _result(response: TestResponse) -> dict[str, Any]:
 
 
 def assert_accepted(response: TestResponse) -> dict[str, Any]:
-    """The authentication succeeded. Returns ``detail`` for further checks."""
+    """The authentication succeeded. Returns ``detail`` for further checks, empty if the response has none."""
     assert (response.status_code, _result(response)) == (
         200, {"status": True, "value": True, "authentication": AUTH_RESPONSE.ACCEPT})
-    return response.get_json()["detail"]
+    return response.get_json().get("detail") or {}
 
 
 def assert_rejected(response: TestResponse) -> dict[str, Any]:
-    """The request was processed and the authentication refused. Returns ``detail`` for further checks."""
+    """The request was processed and the authentication refused. Returns ``detail``, empty if the response has none."""
     assert (response.status_code, _result(response)) == (
         200, {"status": True, "value": False, "authentication": AUTH_RESPONSE.REJECT})
-    return response.get_json()["detail"]
+    return response.get_json().get("detail") or {}
 
 
 def assert_error(response: TestResponse, status_code: int, error_code: int) -> None:

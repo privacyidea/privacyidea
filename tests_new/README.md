@@ -51,7 +51,7 @@ tests_new/
 
   api/                         # one folder per module in privacyidea/api
     conftest.py                # api, admin_api, user_api, resolver1, realm1, realm2, cornelius
-    validate/                  # test_check_user.py  test_check_serial.py  test_failcounter.py ...
+    validate/                  # conftest.py (hotp_token)  test_check_user.py  test_check_serial.py  test_failcounter.py ...
     token/  policy/  auth/  container/  user/  realm/  system/  ...
     lib/                       # privacyidea/api/lib: test_prepolicy_enroll.py  test_postpolicy_*.py ...
 
@@ -158,6 +158,7 @@ Each fixture is listed here with what it provides, once it exists.
 | `realm1`      | function | `api/conftest.py` | The default realm with `resolver1`                                     |
 | `realm2`      | function | `api/conftest.py` | A second realm with `resolver1`, so its users exist in both realms     |
 | `cornelius`   | function | `api/conftest.py` | `User("cornelius", "realm1")`                                          |
+| `hotp_token`  | function | `api/validate/conftest.py` | HOTP token `HOTP1` of cornelius, counter 0, PIN `helpers.otp.PIN` |
 
 A test that needs the database requests `clean_db`, directly or through another fixture. A test of pure logic requests
 none of them and runs without an app. The tables are emptied before each test, so a test without `clean_db` cannot
