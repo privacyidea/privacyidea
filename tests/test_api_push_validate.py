@@ -3662,6 +3662,23 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
                 finally:
                     remove_token(self.serial_push)
 
+    def test_13_step2_rejects_a_pubkey_that_is_not_a_string(self) -> None:
+        self._set_push_policy()
+        detail = self._init_push_token()
+        enrollment_credential = detail["enrollment_credential"]
+        for pubkey in (None, 12345):
+            with self.subTest(pubkey=pubkey):
+                with self.app.test_request_context('/ttype/push', method='POST',
+                                                   json={"enrollment_credential": enrollment_credential,
+                                                         "serial": self.serial_push,
+                                                         "pubkey": pubkey,
+                                                         "fbtoken": "fbtoken-initial"}):
+                    res = self.app.full_dispatch_request()
+                self.assertEqual(400, res.status_code, res.json)
+                token = get_one_token(serial=self.serial_push)
+                self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
+                self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
+
 
 class PushGateTestCase(PushTokenTestMixin, _GateContract, _UserGateContract, _PostResponseGateContract,
                        ConditionalAccessApiTestCase):

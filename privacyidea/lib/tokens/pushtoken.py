@@ -613,7 +613,7 @@ def _get_smartphone_key_algorithms(capabilities: Any) -> list[str] | None:
     if isinstance(capabilities, (str, bytes)):
         try:
             capabilities = json.loads(capabilities)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             return None
     if not isinstance(capabilities, dict):
         return None
@@ -950,8 +950,11 @@ class PushTokenClass(TokenClass):
                 raise ParameterError("Invalid enrollment credential. You are not authorized to finalize this token.")
             # Check the key of the smartphone before the token leaves the state 'clientwait',
             # so an updated app can still finish the enrollment after a failure.
+            pubkey = upd_param.get("pubkey")
+            if not isinstance(pubkey, str):
+                raise ParameterError("Invalid public key of the smartphone.")
             try:
-                smartphone_public_key = _load_public_key(upd_param.get("pubkey"))
+                smartphone_public_key = _load_public_key(pubkey)
             except (ValueError, TypeError, UnsupportedAlgorithm) as e:
                 log.debug(f"Could not load the public key of the smartphone: {e}")
                 raise ParameterError("Invalid public key of the smartphone.")

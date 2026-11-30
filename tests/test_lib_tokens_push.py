@@ -48,7 +48,7 @@ from privacyidea.lib.tokens.pushtoken import (PushTokenClass, PushAction,
                                               SERVER_PUSH_CAPABILITIES, _build_smartphone_data,
                                               _log_challenge_answer,
                                               _fit_notification_to_storage_budget,
-                                              _get_push_gateways,
+                                              _get_push_gateways, _get_smartphone_key_algorithms,
                                               MAX_CLIENT_TAG_LENGTH, MAX_STORED_QUESTION_LENGTH,
                                               MAX_STORED_TITLE_LENGTH, MAX_NOTIFICATION_JSON_LENGTH,
                                               DEFAULT_MOBILE_TEXT)
@@ -2842,6 +2842,10 @@ class PushTokenTestCase(MyTestCase):
         self.assertIn("secp256r1 needs the privacyIDEA Authenticator app 4.9.0 or higher", definition["desc"])
         self.assertEqual("PUSH", definition.get("group"))
 
+
+    def test_29_smartphone_key_algorithms_ignore_deeply_nested_capabilities(self) -> None:
+        # A string nested far beyond the parser's recursion limit must not raise but is ignored
+        self.assertIsNone(_get_smartphone_key_algorithms("[" * 100000))
 
 class PushCapabilitiesTestCase(MyTestCase):
     """The capability advertisement and the canonical bytes it is signed over.
