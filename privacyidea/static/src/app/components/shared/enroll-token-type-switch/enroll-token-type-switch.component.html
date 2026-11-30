@@ -81,7 +81,7 @@
     <app-enroll-paper />
   }
   @case ("push") {
-    <app-enroll-push [wizard]="wizard()" />
+    <app-enroll-push />
   }
   @case ("question") {
     <app-enroll-question />
@@ -99,12 +99,12 @@
     <app-enroll-u2f />
   }
   @case ("vasco") {
-    <app-enroll-vasco />
+    <app-enroll-vasco [rollover]="rollover()" />
   }
   @case ("webauthn") {
-    <app-enroll-webauthn [wizard]="wizard()" />
+    <app-enroll-webauthn />
   }
   @case ("passkey") {
-    <app-enroll-passkey [wizard]="wizard()" />
+    <app-enroll-passkey />
   }
 }
