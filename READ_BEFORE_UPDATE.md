@@ -41,6 +41,47 @@
   A script that runs one of these commands for an object that does not exist now fails. An example is a script that
   deletes a policy on every run. Make sure that the object exists first, or accept the exit status 1.
 
+* **Audit entries are now written in UTC and marked in the new column `entry_version`.** New entries get the value `2`.
+  Older entries keep the local time of the server and the value `NULL`. `GET /audit/`, the CSV download and
+  `pi-manage audit dump` return the date of new entries with `+00:00` and older ones unchanged, so scripts that read
+  `pidea_audit` see both kinds. The schema update adds the column without rebuilding the table.
+
+  **If your audit log is written to a separate database** (`PI_AUDIT_SQL_URI`), add the column yourself and restart
+  the service. Until then, entries are written as before.
+
+  ```
+  ALTER TABLE pidea_audit ADD COLUMN entry_version INTEGER;  -- MySQL, MariaDB, PostgreSQL
+  ALTER TABLE pidea_audit ADD (entry_version INTEGER);       -- Oracle
+  ```
+
+* **These timestamps are now UTC with the offset `+00:00`:** `valid_until` in the challenge response of email, SMS,
+  4 Eyes, questionnaire and indexed secret tokens (before: local time without offset), `lastseen` of `GET /client/`
+  and `last_seen` of the subscription dashboard (before: `Fri, 01 May 2026 12:34:56 GMT`), and `timestamp` and
+  `startdate` of the logger audit module. Check scripts and log parsers that read them.
+
+* **The user cache is emptied once by the schema update.** It refills with the next logins.
+
+* **Email and SMS tokens are no longer resynchronized automatically.** privacyIDEA sends every value itself and moves
+  the counter on for each, so the counter of these tokens can not fall behind. A value that matches only in the sync
+  window is now refused, and the challenge no longer asks the user to resync the token (`resync_via_multichallenge`).
+  The entries `otp1c` and `dueDate` that an earlier version left in the token info are ignored and removed at the next
+  successful authentication.
+
+* **The AutoResync of TOTP tokens accepts skipped codes.** The second OTP value no longer has to be the next one. It may
+  be later by as many time steps as the time window of the token and the *Auto resync timeout* allow, whichever is
+  smaller, six with the default time window of 180 seconds and a time step of 30 seconds. A TOTP token with a short
+  time window therefore needs the next value, as before. An OTP value of a TOTP token that was used already no longer
+  starts or completes an AutoResync.
+
+* **Policy time ranges over the end of the week or over midnight now apply.** A day range such as `Sat-Mon: 8-18`
+  now applies on Saturday, Sunday and Monday. A time range such as `Fri: 22-6` now applies from Friday 22:00 to
+  Saturday 06:00: the hours after midnight belong to the day on which the range starts. Before, a day range over the
+  end of the week never matched, and a policy whose time contained a range over midnight applied at no time at all.
+  These policies take effect right after the update. To find them before the update, read the `time` values in the
+  output of `pi-manage config export -t policy`. Start with the `admin` and `authz` scopes. A reversed time range is
+  no longer rejected when you save a policy: `Mon-Fri: 18-8` is the night from 18:00 to 08:00, not the day from 08:00
+  to 18:00.
+
 * **The authentication cache is now peppered.** The `auth_cache` policy hashes the cached credential with `PI_PEPPER`
   from your `pi.cfg`, like the passwords of local administrators, in the database and in the Redis storage. With a
   secret `PI_PEPPER`, a database dump alone no longer allows an offline attack on the cached password hash. Unless
