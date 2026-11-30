@@ -1771,8 +1771,14 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                 else:
                     self.assertFalse(result["value"], res.json)
                     self.assertEqual(AUTH_RESPONSE.REJECT, result["authentication"], res.json)
-                    assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
-                                              transaction_id=transaction_id, same_attempt=False)
+                    # The refused answer is a step of the attempt of the enrollment. The entry keeps the resolver of
+                    # the owner, but names no user id, because the user store does not know the owner.
+                    entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED,
+                                                         AuthEventType.USER_UNKNOWN], transaction_id=transaction_id)
+                    assert_authentication_log_entry(entries[AuthEventType.USER_UNKNOWN],
+                                                    user=User(resolver=self.resolvername1, realm=self.realm1),
+                                                    serials={serial}, transaction_id=transaction_id,
+                                                    endpoint='/validate/check')
                 self._remove_enrollments(cornelius)
 
     def test_24_trigger_challenge_needs_user_or_serial(self):

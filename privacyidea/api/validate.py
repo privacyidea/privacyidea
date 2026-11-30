@@ -1131,21 +1131,23 @@ def _require_otponly_session(serial: str) -> None:
         raise refusal
 
 
-def _answers_enrollment_challenge(serial: str) -> bool:
+def _enrollment_challenge_token(serial: str) -> TokenClass | None:
     """
-    Whether the request answers a challenge of an enrollment via multichallenge of the token with the given serial.
+    The token with the given serial, if the request answers a challenge of an enrollment via multichallenge of it.
 
     :param serial: The serial of the token as the request names it
-    :return: True if the transaction of the request holds an enrollment challenge of the token
+    :return: The token, or None if the transaction of the request holds no enrollment challenge of the token
     """
     transaction_id = get_optional_one_of(request.all_data, ["transaction_id", "state"])
     token = get_one_token(serial=serial, silent_fail=True) if transaction_id else None
     if not token:
-        return False
+        return None
     # The challenges are looked up with the serial of the token, as the token layer does: a database can find the
     # token for a serial in other letter case, while the challenge cache compares the serial exactly.
-    return any(challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)
-               for challenge in get_challenges(serial=token.get_serial(), transaction_id=transaction_id))
+    if any(challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)
+           for challenge in get_challenges(serial=token.get_serial(), transaction_id=transaction_id)):
+        return token
+    return None
 
 
 def _handle_serial_auth(context: dict, serial: str):
@@ -1183,13 +1185,19 @@ def _handle_serial_auth(context: dict, serial: str):
 
     # The answer to an enrollment challenge completes the login of the user the enrollment was created for. As for
     # the cancellation of the enrollment, the token needs an owner in a user store.
-    if _answers_enrollment_challenge(serial) and not _user_in_user_store(user):
-        log.warning(f"The token {serial} answers an enrollment challenge, but has no owner that can be resolved in a "
-                    f"user store.")
-        context["details"]["message"] = _("No user found for the token.")
-        context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
-        context[AUTH_EVENT_SERIALS_KEY] = [serial]
-        return  # Result remains False
+    enrollment_token = _enrollment_challenge_token(serial)
+    if enrollment_token:
+        # The request answers a challenge of this token, so a refused answer is still a step of the attempt of that
+        # challenge, as on the passkey path. The attempt is matched with the serial as the token stores it.
+        token_serial = enrollment_token.get_serial()
+        confirm_attempt_for_serials([token_serial])
+        if not _user_in_user_store(user):
+            log.warning(f"The token {token_serial} answers an enrollment challenge, but has no owner that can be "
+                        f"resolved in a user store.")
+            context["details"]["message"] = _("No user found for the token.")
+            context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
+            context[AUTH_EVENT_SERIALS_KEY] = [token_serial]
+            return  # Result remains False
 
     if user and user.exist():
         # A refused answer is still a step of the attempt of the challenge it answers, as in the token layer

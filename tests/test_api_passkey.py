@@ -966,11 +966,12 @@ class PasskeyAPITest(PasskeyAPITestBase):
             self.assertFalse(res.json["result"]["value"], res.json)
             self.assertEqual(AUTH_RESPONSE.REJECT, res.json["result"]["authentication"], res.json)
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=passkey_serial).rollout_state)
+        # The refused registration is a step of the attempt of the enrollment. The entry keeps the resolver of the
+        # owner, but names no user id, because the user store does not know the owner.
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
-                                                     transaction_id=transaction_id, same_attempt=False)
-        # The entry names the owner by the user id of the token, which the user store does not resolve to a login name
-        unresolved_owner = User(uid="9999", resolver=self.resolvername1, realm=self.realm1)
-        assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN], user=unresolved_owner,
+                                                     transaction_id=transaction_id)
+        assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN],
+                                        user=User(resolver=self.resolvername1, realm=self.realm1),
                                         serials={passkey_serial}, transaction_id=transaction_id,
                                         endpoint='/validate/check')
 

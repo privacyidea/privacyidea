@@ -405,7 +405,9 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
 
     The ``(resolver, uid, realm)`` identity tuple is only written for a resolved
     user; an unresolvable user (e.g. USER_UNKNOWN) is logged with resolver and uid
-    None while realm and username are still captured from the User object.
+    None while realm and username are still captured from the User object. A
+    USER_UNKNOWN event for the owner of a token whose user id the user store no
+    longer resolves keeps the resolver, but not the uid.
 
     ``username`` overrides the login name derived from the User object. It is needed for
     local administrators, who have no User object (the login name is not stored there) but
@@ -493,6 +495,14 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
                 resolved = True
         except Exception as ex:
             log.debug(f"Could not resolve the token owner for the authentication log: {ex!r}")
+    principal_user = user
+    logged_uid = user.uid if resolved else None
+    if event_type == AuthEventType.USER_UNKNOWN and resolved and user.uid and not user.login:
+        # The owner of a token whose user id the user store no longer resolves. The row and the principal keep the
+        # resolver but carry no user id, so that conditional access does not count this USER_UNKNOWN event for a user
+        # id that the user store can give to another user later.
+        principal_user = User(realm=user.realm, resolver=user.resolver)
+        logged_uid = None
     # The login this row is recorded under: the caller's override where it has one, else the User object's. Resolved
     # before the canonicalization below rather than after, because a caller that leaves the override out - the
     # restricted-login rejection does - would otherwise canonicalize nothing and record the typed spelling.
@@ -529,7 +539,8 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
     # out, after the view has already recorded who did authenticate. Overwriting that with an empty principal would
     # leave the request's own evaluation to run against nobody.
     if event_type not in CLIENT_SIGNAL_EVENT_TYPES:
-        context.principal = AuthPrincipal(user=user or User(), username=login_name, internal_admin=internal_admin)
+        context.principal = AuthPrincipal(user=principal_user or User(), username=login_name,
+                                          internal_admin=internal_admin)
     context.source_ip = source_ip
     # The caller's own info and the reason detail share the row's other_info, the detail under a key of its own
     # (see REASON_DETAIL_INFO_KEY), so neither has to know about the other.
@@ -541,7 +552,7 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
         reasons=list(reasons or []),
         transaction_id=transaction_id,
         resolver=user.resolver if resolved else None,
-        uid=user.uid if resolved else None,
+        uid=logged_uid,
         realm=realm or ((user.realm or None) if user else None),
         username=login_name,
         user_role=_determine_user_role(user, internal_admin),

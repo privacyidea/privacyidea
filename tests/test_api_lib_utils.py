@@ -7,7 +7,10 @@ from privacyidea.api.lib.utils import (check_policy_name,
                                        verify_auth_token, is_fqdn,
                                        attestation_certificate_allowed, get_priority_from_param,
                                        get_required_one_of, get_optional_one_of, get_required, get_optional,
-                                       to_list_param, build_ca_context, send_error, request_endpoint)
+                                       to_list_param, build_ca_context, send_error, request_endpoint,
+                                       log_authentication)
+from flask import request as flask_request
+from privacyidea.lib.conditional_access.request_context import get_ca_context
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                            AUTH_EVENT_TYPE_KEY,
                                                                            AUTH_EVENT_REASON_KEY,
@@ -357,6 +360,30 @@ class UtilsTestCase(MyApiTestCase):
         with self.app.test_request_context('/validate/check/', method='POST'):
             # The trailing slash is normalized away, so one endpoint is one value however it was called.
             self.assertEqual("/validate/check", request_endpoint())
+
+    def test_08f_user_unknown_identity(self):
+        """
+        A USER_UNKNOWN event carries the identity of the user it names. Only for the owner of a token whose user id
+        the user store no longer resolves, the row and the principal for conditional access keep the resolver, but
+        carry no user id.
+        """
+        self.setUp_user_realms()
+        existing_user = User("cornelius", self.realm1)
+        unresolved_owner = User(uid="9999", resolver=self.resolvername1, realm=self.realm1)
+        cases = [("existing user", existing_user, self.resolvername1, existing_user.uid),
+                 ("unresolved owner", unresolved_owner, self.resolvername1, None),
+                 ("unknown login name", User("unknownuser", self.realm1), None, None)]
+        for case, user, expected_resolver, expected_uid in cases:
+            with self.subTest(case=case):
+                with self.app.test_request_context('/validate/check', method='POST'):
+                    self.reset_flask_g()
+                    flask_request.all_data = {}
+                    event = log_authentication(AuthEventType.USER_UNKNOWN, flask_request, user=user)
+                    self.assertEqual((expected_resolver, expected_uid, self.realm1),
+                                     (event.resolver, event.uid, event.realm))
+                    principal_user = get_ca_context().principal.user
+                    self.assertEqual(expected_uid, principal_user.uid or None)
+                    self.assertEqual(expected_resolver, principal_user.resolver or None)
 
     def _classified_details(self) -> dict:
         # What a lib call hands the api layer: the client-facing message plus the classification, which is only ever
