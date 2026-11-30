@@ -275,6 +275,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     computation: () => this.tokenDetails()?.tokentype ?? ""
   });
 
+  protected readonly assignmentDate = computed(() => formatTokenTimestamp(
+    this.tokenDetails()?.info?.["assignment_date"]) ?? "");
   protected readonly certificateInfo = computed(() => (this.tokenDetails()?.info?.["certificate"] as string) ?? "");
   protected readonly pkcs12Info = computed(() => (this.tokenDetails()?.info?.["pkcs12"] as string) ?? "");
   userRealm = "";

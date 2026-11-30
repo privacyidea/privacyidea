@@ -29,6 +29,7 @@ import { MatInput } from "@angular/material/input";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
+import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsListDisplayComponent } from "@components/shared/details-shared/value-cells/details-list-display/details-list-display.component";
@@ -52,6 +53,7 @@ import { clearField, hasError } from "@utils/form-state.utils";
   imports: [
     RouterLink,
     DetailsCardComponent,
+    DetailFieldComponent,
     DetailFieldRowComponent,
     DetailsListDisplayComponent,
     DetailsMultiSelectCellComponent,
@@ -85,6 +87,8 @@ export class TokenDetailsAssignmentsComponent {
   readonly userRealm = input("");
   readonly isAnyEditingOrRevoked = input(false);
   readonly selfService = input(false);
+  // When the token was assigned to its user, shown only where no User card shows it.
+  readonly assignmentDate = input("");
 
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;

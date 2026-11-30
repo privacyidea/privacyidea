@@ -251,6 +251,19 @@ describe("TokenDetailsAssignmentsComponent", () => {
     expect(internals.tokengroupField.isEditing()).toBe(false);
   });
 
+  it("shows the date of the user assignment only when one is passed", () => {
+    const assignmentRow = (): HTMLElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll("app-detail-field") as HTMLElement[]).find((field) =>
+        field.textContent?.includes("Assigned to User")
+      );
+    expect(assignmentRow()).toBeUndefined();
+
+    fixture.componentRef.setInput("assignmentDate", "19.11.2026, 09:11:57");
+    fixture.detectChanges();
+
+    expect(assignmentRow()?.textContent).toContain("19.11.2026, 09:11:57");
+  });
+
   it.each([
     ["admin", false],
     ["self-service", true]
