@@ -457,6 +457,37 @@ describe("TokenDetailsComponent", () => {
     });
   });
 
+  describe("certificate card", () => {
+    const certificateCard = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
+    const showToken = (tokentype: TokenTypeKey, rollout_state: string, info: Record<string, string>) => {
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state, info });
+      fixture.detectChanges();
+    };
+
+    it("shows the certificate data in a card with a title", () => {
+      showToken("certificate", "enrolled", { certificate: "-----BEGIN CERTIFICATE-----" });
+      const card = certificateCard();
+      expect(card?.querySelector(".details-card-title")?.textContent?.trim()).toBe("Certificate");
+      expect(card?.querySelector("app-certificate-data")).not.toBeNull();
+    });
+
+    it("shows the card for the hint of a request the CA has not issued", () => {
+      showToken("certificate", "pending", {});
+      expect(certificateCard()).not.toBeNull();
+    });
+
+    it("shows no card without certificate data and without a hint", () => {
+      showToken("certificate", "enrolled", {});
+      expect(certificateCard()).toBeNull();
+    });
+
+    it("shows no card for other token types", () => {
+      showToken("hotp", "enrolled", { certificate: "-----BEGIN CERTIFICATE-----" });
+      expect(certificateCard()).toBeNull();
+    });
+  });
+
   it("attachPasskeyToMachine handles a failed request without reloading", () => {
     const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
     reloadSpy.mockClear();

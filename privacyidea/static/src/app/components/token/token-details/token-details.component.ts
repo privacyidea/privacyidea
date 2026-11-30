@@ -47,6 +47,7 @@ import { tokenTypes } from "@utils/token.utils";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
+  CERTIFICATE_HINT_STATES,
   formatTokenTimestamp,
   infoDetailsKeyMap,
   TIMESTAMP_INFO_KEYS,
@@ -63,6 +64,7 @@ import {
 import { NgClass } from "@angular/common";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
+import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
@@ -108,7 +110,8 @@ import {
     DetailsHeaderComponent,
     OverflowNavDirective,
     MatProgressSpinner,
-    CertificateDataComponent
+    CertificateDataComponent,
+    DetailsCardComponent
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./token-details.component.html",
@@ -279,6 +282,14 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.tokenDetails()?.info?.["assignment_date"]) ?? "");
   protected readonly certificateInfo = computed(() => (this.tokenDetails()?.info?.["certificate"] as string) ?? "");
   protected readonly pkcs12Info = computed(() => (this.tokenDetails()?.info?.["pkcs12"] as string) ?? "");
+  // Only when the card has something to show: the files, or the hint of a request the CA has not issued.
+  protected readonly showCertificateData = computed(
+    () =>
+      this.tokenType() === "certificate" &&
+      (!!this.certificateInfo() ||
+        !!this.pkcs12Info() ||
+        CERTIFICATE_HINT_STATES.includes(this.tokenDetails()?.rollout_state ?? ""))
+  );
   userRealm = "";
   isAnyEditingOrRevoked = computed(() => {
     return (

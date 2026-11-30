@@ -112,3 +112,7 @@
 .details-grid > .details-info-area {
   @include table.card-width(m);
 }
+
+.details-grid > .details-certificate-area {
+  @include table.card-width(m);
+}
