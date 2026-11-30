@@ -173,20 +173,6 @@ describe("TokenDetailsComponent", () => {
     expect(component.isEditableElement("description")).toBe(false);
   });
 
-  it("openSshMachineAssignDialog opens the dialog with expected data", () => {
-    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
-    reloadSpy.mockClear();
-    matDialogOpen.mockReturnValue({
-      afterClosed: () => of(of({}))
-    });
-    matDialogOpen.mockClear();
-    component.openSshMachineAssignDialog();
-    expect(matDialogOpen).toHaveBeenCalledTimes(1);
-    const call = matDialogOpen.mock.calls[0];
-    expect(call[1].data.tokenSerial).toBe("Mock serial");
-    expect(call[1].data.tokenType).toBe(component.tokenType());
-  });
-
   it("isAnyEditingOrRevoked reflects editing flags and revoked state", () => {
     // all false
     expect(component.isAnyEditingOrRevoked()).toBe(false);
@@ -245,15 +231,16 @@ describe("TokenDetailsComponent", () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it("revokeToken revokes, refetches details, and reloads", () => {
+  it("revokeToken revokes and reloads the details once", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
+    (tokenSvc.getTokenDetails as jest.Mock).mockClear();
 
     component.revokeToken();
 
     expect(tokenSvc.revokeToken).toHaveBeenCalledWith("Mock serial");
-    expect(tokenSvc.getTokenDetails).toHaveBeenCalledWith("Mock serial");
-    expect(reloadSpy).toHaveBeenCalled();
+    expect(tokenSvc.getTokenDetails).not.toHaveBeenCalled();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
   it("revokeToken does nothing when dialog is dismissed", () => {

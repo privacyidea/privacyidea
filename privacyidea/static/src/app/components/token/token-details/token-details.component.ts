@@ -43,7 +43,7 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TokenDetails, TokenService, TokenServiceInterface, TokenTypeKey } from "@services/token/token.service";
 import { tokenTypes } from "@utils/token.utils";
-import { lastValueFrom, switchMap } from "rxjs";
+import { lastValueFrom } from "rxjs";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
@@ -466,14 +466,11 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       .subscribe({
         next: (result) => {
           if (result) {
-            this.tokenService
-              .revokeToken(this.tokenSerial())
-              .pipe(switchMap(() => this.tokenService.getTokenDetails(this.tokenSerial())))
-              .subscribe({
-                next: () => {
-                  this.tokenDetailResource.reload();
-                }
-              });
+            this.tokenService.revokeToken(this.tokenSerial()).subscribe({
+              next: () => {
+                this.tokenDetailResource.reload();
+              }
+            });
           }
         }
       });
@@ -565,16 +562,6 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   isEditableElement(key: string) {
     const rightEntry = tokenDetailsRightsMap.find((entry) => entry.key === key);
     return !!(rightEntry && this.authService.actionAllowed(rightEntry.right as PolicyAction));
-  }
-
-  openSshMachineAssignDialog() {
-    const data: SshMachineAssignDialogData = {
-      tokenSerial: this.tokenSerial(),
-      tokenDetails: this.tokenDetails(),
-      tokenType: this.tokenType()
-    };
-
-    this.dialogService.openDialog({ component: TokenSshMachineAssignDialogComponent, data: data });
   }
 
   protected showTokenAuditLog() {
