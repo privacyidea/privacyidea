@@ -68,7 +68,11 @@
           ]"
           mat-stroked-button>
           <mat-icon>{{ tokenIsActive() ? "lock" : "play_circle" }}</mat-icon>
-          {{ tokenIsActive() ? "Deactivate" : "Activate" }}
+          @if (tokenIsActive()) {
+            <span i18n="@@token.deactivate">Deactivate</span>
+          } @else {
+            <span i18n="@@token.activate">Activate</span>
+          }
         </button>
       }
       @if (authService.actionAllowed("revoke")) {

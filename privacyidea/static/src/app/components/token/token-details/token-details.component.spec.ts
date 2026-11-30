@@ -212,6 +212,26 @@ describe("TokenDetailsComponent", () => {
     expect(reloadSpy).toHaveBeenCalled();
   });
 
+  it("labels the header activation button by the action the state allows", () => {
+    jest
+      .spyOn(component["authService"], "actionAllowed")
+      .mockImplementation((action) => action === "enable" || action === "disable");
+    const activationButton = (): HTMLButtonElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
+      );
+
+    // The mocked rights are no signal, so each step changes the state signal to re-render the header.
+    component.tokenIsActive.set(false);
+    fixture.detectChanges();
+    expect(activationButton()?.textContent).toContain("Activate");
+    expect(activationButton()?.textContent).not.toContain("Deactivate");
+
+    component.tokenIsActive.set(true);
+    fixture.detectChanges();
+    expect(activationButton()?.textContent).toContain("Deactivate");
+  });
+
   it("deleteToken confirms, deletes and navigates to TOKENS route", () => {
     component.deleteToken();
 
