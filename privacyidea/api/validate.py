@@ -502,7 +502,8 @@ def check():
     :jsonparam cancel_enrollment: ``1`` together with
         ``transaction_id`` cancels an in-progress
         ``enroll_via_multichallenge`` flow without authenticating.
-        The challenge of the enrollment must not be expired.
+        The challenge of the enrollment must not be expired, and the
+        enrolled token or container must have an owner in a user store.
 
     The request selects the method it is answered with, in this order:
     ``credential_id`` (FIDO2), then ``serial``, then ``user`` with
@@ -687,24 +688,13 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
 
     # The enrollment challenge belongs to the user it was created for. Resolve that owner from the challenge, so
     # the cancellation, its response and its log entry are tied to that user rather than to a user named in the
-    # request.
-    challenge_user = None
+    # request. An owner that can not be resolved, for example because its user store fails, gives an empty user.
     challenges = get_challenges(transaction_id=transaction_id)
-    if challenges:
-        serial = challenges[0].serial
-        token = get_one_token(serial=serial, silent_fail=True)
-        if token and token.user:
-            challenge_user = token.user
-        else:
-            try:
-                owners = find_container_by_serial(serial).get_users()
-                if owners:
-                    challenge_user = owners[0]
-            except Exception as ex:
-                log.debug(f"Could not resolve the container owner for the cancellation: {ex!r}")
+    challenge_user = _challenge_owner(challenges[0]) if challenges else User()
 
     # A request that names a different user than the one the enrollment was created for does not act on this
-    # enrollment.
+    # enrollment. Like every refused cancellation, it is logged as an attempt of its own: the request did not show
+    # that it belongs to the login of the enrollment.
     if request.User and request.User.login and challenge_user and request.User != challenge_user:
         log_authentication(AuthEventType.ENROLLMENT_CANCELED_FAIL, request, user=request.User,
                            transaction_id=transaction_id)
@@ -712,11 +702,20 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
 
     user = challenge_user or request.User
 
-    # Cancelling the enrollment step of a chain is a step of that chain: the request acts on this very
-    # transaction, so it settles the attempt claimed for it rather than starting one of its own.
-    confirm_attempt(transaction_id)
-
-    success = cancel_enrollment_via_multichallenge(transaction_id)
+    # Only the owner of the enrolled token or container can cancel the enrollment. An enrollment without an owner
+    # in a user store stays as it is, and the cancellation fails. A refused cancellation does not settle on the
+    # attempt of the transaction, so it is logged as an attempt of its own.
+    success = False
+    if not challenges:
+        log.warning(f"No challenge found for transaction_id {transaction_id}. The cancellation is refused.")
+    elif not (challenge_user and challenge_user.login and challenge_user.exist()):
+        log.warning(f"The token or container of transaction_id {transaction_id} has no owner that can be resolved "
+                    f"in a user store. The cancellation is refused.")
+    else:
+        # Cancelling the enrollment step of a chain is a step of that chain: the request acts on this very
+        # transaction, so it settles the attempt claimed for it rather than starting one of its own.
+        confirm_attempt(transaction_id)
+        success = cancel_enrollment_via_multichallenge(transaction_id)
 
     details = {}
     if success:

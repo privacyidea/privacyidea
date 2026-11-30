@@ -588,6 +588,9 @@ challenges.
 A new token is only enrolled if the user has no token of this type assigned yet. Additionally, the policies
 :ref:`policy_max_token_per_user` and :ref:`policy_max_token_per_realm` are checked.
 
+The token or container is enrolled only for a user who exists in a user store. A user that :ref:`passonnouser`
+accepts gets no enrollment, and the authentication succeeds without it.
+
 .. note:: During this kind of enrollment the policies for *require_description*
    and *verify_enrollment* are not checked.
    Also, currently no token PIN is set.
@@ -682,6 +685,7 @@ the enrollment by sending ``cancel_enrollment=1`` together with the ``transactio
 ``/validate/check``. The token or container that was created for the enrollment is removed
 and the authentication succeeds. The client must send the cancellation before the challenge
 expires. After that, the server refuses the cancellation, and the token or container stays.
+The server also refuses the cancellation if the token or container has no owner in a user store.
 
 If this policy is not set, the user has to enroll the token or container. This is the default.
 

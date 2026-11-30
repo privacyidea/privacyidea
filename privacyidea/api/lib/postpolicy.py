@@ -1220,6 +1220,10 @@ def multichallenge_enroll_via_validate(request, response):
     user = request.User
     if not user.login or not user.realm:
         return response
+    # A token or container is enrolled only for a user of a user store, who becomes its owner. A user that the user
+    # store does not know, for example one accepted by passOnNoUser, gets no enrollment.
+    if not user.exist():
+        return response
 
     # Check if we have a policy to enroll a token and which type
     enroll_policies = Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.ENROLL_VIA_MULTICHALLENGE,
