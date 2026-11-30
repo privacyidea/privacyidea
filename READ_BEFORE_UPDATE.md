@@ -86,9 +86,11 @@
   from your `pi.cfg` and binds it to the user, realm and resolver, in the database and in the Redis storage. With a
   secret `PI_PEPPER`, a database dump alone no longer allows an offline attack on the cached password hash, and a
   cached hash can neither be used for another user nor as the password of a local administrator. All
-  existing cache entries become invalid. They stay until the policy window ends or
-  `pi-manage config authcache cleanup` removes them. Changing `PI_PEPPER` later also invalidates
-  all cache entries.
+  existing cache entries become invalid. In the database, they stay until `pi-manage config authcache cleanup`
+  removes them, and a later login of the user can remove them earlier.
+  `pi-manage config authcache cleanup --minutes 0` removes all entries at once, so every user authenticates against
+  the user store once more. In Redis, they go away when the cache key of the user expires, at the latest. Changing
+  `PI_PEPPER` later also invalidates all cache entries.
 
 ## Update from 3.14 to 3.14.1
 
