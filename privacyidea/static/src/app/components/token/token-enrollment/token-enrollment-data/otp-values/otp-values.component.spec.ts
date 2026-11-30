@@ -18,6 +18,7 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { axe, AXE_TIMEOUT } from "@testing/axe";
 import { OtpValuesComponent } from "./otp-values.component";
 
 describe("OtpValuesComponent", () => {
@@ -41,6 +42,29 @@ describe("OtpValuesComponent", () => {
     const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("button[mat-icon-button]");
     expect(printButton.getAttribute("aria-label")).toBe("Print OTP Values");
   });
+
+  it("keeps the print button out of the expansion panel header", () => {
+    fixture.componentRef.setInput("otpValues", ["123456"]);
+    fixture.detectChanges();
+
+    const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("button[aria-label='Print OTP Values']");
+    expect(printButton.closest("mat-expansion-panel-header")).toBeNull();
+    expect(printButton.closest(".mat-expansion-panel-body")).toBeTruthy();
+  });
+
+  it("does not print the print button", () => {
+    fixture.componentRef.setInput("otpValues", ["123456"]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("#otp-values button")).toBeNull();
+  });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
+    fixture.detectChanges();
+
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 
   it("does not count as printed when the print window is blocked", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);

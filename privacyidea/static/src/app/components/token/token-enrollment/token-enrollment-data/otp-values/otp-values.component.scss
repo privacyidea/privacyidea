@@ -7,6 +7,11 @@
   }
 }
 
+.otp-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .otp-values {
   display: flex;
   flex-wrap: wrap;
