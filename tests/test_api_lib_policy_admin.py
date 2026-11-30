@@ -610,8 +610,26 @@ class PrePolicyAdminTestCase(PrePolicyHelperMixin, MyApiTestCase):
         # Check if the timelimit was added
         self.assertEqual(req.all_data.get("timelimit"), "1d")
 
+        # Two policies with the same priority and different values are no conflict: the longest time applies
+        set_policy(name="a_age_long", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=30d")
+        g.policy_object = PolicyClass()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertEqual("30d", req.all_data.get("timelimit"))
+
+        # A policy with a higher priority still wins, also with a shorter time
+        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", priority=2)
+        set_policy(name="a_age_long", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=30d", priority=2)
+        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=2h", priority=1)
+        g.policy_object = PolicyClass()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertEqual("2h", req.all_data.get("timelimit"))
+
         # finally delete policy
         delete_policy("a_age")
+        delete_policy("a_age_long")
+        delete_policy("a_age_short")
 
     def test_18b_hide_audit_columns(self):
         builder = EnvironBuilder(method='POST',

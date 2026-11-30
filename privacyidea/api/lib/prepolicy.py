@@ -1279,6 +1279,11 @@ def check_max_token_realm(request=None, action=None):
         if limit_list:
             # we need to check how many tokens the realm already has assigned!
             tokenobject_list = get_tokens(realm=realm)
+            serial = params.get("serial")
+            if serial and serial in [token.token.serial for token in tokenobject_list]:
+                # The token of the request is already in the realm, so the request does not add a token to the
+                # realm: for example the second step or the verification of an enrollment, or an assignment
+                return True
             already_assigned_tokens = len(tokenobject_list)
             max_value = max([int(x) for x in limit_list])
             if already_assigned_tokens >= max_value:
@@ -1437,7 +1442,14 @@ def auditlog_age(request=None, action=None):
     user = request.User
     if g.logged_in_user.get("role") == ROLE.ADMIN:
         user = None
-    audit_age = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).action_values(unique=True)
+    policies = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).policies(write_to_audit_log=False)
+    if policies:
+        # Only the policies with the highest priority apply. Different values of these policies are no conflict: each
+        # of them allows to read the audit log of its time, so the longest time applies.
+        highest_priority = policies[0]["priority"]
+        policies = [policy for policy in policies if policy["priority"] == highest_priority]
+    audit_age = g.policy_object.extract_action_values(policies, PolicyAction.AUDIT_AGE)
+    g.audit_object.add_policy({name for policy_names in audit_age.values() for name in policy_names})
     timelimit = None
     timelimit_s = None
     for aa in audit_age:

@@ -1161,6 +1161,9 @@ view older entries.
 
 Can be something like 10m (10 minutes), 10h (10 hours) or 10d (ten days).
 
+If several policies apply, only the policies with the highest priority count.
+Among them, the longest time applies, for the whole audit query.
+
 .. versionadded:: 2.17
 
 .. _policy_hide_audit_columns:

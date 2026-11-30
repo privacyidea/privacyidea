@@ -3,9 +3,11 @@ import json
 from contextlib import contextmanager
 from typing import Optional
 from .pkcs11mock import PKCS11Mock
+from privacyidea.lib.policies.conditions import ConditionSection
 from privacyidea.lib.policy import SCOPE, PolicyAction, delete_policy, set_policy
 from privacyidea.lib.resolver import delete_resolver, save_resolver
 from privacyidea.lib.security.aeshsm import AESHardwareSecurityModule
+from privacyidea.lib.utils.compare import PrimaryComparators
 from tests import ldap3mock
 from tests.base import MyApiTestCase
 from tests.test_api_validate import LDAPDirectory
@@ -229,6 +231,19 @@ class APIHealthcheckTestCase(MyApiTestCase):
                 res = self.app.full_dispatch_request()
                 self.assertEqual(503, res.status_code, res.data)
                 self.assertEqual("error", res.json["result"]["value"]["status"])
+
+    def test_resolversz_logs_a_condition_without_data(self) -> None:
+        # A condition of require_auth_for_resolver_details has no user at this endpoint. With the default handling of
+        # missing data, the endpoint answers 503, and the log names the cause as a warning.
+        with setup_policy("auth_for_resolvers", scope=SCOPE.AUTHZ,
+                          action=f"{PolicyAction.REQUIRE_AUTH_FOR_RESOLVER_DETAILS}=true",
+                          conditions=[(ConditionSection.USERINFO, "email", PrimaryComparators.MATCHES, ".+", True)]):
+            with self.assertLogs("privacyidea.api.healthcheck", level="WARNING") as logs:
+                with self.app.test_request_context('/healthz/resolversz', method='GET'):
+                    res = self.app.full_dispatch_request()
+        self.assertEqual(503, res.status_code, res.data)
+        self.assertEqual("error", res.json["result"]["value"]["status"])
+        self.assertIn("but a user is unavailable", "\n".join(logs.output))
 
     def test_resolversz_rejects_crafted_jwt_alg(self):
         # A token whose header alg is a trusted-JWT algorithm (e.g. RS256) but matches no

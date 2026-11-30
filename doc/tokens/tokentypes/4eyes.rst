@@ -92,6 +92,17 @@ Every one of the required tokens is entered separately.
    used. I.e. if you require 2 tokens from a realm, you can not use the same
    token twice.
 
+.. note:: The 4Eyes Token does not check push and WebAuthn tokens in the
+   realms. These tokens can not answer within the authentication of the
+   4Eyes Token. So a failed authentication does not raise the fail counter or
+   the authentication counter (``count_auth``) of a WebAuthn token. If a user
+   enters only the PIN of a WebAuthn token, the authentication fails.
+
+   Earlier versions checked these tokens. In some cases, a failed
+   authentication raised both counters of a WebAuthn token. A push token in a
+   realm, or only the PIN of a WebAuthn token, ended the authentication with
+   an internal error.
+
 .. warning:: But it does not verify, if these two unique tokens belong to
    the same user. Thus you should create a policy, that in such a realm a user
    may only have one token.

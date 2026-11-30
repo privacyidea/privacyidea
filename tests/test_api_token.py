@@ -7191,3 +7191,151 @@ class HideTokeninfoPerTokenTestCase(MyApiTestCase):
                            action=f"{PolicyAction.HIDE_TOKENINFO}=secretinfo")
                 self.assertDictEqual(expected, self.secretinfo_shown("/token/"))
 
+
+class RealmTokenLimitEnrollmentStepTestCase(MyApiTestCase):
+    """The realm token limit does not count the token that the second step of an enrollment names"""
+
+    key = "3132333435363738393031323334353637383930"
+    # The first HOTP value of the RFC 4226 test key
+    first_otp = "755224"
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        set_policy("verify_hotp", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+        self.addCleanup(delete_policy, "verify_hotp")
+        set_policy("realm_limit", scope=SCOPE.ENROLL, action=f"{PolicyAction.MAXTOKENREALM}=2", realm=self.realm1)
+        self.addCleanup(delete_policy, "realm_limit")
+        for serial in ("LIMIT_EXISTING", "LIMIT_NEW", "LIMIT_THIRD"):
+            self.addCleanup(lambda token_serial=serial: token_exist(token_serial) and remove_token(token_serial))
+        init_token({"type": "hotp", "serial": "LIMIT_EXISTING", "otpkey": self.key},
+                   user=User("cornelius", self.realm1))
+
+    def _init(self, data: dict) -> Response:
+        data.update({"user": "cornelius", "realm": self.realm1})
+        with self.app.test_request_context("/token/init", method="POST", data=data,
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_verification_completes_at_the_limit(self):
+        res = self._init({"type": "hotp", "serial": "LIMIT_NEW", "otpkey": self.key})
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertEqual(RolloutState.VERIFY_PENDING, res.json["detail"]["rollout_state"])
+
+        # The new token fills the realm up to the limit, and its verification completes the enrollment
+        res = self._init({"type": "hotp", "serial": "LIMIT_NEW", "verify": self.first_otp})
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertEqual(RolloutState.ENROLLED, get_one_token(serial="LIMIT_NEW").token.rollout_state)
+
+        # A third token still exceeds the limit
+        res = self._init({"type": "hotp", "serial": "LIMIT_THIRD", "otpkey": self.key})
+        self.assertEqual(403, res.status_code, res.json)
+        self.assertEqual("The number of tokens in this realm is limited!", res.json["result"]["error"]["message"])
+
+
+class TokenActionForUserWithoutSerialTestCase(MyApiTestCase):
+    """
+    disable, enable, reset, set and revoke with a user and without a serial act on the one token of the user that
+    the caller may act on
+    """
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        for serial in ("ACTION_ONE", "ACTION_TWO"):
+            self.addCleanup(lambda token_serial=serial: token_exist(token_serial) and remove_token(token_serial))
+        init_token({"type": "hotp", "serial": "ACTION_ONE", "genkey": 1}, user=User("cornelius", self.realm1))
+
+    def _post(self, endpoint: str, data: dict | None = None) -> Response:
+        with self.app.test_request_context(f"/token/{endpoint}", method="POST",
+                                           data={"user": "cornelius", "realm": self.realm1, **(data or {})},
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_one_token(self) -> None:
+        token = get_one_token(serial="ACTION_ONE")
+        token.token.failcount = 3
+        token.token.save()
+        # revoke comes last, because a revoked token can not be changed anymore
+        for endpoint, data, token_state in (
+                ("disable", {}, lambda token: not token.token.active),
+                ("enable", {}, lambda token: token.token.active),
+                ("reset", {}, lambda token: token.token.failcount == 0),
+                ("set", {"description": "set for the user"},
+                 lambda token: token.token.description == "set for the user"),
+                ("revoke", {}, lambda token: token.is_revoked())):
+            with self.subTest(endpoint=endpoint):
+                res = self._post(endpoint, data)
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertTrue(token_state(get_one_token(serial="ACTION_ONE")), endpoint)
+
+    def test_02_more_than_one_token_asks_for_the_serial(self) -> None:
+        init_token({"type": "hotp", "serial": "ACTION_TWO", "genkey": 1}, user=User("cornelius", self.realm1))
+        for endpoint, data in (("disable", {}), ("enable", {}), ("reset", {}), ("set", {"description": "changed"}),
+                               ("set", {"remote.user": "changed"}), ("revoke", {})):
+            with self.subTest(endpoint=endpoint, data=data):
+                res = self._post(endpoint, data)
+                self.assertEqual(400, res.status_code, res.json)
+                self.assertIn("Give the serial of the token", res.json["result"]["error"]["message"])
+        # No token was changed
+        for serial in ("ACTION_ONE", "ACTION_TWO"):
+            token = get_one_token(serial=serial)
+            self.assertTrue(token.token.active)
+            self.assertFalse(token.is_revoked())
+            self.assertNotEqual("changed", token.token.description)
+
+    def test_03_policy_condition_leaves_one_token(self) -> None:
+        # The user has two tokens, but the admin policy allows the action only for the HOTP token
+        init_token({"type": "totp", "serial": "ACTION_TWO", "genkey": 1}, user=User("cornelius", self.realm1))
+        set_policy("disable_hotp", scope=SCOPE.ADMIN, action=PolicyAction.DISABLE,
+                   conditions=[(ConditionSection.TOKEN, "tokentype", PrimaryComparators.EQUALS, "hotp", True)])
+        self.addCleanup(delete_policy, "disable_hotp")
+        res = self._post("disable")
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertFalse(get_one_token(serial="ACTION_ONE").token.active)
+        self.assertTrue(get_one_token(serial="ACTION_TWO").token.active)
+
+    def test_04_set_without_a_field_changes_nothing(self) -> None:
+        # A set request without a field changes no token, also for a user with more than one token
+        for token_count in (1, 2):
+            with self.subTest(tokens=token_count):
+                if token_count == 2:
+                    init_token({"type": "hotp", "serial": "ACTION_TWO", "genkey": 1},
+                               user=User("cornelius", self.realm1))
+                res = self._post("set")
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertEqual(0, res.json["result"]["value"], res.json)
+
+
+class TokenListSerialListConditionTestCase(MyApiTestCase):
+    """A list of serials gives a token condition no single token, so the missing-data handling decides"""
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        for serial in ("LISTA", "LISTB"):
+            init_token({"type": "hotp", "serial": serial, "genkey": 1})
+            self.addCleanup(remove_token, serial)
+
+    def _list(self, serial: str) -> Response:
+        with self.app.test_request_context("/token/", method="GET", query_string={"serial": serial},
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_serial_list(self):
+        self.addCleanup(delete_policy, "tokenlist_condition")
+        for handle_missing_data, expected_status, expected_count in (("condition_is_true", 200, 2),
+                                                                     ("raise_error", 403, None)):
+            with self.subTest(handle_missing_data=handle_missing_data):
+                set_policy("tokenlist_condition", scope=SCOPE.ADMIN, action=PolicyAction.TOKENLIST,
+                           conditions=[(ConditionSection.TOKEN, "tokentype", PrimaryComparators.EQUALS, "hotp",
+                                        True, handle_missing_data)])
+                # One serial gives the condition its token
+                res = self._list("LISTA")
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertEqual(1, res.json["result"]["value"]["count"])
+
+                res = self._list("LISTA,LISTB")
+                self.assertEqual(expected_status, res.status_code, res.json)
+                if expected_count is not None:
+                    self.assertEqual(expected_count, res.json["result"]["value"]["count"])
+                else:
+                    # The error of the missing-data handling, not "More than one matching token was found."
+                    self.assertEqual(303, res.json["result"]["error"]["code"], res.json)

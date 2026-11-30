@@ -137,6 +137,7 @@ from privacyidea.lib.event import event
 from privacyidea.lib.machine import list_machine_tokens, get_auth_items, attach_token
 from privacyidea.lib.policy import Match
 from privacyidea.lib.policy import SCOPE
+from privacyidea.lib.policies.conditions import ConditionSection
 from privacyidea.lib.policies.helper import check_auth_time_limit, check_max_auth_fail, check_max_auth_success
 from privacyidea.lib.policydecorators import reset_all_user_tokens_active, reset_token_failcounters
 from privacyidea.lib.subscriptions import CheckSubscription
@@ -1435,9 +1436,14 @@ def get_capabilities():
        per-user guarantee. A ``remember_device`` policy scoped to specific
        users/realms still gates the feature per user at issuance
        (``/validate/check``) and
-       recognition (``/validate/remember_device``). A client should treat ``true``
-       as "worth attempting" and rely on those endpoints for the authoritative
-       per-user answer.
+       recognition (``/validate/remember_device``). The request has no user,
+       token or container. If a condition of a ``remember_device`` policy
+       raises an error because of this missing data, the endpoint skips the
+       conditions on user, token and container in every ``remember_device``
+       policy. Then only the conditions on the data of the request decide.
+       Issuance and recognition check the skipped conditions. A client should
+       treat ``true`` as "worth attempting" and rely on those endpoints for
+       the authoritative per-user answer.
 
     :status 200: capabilities in ``result.value``.
     :status 401: no API client is identified.
@@ -1465,8 +1471,16 @@ def get_capabilities():
     # Whether "remember device" is offered depends on whether a remember_device
     # policy (SCOPE.AUTH) exists at all - this is a client-level "is it worth
     # attempting" answer, not the per-user decision made at issuance/recognition.
-    remember_device = Match.generic(g, scope=SCOPE.AUTH,
-                                    action=PolicyAction.REMEMBER_DEVICE).any()
+    try:
+        remember_device = Match.generic(g, scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE).any()
+    except PolicyError:
+        # A condition raised for missing data. This request has no user, no token and no container. Issuance and
+        # recognition check the conditions on them, so this check skips them in every remember_device policy, also
+        # in the policies that did not raise. Only the conditions on the data of this request decide.
+        sections_of_the_request = [ConditionSection.HTTP_REQUEST_HEADER, ConditionSection.HTTP_ENVIRONMENT,
+                                   ConditionSection.REQUEST_DATA]
+        remember_device = Match.generic(g, scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE,
+                                        extended_condition_check=sections_of_the_request).any()
     # A successful discovery is a success in the audit log; validate's
     # before_request seeds success=False, so record it explicitly.
     g.audit_object.log({"success": True})
