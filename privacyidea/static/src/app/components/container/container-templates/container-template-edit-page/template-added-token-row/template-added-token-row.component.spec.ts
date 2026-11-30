@@ -195,19 +195,39 @@ describe("TemplateAddedTokenRowComponent", () => {
       fixture.detectChanges();
 
       const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
-      expect(header.querySelectorAll("input, button:not(.mat-expansion-panel-header), a, [tabindex]").length).toBe(0);
+      expect(header.querySelectorAll("input, button, a, select, textarea, [role=button], [tabindex]").length).toBe(0);
     });
 
-    it("keeps the checkboxes and the delete button reachable in the panel body", () => {
+    it("puts the checkboxes and the delete button in the panel body", () => {
       fixture.detectChanges();
 
       const actions = fixture.nativeElement.querySelector(".token-actions");
-      expect(actions.closest("mat-expansion-panel-header")).toBeNull();
+      expect(actions.closest(".mat-expansion-panel-body")).toBeTruthy();
       expect(actions.querySelectorAll("input[type=checkbox]").length).toBe(2);
       expect(actions.querySelector("button[aria-label='Remove Token']")).toBeTruthy();
     });
 
-    it("passes the axe accessibility checks", async () => {
+    it("shows no flag in the header while neither checkbox is set", () => {
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector(".token-flags").textContent.trim()).toBe("");
+    });
+
+    it("shows the set flags as text in the header", () => {
+      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: true });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector(".token-flags").textContent).toContain("Assign to user");
+      expect(fixture.nativeElement.querySelector(".token-flags").textContent).not.toContain("Change PIN");
+
+      changePinCheckbox().click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector(".token-flags").textContent).toContain("Change PIN on first use");
+    });
+
+    it("passes the axe accessibility checks while the panel is open", async () => {
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.open();
       fixture.detectChanges();
 
       expect(await axe(fixture.nativeElement)).toHaveNoViolations();
