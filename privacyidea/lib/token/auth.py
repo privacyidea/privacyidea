@@ -219,6 +219,26 @@ def check_user_pass(user: User, passw: str, options: dict | None = None) -> tupl
     return res, reply_dict
 
 
+def _mark_further_enrollment_challenge(token_object: TokenClass, options: dict, reply_dict: dict) -> None:
+    """
+    Mark the further challenge that follows a challenge of an enrollment via multichallenge as a challenge of the
+    same enrollment, for example the challenge with the OTP after the email address of an email token. The checks
+    for the answer to an enrollment challenge then also apply to the answer of the last step.
+
+    :param token_object: The token that answered the challenge and created the further challenge
+    :param options: The options of the request, with the data of the answered challenge at the key "data"
+    :param reply_dict: The reply with the transaction id of the further challenge
+    """
+    answered_data = options.get("data") or {}
+    transaction_id = reply_dict.get("transaction_id")
+    if not answered_data.get(PolicyAction.ENROLL_VIA_MULTICHALLENGE) or not transaction_id:
+        return
+    from privacyidea.lib.challenge import get_challenges
+    for challenge in get_challenges(serial=token_object.token.serial, transaction_id=transaction_id):
+        challenge.set_data({**challenge.get_data(), PolicyAction.ENROLL_VIA_MULTICHALLENGE: True})
+        challenge.save()
+
+
 def create_challenges_from_tokens(token_list: list[TokenClass], reply_dict: dict,
                                   options: dict | None = None) -> list[TokenClass]:
     """
@@ -860,6 +880,7 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
                         # The token creates further challenges, so create the new challenge
                         # and new transaction_id
                         create_challenges_from_tokens([token_object], reply_dict, options)
+                        _mark_further_enrollment_challenge(token_object, options, reply_dict)
                         further_challenge = True
                         res = False
                         request_events.append(AuthEventType.CHALLENGE_CONTINUED)

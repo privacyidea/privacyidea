@@ -19,6 +19,8 @@
 import functools
 import logging
 
+from flask import Request
+
 from privacyidea.lib.params import get_optional_one_of, get_optional
 from privacyidea.lib import _
 from privacyidea.lib.error import ParameterError
@@ -102,8 +104,14 @@ class check_user_serial_or_cred_id_in_request:
     (user) it will throw a ParameterError.
     # todo this is becoming pointless
     """
-    def __init__(self, request):
+    def __init__(self, request: Request, allow_cancel_enrollment: bool = False) -> None:
+        """
+        :param request: The request object
+        :param allow_cancel_enrollment: True for the endpoint that cancels an enrollment via multichallenge. Only
+            there a cancellation needs no user, serial or credential id.
+        """
         self.request = request
+        self.allow_cancel_enrollment = allow_cancel_enrollment
 
     def __call__(self, func):
         @functools.wraps(func)
@@ -112,7 +120,8 @@ class check_user_serial_or_cred_id_in_request:
             serial = self.request.all_data.get("serial", "").strip()
             credential_id = get_optional_one_of(self.request.all_data, ["credential_id", "credentialid"])
             # The same check as the view: only a true value makes the request a cancellation
-            cancel_enrollment = is_true(get_optional(self.request.all_data, "cancel_enrollment"))
+            cancel_enrollment = (self.allow_cancel_enrollment
+                                 and is_true(get_optional(self.request.all_data, "cancel_enrollment")))
             if not serial and not user and not credential_id and not cancel_enrollment:
                 raise ParameterError(_("You need to specify a serial, user or credential_id."))
             if "*" in serial:

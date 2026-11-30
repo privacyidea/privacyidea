@@ -688,8 +688,9 @@ expires. After that, the server refuses the cancellation, and the token or conta
 The server also refuses the cancellation if the token or container has no owner in a user store.
 
 A successful cancellation completes the login of the owner of the token or container, also if the request does not
-name the user. The conditional access rules and the authorization policies of the owner apply to it. If the request
-contains a ``serial``, it must be the serial of the token or container of the enrollment.
+name the user. The conditional access rules of the owner apply to it, and so do the policies
+:ref:`authorized_policy`, :ref:`policy_api_key`, :ref:`policy_auth_max_fail` and :ref:`policy_auth_max_success` of
+the owner. If the request contains a ``serial``, it must be the serial of the token or container of the enrollment.
 
 If this policy is not set, the user has to enroll the token or container. This is the default.
 

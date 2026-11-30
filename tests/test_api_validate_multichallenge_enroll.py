@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2024 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import contextlib
 import datetime
 import json
 import logging
@@ -28,9 +29,11 @@ from privacyidea.lib.config import (set_privacyidea_config,
                                     get_inc_fail_count_on_false_pin,
                                     delete_privacyidea_config, SYSCONF)
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
+from privacyidea.lib.conditional_access.authentication_log import get_authentication_logs
 from privacyidea.lib.conditional_access.state import lock_user, unlock_user_by_username
 from privacyidea.lib.container import (init_container, find_container_by_serial, create_container_template,
-                                       delete_container_by_serial, delete_container_template, get_all_containers)
+                                       delete_container_by_serial, delete_container_template, get_all_containers,
+                                       get_container_challenge_user)
 from privacyidea.lib.crypto import get_rand_digit_str
 from privacyidea.lib.error import Error, ResolverError, UserError
 from privacyidea.lib.event import delete_event
@@ -42,6 +45,7 @@ from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, AUTHORIZED
 from privacyidea.lib.radiusserver import add_radius
 from privacyidea.lib.realm import set_realm, set_default_realm, delete_realm
 from privacyidea.lib.resolver import save_resolver, get_resolver_list, delete_resolver
+from privacyidea.lib.resolvers.PasswdIdResolver import IdResolver as PasswdIdResolver
 from privacyidea.lib.smsprovider.SMSProvider import set_smsgateway
 from privacyidea.lib.token import (get_tokens, init_token, remove_token,
                                    reset_token, enable_token, revoke_token,
@@ -1409,12 +1413,19 @@ class MultiChallengeEnrollTest(MyApiTestCase):
             - "token of a deleted resolver" and "container of a deleted resolver": an owner in a resolver that does
               not exist
             - "token of a user" and "container of a user": the user cornelius in realm1
+            - "container started by another user": the user cornelius in realm1, but the challenge stores the user
+              selfservice as the user who started the enrollment
         :param enrollment: True for the challenge of an optional enrollment via multichallenge, False for a challenge
             without enrollment data
         """
         realm_id = db.session.query(Realm).filter(Realm.name == self.realm1).one().id
+        challenge_user = None
         if kind.startswith("container"):
-            owner_parameters = {"user": "cornelius", "realm": self.realm1} if kind == "container of a user" else {}
+            owner_parameters = {}
+            if kind in ["container of a user", "container started by another user"]:
+                owner_parameters = {"user": "cornelius", "realm": self.realm1}
+                challenge_user = get_container_challenge_user(
+                    User("selfservice" if kind == "container started by another user" else "cornelius", self.realm1))
             serial = init_container({"type": "smartphone", **owner_parameters})["container_serial"]
             self.addCleanup(lambda: [delete_container_by_serial(container.serial)
                                      for container in get_all_containers(serial=serial)["containers"]])
@@ -1436,6 +1447,8 @@ class MultiChallengeEnrollTest(MyApiTestCase):
         transaction_id = get_rand_digit_str(20)
         attempt_id = get_rand_digit_str(32)
         data = {"type": challenge_type, "attempt_id": attempt_id}
+        if challenge_user:
+            data["user"] = challenge_user
         if enrollment:
             data.update({PolicyAction.ENROLL_VIA_MULTICHALLENGE: True,
                          PolicyAction.ENROLL_VIA_MULTICHALLENGE_OPTIONAL: True})
@@ -1456,13 +1469,14 @@ class MultiChallengeEnrollTest(MyApiTestCase):
     def test_17_cancel_enrollment_without_owner(self):
         """
         The cancellation of an optional enrollment whose token or container has no owner in a user store fails,
-        whether the request names a user or not. An owner that can not be resolved counts as no owner. The token or
-        container stays, and the response is a REJECT. The refused cancellation is logged as an attempt of its own.
+        whether the request names a user or not. An owner that can not be resolved counts as no owner, and so does
+        a container owner who is not the user that the container challenge stores. The token or container stays,
+        and the response is a REJECT. The refused cancellation is logged as an attempt of its own.
         """
         self.setUp_user_realms()
         named_user = {"user": "cornelius", "realm": self.realm1}
         for kind in ["token", "container", "orphaned token", "token of a deleted resolver",
-                     "container of a deleted resolver"]:
+                     "container of a deleted resolver", "container started by another user"]:
             for user_parameters in [{}, named_user]:
                 with self.subTest(kind=kind, user_parameters=user_parameters):
                     serial, transaction_id, attempt_id = self._enrollment_challenge(kind)
@@ -1510,18 +1524,31 @@ class MultiChallengeEnrollTest(MyApiTestCase):
     def test_19_cancel_enrollment_user_store_failure(self):
         """
         A user store that does not answer while the owner of the enrollment is resolved fails the cancellation with
-        the error of the user store, as it fails every other request. The authentication log records
+        the error of the user store, as it fails every other request. This also applies to a user store that answers
+        an empty login name for a failed request, as the HTTP resolver does. The authentication log records
         USER_STORE_UNAVAILABLE, which conditional access does not count, and the enrollment stays.
         """
         self.setUp_user_realms()
         user_store_error = ResolverError("The user store does not answer.")
-        for kind, target in [("token of a user", "privacyidea.lib.tokenclass.TokenClass.user"),
-                             ("container of a user", "privacyidea.lib.container.User")]:
+        for kind, failure in [("token of a user", "error for the owner"),
+                              ("container of a user", "error for the owner"),
+                              ("token of a user", "empty login name"),
+                              ("container of a user", "empty login name")]:
             for user_parameters in [{}, {"user": "cornelius", "realm": self.realm1}]:
-                with self.subTest(kind=kind, user_parameters=user_parameters):
+                with self.subTest(kind=kind, failure=failure, user_parameters=user_parameters):
                     serial, transaction_id, _attempt_id = self._enrollment_challenge(kind)
-                    property_mock = {"new_callable": mock.PropertyMock} if kind.startswith("token") else {}
-                    with mock.patch(target, side_effect=user_store_error, **property_mock):
+                    with contextlib.ExitStack() as patches:
+                        if failure == "empty login name":
+                            patches.enter_context(mock.patch.object(PasswdIdResolver, "getUsername", return_value=""))
+                            patches.enter_context(mock.patch.object(PasswdIdResolver, "lookup_username",
+                                                                    side_effect=user_store_error))
+                        elif kind.startswith("token"):
+                            patches.enter_context(mock.patch("privacyidea.lib.tokenclass.TokenClass.user",
+                                                             new_callable=mock.PropertyMock,
+                                                             side_effect=user_store_error))
+                        else:
+                            patches.enter_context(mock.patch("privacyidea.lib.container.User",
+                                                             side_effect=user_store_error))
                         res = self._cancel_enrollment(transaction_id, user_parameters)
                     self.assertEqual(400, res.status_code, res.json)
                     self.assertEqual(907, res.json["result"]["error"]["code"], res.json)
@@ -1535,28 +1562,45 @@ class MultiChallengeEnrollTest(MyApiTestCase):
     def test_20_cancel_enrollment_owner_policies(self):
         """
         A cancellation ends the login of the owner of the enrollment, also when the request names no user. The
-        conditional access gate and the authorization policies of the owner apply before the enrollment is removed:
-        a locked owner or a denied authorization keeps the enrollment. Without such a restriction, the cancellation
-        succeeds and is logged for the owner.
+        conditional access gate and the policies authorized, api_key_required and auth_max_fail of the owner apply
+        before the enrollment is removed: each restriction keeps the enrollment. Without such a restriction, the
+        cancellation succeeds and is logged for the owner. A refusal by the authorization policy is logged with the
+        transaction of the request.
         """
         self.setUp_user_realms()
         owner = User("cornelius", self.realm1)
-        for restriction in ["none", "owner locked", "authorization denied"]:
+        restriction_policies = {
+            "authorization denied": (SCOPE.AUTHZ, {PolicyAction.AUTHORIZED: AUTHORIZED.DENY}),
+            "API key required": (SCOPE.AUTHZ, {PolicyAction.APIKEY: True}),
+            "authentication limit": (SCOPE.AUTHZ, {PolicyAction.AUTHMAXFAIL: "1/1h"})}
+        for restriction in ["none", "owner locked", "authorization denied", "API key required",
+                            "authentication limit"]:
             for user_parameters in [{}, {"user": "cornelius", "realm": self.realm1}]:
                 with self.subTest(restriction=restriction, user_parameters=user_parameters):
                     serial, transaction_id, _attempt_id = self._enrollment_challenge("token of a user")
                     if restriction == "owner locked":
                         lock_user(owner, 600)
-                    elif restriction == "authorization denied":
-                        set_policy("pol_deny", scope=SCOPE.AUTHZ,
-                                   action={PolicyAction.AUTHORIZED: AUTHORIZED.DENY}, realm=self.realm1)
+                    elif restriction in restriction_policies:
+                        scope, action = restriction_policies[restriction]
+                        set_policy("pol_restriction", scope=scope, action=action, realm=self.realm1)
+                    if restriction == "authentication limit":
+                        # A failed authentication of the owner within the limit of the policy
+                        with self.app.test_request_context('/validate/check', method='POST',
+                                                           data={"user": "cornelius", "realm": self.realm1,
+                                                                 "pass": "wrong"}):
+                            self.assertFalse(self.app.full_dispatch_request().json["result"]["value"])
+                        self.reset_flask_g()
                     try:
                         res = self._cancel_enrollment(transaction_id, user_parameters)
                     finally:
                         if restriction == "owner locked":
                             unlock_user_by_username("cornelius", self.realm1)
-                        elif restriction == "authorization denied":
-                            delete_policy("pol_deny")
+                        elif restriction in restriction_policies:
+                            delete_policy("pol_restriction")
+                    if restriction == "authorization denied":
+                        self.assertIn(AuthEventType.NOT_AUTHORIZED,
+                                      [entry.event_type for entry in
+                                       get_authentication_logs(transaction_ids=transaction_id)])
 
                     result = res.json["result"]
                     if restriction == "none":
@@ -1664,7 +1708,8 @@ class MultiChallengeEnrollTest(MyApiTestCase):
         """
         The answer to an enrollment challenge completes the login only if the enrolled token has an owner in a user
         store. With an owner that the user store does not know, the answer by serial fails, and the authentication
-        log records USER_UNKNOWN.
+        log records USER_UNKNOWN. If the user store answers an empty login name for a failed request, the answer
+        fails with the error of the user store.
         """
         self.setUp_user_realms()
         cornelius = User("cornelius", self.realm1)
@@ -1673,7 +1718,7 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                    action={PolicyAction.PASSTHRU: True, PolicyAction.ENROLL_VIA_MULTICHALLENGE: "hotp"})
         self.addCleanup(delete_policy, "pol_multienroll")
 
-        for owner_state in ["owner in a user store", "owner not in a user store"]:
+        for owner_state in ["owner in a user store", "owner not in a user store", "user store does not answer"]:
             with self.subTest(owner_state=owner_state):
                 with self.app.test_request_context('/validate/check', method='POST',
                                                    data={"user": "cornelius", "realm": self.realm1, "pass": "test"}):
@@ -1690,9 +1735,101 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                     owner.user_id = "9999"
                     owner.save()
 
+                with contextlib.ExitStack() as patches:
+                    if owner_state == "user store does not answer":
+                        patches.enter_context(mock.patch.object(PasswdIdResolver, "getUsername", return_value=""))
+                        patches.enter_context(mock.patch.object(
+                            PasswdIdResolver, "lookup_username",
+                            side_effect=ResolverError("The user store does not answer.")))
+                    with self.app.test_request_context('/validate/check', method='POST',
+                                                       data={"serial": serial, "pass": otp,
+                                                             "transaction_id": transaction_id}):
+                        res = self.app.full_dispatch_request()
+                    self.reset_flask_g()
+                result = res.json["result"]
+                if owner_state == "owner in a user store":
+                    self.assertTrue(result["value"], res.json)
+                    self.assertEqual(AUTH_RESPONSE.ACCEPT, result["authentication"], res.json)
+                elif owner_state == "user store does not answer":
+                    self.assertEqual(400, res.status_code, res.json)
+                    self.assertEqual(907, result["error"]["code"], res.json)
+                    self.assertIn(AuthEventType.USER_STORE_UNAVAILABLE,
+                                  [entry.event_type for entry in
+                                   get_authentication_logs(transaction_ids=transaction_id)])
+                else:
+                    self.assertFalse(result["value"], res.json)
+                    self.assertEqual(AUTH_RESPONSE.REJECT, result["authentication"], res.json)
+                    assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
+                                              transaction_id=transaction_id, same_attempt=False)
+                self._remove_enrollments(cornelius)
+
+    def test_24_trigger_challenge_needs_user_or_serial(self):
+        """
+        Only /validate/check accepts a cancellation without a user, a serial or a credential id. On
+        /validate/triggerchallenge, the parameter cancel_enrollment does not replace them, and no challenge is
+        triggered.
+        """
+        self.setUp_user_realms()
+        token = init_token({"type": "hotp", "genkey": 1, "pin": "test"}, user=User("cornelius", self.realm1))
+        self.addCleanup(remove_token, token.get_serial())
+        with self.app.test_request_context('/validate/triggerchallenge', method='POST',
+                                           data={"cancel_enrollment": "1"}, headers={'Authorization': self.at}):
+            res = self.app.full_dispatch_request()
+            self.assertEqual(400, res.status_code, res.json)
+            self.assertEqual("ERR905: You need to specify a serial, user or credential_id.",
+                             res.json["result"]["error"]["message"], res.json)
+        self.reset_flask_g()
+        self.assertEqual([], get_challenges(serial=token.get_serial()))
+
+    @smtpmock.activate
+    def test_25_complete_email_enrollment_owner_in_user_store(self):
+        """
+        The last step of an email enrollment via multichallenge answers a further challenge with the OTP from the
+        email. This challenge belongs to the same enrollment, so the answer by serial completes the login only if
+        the token has an owner in a user store.
+        """
+        smtpmock.setdata(response={"cornelius@example.com": (200, "OK")})
+        self.setUp_user_realms()
+        cornelius = User("cornelius", self.realm1)
+        self._remove_enrollments(cornelius)
+        set_policy("pol_multienroll", scope=SCOPE.AUTH,
+                   action={PolicyAction.PASSTHRU: True, PolicyAction.ENROLL_VIA_MULTICHALLENGE: "email"})
+        self.addCleanup(delete_policy, "pol_multienroll")
+
+        for owner_state in ["owner in a user store", "owner not in a user store"]:
+            with self.subTest(owner_state=owner_state):
+                with self.app.test_request_context('/validate/check', method='POST',
+                                                   data={"user": "cornelius", "realm": self.realm1, "pass": "test"}):
+                    res = self.app.full_dispatch_request()
+                    self.assertEqual(AUTH_RESPONSE.CHALLENGE, res.json["result"]["authentication"], res.json)
+                    serial = res.json["detail"]["serial"]
+                    transaction_id = res.json["detail"]["transaction_id"]
+                self.reset_flask_g()
+                self.addCleanup(lambda s=serial: [remove_token(token.get_serial()) for token in get_tokens(serial=s)])
+
+                # The email address creates the further challenge with the OTP, which belongs to the enrollment
+                with self.app.test_request_context('/validate/check', method='POST',
+                                                   data={"user": "cornelius", "realm": self.realm1,
+                                                         "transaction_id": transaction_id,
+                                                         "pass": "cornelius@example.com"}):
+                    res = self.app.full_dispatch_request()
+                    self.assertEqual(AUTH_RESPONSE.CHALLENGE, res.json["result"]["authentication"], res.json)
+                    otp_transaction_id = res.json["detail"]["transaction_id"]
+                self.reset_flask_g()
+                otp_challenges = get_challenges(serial=serial, transaction_id=otp_transaction_id)
+                self.assertEqual(1, len(otp_challenges))
+                self.assertTrue(otp_challenges[0].get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE))
+
+                token = get_one_token(serial=serial)
+                otp = token._calc_otp(1)
+                if owner_state == "owner not in a user store":
+                    owner = db.session.query(TokenOwner).filter_by(token_id=token.token.id).one()
+                    owner.user_id = "9999"
+                    owner.save()
+
                 with self.app.test_request_context('/validate/check', method='POST',
                                                    data={"serial": serial, "pass": otp,
-                                                         "transaction_id": transaction_id}):
+                                                         "transaction_id": otp_transaction_id}):
                     res = self.app.full_dispatch_request()
                 self.reset_flask_g()
                 result = res.json["result"]
@@ -1702,6 +1839,7 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                 else:
                     self.assertFalse(result["value"], res.json)
                     self.assertEqual(AUTH_RESPONSE.REJECT, result["authentication"], res.json)
-                    assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.USER_UNKNOWN],
-                                              transaction_id=transaction_id, same_attempt=False)
+                    self.assertIn(AuthEventType.USER_UNKNOWN,
+                                  [entry.event_type for entry in
+                                   get_authentication_logs(transaction_ids=otp_transaction_id)])
                 self._remove_enrollments(cornelius)

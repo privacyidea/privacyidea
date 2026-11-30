@@ -58,7 +58,8 @@ from urllib.parse import quote
 from flask import g, current_app, Request, Response
 from flask_babel import _, lazy_gettext
 
-from privacyidea.api.lib.utils import get_all_params, get_optional, log_authentication, hardening_action_active
+from privacyidea.api.lib.utils import (get_all_params, get_optional, get_optional_one_of, log_authentication,
+                                      hardening_action_active)
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                           build_reason_detail)
 from privacyidea.lib.conditional_access.request_context import get_ca_context, claimed_ca_message
@@ -386,8 +387,11 @@ def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: 
             # layer's reasons rather than joining them: it is the one thing to act on now.
             context.reclassify(AuthEventType.NOT_AUTHORIZED, reasons=[reason], reason_detail=reason_detail)
         else:
+            # The transaction of the request, so that a filter by transaction also finds the refusal
             log_authentication(AuthEventType.NOT_AUTHORIZED, request, user=request.User, reasons=[reason],
-                               reason_detail=reason_detail)
+                               reason_detail=reason_detail,
+                               transaction_id=get_optional_one_of(getattr(request, "all_data", None) or {},
+                                                                  ["transaction_id", "state"]))
         context.rejected_by_post_policy = True
     raise error
 
