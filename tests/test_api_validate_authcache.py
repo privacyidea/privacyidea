@@ -12,13 +12,16 @@ success that was decided by the absence of a token or of a user are all kept out
 Each test ends with a control step, so every result is attributable to the cache and
 to nothing else.
 """
+import datetime
+from unittest import mock
+
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from passlib.hash import argon2
 
 from privacyidea.lib.authcache import add_to_cache
 from privacyidea.lib.challenge import get_challenges
+from privacyidea.lib.crypto import hash_auth_cache_entry, hash_with_pepper, pass_hash, verify_auth_cache_entry
 from privacyidea.lib.error import ResourceNotFoundError
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, delete_policy, set_policy
@@ -28,7 +31,8 @@ from privacyidea.lib.tokens.pushtoken import (POLL_ONLY, PRIVATE_KEY_SERVER, PUB
                                              strip_pem_headers)
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import b32encode_and_unicode, to_unicode
-from privacyidea.models import AuthCache
+from privacyidea.models import AuthCache, db
+from privacyidea.models.utils import utc_now
 from .base import MyApiTestCase
 
 
@@ -62,7 +66,7 @@ class AuthCacheCredentialTestCase(MyApiTestCase):
     def _cache_holds(self, username: str, credential: str) -> bool:
         """Whether any entry of that user verifies the given credential. A hash only
         answers "does this string verify", so the credential has to be presented."""
-        return any(argon2.verify(credential, row.authentication)
+        return any(verify_auth_cache_entry(row.authentication, row.username, row.realm, row.resolver, credential)
                    for row in AuthCache.query.filter(AuthCache.username == username).all())
 
     def _drop_tokens(self, username: str) -> None:
@@ -312,6 +316,67 @@ class AuthCacheCredentialTestCase(MyApiTestCase):
         self.assertTrue(second["result"]["value"], second)
         self.assertEqual("Authenticated by AuthCache.", second["detail"]["message"])
 
+        delete_policy("passthru")
+
+    def test_07a_an_entry_hashed_without_the_cache_derivation_does_not_authenticate(self):
+        """An entry that was cached without the pepper, or hashed like a local admin password,
+        must not be served: the request goes on to the real check, which rejects the chosen
+        password."""
+        self._drop_tokens("cornelius")
+        set_policy("passthru", scope=SCOPE.AUTH, action=f"{PolicyAction.PASSTHRU}=userstore")
+        set_policy("authcache", scope=SCOPE.AUTH, action=f"{PolicyAction.AUTH_CACHE}=4m")
+        chosen = "live-check-chosen-pw"
+        user = User("cornelius", self.realm1)
+        now = utc_now()
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            for old_hash in (pass_hash(chosen), hash_with_pepper(chosen)):
+                AuthCache(user.login, user.realm, user.resolver, old_hash,
+                          first_auth=now - datetime.timedelta(minutes=1),
+                          last_auth=now - datetime.timedelta(minutes=1)).save()
+            self.addCleanup(lambda: (AuthCache.query.filter(AuthCache.username == user.login).delete(),
+                                     db.session.commit()))
+            res = self._validate({"user": "cornelius", "realm": self.realm1, "pass": chosen})
+        self.assertFalse(res["result"]["value"], res)
+
+        # Positive control: the same entry hashed the way the cache hashes does authenticate,
+        # so the failure above is caused by the hash and by nothing else.
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            row_id = AuthCache(user.login, user.realm, user.resolver,
+                               hash_auth_cache_entry(user.login, user.realm, user.resolver, chosen),
+                               first_auth=now - datetime.timedelta(minutes=1),
+                               last_auth=now - datetime.timedelta(minutes=1)).save()
+            self.addCleanup(lambda: (AuthCache.query.filter(AuthCache.id == row_id).delete(),
+                                     db.session.commit()))
+            res = self._validate({"user": "cornelius", "realm": self.realm1, "pass": chosen})
+        self.assertTrue(res["result"]["value"], res)
+        self.assertEqual("Authenticated by AuthCache.", res["detail"]["message"])
+        delete_policy("passthru")
+
+    def test_07b_an_entry_does_not_authenticate_another_user(self):
+        """The cached hash of one user, stored again under another user, does not log that
+        user in: the request goes on to the real check, which rejects the password."""
+        self._drop_tokens("cornelius")
+        self._drop_tokens("selfservice")
+        set_policy("passthru", scope=SCOPE.AUTH, action=f"{PolicyAction.PASSTHRU}=userstore")
+        set_policy("authcache", scope=SCOPE.AUTH, action=f"{PolicyAction.AUTH_CACHE}=4m")
+        # Neither user store accepts this password, so only the cache can accept it
+        chosen = "live-check-chosen-pw"
+        owner = User("cornelius", self.realm1)
+        victim = User("selfservice", self.realm1)
+        self.addCleanup(lambda: (AuthCache.query.filter(AuthCache.username.in_([owner.login, victim.login]))
+                                 .delete(), db.session.commit()))
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            entry_id = add_to_cache(owner.login, owner.realm, owner.resolver, chosen)
+            entry = AuthCache.query.filter(AuthCache.id == entry_id).one()
+            AuthCache(victim.login, victim.realm, victim.resolver, entry.authentication,
+                      first_auth=entry.first_auth, last_auth=entry.last_auth).save()
+            res = self._validate({"user": victim.login, "realm": self.realm1, "pass": chosen})
+            self.assertFalse(res["result"]["value"], res)
+
+            # Positive control: the entry still authenticates the user it was made for
+            res = self._validate({"user": owner.login, "realm": self.realm1, "pass": chosen})
+        self.assertTrue(res["result"]["value"], res)
+        self.assertEqual("Authenticated by AuthCache.", res["detail"]["message"])
         delete_policy("passthru")
 
     def test_08_otppin_userstore_caches_password_and_otp(self):

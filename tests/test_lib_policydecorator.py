@@ -10,7 +10,8 @@ from datetime import timedelta
 from flask import g
 
 from privacyidea.lib.audit import getAudit
-from privacyidea.lib.authcache import delete_from_cache, _hash_password
+from privacyidea.lib.authcache import delete_from_cache
+from privacyidea.lib.crypto import hash_auth_cache_entry
 from privacyidea.lib.error import UserError, PolicyError
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import (set_policy, delete_policy, delete_policies,
@@ -490,7 +491,7 @@ class LibPolicyTestCase(MyTestCase):
         realm = "myrealm"
         resolver = "reso001"
 
-        pwd_hash = _hash_password(password)
+        pwd_hash = hash_auth_cache_entry(username, realm, resolver, password)
 
         r = save_resolver({"resolver": resolver,
                            "type": "passwdresolver",

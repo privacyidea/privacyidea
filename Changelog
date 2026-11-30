@@ -29,6 +29,13 @@ Version 3.15
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before
     the update keep their local time (#6012)
 
+  Hardening:
+  * The `auth_cache` policy hashes the cached credential with the `PI_PEPPER` of the `pi.cfg` and binds it to the
+    user, realm and resolver, in the database and in the Redis storage. With a secret `PI_PEPPER`, write access to
+    the database does not allow to create a valid hash for a chosen password or to use a cached hash for another user
+    or as an administrator password, and a database dump alone does not allow an offline attack on the cached
+    password hash. All existing authentication cache entries become invalid (#5925)
+
 Version 3.14.1
 
   Features:
