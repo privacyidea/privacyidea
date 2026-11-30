@@ -28,13 +28,31 @@ import { axe } from "@testing/axe";
 })
 class HostComponent {}
 
+@Component({
+  standalone: true,
+  imports: [DetailsCardComponent],
+  template: `<app-details-card
+    title="Information"
+    [collapsible]="true">
+    <ng-container ngProjectAs="[cardActions]">
+      <button
+        type="button"
+        class="card-action">
+        Edit
+      </button>
+    </ng-container>
+    <span class="projected-content">content</span>
+  </app-details-card>`
+})
+class CollapsibleWithActionsHostComponent {}
+
 describe("DetailsCardComponent", () => {
   let fixture: ComponentFixture<DetailsCardComponent>;
   let component: DetailsCardComponent;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DetailsCardComponent, HostComponent],
+      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 
@@ -62,6 +80,42 @@ describe("DetailsCardComponent", () => {
     hostFixture.detectChanges();
     expect(hostFixture.nativeElement.querySelector(".details-card-title")?.textContent?.trim()).toBe("User");
     expect(hostFixture.nativeElement.querySelector(".projected-content")?.textContent).toBe("content");
+  });
+
+  describe("card actions", () => {
+    function render(): HTMLElement {
+      const hostFixture = TestBed.createComponent(CollapsibleWithActionsHostComponent);
+      hostFixture.detectChanges();
+      return hostFixture.nativeElement;
+    }
+
+    it("projects the actions into the header, after the title and not into the body", () => {
+      const host = render();
+      const action = host.querySelector(".card-action")!;
+
+      expect(action.closest(".details-card-actions")).not.toBeNull();
+      expect(action.closest(".details-card-body")).toBeNull();
+      expect(host.querySelector(".details-card-header")!.lastElementChild).toBe(action.parentElement);
+    });
+
+    it("places the actions next to the collapse toggle, not inside it", () => {
+      const host = render();
+      const toggle = host.querySelector(".details-card-toggle")!;
+
+      expect(toggle.querySelector(".card-action")).toBeNull();
+      expect(toggle.nextElementSibling?.classList).toContain("details-card-actions");
+    });
+
+    it("keeps the actions available while the card is collapsed", () => {
+      const host = render();
+
+      expect(host.querySelector(".details-card-body")!.getAttribute("inert")).not.toBeNull();
+      expect(host.querySelector(".card-action")!.closest("[inert]")).toBeNull();
+    });
+
+    it("passes the axe accessibility checks with actions", async () => {
+      expect(await axe(render())).toHaveNoViolations();
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

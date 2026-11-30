@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+@use "@angular/material" as mat;
 @use "styles-api" as styles;
 
 // Lifts off the page container, so the shallow raise.
@@ -28,11 +29,41 @@
   padding: 8px;
 }
 
+// The title, or the toggle that holds it, then the card's own actions. The actions are siblings of the toggle, since a
+// button must not contain other controls; they wrap below the title when the card is too narrow for both.
+.details-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+// Icon buttons here are 32px, so they fit the 35px title row without making it taller. Their touch target is pinned to
+// that box, like the compact table buttons: Material's 48px target would reach into the card body. 32px stays above
+// WCAG's 24px minimum. The tokens are custom properties, so they reach the buttons the cards project.
+.details-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 32px,
+      touch-target-size: 32px
+    )
+  );
+
+  &:empty {
+    display: none;
+  }
+}
+
 .details-card-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
