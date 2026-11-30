@@ -43,16 +43,25 @@ describe("OtpValuesComponent", () => {
     expect(printButton.getAttribute("aria-label")).toBe("Print OTP Values");
   });
 
-  it("keeps the print button out of the expansion panel header", () => {
+  it("opens the panel so the print button is visible", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);
     fixture.detectChanges();
 
+    const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps every control out of the expansion panel header", () => {
+    fixture.componentRef.setInput("otpValues", ["123456"]);
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
+    expect(header.querySelectorAll("input, button, a, select, textarea, [role=button], [tabindex]").length).toBe(0);
     const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("button[aria-label='Print OTP Values']");
-    expect(printButton.closest("mat-expansion-panel-header")).toBeNull();
     expect(printButton.closest(".mat-expansion-panel-body")).toBeTruthy();
   });
 
-  it("does not print the print button", () => {
+  it("leaves the print button out of the printed values", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);
     fixture.detectChanges();
 
