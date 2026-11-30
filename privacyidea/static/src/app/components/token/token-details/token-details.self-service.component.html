@@ -34,8 +34,34 @@
       </ng-container>
     </app-details-header>
 
-    @if (authService.actionAllowed("unassign") || authService.actionAllowed("delete")) {
+    @if (hasHeaderActions()) {
       <div class="header-status-actions">
+        @if (toggleActiveAllowed()) {
+          <button
+            (click)="toggleActive()"
+            [disabled]="tokenIsRevoked()"
+            [ngClass]="[
+              tokenIsActive() ? 'action-button-warn-secondary button-width-l' : 'action-button-primary button-width-l'
+            ]"
+            mat-stroked-button>
+            <mat-icon>{{ tokenIsActive() ? "lock" : "play_circle" }}</mat-icon>
+            @if (tokenIsActive()) {
+              <span i18n="@@token.deactivate">Deactivate</span>
+            } @else {
+              <span i18n="@@token.activate">Activate</span>
+            }
+          </button>
+        }
+        @if (authService.actionAllowed("revoke")) {
+          <button
+            (click)="revokeToken()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>undo</mat-icon>
+            <span i18n="@@token.revoke">Revoke</span>
+          </button>
+        }
         @if (authService.actionAllowed("unassign")) {
           <button
             (click)="unassignTokenFromSelf()"

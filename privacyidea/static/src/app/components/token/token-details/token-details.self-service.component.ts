@@ -16,7 +16,8 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component } from "@angular/core";
+import { NgClass } from "@angular/common";
+import { Component, computed } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
@@ -50,6 +51,7 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     DetailsCardComponent,
     DetailsHeaderComponent,
     MatButtonModule,
+    NgClass,
     MatIconModule,
     ScrollToTopDirective
   ],
@@ -57,4 +59,15 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
   templateUrl: "./token-details.self-service.component.html",
   styleUrls: ["./token-details.component.scss"]
 })
-export class TokenDetailsSelfServiceComponent extends TokenDetailsComponent {}
+export class TokenDetailsSelfServiceComponent extends TokenDetailsComponent {
+  protected readonly toggleActiveAllowed = computed(() =>
+    this.authService.actionAllowed(this.tokenIsActive() ? "disable" : "enable")
+  );
+  protected readonly hasHeaderActions = computed(
+    () =>
+      this.toggleActiveAllowed() ||
+      this.authService.actionAllowed("revoke") ||
+      this.authService.actionAllowed("unassign") ||
+      this.authService.actionAllowed("delete")
+  );
+}

@@ -117,29 +117,75 @@ describe("TokenDetailsSelfServiceComponent", () => {
     expect(fixture.nativeElement.querySelector(".details-container .scroll-to-top-fab")).not.toBeNull();
   });
 
+  const grantRights = (rights: string[]): void => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights
+    });
+    fixture.detectChanges();
+  };
+  const closeDialogWith = (result: boolean | undefined): void => {
+    (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({ afterClosed: () => of(result) });
+  };
+  const headerButton = (label: string): HTMLButtonElement | undefined =>
+    Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+      (button) =>
+        button.textContent?.replace(button.querySelector("mat-icon")?.textContent ?? "", "").trim() === label
+    );
+
+  describe("activating, deactivating and revoking the token", () => {
+    it("offers no header action without the rights", () => {
+      grantRights([]);
+
+      expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+    });
+
+    it("offers Deactivate for an active token with the disable right and toggles it", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["disable"]);
+
+      headerButton("Deactivate")!.click();
+
+      expect(tokenService.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+    });
+
+    it("offers Activate for an inactive token only with the enable right", () => {
+      component.tokenIsActive.set(false);
+      grantRights(["disable"]);
+      expect(headerButton("Activate")).toBeUndefined();
+
+      grantRights(["enable"]);
+      expect(headerButton("Activate")).toBeDefined();
+    });
+
+    it("revokes after the confirmation", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["revoke"]);
+      closeDialogWith(true);
+
+      headerButton("Revoke")!.click();
+
+      expect(tokenService.revokeToken).toHaveBeenCalledWith("Mock serial");
+    });
+
+    it("disables Deactivate and Revoke on a revoked token", () => {
+      component.tokenIsRevoked.set(true);
+      grantRights(["disable", "revoke"]);
+
+      expect(headerButton("Deactivate")?.disabled).toBe(true);
+      expect(headerButton("Revoke")?.disabled).toBe(true);
+    });
+  });
+
   describe("unassigning the token", () => {
-    const unassignButton = (): HTMLButtonElement | undefined =>
-      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
-        (button) => button.textContent?.includes("Unassign")
-      );
-    const grantRights = (rights: string[]): void => {
-      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
-        ...MockAuthService.MOCK_AUTH_DATA,
-        role: "user",
-        rights
-      });
-      fixture.detectChanges();
-    };
-    const closeDialogWith = (result: boolean | undefined): void => {
-      (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({ afterClosed: () => of(result) });
-    };
 
     it("offers the Unassign button only with the unassign right", () => {
       grantRights([]);
-      expect(unassignButton()).toBeUndefined();
+      expect(headerButton("Unassign")).toBeUndefined();
 
       grantRights(["unassign"]);
-      expect(unassignButton()).toBeDefined();
+      expect(headerButton("Unassign")).toBeDefined();
     });
 
     it("unassigns after the confirmation and goes to the token list", () => {
@@ -148,7 +194,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
       grantRights(["unassign"]);
       closeDialogWith(true);
 
-      unassignButton()!.click();
+      headerButton("Unassign")!.click();
 
       expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
@@ -160,7 +206,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
       grantRights(["unassign"]);
       closeDialogWith(undefined);
 
-      unassignButton()!.click();
+      headerButton("Unassign")!.click();
 
       expect(tokenService.unassignUser).not.toHaveBeenCalled();
     });
