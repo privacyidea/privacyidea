@@ -743,7 +743,7 @@ def get_sms_gateways(user: User) -> list[str]:
     return list(Match.admin_or_user(g, action=SMSAction.GATEWAYS, user_obj=user).action_values(unique=False))
 
 
-def check_sms_gateway(request=None, action=None):
+def check_sms_gateway(request: Request | None = None, action: str | None = None) -> bool:
     """
     This is a token specific wrapper for sms tokens
     to be used with the endpoint /token/init.
@@ -1038,7 +1038,7 @@ def _get_single_token(serial: str | None) -> TokenClass | None:
     return None
 
 
-def init_twostep_activation(request=None, action=None):
+def init_twostep_activation(request: Request | None = None, action: str | None = None) -> bool:
     """
     This policy function enables the two-step enrollment process according
     to the configured policies.
@@ -2228,7 +2228,7 @@ def get_force_server_generate(token_type: str, user: User) -> bool:
     return Match.admin_or_user(g, action=action, user_obj=user).enforced()
 
 
-def init_force_server_generate(request: Request, action=None):
+def init_force_server_generate(request: Request, action: str | None = None) -> bool:
     """
     Checks if for the given token type a policy to force the server to generate the key is set.
     The policy value is evaluated by :func:`get_force_server_generate`, which GET /token/init/policies uses as well.
@@ -3126,7 +3126,7 @@ def is_description_required(params: dict, user: User) -> bool:
     return True
 
 
-def check_required_description(request=None, action=None):
+def check_required_description(request: Request | None = None, action: str | None = None) -> None:
     """
     Pre Policy
     This checks if a description is required to roll out a specific token.
