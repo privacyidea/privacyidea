@@ -745,18 +745,6 @@ describe("PolicyEditPageComponent – edit mode", () => {
       );
     });
 
-    it("cannot be saved once all values of a multi-select action are deselected", () => {
-      component.addPolicyEdit({
-        name: "TestPolicy",
-        scope: "enrollment",
-        action: { push_key_algorithms: "" }
-      });
-      fixture.detectChanges();
-
-      expect(component.canSave()).toBe(false);
-      expect(saveButton().disabled).toBe(true);
-    });
-
     it("can be saved while a multi-select action keeps at least one value", () => {
       component.addPolicyEdit({
         name: "TestPolicy",

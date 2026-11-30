@@ -22,12 +22,13 @@ import { By } from "@angular/platform-browser";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { PolicyEditPageComponent } from "@components/policies/policy-edit-page/policy-edit-page.component";
+import { PolicyActionItemEditComponent } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/added-actions-list/added-action-edit/policy-action-item-edit.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
-import { PolicyDetail, PolicyService } from "@services/policies/policies.service";
+import { PolicyActionDetail, PolicyDetail, PolicyService } from "@services/policies/policies.service";
 import {
   MockContentService,
   MockNotificationService,
@@ -220,4 +221,80 @@ describe("PolicyEditPageComponent – added action validity", () => {
     },
     AXE_TIMEOUT
   );
+});
+
+describe("PolicyEditPageComponent – added multi-select action validity", () => {
+  let fixture: ComponentFixture<PolicyEditPageComponent>;
+  let component: PolicyEditPageComponent;
+  let policyService: MockPolicyService;
+
+  const multiDetail: PolicyActionDetail = {
+    type: "str",
+    desc: "Key algorithms",
+    multiple: true,
+    value: ["secp256r1", "rsa_4096"]
+  };
+  const stored = (): PolicyDetail => ({
+    ...policyService.getEmptyPolicy(),
+    name: "keys",
+    scope: "enrollment",
+    priority: 1,
+    action: { push_key_algorithms: "secp256r1" }
+  });
+
+  const row = (): PolicyActionItemEditComponent =>
+    fixture.debugElement.query(By.directive(PolicyActionItemEditComponent)).componentInstance;
+  const saveButton = (): HTMLButtonElement =>
+    fixture.debugElement.query(By.css(".sticky-controls .action-button-primary")).nativeElement;
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PolicyEditPageComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of({ get: (key: string) => (key === "name" ? "keys" : null) }) }
+        },
+        { provide: Router, useValue: { navigateByUrl: jest.fn(), events: of(), url: ROUTE_PATHS.POLICIES } },
+        { provide: PolicyService, useClass: MockPolicyService },
+        { provide: ContentService, useClass: MockContentService },
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: PendingChangesService, useClass: MockPendingChangesService },
+        { provide: NotificationService, useClass: MockNotificationService },
+        { provide: AuthService, useClass: MockAuthService }
+      ]
+    }).compileComponents();
+
+    policyService = TestBed.inject(PolicyService) as unknown as MockPolicyService;
+    policyService.allPolicies.set([stored()]);
+    policyService.getDetailsOfAction.mockReturnValue(multiDetail);
+    policyService.actionValueIsValid.mockImplementation(
+      (detail: PolicyActionDetail, value: string | number | boolean) =>
+        PolicyService.prototype.actionValueIsValid.call(policyService, detail, value)
+    );
+    fixture = TestBed.createComponent(PolicyEditPageComponent);
+    component = fixture.componentInstance;
+    await settle();
+    await settle();
+  });
+
+  it("cannot be saved once all values of a multi-select action are deselected", async () => {
+    row().updateValue(["secp256r1", "rsa_4096"]);
+    await settle();
+    expect(component.canSave()).toBe(true);
+
+    row().updateValue([]);
+    await settle();
+
+    expect(component.canSave()).toBe(false);
+    expect(saveButton().disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector(".policy-action-item .error-hint")?.textContent?.trim()).toBe(
+      "Select at least one option."
+    );
+  });
 });

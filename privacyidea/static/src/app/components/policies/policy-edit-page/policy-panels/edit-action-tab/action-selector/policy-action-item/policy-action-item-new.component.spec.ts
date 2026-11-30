@@ -762,7 +762,14 @@ describe("PolicyActionItemComponent – multi-select value order", () => {
     })
       .overrideComponent(PolicyActionItemComponent, {
         set: {
-          imports: [MockSelectorButtonsComponent, MatSelectModule, MultiSelectOnlyComponent, HighlightPipe]
+          imports: [
+            FormField,
+            MockToggleGroupComponent,
+            MatSelectModule,
+            MatInputModule,
+            MultiSelectOnlyComponent,
+            HighlightPipe
+          ]
         }
       })
       .compileComponents();
