@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
@@ -224,8 +225,8 @@ describe("UserAssignmentComponent", () => {
     const userInput = (): HTMLInputElement =>
       fixture.debugElement.query(By.css("app-clearable-input input")).nativeElement as HTMLInputElement;
 
-    it("renders the hidden helper inputs through the global class", () => {
-      const hidden = fixture.nativeElement.querySelectorAll("input.hidden-input");
+    it("hides the helper inputs with the hidden attribute", () => {
+      const hidden = fixture.nativeElement.querySelectorAll("input[hidden]");
       expect(hidden).toHaveLength(2);
       expect(fixture.nativeElement.querySelector("[style]")).toBeNull();
     });
@@ -324,4 +325,10 @@ describe("UserAssignmentComponent", () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain("User is required");
     });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });
