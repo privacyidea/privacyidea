@@ -25,6 +25,7 @@ Each endpoint x case has its own test method so a failure names exactly the
 endpoint and case that broke.
 """
 import json
+from unittest import mock
 
 from werkzeug.test import TestResponse
 
@@ -87,6 +88,27 @@ class ConditionalAccessPolicyApiTestCase(ConditionalAccessApiTestCase):
     def test_create_missing_required_param_is_400(self):
         res = self._request("policy", method="POST", json_data={"name": "Broken"})
         self.assertEqual(400, res.status_code, res.json)
+
+    def test_create_with_form_parameters_nested_too_deeply_is_400(self):
+        # A form-encoded request carries the stages as a JSON string. The depth at which the JSON parser stops
+        # depends on the Python version and the size of the stack, so the parser is made to stop at the stages.
+        stages = "[" * 3000 + "]" * 3000
+        data = {"name": "Form", "time_window_seconds": "600", "counter_types_to_track": '["PIN_FAIL"]',
+                "stages": stages}
+
+        def loads(text: str, *args, **kwargs) -> object:
+            if text == stages:
+                raise RecursionError
+            return json.loads(text, *args, **kwargs)
+
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = loads
+        with (mock.patch("privacyidea.api.conditional_access.json", parser),
+              self.app.test_request_context("/conditionalaccess/policy", method="POST", data=data,
+                                            headers={"Authorization": self.at})):
+            res = self.app.full_dispatch_request()
+        self.assertEqual(400, res.status_code, res.json)
+        self.assertIn("'stages' is nested too deeply", res.json["result"]["error"]["message"])
 
     def test_create_invalid_counter_type_is_400(self):
         res = self._request("policy", method="POST",
@@ -455,11 +477,16 @@ class ConditionalAccessPolicyApiTestCase(ConditionalAccessApiTestCase):
                              constraints["user"]["count_modes"])
         self.assertListEqual([str(CountMode.DISTINCT_USERS), str(CountMode.PER_ATTEMPT), str(CountMode.PER_REQUEST)],
                              constraints["source_ip"]["count_modes"])
+        # WEBHOOK notifies a system rather than acting on a subject, so it is offered for both targets.
+        self.assertIn(str(ConditionalAccessAction.WEBHOOK), constraints["user"]["actions"])
+        self.assertIn(str(ConditionalAccessAction.WEBHOOK), constraints["source_ip"]["actions"])
         # The per-stage action rules are served too, so the editor enforces them from one definition rather
         # than from a hand-kept copy. Only the notifications repeat.
-        self.assertListEqual([str(ConditionalAccessAction.EMAIL_ADMIN), str(ConditionalAccessAction.EMAIL_USER)],
+        self.assertListEqual([str(ConditionalAccessAction.EMAIL_ADMIN), str(ConditionalAccessAction.EMAIL_USER),
+                              str(ConditionalAccessAction.WEBHOOK)],
                              constraints["user"]["repeatable_actions"])
-        self.assertListEqual([str(ConditionalAccessAction.EMAIL_ADMIN)], constraints["source_ip"]["repeatable_actions"])
+        self.assertListEqual([str(ConditionalAccessAction.EMAIL_ADMIN), str(ConditionalAccessAction.WEBHOOK)],
+                             constraints["source_ip"]["repeatable_actions"])
         # A group is served only for the target whose actions can actually form it.
         self.assertIn([str(ConditionalAccessAction.LOCK_USER), str(ConditionalAccessAction.PERMANENT_LOCK_USER)],
                       constraints["user"]["exclusive_action_groups"])

@@ -3126,6 +3126,30 @@ class TestPIManageConfigImport:
         assert "The input is an empty dictionary. There is nothing to import." in result.output
         assert "Could not determine input format" not in result.output
 
+    def test_24_a_handler_whose_webhook_is_refused_is_reported_without_the_skip_hint(self, app, tmp_path):
+        # The event handler is imported, so the message says so, and --skip-invalid does not help against it
+        from privacyidea.lib.event import delete_event
+        from privacyidea.models import EventHandler
+        infile = tmp_path / "webhooks.json"
+        infile.write_text(json.dumps({
+            "webhook": {"cli-hook-bad": {"url": "https://bad.example.org", "content_type": "a/" + "b" * 110}},
+            "event": [{"name": "cli-ev-named", "active": True, "ordering": 0, "position": "post",
+                       "event": ["validate_check"], "handlermodule": "WebHook", "action": "post_webhook",
+                       "condition": "", "conditions": {}, "options": {"webhook": "cli-hook-bad"}}]}))
+        runner = app.test_cli_runner()
+        try:
+            result = runner.invoke(pi_manage, ["config", "import", "-i", str(infile)])
+
+            assert result.exit_code == 1, result.output
+            assert ('After the import of type event: Event handler "cli-ev-named" is imported and names the webhook '
+                    '"cli-hook-bad"') in result.output
+            assert "Could not successfully import data of type event" not in result.output
+            assert "Could not successfully import data of type webhook" in result.output
+        finally:
+            with app.app_context():
+                for handler in EventHandler.query.filter_by(name="cli-ev-named").all():
+                    delete_event(handler.id)
+
 
 class PIManageChallengeTestCase(CliTestCase):
     """
