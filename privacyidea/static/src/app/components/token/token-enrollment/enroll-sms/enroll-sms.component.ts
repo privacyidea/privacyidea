@@ -88,13 +88,13 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
       : undefined
   );
 
-  // The enrollment data (rollover, template) first, then the system default gateway if the policies allow it.
+  // The enrollment data (rollover, template) first, then the system default gateway, each only if the policies allow
+  // it. The server refuses a stored gateway that is not on the policy list.
   smsGateway = linkedSignal<string>(() => {
-    const data = this.enrollmentData();
-    if (data) return data.smsGateway ?? "";
-    const defaultId = this.defaultGatewayId();
     const allowed = this.policyGateways();
-    return defaultId && (allowed.length === 0 || allowed.includes(defaultId)) ? defaultId : "";
+    const ifAllowed = (id?: string) => (id && (allowed.length === 0 || allowed.includes(id)) ? id : "");
+    const data = this.enrollmentData();
+    return data ? ifAllowed(data.smsGateway) : ifAllowed(this.defaultGatewayId());
   });
   phoneNumber = signal<string>("");
   readNumberDynamically = signal<boolean>(false);

@@ -292,7 +292,7 @@ describe("EnrollSmsComponent", () => {
 
       const args = component.buildEnrollmentArgs(basicOptions);
       expect(args).not.toBeNull();
-      expect(args!.mapper.toApiPayload(args!.data)).not.toHaveProperty("sms.identifier");
+      expect(Object.keys(args!.mapper.toApiPayload(args!.data))).not.toContain("sms.identifier");
     });
   });
 
@@ -332,7 +332,7 @@ describe("EnrollSmsComponent", () => {
       expect(component.smsGatewayForm().valid()).toBe(true);
       const args = component.buildEnrollmentArgs(basicOptions);
       expect(args).not.toBeNull();
-      expect(args!.mapper.toApiPayload(args!.data)).not.toHaveProperty("sms.identifier");
+      expect(Object.keys(args!.mapper.toApiPayload(args!.data))).not.toContain("sms.identifier");
     });
 
     it("keeps the gateway required without a system default", () => {
@@ -354,6 +354,53 @@ describe("EnrollSmsComponent", () => {
       expect(component.smsGateway()).toBe("gw1");
       const args = component.buildEnrollmentArgs(basicOptions);
       expect(args!.mapper.toApiPayload(args!.data)).toEqual(expect.objectContaining({ "sms.identifier": "gw1" }));
+    });
+  });
+
+  describe("stored gateway of a rollover", () => {
+    const setDefault = (id?: string) =>
+      (systemServiceMock.systemConfigResource as HttpResourceRef<SystemConfigResourceValue>).value.set(
+        id ? MockPiResponse.fromValue({ "sms.identifier": id }) : MockPiResponse.fromValue({})
+      );
+    const rollover = (policies: EnrollmentPolicyState) => {
+      fixture.componentRef.setInput("enrollmentData", { type: "sms", smsGateway: "gwX" } as SmsEnrollmentData);
+      fixture.componentRef.setInput("enrollmentPolicies", policies);
+      fixture.detectChanges();
+      component.phoneNumber.set("+12345678");
+    };
+
+    it("drops a stored gateway that is not on the policy list and sends no gateway", () => {
+      setDefault("gw0");
+      rollover(loadedPolicies({ sms_gateways: ["gwY"] }));
+
+      expect(component.smsGateway()).toBe("");
+      const args = component.buildEnrollmentArgs(basicOptions);
+      expect(args).not.toBeNull();
+      expect(Object.keys(args!.mapper.toApiPayload(args!.data))).not.toContain("sms.identifier");
+    });
+
+    it("drops a stored gateway that is not on the policy list and requires a pick without a system default", () => {
+      setDefault();
+      rollover(loadedPolicies({ sms_gateways: ["gwY"] }));
+
+      expect(component.smsGateway()).toBe("");
+      expect(component.buildEnrollmentArgs(basicOptions)).toBeNull();
+      expect(component.smsGatewayForm().touched()).toBe(true);
+    });
+
+    it("keeps and sends a stored gateway that is on the policy list", () => {
+      setDefault();
+      rollover(loadedPolicies({ sms_gateways: ["gwX", "gwY"] }));
+
+      expect(component.smsGateway()).toBe("gwX");
+      const args = component.buildEnrollmentArgs(basicOptions);
+      expect(args!.mapper.toApiPayload(args!.data)["sms.identifier"]).toBe("gwX");
+    });
+
+    it("keeps a stored gateway while the policies load", () => {
+      rollover({ state: "pending" });
+
+      expect(component.smsGateway()).toBe("gwX");
     });
   });
 

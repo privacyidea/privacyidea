@@ -1074,6 +1074,11 @@ describe("SmsApiPayloadMapper", () => {
     expect("sms.identifier" in p).toBe(false);
   });
 
+  it("sends no gateway for an empty gateway", () => {
+    const p = mapper.toApiPayload({ ...base(), smsGateway: "" });
+    expect(Object.keys(p)).not.toContain("sms.identifier");
+  });
+
   it("fromTokenDetailsToEnrollmentData maps TokenDetails to SmsEnrollmentData", () => {
     const details = {
       tokentype: "sms",
