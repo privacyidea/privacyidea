@@ -5590,6 +5590,198 @@ class WebhookObjectHandlerTestCase(MyTestCase):
         self.assertEqual({"ip": '192.0.2.1", "admin": "1'}, json.loads(responses.calls[0].request.body))
 
     @responses.activate
+    def test_02a_a_json_document_is_substituted_value_by_value_with_any_content_type(self):
+        # A client value with a quote stays one string, also when the webhook is no application/json webhook
+        for content_type in ("text/plain", "application/vnd.api+json", ContentType.URLENCODED):
+            with self.subTest(content_type=content_type):
+                responses.calls.reset()
+                responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+                set_webhook("siem", url=self.WEBHOOK_URL, content_type=content_type)
+                g = self._make_g()
+                g.client_ip = '192.0.2.1", "admin": "1'
+
+                self.assertTrue(self._do_webhook(self._make_options(
+                    g, {"webhook": "siem", "data": '{"ip": "{client_ip}", "n": 1}', "replace": True})))
+
+                self.assertEqual({"ip": '192.0.2.1", "admin": "1', "n": 1},
+                                 json.loads(responses.calls[0].request.body))
+
+    @responses.activate
+    def test_02a_the_encoding_follows_a_configured_content_type_header(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type="text/plain",
+                    headers={"content-type": ContentType.URLENCODED})
+
+        body = self._post_form_with_client_ip({"webhook": "siem"})
+
+        self.assertEqual("ip=192.0.2.1%26admin%3D1+%2Bx&user=hans", body)
+
+    @responses.activate
+    def test_02a_a_json_text_payload_of_a_json_suffix_type_gets_escaped_values(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type="application/vnd.api+json")
+        g = self._make_g()
+        g.client_ip = '192.0.2.1", "admin": "1'
+
+        self.assertTrue(self._do_webhook(self._make_options(
+            g, {"webhook": "siem", "data": '{{"ip": "{client_ip}"}}', "replace": True})))
+
+        self.assertEqual({"ip": '192.0.2.1", "admin": "1'}, json.loads(responses.calls[0].request.body))
+
+    @responses.activate
+    def test_02a_a_key_of_a_plain_text_json_payload_that_replaces_another_key_is_reported(self):
+        # The doubled braces make the data a plain-text payload. A value of the client must not give a key twice.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL)
+        g = self._make_g()
+        g.client_ip = "severity"
+        handler = WebHookHandler()
+        data = '{{"severity": "high", "{client_ip}": "low"}}'
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                g, {"webhook": "siem", "data": data, "replace": True}))
+
+        self.assertFalse(result)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+        self.assertEqual(data, responses.calls[0].request.body)
+
+    @responses.activate
+    def test_02a_a_template_that_fails_with_another_error_is_reported(self):
+        # The width of the format specification is too large for the memory
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        responses.add(responses.POST, self.INLINE_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type=ContentType.JSON)
+        data = "{username:>999999999999999}"
+        for options in ({"webhook": "siem", "data": data, "replace": True},
+                        {"URL": self.INLINE_URL, "content_type": ContentType.JSON, "data": data, "replace": True}):
+            with self.subTest(options=options):
+                handler = WebHookHandler()
+
+                with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING") as logs:
+                    result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                        self._make_g(), options))
+
+                self.assertFalse(result)
+                self.assertIn("MemoryError", "\n".join(logs.output))
+                self.assertIn("Unable to replace the placeholders", handler.run_details)
+                self.assertEqual(data, responses.calls[-1].request.body)
+
+    @responses.activate
+    def test_02a_an_inline_url_names_the_template_problem_when_the_redirect_target_can_not_be_parsed(self):
+        # requests raises a ValueError for this target of the redirect, no error of its own
+        responses.add(responses.POST, self.INLINE_URL, status=302, headers={"Location": "http://[bad"})
+        handler = WebHookHandler()
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                self._make_g(), {"URL": self.INLINE_URL, "content_type": ContentType.URLENCODED,
+                                 "data": "user={user&realm={realm}", "replace": True}))
+
+        self.assertFalse(result)
+        self.assertIn("could not be called (ValueError)", handler.run_details)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+
+    @responses.activate
+    def test_02a_an_inline_url_names_the_template_problem_also_when_the_delivery_failed(self):
+        responses.add(responses.POST, self.INLINE_URL, status=500)
+        handler = WebHookHandler()
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                self._make_g(), {"URL": self.INLINE_URL, "content_type": ContentType.URLENCODED,
+                                 "data": "user={user&realm={realm}", "replace": True}))
+
+        self.assertIn("HTTP 500", handler.run_details)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+
+    @responses.activate
+    def test_02a_a_value_that_is_deeply_nested_json_is_reported(self):
+        # Without the encoding, the value of the client is put into the text as it is. The depth at which the JSON
+        # parser stops depends on the Python version and the size of the stack, so the parser of the key check is
+        # made to stop here.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type=ContentType.JSON, encode_values=False)
+        g = self._make_g()
+        g.client_ip = "[" * 100000
+        handler = WebHookHandler()
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = RecursionError
+
+        with (self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"),
+              mock.patch("privacyidea.lib.webhook.json", parser)):
+            result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                g, {"webhook": "siem", "data": "{client_ip}", "replace": True}))
+
+        self.assertFalse(result)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+        self.assertEqual("{client_ip}", responses.calls[0].request.body)
+
+    @responses.activate
+    def test_02a_a_template_that_is_nested_too_deeply_is_reported(self):
+        # The first template is nested too deeply for the substitution of its values. Python 3.11 stops already in
+        # the JSON parser. For the second template, the parser is made to stop, because the depth at which it stops
+        # depends on the Python version and the size of the stack.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type=ContentType.JSON)
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = RecursionError
+        for data, json_module in (("[" * 3000 + "]" * 3000, json), ("[[1]]", parser)):
+            with self.subTest(data=data[:20]):
+                handler = WebHookHandler()
+
+                with (self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"),
+                      mock.patch("privacyidea.lib.eventhandler.webhookeventhandler.json", json_module)):
+                    result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                        self._make_g(), {"webhook": "siem", "data": data, "replace": True}))
+
+                self.assertFalse(result)
+                self.assertIn("Unable to replace the placeholders", handler.run_details)
+                self.assertEqual(data, responses.calls[-1].request.body)
+
+    @responses.activate
+    def test_02a_a_key_that_replaces_another_key_is_reported(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL)
+        g = self._make_g()
+        g.client_ip = "severity"
+        handler = WebHookHandler()
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                g, {"webhook": "siem", "data": '{"severity": "high", "{client_ip}": "low"}', "replace": True}))
+
+        self.assertFalse(result)
+        self.assertEqual('{"severity": "high", "{client_ip}": "low"}', responses.calls[0].request.body)
+
+    @responses.activate
+    def test_02a_a_failed_delivery_also_names_the_template_problem(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, status=500)
+        set_webhook("siem", url=self.WEBHOOK_URL, content_type=ContentType.URLENCODED)
+        handler = WebHookHandler()
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                self._make_g(), {"webhook": "siem", "data": "user={user&realm={realm}", "replace": True}))
+
+        self.assertIn("HTTP 500", handler.run_details)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+
+    @responses.activate
+    def test_02a_a_malformed_string_in_a_json_document_is_reported(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        set_webhook("siem", url=self.WEBHOOK_URL)
+        handler = WebHookHandler()
+
+        with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+            result = handler.do(WHEH_ACTION_TYPE.POST_WEBHOOK, options=self._make_options(
+                self._make_g(), {"webhook": "siem", "data": '{"text": "login {client_ip"}', "replace": True}))
+
+        self.assertFalse(result)
+        self.assertIn("Unable to replace the placeholders", handler.run_details)
+        self.assertEqual('{"text": "login {client_ip"}', responses.calls[0].request.body)
+
+    @responses.activate
     def test_02a_a_malformed_template_is_sent_unchanged_and_reported(self):
         responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
         set_webhook("siem", url=self.WEBHOOK_URL, content_type=ContentType.URLENCODED)
@@ -5970,6 +6162,25 @@ class WebhookObjectHandlerTestCase(MyTestCase):
 
             self.assertFalse(result)
             self.assertIn("outbound request guard", handler.run_details)
+            self.assertEqual(0, len(responses.calls))
+        finally:
+            self.app.config.pop("PI_OUTBOUND_GUARD", None)
+
+    @responses.activate
+    def test_16a_a_rejection_of_the_inline_path_names_the_template_problem(self):
+        self.app.config["PI_OUTBOUND_GUARD"] = "enforce"
+        try:
+            with mock.patch("socket.getaddrinfo",
+                            return_value=[(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP,
+                                           "", ("127.0.0.1", 80))]):
+                with self.assertLogs("privacyidea.lib.eventhandler.webhookeventhandler", level="WARNING"):
+                    result, handler = self._run(self._make_options(
+                        self._make_g(), {"URL": self.INLINE_URL, "content_type": ContentType.URLENCODED,
+                                         "data": "user={user&realm={realm}", "replace": True}))
+
+            self.assertFalse(result)
+            self.assertIn("outbound request guard", handler.run_details)
+            self.assertIn("Unable to replace the placeholders", handler.run_details)
             self.assertEqual(0, len(responses.calls))
         finally:
             self.app.config.pop("PI_OUTBOUND_GUARD", None)

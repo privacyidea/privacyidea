@@ -48,12 +48,30 @@ Encode placeholder values
 
    - ``application/x-www-form-urlencoded``: the values are URL-encoded. A value
      with ``&`` or ``=`` then stays the value of one field.
-   - ``application/json``: the values are escaped as the content of a JSON
-     string. A value with ``"`` or ``\`` then stays one string.
+   - ``application/json``, ``text/json``, ``application/x-json``, the
+     line-delimited JSON types ``application/x-ndjson``, ``application/jsonl``
+     and ``application/x-jsonlines``, and every ``+json`` type, for example
+     ``application/vnd.api+json``: the values are escaped as the content of a
+     JSON string. A value with ``"`` or ``\`` then stays one string.
+   - ``application/xml``, ``text/xml`` and every ``+xml`` type: the values are
+     escaped as XML text. A value with ``<`` or ``&`` then adds no element.
 
    Other content types are not affected. A payload that is a JSON object or
    array is not affected either, because its values are substituted one by one
    (see `Payload placeholders`_).
+
+   The encoding protects a placeholder only where its value is data: inside a
+   JSON string, a form value, the text of an XML element or the value of an XML
+   attribute. In a form field name, the value of the client chooses the name,
+   for example the name of another field. In an XML name, the value can change
+   the structure of the body. In a document inside a form field or inside a
+   JSON string, for example ``payload={{"text": "{username}"}}``, the value can
+   change the structure of that document, because the receiver decodes the
+   field or the string first. Use placeholders only as values.
+
+   If a ``Content-Type`` header is configured under **Headers**, its value is
+   the content type that counts, because privacyIDEA then sends it in place of
+   the content type setting.
 
    The setting is on for a new webhook. It is off for a webhook that the upgrade
    or the import creates from a WebHook handler of an earlier version, because
@@ -76,8 +94,9 @@ Headers
    refused, because the next read would show the value in clear text.
 
    A header name contains only letters, digits and the characters
-   ``!#$%&'*+-.^_`|~``. A header value must not start with a space or contain a
-   line break.
+   ``!#$%&'*+-.^_`|~``. Two header names must not differ only in case, because
+   HTTP compares header names without case. A header value must not start with
+   a space or contain a line break.
 
    .. note:: Renaming a header keeps its value, including a secret one.
 
@@ -93,8 +112,8 @@ Timeout
    A whole number of seconds from 1 to 3600, 3 by default. The timeout limits
    the connection, the wait for the answer and the read of the response body
    together. If the endpoint answers in time but its response body does not
-   arrive in time, privacyIDEA stops the read. The status code of the answer
-   then decides the result.
+   arrive in time, or stops arriving, privacyIDEA stops the read. The status
+   code of the answer then decides the result.
 
    The timeout does not limit these two cases:
 
@@ -138,12 +157,27 @@ Payload placeholders
 The payload a call site supplies may contain ``{placeholders}``. Which ones are
 available depends on the call site - see :ref:`webhookhandler` and
 :ref:`conditional_access_policies`. Unknown placeholders are left as written,
-also with an index or an attribute, for example ``{unknown[0]}``.
+also with an index, an attribute, a conversion or a format specification, for
+example ``{unknown[0]}`` or ``{unknown!r:>10}``. A conditional access policy
+refuses a conversion when it is saved. A placeholder in the format
+specification of another placeholder, for example ``{count:{width}}``, makes
+the substitution fail: a value must not become a format specification.
 
-A payload that is a JSON object or array is substituted value by value, so a
-placeholder carrying a quote cannot break the document. Anything else is
-substituted as plain text. In a plain-text payload, write a brace that is not
-part of a placeholder twice: ``{{`` or ``}}``.
+A payload that is a JSON object or array is substituted value by value, with any
+content type, so a placeholder carrying a quote cannot break the document. For
+the event handler, a key of such a payload can have a placeholder, but if the
+replaced key equals another key of the same object, the substitution fails. A
+plain-text payload that gives JSON must not have a key twice in one object,
+also not a key that the template has twice, else the substitution fails. A
+conditional access policy refuses a placeholder inside the quotes of a key when
+it is saved.
+Anything else is substituted as plain text. Write a brace that is not part of a
+placeholder twice: ``{{`` or ``}}``. A placeholder starts with a name, so the
+brace of a JSON document outside a string can not be read as a placeholder. If
+the substitution fails, for example because the template can not be parsed, no
+placeholder is replaced: the payload is sent as it is configured, and the
+failure is logged. The event handler also writes
+it to its audit entry and counts the run as failed.
 
 In a plain-text payload, the values are encoded for the content type of the
 webhook if the setting **Encode placeholder values** is on. Keep it on if a
@@ -238,6 +272,12 @@ these things:
 To make such a change, enter the secret again or clear it. In the WebUI, a
 save with an authentication type that does not use the password or the client
 key password clears it.
+
+On a redirect to another host, port or scheme, privacyIDEA removes the password
+and the values of the secret headers from the request, so they do not reach the
+new target. The other headers stay. A redirect from ``http`` to ``https`` on the
+same host and the default ports keeps them. In ``enforce`` mode of the
+:ref:`webhook_outbound_guard`, privacyIDEA follows no redirects at all.
 
 Importing an export that carries ``__CENSORED__`` keeps an existing secret and
 leaves an unknown one empty - a censored export never wipes a stored credential,

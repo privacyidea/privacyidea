@@ -87,6 +87,8 @@ def _get_json_param(params: dict, name: str, required: bool = False):
             value = json.loads(value)
         except ValueError:
             raise ParameterError(f"'{name}' must be valid JSON.")
+        except RecursionError:
+            raise ParameterError(f"'{name}' is nested too deeply.")
     return value
 
 

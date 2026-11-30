@@ -75,17 +75,24 @@ If enabled, the placeholders in the data are replaced.
 
     ``{url}`` is the URL set in ``PI_BASE_URL`` (see :ref:`cfgfile`) and empty if it is not set.
 
-    A payload that is a JSON object or array is substituted value by value, so a placeholder carrying a quote
-    cannot break the document. Anything else -- including a plain sentence sent to a webhook whose content type
-    is ``application/json`` -- is substituted as plain text. In plain text, write a brace that is not part of a
-    placeholder twice: ``{{`` or ``}}``. If the setting **Encode placeholder values** of the webhook is on, the
-    replaced values are encoded for the content type: URL-encoded for ``application/x-www-form-urlencoded``, and
-    escaped as JSON string content for ``application/json``. See :ref:`webhook_config`. A handler with an inline
-    ``URL`` sends the values unencoded.
+    A payload that is a JSON object or array is substituted value by value, with any content type, so a
+    placeholder carrying a quote cannot break the document. Anything else -- including a plain sentence sent to a
+    webhook whose content type is ``application/json`` -- is substituted as plain text. Write a brace that is not
+    part of a placeholder twice: ``{{`` or ``}}``. If the setting **Encode placeholder values** of the webhook is
+    on, the replaced values of a plain-text payload are encoded for the content type: URL-encoded for
+    ``application/x-www-form-urlencoded``, escaped as JSON string content for the JSON types, and escaped as XML
+    text for the XML types. A ``Content-Type`` header of the webhook decides over its content type setting. See
+    :ref:`webhook_config`. A handler with an inline ``URL`` sends the values unencoded.
 
-    If the placeholders can not be replaced, for example because of a single brace, the handler sends the data as
-    it is configured. The run then counts as failed, and the audit entry says "Unable to replace the placeholders
-    in the data."
+    In a JSON payload that is substituted as plain text, put each placeholder in quotes, for example
+    ``[{{"user": "{username}"}}]``. The encoding keeps a value inside its string, but a value outside quotes can
+    add elements or keys. Use placeholders only as values: the encoding does not protect a form field name, an XML
+    name, or JSON inside a form field or inside a JSON string.
+
+    If the placeholders can not be replaced, for example because of a single brace in the data or in one string
+    of a JSON document, the handler sends the data as it is configured. The same applies if a placeholder in a key
+    of a JSON document gives a key that the document has already. The run then counts as failed, and the
+    audit entry says "Unable to replace the placeholders in the data."
 
 .. deprecated:: 3.15
     Before privacyIDEA 3.15 the handler carried the endpoint itself, in its own ``URL`` and ``content_type``

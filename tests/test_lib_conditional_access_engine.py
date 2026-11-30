@@ -43,6 +43,7 @@ from privacyidea.lib.conditional_access.conditions import (CONDITION_TYPES, Cond
 from privacyidea.lib.conditional_access.context import CAContext
 from privacyidea.lib.conditional_access.engine import (
     AccessDecision,
+    _render_webhook_payload,
     ConditionalAccessAction,
     ConditionalAccessTarget,
     count_subject_events,
@@ -3182,6 +3183,82 @@ class ConditionalAccessEngineTestCase(ConditionalAccessTestCase):
         body = self._fire_form_payload_on_a_source_ip_policy("ghost&severity=none")
 
         self.assertEqual("user=ghost&severity=none&ip=10.0.0.7&severity=low", body)
+
+    @responses.activate
+    def test_webhook_action_encodes_for_a_configured_content_type_header(self):
+        # The server sends the header in place of the content type setting, so the encoding follows the header
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook(content_type="text/plain", headers={"Content-Type": ContentType.URLENCODED})
+        ip = "10.0.0.7"
+        self._make_policy(
+            name="hookheader", counter_type=AuthEventType.PASSWORD_FAIL, target=ConditionalAccessTarget.SOURCE_IP,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK,
+                {"webhook": "ca-hook", "payload": "user={username}&severity=low"})]),))
+        self._seed_ip_events(ip, AuthEventType.PASSWORD_FAIL, n_users=3)
+        evaluate_conditional_access_policies(CAContext(None, ip, username="x&admin=1"), AuthEventType.PASSWORD_FAIL)
+
+        self.assertEqual("user=x%26admin%3D1&severity=low", responses.calls[0].request.body)
+
+    def test_webhook_payload_values_are_encoded_for_the_content_type(self):
+        tags = {"count": 3, "username": 'gh"ost</u><admin>1</admin>&x=1'}
+        cases = (
+            ("application/vnd.api+json", '[{count}, "{username}"]',
+             [3, 'gh"ost</u><admin>1</admin>&x=1']),
+            ("application/xml", "<u>{username}</u>",
+             "<u>gh&quot;ost&lt;/u&gt;&lt;admin&gt;1&lt;/admin&gt;&amp;x=1</u>"),
+            ("application/soap+xml; charset=utf-8", "<u>{username}</u>",
+             "<u>gh&quot;ost&lt;/u&gt;&lt;admin&gt;1&lt;/admin&gt;&amp;x=1</u>"),
+            ("text/plain", "user {username}", 'user gh"ost</u><admin>1</admin>&x=1'),
+            ("application/x-ndjson", '{{"user": "{username}"}}', {"user": 'gh"ost</u><admin>1</admin>&x=1'}),
+        )
+        for content_type, payload, expected in cases:
+            with self.subTest(content_type=content_type):
+                body = _render_webhook_payload(payload, tags, content_type, True)
+                self.assertEqual(expected, json.loads(body) if "json" in content_type else body)
+
+    def test_webhook_payload_that_is_nested_too_deeply_is_sent_as_it_is_with_a_warning(self):
+        # A template nested too deeply for the substitution. Python 3.11 stops already in the JSON parser.
+        payload = "[" * 3000 + "]" * 3000
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {}, "application/json", False))
+        # A template nested too deeply for the JSON parser. The depth at which the parser stops depends on the Python
+        # version and the size of the stack, so the parsers of the engine and of the key check are made to stop here.
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = RecursionError
+        with (self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"),
+              mock.patch("privacyidea.lib.conditional_access.engine.json", parser),
+              mock.patch("privacyidea.lib.webhook.json", parser)):
+            self.assertEqual("[[1]]", _render_webhook_payload("[[1]]", {}, "application/json", False))
+        # A value of the client that is deeply nested JSON and is not encoded
+        with (self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"),
+              mock.patch("privacyidea.lib.webhook.json", parser)):
+            self.assertEqual("{username}", _render_webhook_payload("{username}", {"username": "[" * 100000},
+                                                                   "application/json", False))
+
+    def test_webhook_payload_with_another_error_is_sent_as_it_is_with_a_warning_that_names_it(self):
+        # The width of the format specification is too large for the memory
+        payload = "user {username:>999999999999999}"
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING") as logs:
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "x"}, "text/plain", False))
+        self.assertIn("MemoryError", "\n".join(logs.output))
+
+    def test_webhook_text_payload_with_a_key_twice_is_sent_as_it_is_with_a_warning(self):
+        payload = '{{"severity": "high", "{username}": "low"}}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "severity"}, "application/json",
+                                                              True))
+
+    def test_webhook_payload_with_a_key_that_replaces_another_is_sent_as_it_is_with_a_warning(self):
+        payload = '{"{username}": "{client_ip}", "severity": "high"}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "severity", "client_ip": "low"},
+                                                              "application/json"))
+
+    def test_webhook_payload_with_a_malformed_string_is_sent_as_it_is_with_a_warning(self):
+        payload = '{"text": "login {client_ip"}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"client_ip": "10.0.0.1"}, "application/json"))
 
     @responses.activate
     def test_webhook_action_escapes_the_values_of_a_json_text_payload(self):

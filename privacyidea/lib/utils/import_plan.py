@@ -76,9 +76,21 @@ NO_DEFAULT_REALM_WARNING = ("Warning: after this import no realm is the default 
                             "so a user who logs in without a realm is not found.")
 MISSING_WEBHOOK_WARNING = ('Event handler "{handler_name}" names the webhook "{identifier}", which is neither on this '
                            'system nor in the import. The handler sends nothing until the webhook exists.')
+MISSING_WEBHOOK_AFTER_IMPORT = ('Event handler "{handler_name}" is imported and names the webhook "{identifier}", '
+                                'which is not on this system after the import. The handler sends nothing until the '
+                                'webhook exists.')
 
 _MISSING = object()
 NO_DEFAULT_REALM_PLAN = object()
+
+
+class MissingWebhookError(ConfigAdminError):
+    """
+    An event handler that the import wrote names a webhook that is not on the system after the import.
+
+    The event handler itself is imported. So this is no failed import of the handler, and no option of the import
+    command helps against it: the webhook has to exist.
+    """
 
 
 @dataclass
@@ -921,6 +933,11 @@ def apply_import_plan(plans: list, name: str | None = None, skip_invalid: bool =
     are not. If the deletion of the default realm fails, the realm stays the
     default realm, also if the plan removes the default realm.
 
+    At the end, an imported event handler that names a webhook which is not on
+    this system is reported as a failure of the type ``event``, for example
+    because the import of that webhook failed. The event handler stays. A
+    handler that the plan already warned about is not reported again.
+
     :param plans: the list of ``TypePlan`` objects
     :param name: passed to the importers of types with plain names, the plan data is already filtered by it
         (folded types like realm get None, since their importers compare the raw name with the folded key)
@@ -994,4 +1011,20 @@ def apply_import_plan(plans: list, name: str | None = None, skip_invalid: bool =
                 set_default_realm(realm_plan.default_realm)
         except Exception as exx:  # Any error is reported, the other steps are done
             fail("realm", None, exx)
+
+    # The plan warns about a webhook that is neither on the system nor in the import. A webhook of the import can
+    # still fail to be written, for example because of a refused setting, after the plan was made.
+    # A handler that the plan already warned about is not reported again.
+    event_plan = by_type.get("event")
+    if event_plan and event_plan.named_webhooks and "event" not in import_failed:
+        find_stored = _stored_name_lookup(Webhook.identifier)
+        warned = set(event_plan.warnings)
+        missing = sorted({(handler_name, identifier) for handler_name, identifier in event_plan.named_webhooks
+                          if find_stored(identifier) is None
+                          and MISSING_WEBHOOK_WARNING.format(handler_name=handler_name,
+                                                             identifier=identifier) not in warned})
+        if missing:
+            fail("event", None, MissingWebhookError(" ".join(
+                MISSING_WEBHOOK_AFTER_IMPORT.format(handler_name=handler_name, identifier=identifier)
+                for handler_name, identifier in missing)))
     return failed

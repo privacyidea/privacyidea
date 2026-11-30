@@ -19,7 +19,7 @@
 
 import { Component, computed, effect, inject, OnDestroy, signal, untracked } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { disabled, form, FormField, max, min, pattern, required, validate } from "@angular/forms/signals";
+import { disabled, form, FormField, max, maxLength, min, pattern, required, validate } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatFormFieldModule } from "@angular/material/form-field";
@@ -41,9 +41,11 @@ import { ERR, markRequired } from "@utils/form-rules.utils";
 import { clearField, hasError } from "@utils/form-state.utils";
 import { reservedNames } from "@utils/reserved-names.utils";
 import {
+  effectiveContentType,
   encodesPlaceholderValues,
   Webhook,
   WEBHOOK_AUTH_TYPES,
+  WEBHOOK_CENSORED,
   WEBHOOK_CONTENT_TYPES,
   WEBHOOK_HTTP_METHODS,
   WebhookAuthType,
@@ -69,6 +71,12 @@ interface HeaderRow {
    * for it.
    */
   originalKey?: string;
+  /**
+   * True after the admin turned off the secret flag of a row that held the placeholder of a stored secret. The
+   * server never stores a kept secret value in clear text, so the row lost the placeholder and asks for the value.
+   * Turning the flag on again before a value is entered brings the placeholder back.
+   */
+  secretValueCleared?: boolean;
 }
 
 /**
@@ -77,8 +85,42 @@ interface HeaderRow {
  */
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
+/**
+ * The lengths of the columns that hold the text fields and the header names. The server refuses a longer value with
+ * HTTP 400, so the form refuses it first.
+ */
+const WEBHOOK_MAX_LENGTH = {
+  identifier: 255,
+  description: 2000,
+  url: 2000,
+  content_type: 100,
+  username: 255,
+  tls_ca_bundle: 1024,
+  client_certificate: 1024,
+  client_key: 1024,
+  http_proxy: 1024,
+  https_proxy: 1024,
+  headerName: 255
+} as const;
+
+/** The fields of the form that have a maximum length. */
+type LengthLimitedField = Exclude<keyof typeof WEBHOOK_MAX_LENGTH, "headerName">;
+
+const LENGTH_LIMITED_FIELDS: readonly LengthLimitedField[] = [
+  "identifier",
+  "description",
+  "url",
+  "content_type",
+  "username",
+  "tls_ca_bundle",
+  "client_certificate",
+  "client_key",
+  "http_proxy",
+  "https_proxy"
+];
+
 /** Why a row of the header table cannot be saved. */
-type HeaderNameError = "required" | "invalid" | "duplicate";
+type HeaderNameError = "required" | "invalid" | "tooLong" | "duplicate";
 
 /**
  * A header value that the server accepts: empty, or no leading whitespace and no line break. The server checks it
@@ -218,14 +260,37 @@ export class NewWebhookComponent implements OnDestroy {
     validate(f.auth_type, ({ value }) =>
       value() === "header" && this.namedHeaderCount() === 0 ? { kind: WEBHOOK_ERR.headerAuthNeedsHeader } : null
     );
+    // The server refuses a value that is longer than its column. The browser stops typing at the limit, because the
+    // form field sets the maxlength attribute of the input, so only a stored value or a value set by code is longer.
+    for (const name of LENGTH_LIMITED_FIELDS) {
+      maxLength(f[name], WEBHOOK_MAX_LENGTH[name]);
+    }
     disabled(f.identifier, () => this.isEditMode());
-    // Only consulted while verification is on, so it is not offered while it is off.
-    disabled(f.tls_ca_bundle, () => !this.webhookModel().verify_tls);
+    // Only consulted while verification is on, so it is not offered while it is off. A value that is too long keeps
+    // the field enabled: a disabled field skips its rules, so Save would send the value and the server refuse it.
+    disabled(f.tls_ca_bundle, () => !this.webhookModel().verify_tls && !this.isTooLong("tls_ca_bundle"));
   });
   readonly showBasicAuth = computed(() => this.webhookModel().auth_type === "basic");
   readonly showMtls = computed(() => this.webhookModel().auth_type === "mtls");
   readonly showHeaderAuthNote = computed(() => this.webhookModel().auth_type === "header");
-  readonly showEncodeValues = computed(() => encodesPlaceholderValues(this.webhookModel().content_type));
+  readonly showEncodeValues = computed(() =>
+    encodesPlaceholderValues(effectiveContentType(this.webhookModel().content_type, this.headers()))
+  );
+  /**
+   * The authentication type that has a hidden field with a value that is too long, or null. The form shows the fields
+   * of the selected type only, but it saves all fields, and the server refuses the long value. The rule of the field
+   * blocks Save, and this names the type whose fields show the error.
+   */
+  readonly hiddenAuthTypeTooLong = computed<WebhookAuthType | null>(() => {
+    const authType = this.webhookModel().auth_type;
+    if (authType !== "basic" && this.isTooLong("username")) {
+      return "basic";
+    }
+    if (authType !== "mtls" && (this.isTooLong("client_certificate") || this.isTooLong("client_key"))) {
+      return "mtls";
+    }
+    return null;
+  });
   /** A fraction, a value below the minimum and one above the maximum share one message. */
   readonly timeoutOutOfRange = computed(() =>
     [WEBHOOK_ERR.wholeNumber, ERR.min, ERR.max].some((kind) => hasError(this.webhookForm.timeout, kind))
@@ -252,6 +317,9 @@ export class NewWebhookComponent implements OnDestroy {
       }
       if (!HEADER_NAME_PATTERN.test(name)) {
         return "invalid";
+      }
+      if (name.length > WEBHOOK_MAX_LENGTH.headerName) {
+        return "tooLong";
       }
       return (counts.get(name.toLowerCase()) ?? 0) > 1 ? "duplicate" : null;
     });
@@ -284,6 +352,7 @@ export class NewWebhookComponent implements OnDestroy {
   protected readonly contentTypes = WEBHOOK_CONTENT_TYPES;
   protected readonly ERR = ERR;
   protected readonly WEBHOOK_ERR = WEBHOOK_ERR;
+  protected readonly maxLengths = WEBHOOK_MAX_LENGTH;
   /** The characters other than letters and digits that HEADER_NAME_PATTERN allows, for its error message. */
   protected readonly headerNameSpecialCharacters = "! # $ % & ' * + - . ^ _ ` | ~";
   protected readonly hasError = hasError;
@@ -331,6 +400,17 @@ export class NewWebhookComponent implements OnDestroy {
     effect(() => {
       if (this.identifierConflict()) {
         this.webhookForm.identifier().markAsTouched();
+      }
+    });
+
+    // The same for a value that is too long, which only a stored value or a value set by code can be. The effect
+    // reads touched() too, so it marks the field again after a reload of the form resets it.
+    effect(() => {
+      for (const name of LENGTH_LIMITED_FIELDS) {
+        const field = this.webhookForm[name]();
+        if (!field.touched() && hasError(this.webhookForm[name], ERR.maxLength)) {
+          field.markAsTouched();
+        }
       }
     });
 
@@ -386,6 +466,38 @@ export class NewWebhookComponent implements OnDestroy {
   updateHeader(index: number, patch: Partial<HeaderRow>): void {
     this.headers.update((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
     this.headersDirty.set(true);
+  }
+
+  /**
+   * Set the secret flag of a header row. A row with the placeholder of a stored secret cannot lose the flag and keep
+   * the placeholder: the server refuses to store a kept secret value in clear text. Turning the flag off therefore
+   * empties the value, so that the admin enters it again. Turning the flag on again before a value is entered brings
+   * the placeholder back, which keeps the stored value. An empty value is saved as an empty header.
+   */
+  setHeaderSecret(index: number, secret: boolean): void {
+    const row = this.headers()[index];
+    if (!row) {
+      return;
+    }
+    if (!secret && row.value === WEBHOOK_CENSORED) {
+      this.updateHeader(index, { secret, value: "", secretValueCleared: true });
+    } else if (secret && row.secretValueCleared) {
+      this.updateHeader(index, { secret, value: row.value || WEBHOOK_CENSORED, secretValueCleared: false });
+    } else {
+      this.updateHeader(index, { secret });
+    }
+  }
+
+  /** The ids of the messages that describe the value input of a header row, for aria-describedby. */
+  headerValueDescriptionIds(index: number): string | null {
+    const ids: string[] = [];
+    if (this.headerValueErrors()[index]) {
+      ids.push(`webhook-header-value-error-${index}`);
+    }
+    if (this.headers()[index]?.secretValueCleared) {
+      ids.push(`webhook-header-secret-hint-${index}`);
+    }
+    return ids.length > 0 ? ids.join(" ") : null;
   }
 
   async save(): Promise<boolean> {
@@ -465,6 +577,11 @@ export class NewWebhookComponent implements OnDestroy {
     } else {
       this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_WEBHOOKS);
     }
+  }
+
+  /** True when the value of a field is longer than the server accepts. */
+  private isTooLong(name: LengthLimitedField): boolean {
+    return this.webhookModel()[name].length > WEBHOOK_MAX_LENGTH[name];
   }
 
   private loadData(data: Webhook | null): void {

@@ -27,7 +27,13 @@ import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { MockContentService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
-import { encodesPlaceholderValues, Webhook, WEBHOOK_CENSORED, WebhookService } from "./webhook.service";
+import {
+  effectiveContentType,
+  encodesPlaceholderValues,
+  Webhook,
+  WEBHOOK_CENSORED,
+  WebhookService
+} from "./webhook.service";
 
 describe("WebhookService", () => {
   let service: WebhookService;
@@ -328,12 +334,46 @@ describe("WebhookService", () => {
       [" application/x-www-form-urlencoded ; charset=utf-8", true],
       ["application/json", true],
       ["Application/JSON; charset=utf-8", true],
+      ["application/vnd.api+json", true],
+      ["application/json-patch+json", true],
+      ["Application/LD+JSON; charset=utf-8", true],
+      ["application/xml", true],
+      ["text/xml", true],
+      [" Text/XML ; charset=utf-8", true],
+      ["application/atom+xml", true],
+      ["image/svg+xml", true],
       ["application/x-www-form-urlencoded-extra", false],
-      ["application/json-patch+json", false],
+      ["application/xml-dtd", false],
+      ["text/json", true],
+      ["application/x-json", true],
+      ["application/x-ndjson", true],
+      ["application/jsonl", true],
+      ["application/x-jsonlines", true],
+      ["text/json-seq", false],
+      // Not a media type: the suffix belongs to the subtype after the "/".
+      ["+json", false],
       ["text/plain", false],
+      ["text/html", false],
       ["", false]
     ])("decides for %p that encode_values applies: %p", (contentType, expected) => {
       expect(encodesPlaceholderValues(contentType)).toBe(expected);
+    });
+  });
+
+  describe("effectiveContentType", () => {
+    it("takes a configured Content-Type header, in any case, over the setting", () => {
+      expect(effectiveContentType("text/plain", [{ key: " content-TYPE ", value: "application/json" }])).toBe(
+        "application/json"
+      );
+    });
+
+    it("takes an empty Content-Type header too, as the endpoint receives it", () => {
+      expect(effectiveContentType("application/json", [{ key: "Content-Type", value: "" }])).toBe("");
+    });
+
+    it("keeps the setting without such a header, or with a secret one", () => {
+      expect(effectiveContentType("text/plain", [{ key: "X-Source", value: "pi" }])).toBe("text/plain");
+      expect(effectiveContentType("text/plain", [{ key: "Content-Type", value: WEBHOOK_CENSORED }])).toBe("text/plain");
     });
   });
 });

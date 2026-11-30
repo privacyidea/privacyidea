@@ -4,11 +4,16 @@ webhook configuration objects.
 
 See https://github.com/privacyidea/privacyidea/issues/5751 (step 2.1)
 """
+import json
+from unittest import mock
+
 from privacyidea.lib.crypto import CENSORED, decryptPassword
 from privacyidea.lib.error import ParameterError, ResourceNotFoundError
 from privacyidea.lib.webhook import (
     AuthType, ContentType, HttpMethod, DEFAULT_TIMEOUT,
-    delete_webhook, export_webhook, get_webhook, get_webhook_identifiers,
+    MediaKind, check_unique_json_keys, delete_webhook, effective_content_type, export_webhook, get_webhook,
+    get_webhook_identifiers,
+    media_kind,
     get_webhook_object, get_webhooks, import_webhook, set_webhook, _stage_webhook,
 )
 from privacyidea.models import db
@@ -951,6 +956,19 @@ class WebhookParameterCheckTestCase(MyTestCase):
             webhook.delete()
         super().tearDown()
 
+    def test_header_names_that_differ_only_in_case_are_refused(self):
+        # The request sends one header of a name, and the encoding could follow the other one
+        with self.assertRaisesRegex(ParameterError, "differ only in case"):
+            set_webhook("hook", url="https://example.com",
+                        headers={"Content-Type": "application/json", "content-type": ContentType.URLENCODED})
+        self.assertEqual([], get_webhooks())
+        set_webhook("hook", url="https://example.com", headers={"X-A": "1"})
+        with self.assertRaisesRegex(ParameterError, "differ only in case"):
+            set_webhook("hook", headers={"X-A": "1", "x-a": "2"})
+        with self.assertRaisesRegex(ParameterError, "differ only in case"):
+            import_webhook({"other": {"url": "https://example.com", "headers": {"X-B": "1", "X-b": "2"}}})
+        self.assertEqual({"X-A": "1"}, get_webhook("hook")["headers"])
+
     def test_invalid_header_names_are_refused(self):
         for name in ("", "X:Bad", "X Bad", "X\nBad", "Ü"):
             with self.subTest(name=name), self.assertRaisesRegex(ParameterError, "not a valid header name"):
@@ -1014,6 +1032,57 @@ class WebhookParameterCheckTestCase(MyTestCase):
         webhook = get_webhook("hook")
         self.assertEqual("", webhook["default_payload"])
         self.assertEqual("", webhook["description"])
+
+    def test_media_kind_of_the_content_types(self):
+        for content_type, kind in (("application/x-www-form-urlencoded", MediaKind.FORM),
+                                   ("application/json; charset=utf-8", MediaKind.JSON),
+                                   ("application/vnd.api+json", MediaKind.JSON),
+                                   ("text/json", MediaKind.JSON),
+                                   ("application/x-json", MediaKind.JSON),
+                                   ("application/x-ndjson", MediaKind.JSON),
+                                   ("application/jsonl", MediaKind.JSON),
+                                   ("application/x-jsonlines", MediaKind.JSON),
+                                   ("application/xml", MediaKind.XML),
+                                   ("Text/XML", MediaKind.XML),
+                                   ("application/atom+xml", MediaKind.XML),
+                                   ("text/plain", None),
+                                   ("application/xml-dtd", None),
+                                   ("+json", None),
+                                   ("", None)):
+            with self.subTest(content_type=content_type):
+                self.assertEqual(kind, media_kind(content_type))
+
+    def test_check_unique_json_keys(self):
+        for text in ('{"a": 1, "b": {"c": 1}}', '{"a": 1}\n{"a": 2}', "user=x&user=y", "plain {text",
+                     'plain text\n{"a": 1}'):
+            with self.subTest(text=text):
+                check_unique_json_keys(text)
+        # A line that is no JSON does not end the check of the other lines. The lines are split at the line feed
+        # only, so a line separator in a string does not split a line. Other readers take a byte order mark at the
+        # start and an integer longer than the limit of Python, so these do not end the check either.
+        for text in ('{"a": 1, "a": 2}', '[{"b": {"c": 1, "c": 2}}]', '{"a": 1}\n{"b": 1, "b": 2}',
+                     'plain text\n{"b": 1, "b": 2}', '{"a": "x\u2028", "a": 2}\n{"b": 1}', '\ufeff{"a": 1, "a": 2}',
+                     '{\n"a": 1,\n"a": 2,\n"n": ' + "1" * 5000 + "\n}"):
+            with self.subTest(text=text[:40]):
+                self.assertRaisesRegex(ValueError, "twice", check_unique_json_keys, text)
+        # JSON that is nested too deeply for the parser, as a whole or in one line. The depth at which the parser
+        # stops depends on the Python version and the size of the stack, so the parser is made to stop here.
+        for side_effect in (RecursionError, [ValueError("Extra data"), RecursionError]):
+            with self.subTest(side_effect=side_effect):
+                parser = mock.Mock(wraps=json)
+                parser.loads.side_effect = side_effect
+                with mock.patch("privacyidea.lib.webhook.json", parser):
+                    self.assertRaisesRegex(ValueError, "nested too deeply", check_unique_json_keys,
+                                           '{"a": 1}\n[[1]]')
+
+    def test_the_effective_content_type_is_a_configured_header(self):
+        self.assertEqual("application/xml", effective_content_type(
+            {"content_type": "application/json", "headers": {"CONTENT-TYPE": "application/xml"}}))
+        # An empty header counts, as the endpoint receives it
+        self.assertEqual("", effective_content_type(
+            {"content_type": "application/json", "headers": {"Content-Type": "", "X-Source": "pi"}}))
+        self.assertEqual("application/json", effective_content_type(
+            {"content_type": "application/json", "headers": {"X-Source": "pi"}}))
 
     def test_encode_values_is_stored_exported_and_imported(self):
         set_webhook("hook", url="https://example.com")

@@ -133,6 +133,7 @@ from privacyidea.lib.conditional_access.engine import (ACTION_SEVERITY, ADMIN_RE
                                                        parse_lock_duration_seconds)
 from privacyidea.lib.error import ConflictError, ParameterError, ResourceNotFoundError
 from privacyidea.lib.log import log_with
+from privacyidea.lib.utils import check_template
 from privacyidea.models import db
 from privacyidea.models.utils import utc_isoformat, utc_now
 from privacyidea.models.conditional_access_policy import (ConditionalAccessPolicy, ConditionalAccessPolicyCondition,
@@ -737,7 +738,21 @@ def _validate_webhook_action_value(action_type: str, action_value) -> None:
     if not (action_value.get("webhook") or "").strip():
         raise ParameterError(f"Action '{action_type}' needs a non-empty 'webhook' in its action_value: the "
                              f"identifier of the webhook definition that owns the endpoint.")
-    _check_webhook_payload(action_type, action_value.get("payload"))
+    try:
+        _check_webhook_payload(action_type, action_value.get("payload"))
+    except RecursionError:
+        raise ParameterError(f"The payload of '{action_type}' is nested too deeply.")
+
+
+def _int_for_the_check(digits: str) -> int:
+    """
+    Read an integer of a payload for the checks of its structure.
+
+    Other readers of JSON take an integer of any length, but Python refuses one with more digits than its limit. A
+    number that stands for a placeholder has 11 digits, so an integer with more than 20 characters is never one, and
+    0 takes its place.
+    """
+    return int(digits) if len(digits) <= 20 else 0
 
 
 def _is_json_document(text: str) -> bool:
@@ -766,8 +781,10 @@ def _check_webhook_payload(action_type: str, payload: str | None) -> None:
     The engine substitutes a JSON object or array value by value. It substitutes any other payload as plain text,
     with ``str.format()``. Three kinds of payload are refused:
 
-    * A plain-text payload that ``str.format()`` can not parse, for example ``user={username}&x={``. A brace that is
-      not part of a placeholder is written twice: ``{{`` or ``}}``. The engine would send such a payload unchanged.
+    * A template that the engine can not parse, for example ``user={username}&x={``, in plain text or in a key or a
+      string of a JSON document. A brace that is not part of a placeholder is written twice: ``{{`` or ``}}``. The
+      engine would send such a payload unchanged. A conversion such as ``{username!r}`` is refused too: it adds the
+      quotes of Python to the value, which breaks the JSON.
     * A JSON payload with a placeholder outside quotes and braces of the document outside the placeholders, such as
       ``{"count": {count}}``. ``str.format()`` reads the braces of the document as placeholders, and the engine would
       send the payload unchanged.
@@ -782,13 +799,19 @@ def _check_webhook_payload(action_type: str, payload: str | None) -> None:
     :param payload: the payload template of the action
     :raises ParameterError: if the engine can not replace the placeholders of the payload safely
     """
-    if not payload or _is_json_document(payload):
+    if not payload:
         return
-    try:
-        list(Formatter().parse(payload))
-    except ValueError as error:
-        raise ParameterError(f"The payload of '{action_type}' is no valid template ({error}). Write a brace that is "
-                             f"not part of a placeholder twice: {{{{ or }}}}.")
+    if _is_json_document(payload):
+        # Substituted string by string, so each key and each string must be a template that can be parsed
+        document = json.loads(payload)
+        for key in _keys_in(document):
+            _check_payload_template(action_type, key)
+            if any(field is not None for _, field, _, _ in Formatter().parse(key)):
+                raise ParameterError(f"The payload of '{action_type}' has a placeholder in the key {key!r}. A value "
+                                     f"of the client could then replace another key, so a key can not have one.")
+        for template in _strings_in(document):
+            _check_payload_template(action_type, template)
+        return
 
     # Each placeholder becomes a number that the payload does not contain, so that it can be found again after json.
     placeholders = {}
@@ -799,23 +822,119 @@ def _check_webhook_payload(action_type: str, payload: str | None) -> None:
         return number
 
     try:
-        document = json.loads(_PLACEHOLDER.sub(number_for, payload))
+        document = json.loads(_PLACEHOLDER.sub(number_for, payload), parse_int=_int_for_the_check)
     except ValueError:
         # A text payload
-        return
-    if not isinstance(document, (dict, list)):
-        return
-    without_placeholders = _PLACEHOLDER.sub("", payload)
-    if "{" in without_placeholders or "}" in without_placeholders:
-        raise ParameterError(f"The payload of '{action_type}' is JSON with a placeholder outside quotes, so the "
-                             f"placeholders can not be replaced. Put each placeholder in quotes, for example "
-                             f"\"count\": \"{{count}}\".")
-    unquoted_text = [placeholders[str(number)] for number in _numbers_in(document)
-                     if str(number) in placeholders
-                     and placeholders[str(number)].strip("{}").split(":")[0].split("!")[0] not in _NUMBER_TAGS]
-    if unquoted_text:
-        raise ParameterError(f"The payload of '{action_type}' has the placeholder {unquoted_text[0]} outside quotes. "
-                             f"Its value is text, so put it in quotes, for example \"{unquoted_text[0]}\".")
+        document = None
+    if isinstance(document, (dict, list)):
+        without_placeholders = _PLACEHOLDER.sub("", payload)
+        if "{" in without_placeholders or "}" in without_placeholders:
+            raise ParameterError(f"The payload of '{action_type}' is JSON with a placeholder outside quotes, so the "
+                                 f"placeholders can not be replaced. Put each placeholder in quotes, for example "
+                                 f"\"count\": \"{{count}}\".")
+        unquoted_text = [placeholders[str(number)] for number in _numbers_in(document)
+                         if str(number) in placeholders
+                         and placeholders[str(number)].strip("{}").split(":")[0].split("!")[0] not in _NUMBER_TAGS]
+        if unquoted_text:
+            raise ParameterError(f"The payload of '{action_type}' has the placeholder {unquoted_text[0]} outside "
+                                 f"quotes. Its value is text, so put it in quotes, for example "
+                                 f"\"{unquoted_text[0]}\".")
+    _check_payload_template(action_type, payload)
+    _check_rendered_structure(action_type, payload)
+
+
+def _check_rendered_structure(action_type: str, payload: str) -> None:
+    """
+    Check the JSON that a plain-text payload gives, for example ``{{"user": "{username}"}}`` or line-delimited JSON.
+
+    The literal text of the template, with ``{{`` and ``}}`` already read as braces, and a number for each placeholder
+    is parsed as JSON: as a whole, or line by line for line-delimited JSON. If it is JSON, a placeholder of a text
+    value must stand inside quotes, and no key can have a placeholder. The encoding of the values keeps a value inside
+    its string, but a value outside quotes can turn into an array, an object or a number.
+
+    :raises ParameterError: if a text placeholder stands outside quotes, or a key has a placeholder
+    """
+    placeholders = {}
+    parts = []
+    for literal, field_name, _format_spec, _conversion in Formatter().parse(payload):
+        parts.append(literal)
+        if field_name is not None:
+            number = f"7{len(placeholders):09d}1"
+            placeholders[number] = field_name
+            parts.append(number)
+    for document in _json_documents("".join(parts)):
+        for key in _keys_in(document):
+            if any(number in key for number in placeholders):
+                raise ParameterError(f"The payload of '{action_type}' has a placeholder in a key. A value of the "
+                                     f"client could then replace another key, so a key can not have one.")
+        for number in _numbers_in(document):
+            field_name = placeholders.get(str(number))
+            if field_name is not None and field_name.split(".")[0].split("[")[0] not in _NUMBER_TAGS:
+                raise ParameterError(f"The payload of '{action_type}' has the placeholder {{{field_name}}} outside "
+                                     f"quotes. Its value is text, so put it in quotes, for example "
+                                     f"\"{{{field_name}}}\".")
+
+
+def _json_documents(text: str) -> list:
+    """
+    Return the JSON objects or arrays of *text*: one for a JSON document, one per line for line-delimited JSON.
+
+    A line that is no JSON object or array is skipped, and the other lines are still returned. A line of plain text
+    and a line of JSON with a single value can look the same, so neither one is checked.
+    """
+    # Other readers of JSON take a byte order mark at the start, Python does not
+    text = text.removeprefix("\ufeff")
+    try:
+        document = json.loads(text, parse_int=_int_for_the_check)
+    except ValueError:
+        document = None
+    if isinstance(document, (dict, list)):
+        return [document]
+    documents = []
+    # Line-delimited JSON is split at the line feed only, as its readers split it
+    for line in text.split("\n"):
+        try:
+            document = json.loads(line, parse_int=_int_for_the_check)
+        except ValueError:
+            continue
+        if isinstance(document, (dict, list)):
+            documents.append(document)
+    return documents
+
+
+def _keys_in(document: object) -> list:
+    """Return the keys of all objects of a parsed JSON document."""
+    if isinstance(document, dict):
+        return [text for key, value in document.items() for text in [key, *_keys_in(value)]]
+    if isinstance(document, list):
+        return [text for value in document for text in _keys_in(value)]
+    return []
+
+
+def _strings_in(document: object) -> list:
+    """Return the keys and the strings of a parsed JSON document."""
+    if isinstance(document, dict):
+        return [text for key, value in document.items() for text in [key, *_strings_in(value)]]
+    if isinstance(document, list):
+        return [text for value in document for text in _strings_in(value)]
+    if isinstance(document, str):
+        return [document]
+    return []
+
+
+def _check_payload_template(action_type: str, template: str) -> None:
+    """
+    Refuse a payload template that the engine can not substitute safely.
+
+    :raises ParameterError: if the template can not be parsed, has a field that is no placeholder, or uses a
+        conversion such as ``!r``
+    """
+    try:
+        check_template(template, conversions=False)
+    except ValueError as error:
+        raise ParameterError(f"The payload of '{action_type}' is no valid template: {error}. Write a brace that is "
+                             f"not part of a placeholder twice: {{{{ or }}}}. A placeholder can not use a conversion "
+                             f"such as !r.")
 
 
 def _validate_no_action_value(action_type: str, action_value) -> None:

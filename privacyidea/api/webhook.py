@@ -236,8 +236,12 @@ def set_webhook_api(identifier=None):
     :jsonparam encode_values: whether the values that replace the
         placeholders of a plain-text payload are encoded for the content
         type: URL-encoded for ``application/x-www-form-urlencoded``, escaped
-        as JSON string content for ``application/json``. ``true`` (default)
-        or ``false``.
+        as JSON string content for the JSON types (``application/json``,
+        ``text/json``, ``application/x-json``, the line-delimited JSON types
+        and the ``+json`` types), and escaped as XML text for
+        ``application/xml``, ``text/xml`` and the ``+xml`` types. A configured
+        ``Content-Type`` header decides over ``content_type``. ``true``
+        (default) or ``false``.
     :jsonparam auth_type: ``none`` (default), ``basic``, ``header`` or
         ``mtls``.
     :jsonparam username: username for basic authentication.
@@ -264,8 +268,9 @@ def set_webhook_api(identifier=None):
     :jsonparam header.*: a static HTTP header, e.g. ``header.X-Api-Key``
         sets the ``X-Api-Key`` header. Sending any ``header.*`` parameter
         replaces the stored header set entirely, so send them all. A header
-        name contains only letters, digits and ``!#$%&'*+-.^_`|~``. A header
-        value must not start with whitespace or contain a line break.
+        name contains only letters, digits and ``!#$%&'*+-.^_`|~``, and two
+        names must not differ only in case. A header value must not start
+        with whitespace or contain a line break.
     :jsonparam secret.header.*: mark a header as secret so its value is
         stored encrypted, e.g. ``secret.header.X-Api-Key=1``. The value is
         ``true`` or ``false``, other values result in a 400. It is a

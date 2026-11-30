@@ -96,6 +96,9 @@
                 >A webhook with the identifier "{{ identifierConflict()?.identifier }}" already exists.
               </mat-error>
             }
+            @if (hasError(webhookForm.identifier, ERR.maxLength)) {
+              <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.identifier }} characters.</mat-error>
+            }
           </mat-form-field>
 
           <mat-form-field
@@ -110,6 +113,9 @@
                 [formField]="webhookForm.description"
                 matInput />
             </app-clearable-input>
+            @if (hasError(webhookForm.description, ERR.maxLength)) {
+              <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.description }} characters.</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -142,6 +148,9 @@
             <mat-error i18n="@@webhook.urlScheme"
               >The URL must start with <strong>http://</strong> or <strong>https://</strong>
             </mat-error>
+          }
+          @if (hasError(webhookForm.url, ERR.maxLength)) {
+            <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.url }} characters.</mat-error>
           }
         </mat-form-field>
 
@@ -206,6 +215,9 @@
                 >The content type must be a MIME type, for example application/json.
               </mat-error>
             }
+            @if (hasError(webhookForm.content_type, ERR.maxLength)) {
+              <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.content_type }} characters.</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -218,11 +230,11 @@
             </mat-checkbox>
             <p
               class="checkbox-hint below-checkbox"
-              i18n="@@webhook.encodeValuesHint"
+              i18n="@@webhook.encodeValuesContentTypeHint"
               id="webhook-encode-values-hint"
-              >Encode the values that replace the placeholders, so that a value with &amp; or = stays one form field and
-              a value with a quote stays one JSON string. Webhooks converted from an old WebHook handler have this off,
-              because the handler sent the values unencoded.
+              >Encode the values that replace the placeholders for the content type: URL encoding for a form, escaping
+              for JSON and XML. A value with &amp; or a quote then cannot add fields, keys or elements. Webhooks
+              converted from an old WebHook handler have this off, because the handler sent the values unencoded.
             </p>
           </div>
         }
@@ -266,6 +278,18 @@
           </mat-hint>
         </mat-form-field>
 
+        @if (hiddenAuthTypeTooLong(); as hiddenAuthType) {
+          <!-- The fields of another authentication type are hidden, but they are saved too, so their rules block
+            Save. This names the type that shows the error. -->
+          <p
+            class="section-error"
+            i18n="@@webhook.hiddenAuthFieldTooLong"
+            role="alert"
+            >A field of the authentication type {{ hiddenAuthType }} is too long. Select {{ hiddenAuthType }} to shorten
+            it.
+          </p>
+        }
+
         @if (showBasicAuth()) {
           <div class="flex-row gap-16 margin-bottom-16">
             <mat-form-field
@@ -282,6 +306,9 @@
               </app-clearable-input>
               @if (hasError(webhookForm.username, ERR.required)) {
                 <mat-error i18n="@@webhook.basicNeedsUsername">Basic authentication needs a username.</mat-error>
+              }
+              @if (hasError(webhookForm.username, ERR.maxLength)) {
+                <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.username }} characters.</mat-error>
               }
             </mat-form-field>
 
@@ -337,6 +364,11 @@
                   >mTLS authentication needs a client certificate.
                 </mat-error>
               }
+              @if (hasError(webhookForm.client_certificate, ERR.maxLength)) {
+                <mat-error i18n="@@webhook.atMostCharacters"
+                  >At most {{ maxLengths.client_certificate }} characters.</mat-error
+                >
+              }
             </mat-form-field>
 
             <mat-form-field
@@ -352,6 +384,9 @@
                   matInput
                   placeholder="/etc/privacyidea/client.key" />
               </app-clearable-input>
+              @if (hasError(webhookForm.client_key, ERR.maxLength)) {
+                <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.client_key }} characters.</mat-error>
+              }
             </mat-form-field>
 
             <mat-form-field
@@ -401,12 +436,12 @@
                 <mat-label i18n="@@webhook.headerValue">Value</mat-label>
                 <input
                   (input)="updateHeader($index, { value: $any($event.target).value })"
-                  [attr.aria-describedby]="headerValueInvalid ? 'webhook-header-value-error-' + $index : null"
+                  [attr.aria-describedby]="headerValueDescriptionIds($index)"
                   [value]="header.value"
                   matInput />
               </mat-form-field>
               <mat-checkbox
-                (change)="updateHeader($index, { secret: $event.checked })"
+                (change)="setHeaderSecret($index, $event.checked)"
                 [checked]="header.secret"
                 i18n-matTooltip="@@webhook.secretHeaderTooltip"
                 matTooltip="Store this header's value encrypted.">
@@ -437,6 +472,11 @@
                       {{ headerNameSpecialCharacters }}</span
                     >
                   }
+                  @case ("tooLong") {
+                    <span i18n="@@webhook.headerNameTooLong"
+                      >A header name can have at most {{ maxLengths.headerName }} characters.</span
+                    >
+                  }
                   @case ("duplicate") {
                     <span i18n="@@webhook.headerNameDuplicate"
                       >Another header has the same name. Header names are not case-sensitive.</span
@@ -452,6 +492,15 @@
                 i18n="@@webhook.headerValueInvalid"
                 role="alert">
                 A header value must not start with whitespace or contain a line break.
+              </div>
+            }
+            @if (header.secretValueCleared) {
+              <div
+                [id]="'webhook-header-secret-hint-' + $index"
+                class="checkbox-hint"
+                i18n="@@webhook.headerSecretValueCleared"
+                role="status">
+                The stored value is secret. Enter it again to store it unencrypted.
               </div>
             }
           </div>
@@ -493,6 +542,9 @@
               placeholder="/etc/ssl/certs/ca.pem" />
           </app-clearable-input>
           <mat-hint i18n="@@webhook.caBundleHint">Only consulted while verification is on.</mat-hint>
+          @if (hasError(webhookForm.tls_ca_bundle, ERR.maxLength)) {
+            <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.tls_ca_bundle }} characters.</mat-error>
+          }
         </mat-form-field>
 
         <div class="flex-row gap-16 margin-bottom-16">
@@ -508,6 +560,9 @@
                 [formField]="webhookForm.http_proxy"
                 matInput />
             </app-clearable-input>
+            @if (hasError(webhookForm.http_proxy, ERR.maxLength)) {
+              <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.http_proxy }} characters.</mat-error>
+            }
           </mat-form-field>
 
           <mat-form-field
@@ -522,6 +577,9 @@
                 [formField]="webhookForm.https_proxy"
                 matInput />
             </app-clearable-input>
+            @if (hasError(webhookForm.https_proxy, ERR.maxLength)) {
+              <mat-error i18n="@@webhook.atMostCharacters">At most {{ maxLengths.https_proxy }} characters.</mat-error>
+            }
           </mat-form-field>
         </div>
 

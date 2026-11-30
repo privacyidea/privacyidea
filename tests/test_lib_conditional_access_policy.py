@@ -20,6 +20,7 @@ Tests for the conditional-access policy CRUD layer
 (:mod:`privacyidea.lib.conditional_access.policy`).
 """
 
+import json
 from unittest import mock
 
 from privacyidea.lib.conditional_access import policy as policy_module
@@ -581,9 +582,30 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
                     self._create_with_action, {"action_type": "WEBHOOK", "action_value": action_value},
                 )
 
+    def test_a_payload_that_is_nested_too_deeply_is_refused(self):
+        # Nested too deeply for the check of its keys and strings. Python 3.11 stops already in the JSON parser.
+        payload = "[" * 3000 + "]" * 3000
+        self.assertRaisesRegex(
+            ParameterError, "nested too deeply",
+            self._create_with_action,
+            {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": payload}},
+        )
+        # Nested too deeply for the JSON parser. The depth at which the parser stops depends on the Python version and
+        # the size of the stack, so the parser is made to stop here.
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = RecursionError
+        with mock.patch("privacyidea.lib.conditional_access.policy.json", parser):
+            self.assertRaisesRegex(
+                ParameterError, "nested too deeply",
+                self._create_with_action,
+                {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": "[[1]]"}},
+            )
+
     def test_a_json_payload_with_a_placeholder_outside_quotes_is_refused(self):
         # The engine can not replace the placeholders of such a payload and would send it unchanged.
-        for payload in ('{"count": {count}}', '{"ip": "{client_ip}", "count": {count}}', '[{"n": {count:03d}}]'):
+        # An integer longer than the limit of Python does not hide the JSON from the check.
+        for payload in ('{"count": {count}}', '{"ip": "{client_ip}", "count": {count}}', '[{"n": {count:03d}}]',
+                        '{"pad": ' + "1" * 5000 + ', "count": {count}}'):
             with self.subTest(payload=payload):
                 self.assertRaisesRegex(
                     ParameterError, "placeholder in quotes",
@@ -598,19 +620,45 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
                     self._create_with_action,
                     {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": payload}},
                 )
-        # A brace that is not part of a placeholder must be written twice, else the engine sends the payload as it is
-        for payload in ("user={username}&x={", "a { b"):
+        # A brace that is not part of a placeholder must be written twice, else the engine sends the payload as it is.
+        # The same applies to each string of a JSON document. A conversion adds the quotes of Python to the value.
+        for payload in ("user={username}&x={", "a { b", '{"text": "login {client_ip"}', '[{count}, "{username!r}"]',
+                        "count={count:{threshold:{stage_id}}}", "[{count:{username}}]", '{"{username!a}": 1}',
+                        '{"{": "x"}', '{"{username": 1}'):
             with self.subTest(payload=payload):
                 self.assertRaisesRegex(
                     ParameterError, "no valid template",
                     self._create_with_action,
                     {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": payload}},
                 )
+        # Doubled braces and line-delimited JSON: a text placeholder outside quotes. A placeholder in a key could
+        # replace another key.
+        # A line separator in a string does not split a line of line-delimited JSON. A line that is no JSON object or
+        # array does not end the check of the other lines. Other readers of JSON take a byte order mark at the start.
+        for payload in ('{{"user": {username}, "n": {count}}}', '{{"user": "{username}"}}\n{{"ip": {client_ip}}}',
+                        '{{"a": "x\u2028", "user": {username}}}\n{{"b": 1}}',
+                        '# privacyIDEA\n{{"user": {username}}}', '"event"\n{{"user": {username}}}',
+                        'not json\n{{"{username}": 1}}', '\ufeff{{"severity": "high", "{username}": "low"}}',
+                        "[" + "1" * 5000 + ", {username}]", '{{"pad": ' + "1" * 5000 + ', "user": {username}}}',
+                        'x\n{{"pad": ' + "1" * 5000 + ', "user": {username}}}',
+                        '{{"pad": ' + "1" * 5000 + ', "{username}": 1}}',
+                        '{{\n"pad": ' + "1" * 5000 + ',\n"user": {username}\n}}',
+                        '{"severity": "high", "{username}": "{client_ip}"}', '{{"{username}": 1}}'):
+            with self.subTest(payload=payload[:40]):
+                self.assertRaisesRegex(
+                    ParameterError, "outside quotes|placeholder in (a|the) key",
+                    self._create_with_action,
+                    {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": payload}},
+                )
         # JSON with quoted placeholders, numbers outside quotes, a form body, plain text and literal braces written
         # twice are accepted.
         for index, payload in enumerate(('{"count": "{count}"}', "[{count}]", '[{count}, "{username}"]',
+                                         '{{"user": "{username}", "n": {count}}}',
+                                         '{{"user": "{username}"}}\n{{"ip": "{client_ip}"}}',
                                          "[{threshold}, {stage_id}]", "user={username}&ip={client_ip}",
-                                         "{username} failed {count} times", '{{"user": "{username}"}}'), start=1):
+                                         "{username} failed {count} times", '{{"user": "{username}"}}',
+                                         "Login failed for\n{username}",
+                                         'Login failed\n{{"user": "{username}", "n": {count}}}'), start=1):
             with self.subTest(payload=payload):
                 self._create_with_action(
                     {"action_type": "WEBHOOK", "action_value": {"webhook": "ca-hook", "payload": payload}},

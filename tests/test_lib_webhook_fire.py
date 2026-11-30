@@ -22,7 +22,7 @@ from sqlalchemy import update
 from privacyidea.lib.crypto import encryptPassword
 from privacyidea.lib.webhook import (
     AuthType, ContentType, MAX_RESPONSE_BYTES, MAX_RESPONSE_LENGTH,
-    _mtls_ssl_context, _read_response_text, fire_webhook, get_webhook, set_webhook,
+    _WebhookSession, _mtls_ssl_context, _read_response_text, fire_webhook, get_webhook, set_webhook,
     test_webhook as run_webhook_test,
 )
 from privacyidea.models import db
@@ -183,6 +183,17 @@ class FireWebhookTestCase(MyTestCase):
         self.assertTrue(header.startswith("Basic "))
 
     @responses.activate
+    def test_a_dict_payload_follows_a_configured_content_type_header(self):
+        """The header decides how a dict payload is serialised, as it decides what the endpoint receives."""
+        responses.add(responses.POST, URL, status=200)
+        set_webhook("hook", url=URL, content_type=ContentType.URLENCODED,
+                    headers={"Content-Type": "application/vnd.api+json"})
+
+        fire_webhook("hook", payload={"a": 1})
+
+        self.assertEqual({"a": 1}, json.loads(responses.calls[0].request.body))
+
+    @responses.activate
     def test_explicit_content_type_header_wins(self):
         """A configured Content-Type header is not overwritten."""
         responses.add(responses.POST, URL, status=200)
@@ -214,7 +225,7 @@ class FireWebhookTestCase(MyTestCase):
     def _capture_kwargs(self, identifier, **set_kwargs):
         """Fire a webhook with requests.request patched, return the kwargs."""
         set_webhook(identifier, url=URL, **set_kwargs)
-        with patch("privacyidea.lib.webhook.requests.request") as mock_request:
+        with patch.object(_WebhookSession, "request") as mock_request:
             mock_request.return_value.ok = True
             mock_request.return_value.status_code = 200
             # The body is read in parts from the raw response, see _read_response_text()
@@ -283,7 +294,7 @@ class FireWebhookTestCase(MyTestCase):
                     client_key_password="keypw")
 
         with patch("privacyidea.lib.webhook.ssl.create_default_context") as ctx, \
-                patch("privacyidea.lib.webhook.requests.Session") as session_cls:
+                patch("privacyidea.lib.webhook._WebhookSession") as session_cls:
             session = session_cls.return_value
             session.request.return_value.ok = True
             session.request.return_value.status_code = 200
@@ -353,7 +364,7 @@ class FireWebhookTestCase(MyTestCase):
                     verify_tls=False)
 
         with patch("privacyidea.lib.webhook.ssl.create_default_context") as ctx, \
-                patch("privacyidea.lib.webhook.requests.Session") as session_cls:
+                patch("privacyidea.lib.webhook._WebhookSession") as session_cls:
             session = session_cls.return_value
             session.request.return_value.ok = True
             session.request.return_value.status_code = 200
@@ -586,6 +597,66 @@ class _TrickleHandler(BaseHTTPRequestHandler):
         pass
 
 
+class _StalledBodyHandler(BaseHTTPRequestHandler):
+    """Answer with 200 and a Content-Length of 10, then send no body."""
+
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(200)
+        self.send_header("Content-Length", "10")
+        self.end_headers()
+        self.wfile.flush()
+        time.sleep(2.5)
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+class _HeaderRecorder(BaseHTTPRequestHandler):
+    """Record the headers of each request in the list ``received`` of the server, and answer 200."""
+
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.server.received.append(dict(self.headers))
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+def _redirect_handler(location: str) -> type:
+    """A handler that answers every request with a redirect (307) to *location*."""
+
+    class _Redirect(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(307)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    return _Redirect
+
+
+class _SameServerRedirectHandler(_HeaderRecorder):
+    """Redirect /hook to /elsewhere on the same server, and record the headers of the request to /elsewhere."""
+
+    def do_POST(self) -> None:
+        if self.path == "/hook":
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(307)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            super().do_POST()
+
+
 class _SlowRedirectHandler(BaseHTTPRequestHandler):
     """Answer /first with a redirect to /second after 0.7 seconds, and /second with 200 after 0.7 seconds."""
 
@@ -668,6 +739,73 @@ class FireWebhookLimitsTestCase(MyTestCase):
 
         self.assertEqual({"success": True, "status_code": 200, "response": "", "error": None}, result)
 
+    def test_a_body_that_stops_arriving_keeps_the_status_code(self):
+        """The socket times out during the body. The endpoint answered, so its status code counts."""
+        server = _QuietServer(("127.0.0.1", 0), _StalledBodyHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            set_webhook("stalled", url=f"http://127.0.0.1:{server.server_address[1]}/hook", timeout=1)
+            start = time.monotonic()
+            result = fire_webhook("stalled", payload="x")
+            duration = time.monotonic() - start
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        self.assertEqual({"success": True, "status_code": 200, "response": "", "error": None}, result)
+        self.assertLess(duration, 2.5)
+
+    def _fire_through_redirect(self, redirect_host: str) -> list:
+        """Fire a webhook with secrets at a server that redirects to *redirect_host*, return the headers received."""
+        target = _QuietServer(("127.0.0.1", 0), _HeaderRecorder)
+        target.received = []
+        threading.Thread(target=target.serve_forever, daemon=True).start()
+        source = _QuietServer(("127.0.0.1", 0),
+                              _redirect_handler(f"http://{redirect_host}:{target.server_address[1]}/elsewhere"))
+        threading.Thread(target=source.serve_forever, daemon=True).start()
+        try:
+            set_webhook("hook", url=f"http://127.0.0.1:{source.server_address[1]}/hook", auth_type=AuthType.BASIC,
+                        username="svc", password="S3cretPW", headers={"X-Api-Key": "s3cret", "X-Source": "pi"},
+                        secret_headers=["X-Api-Key"])
+            result = fire_webhook("hook", payload="x")
+        finally:
+            source.shutdown()
+            source.server_close()
+            target.shutdown()
+            target.server_close()
+        self.assertTrue(result["success"], result)
+        return target.received
+
+    def test_a_redirect_to_another_host_drops_the_secrets(self):
+        received = self._fire_through_redirect("localhost")
+
+        self.assertEqual(1, len(received))
+        self.assertNotIn("X-Api-Key", received[0])
+        self.assertNotIn("Authorization", received[0])
+        self.assertEqual("pi", received[0]["X-Source"])
+
+    def test_a_redirect_to_another_port_drops_the_secret_header(self):
+        # Another port is another origin, as requests decides for the Authorization header
+        received = self._fire_through_redirect("127.0.0.1")
+
+        self.assertNotIn("X-Api-Key", received[0])
+        self.assertEqual("pi", received[0]["X-Source"])
+
+    def test_a_redirect_on_the_same_server_keeps_the_secret_header(self):
+        server = _QuietServer(("127.0.0.1", 0), _SameServerRedirectHandler)
+        server.received = []
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            set_webhook("hook", url=f"http://127.0.0.1:{server.server_address[1]}/hook",
+                        headers={"X-Api-Key": "s3cret"}, secret_headers=["X-Api-Key"])
+            result = fire_webhook("hook", payload="x")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        self.assertTrue(result["success"], result)
+        self.assertEqual("s3cret", server.received[0]["X-Api-Key"])
+
     @responses.activate
     def test_only_the_start_of_a_long_body_is_kept(self):
         responses.add(responses.POST, URL, body=b"y" * 100000, status=200)
@@ -720,7 +858,7 @@ class FireWebhookLimitsTestCase(MyTestCase):
                     headers={"X-Token": "tok\\en"}, secret_headers=["X-Token"])
         error = requests.exceptions.ConnectionError("failed with S3cretPW and 'tok\\\\en'")
 
-        with patch("privacyidea.lib.webhook.requests.request", side_effect=error):
+        with patch.object(_WebhookSession, "request", side_effect=error):
             result = fire_webhook("hook", payload="x")
 
         self.assertNotIn("S3cretPW", result["error"])

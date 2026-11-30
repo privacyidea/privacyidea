@@ -40,22 +40,61 @@ export const WEBHOOK_HTTP_METHODS: readonly WebhookHttpMethod[] = ["GET", "POST"
 
 export const WEBHOOK_JSON = "application/json";
 export const WEBHOOK_FORM_URLENCODED = "application/x-www-form-urlencoded";
+export const WEBHOOK_XML = "application/xml";
+export const WEBHOOK_TEXT_XML = "text/xml";
 
 /** The content types offered in the editor; any valid MIME type may be typed instead. */
 export const WEBHOOK_CONTENT_TYPES: readonly string[] = [WEBHOOK_JSON, WEBHOOK_FORM_URLENCODED];
 
 /**
  * The content types whose placeholder values `encode_values` encodes: URL-encoded for a form, escaped as the
- * content of a JSON string for JSON. For any other content type the setting has no effect.
+ * content of a JSON string for JSON, and escaped for XML text for XML. The setting also applies to every content
+ * type with one of the {@link WEBHOOK_ENCODED_SUFFIXES}. For any other content type the setting has no effect.
  */
-export const WEBHOOK_ENCODED_CONTENT_TYPES: readonly string[] = [WEBHOOK_FORM_URLENCODED, WEBHOOK_JSON];
+export const WEBHOOK_ENCODED_CONTENT_TYPES: readonly string[] = [
+  WEBHOOK_FORM_URLENCODED,
+  WEBHOOK_JSON,
+  // Other JSON types, line-delimited JSON included
+  "text/json",
+  "application/x-json",
+  "application/x-ndjson",
+  "application/jsonl",
+  "application/x-jsonlines",
+  WEBHOOK_XML,
+  WEBHOOK_TEXT_XML
+];
+
+/**
+ * The suffixes of the media types that the server encodes like JSON or XML, for example application/vnd.api+json
+ * or application/atom+xml.
+ */
+export const WEBHOOK_ENCODED_SUFFIXES: readonly string[] = ["+json", "+xml"];
+
+/**
+ * The content type that the endpoint receives: the value of a configured Content-Type header, else the content type
+ * setting. The encoding of the placeholder values follows it, so the editor offers `encode_values` for it.
+ */
+export function effectiveContentType(contentType: string, headers: readonly { key: string; value: string }[]): string {
+  // The server sends the content type setting only if no Content-Type header is configured, and header names
+  // compare without case. An empty header counts too, as the endpoint receives it. A secret value is not known
+  // here, so such a header does not count.
+  const header = headers.find(
+    (row) => row.key.trim().toLowerCase() === "content-type" && row.value !== WEBHOOK_CENSORED
+  );
+  return header ? header.value : contentType;
+}
 
 /**
  * True when `encode_values` applies to a content type. Only the media type counts: the part before a parameter
  * such as "; charset=utf-8", trimmed and compared in lower case, as the server compares it.
  */
 export function encodesPlaceholderValues(contentType: string): boolean {
-  return WEBHOOK_ENCODED_CONTENT_TYPES.includes(contentType.split(";")[0].trim().toLowerCase());
+  const mediaType = contentType.split(";")[0].trim().toLowerCase();
+  if (WEBHOOK_ENCODED_CONTENT_TYPES.includes(mediaType)) {
+    return true;
+  }
+  // A suffix belongs to the subtype, so it counts only after the "/" of the media type.
+  return mediaType.includes("/") && WEBHOOK_ENCODED_SUFFIXES.some((suffix) => mediaType.endsWith(suffix));
 }
 
 /**
@@ -84,9 +123,10 @@ export interface Webhook {
   timeout: number;
   /**
    * Whether the values that replace the placeholders of a plain-text payload are encoded for the content type:
-   * URL-encoded for application/x-www-form-urlencoded, so a value with & or = stays one field, and escaped as
-   * JSON string content for application/json, so a value with a quote stays one string. No effect for another
-   * content type.
+   * URL-encoded for application/x-www-form-urlencoded, so a value with & or = stays one field, escaped as JSON
+   * string content for a JSON type, so a value with a quote stays one string, and escaped for XML text for an XML
+   * type, so a value with < or & adds no element. {@link encodesPlaceholderValues} names the content types. No
+   * effect for another content type.
    */
   encode_values: boolean;
   headers: Record<string, string>;

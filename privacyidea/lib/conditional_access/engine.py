@@ -46,7 +46,7 @@ from privacyidea.lib.conditional_access.context import CAContext
 from privacyidea.lib.conditional_access.outcome_log import outcome_for_stage
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ResourceNotFoundError
-from privacyidea.lib.utils import SafeFormatDict
+from privacyidea.lib.utils import format_template
 from privacyidea.lib.utils import safe_format as _safe_format
 from privacyidea.lib.utils import canonical_client_ip
 from privacyidea.models import (AuthenticationLog, BlockList, ConditionalAccessOutcome, ConditionalAccessPolicy,
@@ -2093,15 +2093,17 @@ def _render_webhook_payload(payload: str, tags: dict, content_type: str | None =
     payload itself rather than on the webhook's ``content_type``.
 
     In a plain-text payload, the values are encoded for the content type of the webhook if the
-    webhook says so (:func:`~privacyidea.lib.webhook.placeholder_values`): URL-encoded for a form,
-    escaped as JSON string content for JSON. Some values come from the client: ``{username}`` is
-    the login name the client tried. Without the encoding, a login name with ``&`` adds fields to a
-    form body, and one with ``"`` adds keys or elements to a JSON body.
+    webhook says so (:func:`~privacyidea.lib.webhook.value_encoder`): URL-encoded for a form,
+    escaped as JSON string content for JSON, escaped as text for XML. Some values come from the
+    client: ``{username}`` is the login name the client tried. Without the encoding, a login name
+    with ``&`` adds fields to a form body, one with ``"`` adds keys or elements to a JSON body, and
+    one with ``<`` adds elements to an XML body.
 
     An unknown placeholder is left as written rather than dropping the notification, which matters
-    more here than elsewhere, because the payload is what the receiving system reads. A plain-text
-    payload that can not be parsed as a template is sent as it is, with a warning in the log. The
-    policy validation refuses such a payload when it is saved.
+    more here than elsewhere, because the payload is what the receiving system reads. A payload
+    with a template that can not be parsed, in plain text or in one string of a JSON document, is
+    sent as it is, with a warning in the log. The policy validation refuses such a payload when it
+    is saved.
 
     :param payload: the payload template of the action
     :param tags: the values of the placeholders
@@ -2109,37 +2111,43 @@ def _render_webhook_payload(payload: str, tags: dict, content_type: str | None =
     :param encode_values: the setting ``encode_values`` of the webhook
     :return: the payload with the placeholders replaced
     """
-    from privacyidea.lib.webhook import placeholder_values
-    text_tags = placeholder_values(tags, content_type, encode_values)
+    from privacyidea.lib.webhook import check_unique_json_keys, value_encoder
 
-    def substitute_text() -> str:
-        try:
-            return payload.format_map(SafeFormatDict(text_tags))
-        except Exception as error:  # Any error of the template: the notification still goes out
-            log.warning(f"The placeholders of a WEBHOOK payload can not be replaced ({error}). The payload is "
-                        f"sent as it is.")
-            return payload
-
-    try:
-        document = json.loads(payload)
-    except (ValueError, TypeError):
-        return substitute_text()
-    if not isinstance(document, (dict, list)):
-        # A bare JSON scalar ("5", "true", a quoted string) is a plain payload
-        # that happens to parse; it is substituted as text.
-        return substitute_text()
-
-    def substitute(value):
+    def substitute(value: object) -> object:
         if isinstance(value, dict):
-            return {_safe_format(key, tags): substitute(item) for key, item in value.items()}
+            result = {}
+            for key, item in value.items():
+                new_key = format_template(key, tags)
+                if new_key in result:
+                    # A value of the client must not replace another key of the document
+                    raise ValueError(f"the key {key!r} gives the key {new_key!r}, which the document has already")
+                result[new_key] = substitute(item)
+            return result
         if isinstance(value, list):
             return [substitute(item) for item in value]
         if isinstance(value, str):
-            return _safe_format(value, tags)
+            return format_template(value, tags)
         # Numbers, booleans and None carry no placeholders and pass through.
         return value
 
-    return json.dumps(substitute(document))
+    try:
+        document = json.loads(payload)
+    except (ValueError, TypeError, RecursionError):
+        # A text payload, or JSON that is nested too deeply to read
+        document = None
+    try:
+        if isinstance(document, (dict, list)):
+            return json.dumps(substitute(document))
+        # A bare JSON scalar ("5", "true", a quoted string) is a plain payload that happens to parse; it is
+        # substituted as text.
+        text = format_template(payload, tags, encode=value_encoder(content_type, encode_values))
+        # A value of the client must not give a key that a JSON object of the text has already
+        check_unique_json_keys(text)
+        return text
+    except Exception as error:  # Any error of the template: the notification still goes out
+        log.warning(f"The placeholders of a WEBHOOK payload can not be replaced ({error!r}). The payload is sent "
+                    f"as it is.")
+        return payload
 
 
 def _fire_action_webhook(stage_action: ConditionalAccessStageAction, tags: dict) -> bool:
@@ -2172,7 +2180,7 @@ def _fire_action_webhook(stage_action: ConditionalAccessStageAction, tags: dict)
     # Imported lazily, mirroring the SMTP import in _send_action_email: the engine's hot path is evaluated on
     # every request and must not carry the webhook module's requests/TLS imports for the sake of an action that
     # fires rarely.
-    from privacyidea.lib.webhook import fire_webhook, get_webhook
+    from privacyidea.lib.webhook import effective_content_type, fire_webhook, get_webhook
     try:
         # Read once: the payload needs the content type, and fire_webhook() takes the configuration.
         config = get_webhook(identifier)
@@ -2182,7 +2190,7 @@ def _fire_action_webhook(stage_action: ConditionalAccessStageAction, tags: dict)
 
     payload = webhook_config.get("payload")
     if payload and config is not None:
-        payload = _render_webhook_payload(str(payload), tags, config["content_type"], config["encode_values"])
+        payload = _render_webhook_payload(str(payload), tags, effective_content_type(config), config["encode_values"])
 
     # The identifier is logged, never the URL: it is a property of the webhook definition and may embed a token.
     result = fire_webhook(identifier, payload=payload or None, config=config)

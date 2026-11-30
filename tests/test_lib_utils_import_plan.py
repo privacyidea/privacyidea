@@ -1339,3 +1339,27 @@ class ImportPlanTestCase(MyTestCase):
         self.assertFalse(export("webhook", {"imp-hook-payload"})["imp-hook-payload"]["default_payload"])
         plans = build_import_plan(copy.deepcopy(data), ["webhook"])
         self.assertEqual({"unchanged"}, {entry.action for entry in self._type_plan(plans, "webhook").entries})
+
+    def test_39_a_refused_webhook_writes_no_webhook_and_its_handler_is_reported(self) -> None:
+        # The plan can not see that a setting is refused. The webhooks are written in one transaction, so a refused
+        # one writes none, and the imported handler that names it is reported.
+        data = {"webhook": {"imp-hook-ok": {"url": "https://ok.example.org"},
+                            "imp-hook-bad": {"url": "https://bad.example.org", "content_type": "a/" + "b" * 110}},
+                "event": [{**inline_webhook_handler("imp-ev-named"), "options": {"webhook": "imp-hook-bad"}}]}
+        errors = []
+
+        failed = apply_import_plan(build_import_plan(data, ["all"]),
+                                   on_error=lambda typ, entry, exx: errors.append((typ, str(exx))))
+
+        self.assertEqual(["webhook", "event"], failed)
+        self.assertNotIn("imp-hook-ok", names_on_system("webhook"))
+        self.assertIn("at most 100 characters", errors[0][1])
+        self.assertEqual("event", errors[1][0])
+        self.assertIn('Event handler "imp-ev-named" is imported and names the webhook "imp-hook-bad"', errors[1][1])
+        self.assertIn("imp-ev-named", names_on_system("event"))
+
+    def test_40_an_imported_handler_whose_webhook_exists_is_not_reported(self) -> None:
+        data = {"webhook": {"imp-hook-ok": {"url": "https://ok.example.org"}},
+                "event": [{**inline_webhook_handler("imp-ev-named"), "options": {"webhook": "imp-hook-ok"}}]}
+
+        self.assertEqual([], apply_import_plan(build_import_plan(data, ["all"])))

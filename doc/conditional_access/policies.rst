@@ -294,9 +294,14 @@ Actions
     Any other payload is substituted as plain text. If the setting **Encode
     placeholder values** of the webhook is on, the values are encoded for the
     content type of the webhook: URL-encoded for
-    ``application/x-www-form-urlencoded``, and escaped as JSON string content for
-    ``application/json``. Keep the setting on: ``{username}`` is the login name
-    that the client sent, so it can contain ``&``, ``=`` or ``"``.
+    ``application/x-www-form-urlencoded``, escaped as JSON string content for
+    the JSON types, and escaped as XML text for the XML types (see
+    :ref:`webhook_config`). A ``Content-Type`` header of the webhook decides
+    over its content type setting. Keep the setting on: ``{username}`` is the
+    login name that the client sent, so it can contain ``&``, ``=``, ``"`` or
+    ``<``. The encoding protects a placeholder only where its value is data.
+    Do not put a placeholder in a form field name, in an XML name, or in JSON
+    inside a form field or inside a JSON string (see :ref:`webhook_config`).
 
     These payloads are refused when the policy is saved:
 
@@ -304,11 +309,28 @@ Actions
       ``{"count": {count}}``. The placeholders of such a payload can not be
       replaced.
     - A JSON payload with a text placeholder outside quotes, such as
-      ``[{count}, {username}]``. Only ``{count}``, ``{threshold}`` and
-      ``{stage_id}`` are numbers and can stand outside quotes, for example
-      ``[{count}, "{username}"]``.
-    - A plain-text payload with a brace that is not part of a placeholder, such
-      as ``user={username}&x={``. Write such a brace twice: ``{{`` or ``}}``.
+      ``[{count}, {username}]``, also with doubled braces such as
+      ``{{"user": {username}}}`` and in each line that is a JSON object or
+      array, also between lines of text. Only ``{count}``,
+      ``{threshold}`` and ``{stage_id}`` are numbers and can stand outside
+      quotes, for example ``[{count}, "{username}"]``.
+    - A JSON payload with a placeholder in a key, such as
+      ``{"{username}": "{client_ip}"}``. A value of the client could replace
+      another key.
+    - A template with a brace that is not part of a placeholder, such as
+      ``user={username}&x={``, in plain text or in a key or a string of a JSON
+      document. Write such a brace twice: ``{{`` or ``}}``.
+    - A placeholder with a conversion, such as ``{username!r}``. A conversion
+      adds the quotes of Python to the value, which breaks a JSON document.
+    - A placeholder in the format specification of another placeholder, such
+      as ``{count:{username}}``. A value would become a format specification.
+    - A payload that is nested too deeply to check.
+
+    To find a placeholder outside quotes, the check reads the payload with a
+    number in place of each placeholder. It does not find a placeholder where
+    this number does not stand alone, for example in the place of a key, or
+    next to a sign, a digit, a decimal point or another placeholder, as in
+    ``[-{username}]``. Put each text placeholder in quotes.
 
     ``{email}``, ``{givenname}`` and ``{surname}`` are **not** available here:
     they are read from the resolver and are fetched only for an email action.

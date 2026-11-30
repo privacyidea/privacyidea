@@ -25,6 +25,7 @@ This is the library with base functions for privacyIDEA.
 This module is tested in tests/test_lib_utils.py
 """
 
+import _string
 import base64
 import binascii
 import functools
@@ -36,12 +37,14 @@ import string
 import threading
 import time
 import traceback
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import time as dt_time
 from datetime import timedelta, datetime
 from enum import StrEnum
 from importlib import import_module
 from importlib import metadata
+from string import Formatter
 from typing import TYPE_CHECKING, Any
 
 import segno
@@ -1889,56 +1892,160 @@ def split_pin_pass(passw, otplen, prependpin):
     return pin, otpval
 
 
-class _MissingTag:
+#: The name that a placeholder of a template starts with
+_PLACEHOLDER_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _check_field_name(field_name: str) -> list:
     """
-    The value of an unknown placeholder: it renders as the placeholder as written.
+    Make sure that a field of a template is a placeholder, and return its index and attribute parts.
 
-    A plain string would render ``{name}`` too, but an index or an attribute would then apply to that string:
-    ``{name[0]}`` would turn into ``{``. This object keeps the index, the attribute, the conversion and the format
-    specification in the text instead.
+    A placeholder starts with a name, for example ``{username}``, ``{username[0]}`` or ``{user.login}``. A brace of a
+    JSON document that ``str.format()`` reads as a field, for example ``{"ip": "{client_ip}"}``, is no placeholder.
+    Neither is a positional field such as ``{}`` or ``{0}``. An attribute that starts with ``_`` is refused: a template
+    reads values, not the internals of Python objects.
+
+    :param field_name: the field name as ``string.Formatter.parse()`` gives it
+    :return: the ``(is_attribute, name)`` parts after the first name
+    :raises ValueError: if the field is no placeholder
+    """
+    first, rest = _string.formatter_field_name_split(field_name)
+    if not isinstance(first, str) or not _PLACEHOLDER_NAME.fullmatch(first):
+        raise ValueError(f"{{{field_name}}} is no placeholder, a placeholder starts with a name")
+    parts = list(rest)
+    if any(is_attribute and str(name).startswith("_") for is_attribute, name in parts):
+        raise ValueError(f"{{{field_name}}} reads an attribute that starts with '_'")
+    return parts
+
+
+def _has_placeholder(template: str) -> bool:
+    """Tell whether a template has a field, for example the format specification ``{width}`` of ``{count:{width}}``."""
+    return any(field_name is not None for _, field_name, _, _ in Formatter().parse(template))
+
+
+class _UnknownPlaceholder:
+    """A placeholder of a template that has no value. It renders as it is written."""
+
+    def __init__(self, field_name: str) -> None:
+        self.field_name = field_name
+        self.conversion: str | None = None
+
+    def render(self, format_spec: str) -> str:
+        conversion = f"!{self.conversion}" if self.conversion else ""
+        specification = f":{format_spec}" if format_spec else ""
+        return "{" + self.field_name + conversion + specification + "}"
+
+
+class _TemplateFormatter(Formatter):
+    """
+    The ``str.format()`` syntax for the templates of administrators, with these differences:
+
+    * An unknown placeholder stays as it is written, also with an index, an attribute, a conversion or a format
+      specification. One typo then does not cost the other placeholders.
+    * In the strict mode, a field must be a placeholder (see :func:`_check_field_name`). So the braces of a JSON
+      document make the substitution fail, instead of turning into a field whose format specification carries a
+      value into the text. The webhook payloads use this mode.
+    * In the lenient mode, a field that is not a placeholder stays as it is written, like an unknown placeholder, for
+      example ``{user-name}`` or ``{ username }`` in the text of an email. The other placeholders are still
+      replaced. A positional field such as ``{}`` or ``{0}`` still fails.
+    * The text of each replaced placeholder goes through *encode*, after its conversion and its format specification.
+    * A format specification can not have a placeholder, in both modes: a value would become a format specification.
     """
 
-    def __init__(self, field: str) -> None:
-        self._field = field
+    def __init__(self, encode: Callable[[str], str] | None = None, strict: bool = True) -> None:
+        super().__init__()
+        self._encode = encode
+        self._strict = strict
 
-    def __getitem__(self, key: object) -> "_MissingTag":
-        return _MissingTag(f"{self._field}[{key}]")
+    def vformat(self, format_string: str, args: Sequence, kwargs: Mapping) -> str:
+        # A placeholder in a format specification, for example {count:{username}}, would turn a value into a format
+        # specification. A value of the client could then add characters or let Python build a very long string.
+        for _literal, field_name, format_spec, _conversion in self.parse(format_string):
+            if field_name is not None and format_spec and _has_placeholder(format_spec):
+                raise ValueError(f"{{{field_name}:{format_spec}}} has a placeholder in its format specification")
+        return super().vformat(format_string, args, kwargs)
 
-    def __getattr__(self, name: str) -> "_MissingTag":
-        if name.startswith("__"):
-            # Python and the libraries look up special methods that this object does not have
-            raise AttributeError(name)
-        return _MissingTag(f"{self._field}.{name}")
+    def get_field(self, field_name: str, args: Sequence, kwargs: Mapping) -> tuple:
+        try:
+            parts = _check_field_name(field_name)
+        except ValueError:
+            first = _string.formatter_field_name_split(field_name)[0]
+            if self._strict or not isinstance(first, str):
+                raise
+            return _UnknownPlaceholder(field_name), first
+        first = _string.formatter_field_name_split(field_name)[0]
+        if first not in kwargs:
+            return _UnknownPlaceholder(field_name), first
+        value = kwargs[first]
+        for is_attribute, name in parts:
+            value = getattr(value, name) if is_attribute else value[name]
+        return value, first
 
-    def __format__(self, format_spec: str) -> str:
-        return "{" + self._field + (f":{format_spec}" if format_spec else "") + "}"
+    def convert_field(self, value: object, conversion: str | None) -> object:
+        if isinstance(value, _UnknownPlaceholder):
+            value.conversion = conversion
+            return value
+        return super().convert_field(value, conversion)
 
-    def __str__(self) -> str:
-        return "{" + self._field + "!s}"
+    def format_field(self, value: object, format_spec: str) -> str:
+        if isinstance(value, _UnknownPlaceholder):
+            return value.render(format_spec)
+        text = super().format_field(value, format_spec)
+        return self._encode(text) if self._encode else text
 
-    def __repr__(self) -> str:
-        return "{" + self._field + "!r}"
 
-
-class SafeFormatDict(dict):
+def format_template(template: str, tags: Mapping, encode: Callable[[str], str] | None = None,
+                    strict: bool = True) -> str:
     """
-    A ``str.format_map`` mapping that leaves an unknown ``{placeholder}`` as written instead of
-    raising ``KeyError``, so an administrator's typo in a template never costs the whole message.
-    """
+    Replace the ``{tag}`` placeholders of an administrator's template with the values of *tags*.
 
-    def __missing__(self, key: str) -> _MissingTag:
-        return _MissingTag(key)
+    An unknown placeholder stays as it is written. Write a brace that is not part of a placeholder twice: ``{{`` or
+    ``}}``. See :class:`_TemplateFormatter` for the rules.
+
+    :param template: the template
+    :param tags: the values of the placeholders
+    :param encode: a function that encodes the text of each replaced placeholder for the format of the result, for
+        example URL encoding for a form body
+    :param strict: if True, a field that is not a placeholder raises ValueError. If False, it stays as it is written.
+    :return: the template with the placeholders replaced
+    :raises ValueError: if the template can not be parsed or (strict) has a field that is no placeholder. An index
+        or an attribute that a value does not have raises the error of Python, for example IndexError.
+    """
+    return _TemplateFormatter(encode, strict=strict).vformat(template, (), tags)
+
+
+def check_template(template: str, conversions: bool = True) -> None:
+    """
+    Make sure that the strict :func:`format_template` can parse a template, without values.
+
+    :param template: the template
+    :param conversions: if False, a conversion such as ``{username!r}`` is refused. A conversion adds the quotes of
+        Python to the value, which breaks a format such as JSON.
+    :raises ValueError: if the template can not be parsed, has a field that is no placeholder, has a conversion that
+        is refused, or has a placeholder in a format specification, for example ``{count:{width}}``
+    """
+    for _literal, field_name, format_spec, conversion in Formatter().parse(template):
+        if field_name is None:
+            continue
+        _check_field_name(field_name)
+        if conversion and not conversions:
+            raise ValueError(f"{{{field_name}!{conversion}}} uses a conversion, which adds the quotes of Python to "
+                             f"the value")
+        if format_spec and _has_placeholder(format_spec):
+            raise ValueError(f"{{{field_name}:{format_spec}}} has a placeholder in its format specification")
 
 
 def safe_format(template: str, tags: dict) -> str:
     """
-    Substitute ``{tag}`` placeholders in *template* from *tags*.
+    Substitute ``{tag}`` placeholders in *template* from *tags* with :func:`format_template`.
 
-    Unknown placeholders are left untouched and a malformed template is returned verbatim:
-    rendering an admin-supplied string must never raise. A caller that has to tell the admin
-    about a malformed template calls ``template.format_map(SafeFormatDict(tags))`` itself and
-    handles the exception. The companion of
-    :func:`create_tag_dict`, which builds the *tags* these templates are written against.
+    Unknown placeholders, and fields that are not placeholders such as ``{user-name}``, are left
+    untouched (the lenient mode of :func:`format_template`), and a malformed template is returned
+    verbatim: rendering an admin-supplied string must never raise. A caller that has to tell the
+    admin about a malformed template calls the strict :func:`format_template` itself and handles
+    the exception.
+    The companion of :func:`create_tag_dict`, which builds the *tags* these templates are written
+    against.
 
     The alternative - ``template.format(**tags)`` - fails the whole substitution on the first
     unknown name, which is the worse outcome wherever the result is a notification: one typo
@@ -1950,7 +2057,7 @@ def safe_format(template: str, tags: dict) -> str:
     :return: the substituted string
     """
     try:
-        return template.format_map(SafeFormatDict(tags))
+        return format_template(template, tags, strict=False)
     except Exception:
         return template
 

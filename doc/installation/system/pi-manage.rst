@@ -916,6 +916,12 @@ After the entries, the plan shows notes and warnings:
   the event handler sends nothing until the webhook exists. With ``-t event``,
   the import does not import the webhooks of the file.
 
+The import writes all webhooks of the file in one transaction. If the system
+refuses one of them, for example because a value is too long, the import writes
+none of them and reports the error. An event handler that the import writes and
+that names such a webhook is reported as an error of the type ``event`` after
+the import, unless the plan already warned about it. The event handler stays.
+
 With ``--dry-run`` only the plan is printed and nothing is changed::
 
    pi-manage config import -i backup.json --dry-run

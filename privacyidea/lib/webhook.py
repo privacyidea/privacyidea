@@ -23,13 +23,14 @@ import re
 import socket
 import ssl
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import quote_plus, urlsplit
+from xml.sax.saxutils import escape as xml_escape
 
 import requests
 from flask import current_app
 from requests.adapters import HTTPAdapter
-from urllib3.exceptions import LocationParseError
+from urllib3.exceptions import HTTPError as Urllib3Error, LocationParseError
 from urllib3.util import Timeout, parse_url
 from werkzeug.http import parse_options_header
 from sqlalchemy import select
@@ -328,6 +329,25 @@ def check_header(name: str, value: str) -> None:
     if not _HEADER_VALUE.fullmatch(value):
         raise ParameterError(f"The value of the header {name!r} must not start with whitespace or contain a line "
                              f"break.")
+
+
+def _check_unique_header_names(headers: dict) -> None:
+    """
+    Refuse header names that differ only in case.
+
+    HTTP compares header names without case, and the request sends only one header of a name. Which one depends on
+    the order of the rows, and the encoding of the placeholder values could follow another ``Content-Type`` than the
+    one that the endpoint receives.
+
+    :param headers: the requested header set
+    :raises ParameterError: if two header names differ only in case
+    """
+    seen = {}
+    for name in headers:
+        other = seen.setdefault(name.lower(), name)
+        if other != name:
+            raise ParameterError(f"The header names {other!r} and {name!r} differ only in case. HTTP compares header "
+                                 f"names without case, so a webhook can have only one of them.")
 
 
 def _kept_secrets(stored: dict, password: str | None, headers: dict | None, header_renames: dict | None) -> list[str]:
@@ -668,7 +688,8 @@ def set_webhook(identifier, url=None, description=None, http_method=None,
     :param encode_values: whether the values that replace the placeholders of
         a plain-text payload are encoded for the content type: URL-encoded for
         ``application/x-www-form-urlencoded``, escaped as JSON string content
-        for ``application/json`` (default True)
+        for JSON types and as XML text for XML types, see
+        :func:`value_encoder` (default True)
     :type encode_values: bool or None
     :param auth_type: one of 'none', 'basic', 'header', 'mtls'
     :param username: username for basic authentication
@@ -763,6 +784,7 @@ def _stage_webhook(identifier: str, url: str | None = None, description: str | N
     # Checked before anything is written: a refused header must not leave a new webhook in the session.
     for key, value in (headers or {}).items():
         check_header(key, "" if is_censored(value) else value)
+    _check_unique_header_names(headers or {})
     if webhook is not None:
         _check_kept_secrets(identifier, stored, _kept_secrets(stored, password, headers, header_renames),
                             url=url, username=username,
@@ -873,6 +895,29 @@ class _SSLContextAdapter(HTTPAdapter):
         return super().proxy_manager_for(*args, **kwargs)
 
 
+class _WebhookSession(requests.Session):
+    """
+    A ``requests`` session that removes the secret headers of a webhook on a redirect to another host.
+
+    On a redirect to another host, requests removes the ``Authorization`` header, which carries the basic
+    authentication. It keeps every other header. The value of a secret header, for example ``X-Api-Key``, would then
+    go to a host that it was not saved for. This session removes the secret headers in the same case
+    (:meth:`requests.Session.should_strip_auth`), so a secret goes only to the host of the webhook URL. The other
+    headers stay.
+    """
+
+    def __init__(self, secret_headers: Iterable[str] = ()) -> None:
+        super().__init__()
+        self._secret_headers = list(secret_headers)
+
+    def rebuild_auth(self, prepared_request: requests.PreparedRequest, response: requests.Response) -> None:
+        if self.should_strip_auth(response.request.url, prepared_request.url):
+            for name in self._secret_headers:
+                # The headers of a prepared request compare names without case
+                prepared_request.headers.pop(name, None)
+        super().rebuild_auth(prepared_request, response)
+
+
 def _build_verify(config):
     """
     Translate the TLS columns into the ``verify`` argument of ``requests``.
@@ -942,43 +987,152 @@ def media_type(content_type):
     return parse_options_header(content_type or "")[0].strip().lower()
 
 
-def placeholder_values(tags: dict, content_type: str | None, encode_values: bool) -> dict:
+class MediaKind:
+    """The formats of a body whose structure a placeholder value can change, see :func:`media_kind`."""
+    FORM = "form"
+    JSON = "json"
+    XML = "xml"
+
+
+#: The JSON media types without the ``+json`` suffix, line-delimited JSON included
+_JSON_MEDIA_TYPES = frozenset({ContentType.JSON, "text/json", "application/x-json", "application/x-ndjson",
+                               "application/jsonl", "application/x-jsonlines"})
+
+
+def effective_content_type(config: dict) -> str | None:
     """
-    Return the values for the placeholders of a plain-text payload, encoded for the content type of the webhook.
+    Return the content type that the endpoint receives for a webhook.
+
+    :func:`fire_webhook` sends the setting ``content_type`` only if no ``Content-Type`` header is configured. Header
+    names compare without case. So a configured header decides, and the encoding of the placeholder values must
+    follow it too.
+
+    :param config: the webhook configuration, as :func:`get_webhook` returns it
+    :return: the value of a configured ``Content-Type`` header, also an empty one, else the setting ``content_type``
+    """
+    # The same lookup as in fire_webhook(), so that an empty header counts too: it is what the endpoint receives
+    headers = requests.structures.CaseInsensitiveDict(config.get("headers") or {})
+    if "Content-Type" in headers:
+        return headers["Content-Type"]
+    return config.get("content_type")
+
+
+def media_kind(content_type: str | None) -> str | None:
+    """
+    Return the format of a body with this content type, as far as placeholder values can change its structure.
+
+    * ``application/x-www-form-urlencoded``: :attr:`MediaKind.FORM`
+    * ``application/json``, ``text/json``, ``application/x-json``, the line-delimited JSON types
+      ``application/x-ndjson``, ``application/jsonl`` and ``application/x-jsonlines``, and every ``+json`` type, for
+      example ``application/vnd.api+json``: :attr:`MediaKind.JSON`
+    * ``application/xml``, ``text/xml`` and every ``+xml`` type: :attr:`MediaKind.XML`
+
+    :param content_type: the content type of the webhook, which may carry parameters such as ``; charset=utf-8``
+    :return: the kind, or None for another content type, for example ``text/plain``
+    """
+    media = media_type(content_type)
+    _main, separator, subtype = media.partition("/")
+    if not separator:
+        return None
+    if media == ContentType.URLENCODED:
+        return MediaKind.FORM
+    if media in _JSON_MEDIA_TYPES or subtype.endswith("+json"):
+        return MediaKind.JSON
+    if media in ("application/xml", "text/xml") or subtype.endswith("+xml"):
+        return MediaKind.XML
+    return None
+
+
+class _DuplicateKey(Exception):
+    """A key that an object of a JSON document has twice."""
+
+
+def _refuse_duplicate_keys(pairs: list) -> dict:
+    seen = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise _DuplicateKey(key)
+        seen.add(key)
+    return dict(pairs)
+
+
+def check_unique_json_keys(text: str) -> None:
+    """
+    Refuse a rendered plain-text payload that is JSON with a key twice in one object.
+
+    In a plain-text payload such as ``{{"severity": "high", "{client_ip}": "low"}}``, a value of the client can give a
+    key that the object has already, and a receiver then reads the second one. A key that the template has twice
+    fails too. The text is checked as a whole, and line by line for line-delimited JSON, where a line that is no JSON
+    is skipped. Text that is no JSON is not checked.
+
+    :param text: the payload after the substitution
+    :raises ValueError: if an object of the JSON has a key twice, or the JSON is nested too deeply to check
+    """
+    # Other readers of JSON take a byte order mark at the start and an integer of any length. Python refuses both,
+    # so the check reads the integers as text and starts after the mark.
+    text = text.removeprefix("\ufeff")
+    documents = [text]
+    try:
+        json.loads(text, parse_int=str)
+    except ValueError:
+        # Line-delimited JSON is split at the line feed only, as its readers split it
+        documents = [line for line in text.split("\n") if line.strip()]
+    except RecursionError:
+        raise ValueError("the payload is nested too deeply to check")
+    for document in documents:
+        try:
+            json.loads(document, object_pairs_hook=_refuse_duplicate_keys, parse_int=str)
+        except _DuplicateKey as duplicate:
+            raise ValueError(f"the payload has the key {duplicate.args[0]!r} twice in one object")
+        except RecursionError:
+            # A value of the client can be deeply nested JSON
+            raise ValueError("the payload is nested too deeply to check")
+        except ValueError:
+            # This line is no JSON
+            continue
+
+
+def _json_string_content(value: str) -> str:
+    """The content of a JSON string for *value*, without the quotes around it."""
+    return json.dumps(value)[1:-1]
+
+
+def _xml_text(value: str) -> str:
+    """*value* as text of an XML element or attribute."""
+    return xml_escape(value, {'"': "&quot;", "'": "&apos;"})
+
+
+_ENCODERS = {MediaKind.FORM: quote_plus, MediaKind.JSON: _json_string_content, MediaKind.XML: _xml_text}
+
+
+def value_encoder(content_type: str | None, encode_values: bool) -> Callable[[str], str] | None:
+    """
+    Return the function that encodes the placeholder values of a plain-text payload for the content type of the webhook.
 
     A payload that is a JSON object or array is substituted value by value and needs no encoding. Any other payload
     is substituted as plain text, and a value can then change the structure of the body:
 
-    * In a form-encoded body (``application/x-www-form-urlencoded``), ``&`` separates the fields and ``=`` separates
-      the name from the value. A value with one of these characters, a ``+`` or a ``%`` adds or changes fields.
-      The value is URL-encoded.
-    * In a JSON body (``application/json``), for example ``[{count}, "{username}"]``, a value with ``"`` or ``\\``
-      ends the string and adds elements or keys. The value is escaped as the content of a JSON string.
+    * In a form body, ``&`` separates the fields and ``=`` separates the name from the value. A value with one of
+      these characters, a ``+`` or a ``%`` adds or changes fields. The value is URL-encoded.
+    * In a JSON body, for example ``[{count}, "{username}"]``, a value with ``"`` or ``\\`` ends the string and adds
+      elements or keys. The value is escaped as the content of a JSON string.
+    * In an XML body, a value with ``<`` or ``&`` adds elements or entities. The value is escaped as XML text.
 
     Some values come from the client, for example the login name that it tried. The setting ``encode_values`` of
     the webhook turns the encoding on. It is off for the webhooks that the upgrade and the import create from an
-    inline WebHook handler, because that handler sent the values unencoded.
+    inline WebHook handler, because that handler sent the values unencoded. Other content types, for example
+    ``text/plain``, get no encoding.
 
-    Only text values are encoded. Another value, such as a number, contains none of these characters, and it keeps
-    its type for a format specification such as ``{count:03d}``.
+    The function applies to the text of each replaced placeholder, after its conversion and its format
+    specification (see :func:`~privacyidea.lib.utils.format_template`).
 
-    :param tags: the values of the placeholders
     :param content_type: the content type of the webhook
     :param encode_values: the setting of the webhook
-    :return: the tags, with encoded text values if the setting applies to the content type
+    :return: the function, or None if no encoding applies
     """
     if not encode_values:
-        return tags
-    media = media_type(content_type)
-    if media == ContentType.URLENCODED:
-        encode = quote_plus
-    elif media == ContentType.JSON:
-        def encode(value: str) -> str:
-            # The content of a JSON string, without the quotes around it
-            return json.dumps(value)[1:-1]
-    else:
-        return tags
-    return {key: encode(value) if isinstance(value, str) else value for key, value in tags.items()}
+        return None
+    return _ENCODERS.get(media_kind(content_type))
 
 
 def _mtls_ssl_context(config, verify, key_password):
@@ -1033,9 +1187,10 @@ def _resolve_body(config, payload):
     replaces them in its own payload: the event handler and a conditional access policy know
     different ones, so one default payload could not be rendered the same for both.
 
-    A dict payload is serialised according to the configured content type:
-    JSON is dumped, anything else is handed to ``requests`` which form-encodes
-    it.
+    A dict payload is serialised according to the content type that the
+    endpoint receives (:func:`effective_content_type`): a JSON type (see
+    :func:`media_kind`) is dumped, anything else is handed to ``requests``
+    which form-encodes it.
 
     :return: the body to send, or None
     """
@@ -1044,7 +1199,7 @@ def _resolve_body(config, payload):
     if payload is None or payload == "":
         return None
     if isinstance(payload, (dict, list)):
-        if media_type(config["content_type"]) == ContentType.JSON:
+        if media_kind(effective_content_type(config)) == MediaKind.JSON:
             return json.dumps(payload)
         # Let requests form-encode a dict for urlencoded and friends.
         return payload
@@ -1131,12 +1286,13 @@ def _read_response_text(response: requests.Response, deadline: float) -> tuple[s
     delivery much longer than the timeout. The body is read in small parts, and the deadline is checked before each
     part. Only the start of the body is read: the result and the log keep MAX_RESPONSE_LENGTH characters.
 
-    When the deadline passes, the read stops. The endpoint has answered at that point, so the caller reports the
-    status code of the response and not a timeout.
+    When the deadline passes, the read stops. It also stops when the body stops arriving and the socket times out, or
+    when the connection breaks off. The endpoint has answered at that point, so the caller reports the status code
+    of the response and not a failure of the transport.
 
     :param response: a response of a request with ``stream=True``
     :param deadline: the value of :func:`time.monotonic` when the delivery must end
-    :return: the part of the body that was read, as text, and whether the deadline stopped the read
+    :return: the part of the body that was read, as text, and whether the read stopped before the end of the body
     """
     # read1() returns as soon as data is available. urllib3 before 2.1 does not have it, and read() waits until it
     # has the requested number of bytes, so it reads small parts.
@@ -1147,10 +1303,15 @@ def _read_response_text(response: requests.Response, deadline: float) -> tuple[s
         if time.monotonic() > deadline:
             stopped = True
             break
-        if read1 is not None:
-            chunk = read1(MAX_RESPONSE_BYTES - len(data), decode_content=True)
-        else:
-            chunk = response.raw.read(min(256, MAX_RESPONSE_BYTES - len(data)), decode_content=True)
+        try:
+            if read1 is not None:
+                chunk = read1(MAX_RESPONSE_BYTES - len(data), decode_content=True)
+            else:
+                chunk = response.raw.read(min(256, MAX_RESPONSE_BYTES - len(data)), decode_content=True)
+        except (Urllib3Error, OSError):
+            # The socket timed out or the connection broke off during the body
+            stopped = True
+            break
         if not chunk:
             break
         data.extend(chunk)
@@ -1551,20 +1712,17 @@ def fire_webhook(identifier, payload=None, config=None):
         auth, cert, key_password = _build_auth_and_cert(config)
         verify = _build_verify(config)
         proxies = _build_proxies(config)
+        session = _WebhookSession(config["secret_headers"] or ())
         if key_password:
             cert = None
             context = _mtls_ssl_context(config, verify, key_password)
-            session = requests.Session()
             session.mount("https://", _SSLContextAdapter(context))
-            requester = session.request
-        else:
-            requester = requests.request
 
         timeout = config["timeout"] or DEFAULT_TIMEOUT
         deadline = time.monotonic() + timeout
         # total limits the connection and the wait for the first data together. The body is read in
         # _read_response_text(), which checks the deadline.
-        response = requester(
+        response = session.request(
             config["http_method"], config["url"],
             headers=headers,
             data=body,
@@ -1584,8 +1742,8 @@ def fire_webhook(identifier, payload=None, config=None):
         if stopped:
             # The request was delivered, and the status code tells how the endpoint took it. A redirect gets a
             # timeout of its own, so a chain of redirects can also end here.
-            log.info(f"Webhook {identifier!r}: the timeout stopped the read of the response body. The status "
-                     f"code {response.status_code} counts.")
+            log.info(f"Webhook {identifier!r}: the read of the response body stopped at the timeout or because the "
+                     f"body stopped arriving. The status code {response.status_code} counts.")
         # requests.Response.ok is true for anything below 400, so a 3xx counts as a success by
         # default. With redirects not followed that is wrong twice over: nothing was delivered,
         # and the caller - an event handler, or a Conditional Access WEBHOOK action - would
@@ -1711,21 +1869,29 @@ def import_webhook(data, name=None):
     :func:`set_webhook`, None means "keep the stored value", so it is
     imported as an empty string.
 
+    All webhooks of the import are written in one transaction. If one of them
+    is refused, none is written, and the error of the refused one is raised.
+
     :param data: dict of identifier -> webhook configuration
     :param name: import only this identifier (default: import all)
     """
     log.debug(f"Import webhook config: {sorted(data)}")
     known_parameters = set(inspect.signature(set_webhook).parameters) - {"identifier"}
 
-    for res_name, res_data in data.items():
-        if name and name != res_name:
-            continue
-        parameters = {}
-        for key, value in res_data.items():
-            if key in known_parameters:
-                parameters[key] = "" if value is None and key in _EMPTY_TEXT_KEYS else value
-            elif key not in _NON_CONFIG_KEYS:
-                log.warning(f"Ignoring unknown key {key!r} while importing "
-                            f"webhook {res_name!r}.")
-        wid = set_webhook(res_name, **parameters)
-        log.info(f"Import of webhook {res_name!r} finished, id: {wid}")
+    try:
+        for res_name, res_data in data.items():
+            if name and name != res_name:
+                continue
+            parameters = {}
+            for key, value in res_data.items():
+                if key in known_parameters:
+                    parameters[key] = "" if value is None and key in _EMPTY_TEXT_KEYS else value
+                elif key not in _NON_CONFIG_KEYS:
+                    log.warning(f"Ignoring unknown key {key!r} while importing "
+                                f"webhook {res_name!r}.")
+            wid = _stage_webhook(res_name, **parameters)
+            log.info(f"Import of webhook {res_name!r} staged, id: {wid}")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise

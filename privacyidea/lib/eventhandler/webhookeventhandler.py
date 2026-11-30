@@ -23,18 +23,17 @@ api requests and reduce your traffic this way.
 
 from privacyidea.lib.eventhandler.base import BaseEventHandler
 from privacyidea.lib import _
-from privacyidea.lib.utils import SafeFormatDict, create_tag_dict, is_true, safe_format
+from privacyidea.lib.utils import create_tag_dict, format_template, is_true
 import json
 import logging
 import requests
-from requests.exceptions import HTTPError, Timeout, ConnectionError, RequestException
 from privacyidea.lib.user import User
 from privacyidea.lib.error import UserError, ResourceNotFoundError
 from privacyidea.lib.log import get_url_origin
-from privacyidea.lib.webhook import (GuardMode, fire_webhook, get_webhook,
+from privacyidea.lib.webhook import (GuardMode, check_unique_json_keys, effective_content_type, fire_webhook,
+                                     get_webhook,
                                      get_webhook_identifiers, guard_target,
-                                     media_type, outbound_guard_check, placeholder_values,
-                                     redact_url)
+                                     outbound_guard_check, redact_url, value_encoder)
 
 log = logging.getLogger(__name__)
 TIMEOUT = 10
@@ -169,17 +168,16 @@ class WebHookHandler(BaseEventHandler):
         """
         Substitute the placeholders in the payload.
 
-        A JSON payload is parsed and substituted key by key and value by
-        value, so that a tag containing a quote cannot break the document.
-        Any other content type is substituted as plain text. In a form-encoded
-        payload the values are URL-encoded if the webhook says so, see
-        :func:`~privacyidea.lib.webhook.placeholder_values`.
+        A payload that parses as a JSON object or array is substituted key by key and value by
+        value, with any content type, so that a tag containing a quote cannot break the document.
+        Any other payload is substituted as plain text. Its values are encoded for the content
+        type if the webhook says so, see :func:`~privacyidea.lib.webhook.value_encoder`.
 
-        Substitution is :func:`~privacyidea.lib.utils.safe_format` throughout, the same treatment
-        a Conditional Access WEBHOOK payload gets: an unknown placeholder is left as written
-        rather than costing the substitution of every other one. The payload is what the
-        receiving system reads, and one typo should not deliver a message in which nothing at
-        all was replaced.
+        Substitution is :func:`~privacyidea.lib.utils.format_template` throughout, the same
+        treatment a Conditional Access WEBHOOK payload gets: an unknown placeholder is left as
+        written rather than costing the substitution of every other one. A template that can not
+        be parsed, in plain text or in one string of a JSON document, fails the substitution: the
+        data is sent as it is configured, and the audit entry names the problem.
 
         :param webhook_text: the configured payload
         :param content_type: the MIME type the payload will be sent as
@@ -227,38 +225,52 @@ class WebHookHandler(BaseEventHandler):
 
             # Replace None values with empty strings so .format() doesn't insert 'None'
             tags = {k: (v if v is not None else "") for k, v in tags.items()}
+        except (KeyError, AttributeError, IndexError) as err:
+            log.warning(f"Unable to replace placeholder: ({err})! Please check the webhooks data option.")
+            # The data is still sent as it is configured
+            return webhook_text, "Unable to replace the placeholders in the data."
+        except (ValueError, TypeError) as err:
+            log.warning(f"Unable to substitute the payload: {err}")
+            return webhook_text, "Unable to replace the placeholders in the data."
 
-            def replace_recursive(val):
-                if isinstance(val, dict):
-                    return {
-                        safe_format(k, tags): replace_recursive(v)
-                        for k, v in val.items()
-                    }
-                elif isinstance(val, list):
-                    return [replace_recursive(item) for item in val]
-                elif isinstance(val, str):
-                    return safe_format(val, tags)
-                else:
-                    # numbers, booleans, None – pass through unchanged
-                    return val
+        def replace_recursive(val):
+            if isinstance(val, dict):
+                result = {}
+                for key, item in val.items():
+                    new_key = format_template(key, tags)
+                    if new_key in result:
+                        # A value of the client must not replace another key of the document
+                        raise ValueError(f"the key {key!r} gives the key {new_key!r}, which the document has "
+                                         f"already")
+                    result[new_key] = replace_recursive(item)
+                return result
+            elif isinstance(val, list):
+                return [replace_recursive(item) for item in val]
+            elif isinstance(val, str):
+                return format_template(val, tags)
+            else:
+                # numbers, booleans, None – pass through unchanged
+                return val
 
-            document = None
-            if media_type(content_type) == ContentType.JSON:
-                try:
-                    document = json.loads(webhook_text)
-                except (ValueError, TypeError) as err:
-                    log.info(f"The payload is not valid JSON ({err}); substituting it as plain "
-                             f"text instead.")
+        try:
+            try:
+                document = json.loads(webhook_text)
+            except (ValueError, TypeError):
+                # A text payload
+                document = None
 
             if isinstance(document, (dict, list)):
                 return json.dumps(replace_recursive(document)), None
-            # Not safe_format(): a malformed template raises here, and the audit entry then names the problem. The
-            # data is still sent as it is configured.
-            return webhook_text.format_map(SafeFormatDict(placeholder_values(tags, content_type, encode_values))), None
-        except (KeyError, AttributeError, IndexError) as err:
-            log.warning(f"Unable to replace placeholder: ({err})! Please check the webhooks data option.")
-        except (ValueError, TypeError) as err:
-            log.warning(f"Unable to substitute the payload: {err}")
+            # A template error raises here, and the audit entry then names the problem. The data is still sent as it
+            # is configured.
+            text = format_template(webhook_text, tags, encode=value_encoder(content_type, encode_values))
+            # A value of the client must not give a key that a JSON object of the text has already
+            check_unique_json_keys(text)
+            return text, None
+        except Exception as err:
+            # Any error of the template, for example a JSON document that is nested too deeply or a width in a format
+            # specification that is too large for the memory
+            log.warning(f"Unable to substitute the payload: {err!r}")
         # The data is still sent as it is configured
         return webhook_text, "Unable to replace the placeholders in the data."
 
@@ -305,7 +317,8 @@ class WebHookHandler(BaseEventHandler):
         """
         try:
             config = get_webhook(identifier)
-            content_type = config["content_type"]
+            # A configured Content-Type header decides over the setting, as it does for the request
+            content_type = effective_content_type(config)
         except ResourceNotFoundError:
             log.warning(f"The webhook {identifier!r} configured in this event handler does not exist.")
             self.run_details = f"webhook {identifier!r} is not configured"
@@ -321,6 +334,8 @@ class WebHookHandler(BaseEventHandler):
 
         if not result["success"]:
             self.run_details = f"webhook {identifier!r} failed: {result['error']}"
+            if replace_problem:
+                self.run_details += f". {replace_problem}"
             return False
         if replace_problem:
             self.run_details = f"webhook {identifier!r}: {replace_problem}"
@@ -383,6 +398,8 @@ class WebHookHandler(BaseEventHandler):
                         f"{redact_url(rejection, webhook_url)}")
             if mode == GuardMode.ENFORCE:
                 self.run_details = f"blocked by the outbound request guard ({mode})"
+                if replace_problem:
+                    self.run_details += f". {replace_problem}"
                 return False
 
         # Only ENFORCE withholds a redirect, matching fire_webhook(): a redirect target was never
@@ -401,10 +418,13 @@ class WebHookHandler(BaseEventHandler):
             # Responses will be logged when running debug. The HTTP response code is shown in the audit too
             log.info(webhook_response.status_code)
             log.debug(webhook_response)
-        except (HTTPError, ConnectionError, RequestException, Timeout) as err:
-            # The message of the error names the URL
+        except Exception as err:
+            # Not only the errors of requests: a redirect to a URL that can not be parsed raises a ValueError. The
+            # message of the error names the URL.
             log.warning(f"The webhook at {webhook_origin} could not be called: {type(err).__name__}")
             self.run_details = f"{webhook_origin} could not be called ({type(err).__name__})"
+            if replace_problem:
+                self.run_details += f". {replace_problem}"
             return False
 
         if not follow_redirects and 300 <= webhook_response.status_code < 400:
@@ -414,11 +434,15 @@ class WebHookHandler(BaseEventHandler):
                         f"the final URL.")
             self.run_details = (f"{webhook_origin}: HTTP {webhook_response.status_code} not followed by the "
                                 f"outbound request guard ({mode}), nothing was delivered")
+            if replace_problem:
+                self.run_details += f". {replace_problem}"
             return False
 
         self.run_details = f"{webhook_origin}: HTTP {webhook_response.status_code}"
         if not webhook_response.ok:
             # A receiver that answers with an error did not take the data
+            if replace_problem:
+                self.run_details += f". {replace_problem}"
             return False
         if replace_problem:
             self.run_details = f"{webhook_origin}: {replace_problem}"

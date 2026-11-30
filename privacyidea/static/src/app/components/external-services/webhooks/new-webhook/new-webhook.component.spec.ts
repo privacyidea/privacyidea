@@ -17,15 +17,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { provideHttpClient } from "@angular/common/http";
-import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
+import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
+import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { Webhook, WEBHOOK_CENSORED, WebhookService } from "@services/webhook/webhook.service";
-import { MockDialogService } from "@testing/mock-services";
+import { MockContentService, MockDialogService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockWebhookService } from "@testing/mock-services/mock-webhook-service";
@@ -34,6 +37,22 @@ import { NewWebhookComponent } from "./new-webhook.component";
 
 /** POST /webhook/<identifier> and its test call require webhook_write; the list needs webhook_read. */
 const WRITE_RIGHTS = ["webhook_read", "webhook_write"];
+
+/** A change of the form model. */
+type ModelPatch = Partial<ReturnType<NewWebhookComponent["webhookModel"]>>;
+
+/** The text fields of the form that have a maximum length. */
+type LimitedField =
+  | "identifier"
+  | "description"
+  | "url"
+  | "content_type"
+  | "username"
+  | "tls_ca_bundle"
+  | "client_certificate"
+  | "client_key"
+  | "http_proxy"
+  | "https_proxy";
 
 const STORED_WEBHOOK: Webhook = {
   identifier: "siem",
@@ -355,6 +374,27 @@ describe("NewWebhookComponent", () => {
         expect(fixture.nativeElement.querySelector("#webhook-header-value-error-0")).toBeNull();
       });
 
+      it("accepts a header name with 255 characters, without the spaces around it", () => {
+        // The form sends the trimmed name, and the server counts that one.
+        component.addHeader();
+        component.updateHeader(0, { key: ` ${"X".repeat(255)} `, value: "v" });
+        expect(component.headerNameErrors()).toEqual([null]);
+        expect(component.canSave).toBe(true);
+      });
+
+      it("refuses a header name with 256 characters", async () => {
+        component.addHeader();
+        component.updateHeader(0, { key: "X".repeat(256), value: "v" });
+        await flush();
+
+        expect(component.headerNameErrors()).toEqual(["tooLong"]);
+        expect(component.canSave).toBe(false);
+        const message = fixture.nativeElement.querySelector("#webhook-header-error-0") as HTMLElement;
+        expect(message.textContent).toContain("A header name can have at most 255 characters.");
+        expect(await component.save()).toBe(false);
+        expect(webhookServiceMock.postWebhook).not.toHaveBeenCalled();
+      });
+
       it("shows why a header row cannot be saved", async () => {
         component.addHeader();
         component.updateHeader(0, { key: "X-Api-Key", value: "first" });
@@ -385,8 +425,13 @@ describe("NewWebhookComponent", () => {
         ["Application/X-WWW-Form-Urlencoded; charset=utf-8", true],
         ["application/json", true],
         [" Application/JSON ; charset=utf-8", true],
+        ["application/vnd.api+json", true],
+        ["application/xml", true],
+        ["text/xml", true],
+        ["Text/XML; charset=utf-8", true],
+        ["application/atom+xml", true],
         ["text/plain", false],
-        ["application/xml", false]
+        ["text/html", false]
       ])("is offered for the content type %p: %p", async (content_type, offered) => {
         component.webhookModel.update((m) => ({ ...m, content_type }));
         await flush();
@@ -394,11 +439,35 @@ describe("NewWebhookComponent", () => {
         expect(encodeCheckbox() !== undefined).toBe(offered);
       });
 
-      it("explains what it encodes for a form and for JSON", async () => {
+      it("follows a configured Content-Type header, which the server sends in place of the setting", async () => {
+        component.webhookModel.update((m) => ({ ...m, content_type: "text/plain" }));
+        component.addHeader();
+        component.updateHeader(0, { key: "Content-Type", value: "application/x-www-form-urlencoded", secret: false });
+        await flush();
+        expect(component.showEncodeValues()).toBe(true);
+
+        component.updateHeader(0, { value: "text/csv" });
+        component.webhookModel.update((m) => ({ ...m, content_type: "application/json" }));
+        await flush();
+        expect(component.showEncodeValues()).toBe(false);
+      });
+
+      it("explains what it encodes for a form, for JSON and for XML", async () => {
         await flush();
         const hint = fixture.nativeElement.querySelector("#webhook-encode-values-hint") as HTMLElement;
-        expect(hint.textContent).toContain("stays one form field");
-        expect(hint.textContent).toContain("stays one JSON string");
+        expect(hint.textContent).toContain("URL encoding for a form, escaping for JSON and XML.");
+        expect(hint.textContent).toContain("cannot add fields, keys or elements.");
+      });
+
+      it("is no longer offered when the clear button empties the content type", async () => {
+        await flush();
+        expect(encodeCheckbox()).toBeDefined();
+
+        clearButtonOf("Content type").click();
+        await flush();
+
+        expect(component.webhookModel().content_type).toBe("");
+        expect(encodeCheckbox()).toBeUndefined();
       });
 
       it("keeps its value while the content type changes", () => {
@@ -427,6 +496,63 @@ describe("NewWebhookComponent", () => {
           {}
         );
       });
+    });
+
+    describe("length limits", () => {
+      /** A path on the server with the given number of characters. */
+      const pathOf = (length: number): string => `/${"p".repeat(length - 1)}`;
+
+      // The field, its label, the length of its column on the server, a value of a given length, and what else the
+      // field needs to show and to be valid.
+      const LENGTH_CASES: [LimitedField, string, number, (length: number) => string, ModelPatch][] = [
+        ["identifier", "Identifier", 255, (length) => "i".repeat(length), {}],
+        ["description", "Description", 2000, (length) => "d".repeat(length), {}],
+        ["url", "URL", 2000, (length) => `https://${"u".repeat(length - 8)}`, {}],
+        ["content_type", "Content type", 100, (length) => `application/${"x".repeat(length - 12)}`, {}],
+        ["username", "Username", 255, (length) => "u".repeat(length), { auth_type: "basic" }],
+        ["tls_ca_bundle", "CA bundle", 1024, pathOf, {}],
+        ["client_certificate", "Client certificate", 1024, pathOf, { auth_type: "mtls" }],
+        [
+          "client_key",
+          "Client key",
+          1024,
+          pathOf,
+          { auth_type: "mtls", client_certificate: "/etc/privacyidea/client.pem" }
+        ],
+        ["http_proxy", "HTTP proxy", 1024, (length) => `http://${"h".repeat(length - 7)}`, {}],
+        ["https_proxy", "HTTPS proxy", 1024, (length) => `http://${"h".repeat(length - 7)}`, {}]
+      ];
+
+      it.each(LENGTH_CASES)("accepts the field %p at its limit", async (field, label, limit, valueOf, patch) => {
+        fillRequired();
+        component.webhookModel.update((m) => ({ ...m, ...patch, [field]: valueOf(limit) }));
+        await flush();
+
+        expect(component.webhookModel()[field].length).toBe(limit);
+        expect(errorKinds(component.webhookForm[field]())).not.toContain("maxLength");
+        expect(component.canSave).toBe(true);
+        expect(errorTextOf(label)).not.toContain("At most");
+        // The browser stops typing at the limit, so only a stored value or a value set by code is longer.
+        const input = formFieldOf(label).querySelector("input") as HTMLInputElement;
+        expect(input.getAttribute("maxlength")).toBe(String(limit));
+      });
+
+      it.each(LENGTH_CASES)(
+        "refuses the field %p one character over its limit",
+        async (field, label, limit, valueOf, patch) => {
+          fillRequired();
+          component.webhookModel.update((m) => ({ ...m, ...patch, [field]: valueOf(limit + 1) }));
+          await flush();
+
+          expect(component.webhookModel()[field].length).toBe(limit + 1);
+          expect(errorKinds(component.webhookForm[field]())).toContain("maxLength");
+          expect(component.canSave).toBe(false);
+          // Shown at once: Save is blocked, so the reason must not wait until the field loses focus.
+          expect(errorTextOf(label)).toContain(`At most ${limit} characters.`);
+          expect(await component.save()).toBe(false);
+          expect(webhookServiceMock.postWebhook).not.toHaveBeenCalled();
+        }
+      );
     });
 
     it("insists on a username for basic authentication only", () => {
@@ -522,6 +648,17 @@ describe("NewWebhookComponent", () => {
       await flush();
 
       expect(component.webhookModel().encode_values).toBe(false);
+    });
+
+    it("offers the encoding setting of a stored XML webhook", async () => {
+      webhookServiceMock.webhooks.set([{ ...STORED_WEBHOOK, content_type: "text/xml", encode_values: false }]);
+      await flush();
+
+      const checkbox = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("mat-checkbox")).find((box) =>
+        (box.textContent ?? "").includes("Encode Placeholder Values")
+      );
+      expect(component.showEncodeValues()).toBe(true);
+      expect((checkbox?.querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(false);
     });
 
     it("does not count its own identifier as taken", () => {
@@ -622,6 +759,294 @@ describe("NewWebhookComponent", () => {
       await component.test();
       expect(webhookServiceMock.testWebhook).toHaveBeenCalledWith("siem");
       expect(component.testResult()?.success).toBe(true);
+    });
+
+    describe("secret flag of a stored secret header", () => {
+      // Row 0 is X-Api-Key, a stored secret that the form holds as the placeholder. The server never stores a kept
+      // secret value in clear text, so it refuses the placeholder without the secret flag.
+      const rowElement = (index: number): HTMLElement =>
+        fixture.nativeElement.querySelectorAll(".header-row")[index] as HTMLElement;
+      const clickSecret = async (index: number): Promise<void> => {
+        (rowElement(index).querySelector("mat-checkbox input[type=checkbox]") as HTMLInputElement).click();
+        await flush();
+      };
+      const valueInput = (index: number): HTMLInputElement =>
+        rowElement(index).querySelectorAll("mat-form-field input")[1] as HTMLInputElement;
+      const typeValue = async (index: number, value: string): Promise<void> => {
+        valueInput(index).value = value;
+        valueInput(index).dispatchEvent(new Event("input"));
+        await flush();
+      };
+      const hint = (index: number): HTMLElement | null =>
+        fixture.nativeElement.querySelector(`#webhook-header-secret-hint-${index}`);
+
+      it("empties the value and asks for it when the flag is turned off", async () => {
+        await clickSecret(0);
+
+        expect(component.headers()[0]).toEqual(
+          expect.objectContaining({ key: "X-Api-Key", value: "", secret: false, secretValueCleared: true })
+        );
+        expect(valueInput(0).value).toBe("");
+        expect(hint(0)?.textContent).toContain("The stored value is secret. Enter it again to store it unencrypted.");
+        expect(valueInput(0).getAttribute("aria-describedby")).toBe("webhook-header-secret-hint-0");
+        expect(component.hasChanges).toBe(true);
+        // An empty value is allowed: the server then stores an empty header.
+        expect(component.canSave).toBe(true);
+      });
+
+      it("saves the empty value without the secret flag", async () => {
+        await clickSecret(0);
+
+        await component.save();
+
+        expect(webhookServiceMock.postWebhook).toHaveBeenCalledWith(
+          expect.objectContaining({
+            headers: { "X-Api-Key": "", "X-Source": "privacyidea" },
+            secret_headers: []
+          }),
+          {}
+        );
+      });
+
+      it("saves a typed value without the secret flag", async () => {
+        await clickSecret(0);
+        await typeValue(0, "new-key");
+
+        await component.save();
+
+        expect(webhookServiceMock.postWebhook).toHaveBeenCalledWith(
+          expect.objectContaining({
+            headers: { "X-Api-Key": "new-key", "X-Source": "privacyidea" },
+            secret_headers: []
+          }),
+          {}
+        );
+      });
+
+      it("brings the placeholder back when the flag is turned on again before a value is entered", async () => {
+        await clickSecret(0);
+        await clickSecret(0);
+
+        expect(component.headers()[0]).toEqual(
+          expect.objectContaining({ value: WEBHOOK_CENSORED, secret: true, secretValueCleared: false })
+        );
+        expect(valueInput(0).value).toBe(WEBHOOK_CENSORED);
+        expect(hint(0)).toBeNull();
+        expect(valueInput(0).getAttribute("aria-describedby")).toBeNull();
+
+        await component.save();
+
+        expect(webhookServiceMock.postWebhook).toHaveBeenCalledWith(
+          expect.objectContaining({
+            headers: { "X-Api-Key": WEBHOOK_CENSORED, "X-Source": "privacyidea" },
+            secret_headers: ["X-Api-Key"]
+          }),
+          {}
+        );
+      });
+
+      it("brings the placeholder back when a typed value was deleted again", async () => {
+        await clickSecret(0);
+        await typeValue(0, "new-key");
+        await typeValue(0, "");
+        await clickSecret(0);
+
+        expect(component.headers()[0]).toEqual(expect.objectContaining({ value: WEBHOOK_CENSORED, secret: true }));
+      });
+
+      it("keeps a typed value when the flag is turned on again", async () => {
+        await clickSecret(0);
+        await typeValue(0, "new-key");
+        await clickSecret(0);
+
+        expect(component.headers()[0]).toEqual(
+          expect.objectContaining({ value: "new-key", secret: true, secretValueCleared: false })
+        );
+        expect(hint(0)).toBeNull();
+      });
+
+      it("empties the value of a renamed stored secret too, and still reports the rename", async () => {
+        component.updateHeader(0, { key: "X-API-Key" });
+        await clickSecret(0);
+
+        await component.save();
+
+        expect(webhookServiceMock.postWebhook).toHaveBeenCalledWith(
+          expect.objectContaining({
+            headers: { "X-API-Key": "", "X-Source": "privacyidea" },
+            secret_headers: []
+          }),
+          { "X-API-Key": "X-Api-Key" }
+        );
+      });
+
+      it("does not touch the value of a header that is not a stored secret", async () => {
+        // Row 1 is X-Source, stored in clear text. Row 2 is a new row with a secret value that was never stored.
+        component.addHeader();
+        component.updateHeader(2, { key: "X-New", value: "s3cr3t" });
+        await flush();
+
+        await clickSecret(1);
+        await clickSecret(1);
+        await clickSecret(2);
+        await clickSecret(2);
+
+        expect(component.headers()[1]).toEqual(expect.objectContaining({ value: "privacyidea", secret: false }));
+        expect(component.headers()[2]).toEqual(expect.objectContaining({ value: "s3cr3t", secret: false }));
+        expect(component.headers().map((row) => !!row.secretValueCleared)).toEqual([false, false, false]);
+        expect(hint(1)).toBeNull();
+        expect(hint(2)).toBeNull();
+      });
+    });
+
+    describe("stored values that are too long", () => {
+      // The browser stops typing at the limit, so only a stored value can be longer. SQLite stored such a value
+      // before the server checked the lengths.
+      it("shows the error at once and blocks Save", async () => {
+        webhookServiceMock.webhooks.set([{ ...STORED_WEBHOOK, url: `https://${"u".repeat(1993)}` }]);
+        await flush();
+
+        expect(component.webhookModel().url.length).toBe(2001);
+        expect(component.hasChanges).toBe(false);
+        expect(component.canSave).toBe(false);
+        expect(errorTextOf("URL")).toContain("At most 2000 characters.");
+      });
+
+      it("keeps a CA bundle that is too long editable while verification is off", async () => {
+        // A disabled field skips its rules, so Save would send the value and the server would refuse it.
+        webhookServiceMock.webhooks.set([
+          { ...STORED_WEBHOOK, verify_tls: false, tls_ca_bundle: `/${"p".repeat(1024)}` }
+        ]);
+        await flush();
+
+        expect(component.webhookForm.tls_ca_bundle().disabled()).toBe(false);
+        expect(component.canSave).toBe(false);
+        expect(errorTextOf("CA bundle")).toContain("At most 1024 characters.");
+
+        component.webhookModel.update((m) => ({ ...m, tls_ca_bundle: `/${"p".repeat(1023)}` }));
+        await flush();
+
+        expect(component.webhookForm.tls_ca_bundle().disabled()).toBe(true);
+        expect(component.canSave).toBe(true);
+      });
+
+      it.each([
+        ["basic", { username: "u".repeat(256) }, "Username", "At most 255 characters."],
+        ["mtls", { client_certificate: `/${"c".repeat(1024)}` }, "Client certificate", "At most 1024 characters."],
+        [
+          "mtls",
+          { client_certificate: "/etc/privacyidea/client.pem", client_key: `/${"k".repeat(1024)}` },
+          "Client key",
+          "At most 1024 characters."
+        ]
+      ] as const)(
+        "names the authentication type %p of a hidden field that is too long",
+        async (authType, stored, label, message) => {
+          // The stored webhook uses header authentication, so the fields of the other types are hidden. The form
+          // saves them too, and the server refuses the long value.
+          webhookServiceMock.webhooks.set([{ ...STORED_WEBHOOK, ...stored }]);
+          await flush();
+
+          expect(component.hiddenAuthTypeTooLong()).toBe(authType);
+          expect(component.canSave).toBe(false);
+          expect(fixture.nativeElement.textContent).toContain(
+            `A field of the authentication type ${authType} is too long. Select ${authType} to shorten it.`
+          );
+
+          component.webhookModel.update((m) => ({ ...m, auth_type: authType }));
+          await flush();
+
+          expect(component.hiddenAuthTypeTooLong()).toBeNull();
+          expect(errorTextOf(label)).toContain(message);
+          expect(component.canSave).toBe(false);
+        }
+      );
+
+      it("refuses a stored header name that is too long", async () => {
+        webhookServiceMock.webhooks.set([
+          { ...STORED_WEBHOOK, auth_type: "none", headers: { ["X".repeat(256)]: "v" }, secret_headers: [] }
+        ]);
+        await flush();
+
+        expect(component.headerNameErrors()).toEqual(["tooLong"]);
+        expect(component.canSave).toBe(false);
+        expect(fixture.nativeElement.querySelector("#webhook-header-error-0")?.textContent).toContain(
+          "A header name can have at most 255 characters."
+        );
+      });
+    });
+  });
+
+  describe("request body after a change of the secret flag", () => {
+    // Runs the real WebhookService, so the test reads the body that goes to POST /webhook/siem.
+    let httpMock: HttpTestingController;
+    const webhookUrl = `${environment.proxyUrl}/webhook/`;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [NewWebhookComponent],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ identifier: "siem" })) } },
+          WebhookService,
+          { provide: ContentService, useClass: MockContentService },
+          { provide: NotificationService, useClass: MockNotificationService },
+          { provide: PendingChangesService, useClass: MockPendingChangesService },
+          { provide: DialogService, useClass: MockDialogService },
+          { provide: AuthService, useClass: MockAuthService }
+        ]
+      }).compileComponents();
+
+      const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: WRITE_RIGHTS });
+      (TestBed.inject(ContentService) as unknown as MockContentService).routeUrl.set(
+        ROUTE_PATHS.EXTERNAL_SERVICES_WEBHOOKS
+      );
+      httpMock = TestBed.inject(HttpTestingController);
+      router = TestBed.inject(Router);
+      jest.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+      fixture = TestBed.createComponent(NewWebhookComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      TestBed.tick();
+      httpMock.expectOne({ method: "GET", url: webhookUrl }).flush(MockPiResponse.fromValue([STORED_WEBHOOK]));
+      await flush();
+    });
+
+    /** Saves the form and returns the body of the POST request. */
+    const postedBody = async (): Promise<Record<string, unknown>> => {
+      const saving = component.save();
+      const request = httpMock.expectOne({ method: "POST", url: `${webhookUrl}siem` });
+      const body = request.request.body as Record<string, unknown>;
+      request.flush(MockPiResponse.fromValue(1));
+      expect(await saving).toBe(true);
+      return body;
+    };
+
+    it.each([
+      ["turned off", [false], undefined, ""],
+      ["turned off, then a value typed", [false], "new-key", "new-key"],
+      ["turned off and on again", [false, true], undefined, WEBHOOK_CENSORED],
+      ["turned off, a value typed, then turned on again", [false, true], "new-key", "new-key"]
+    ])("sends the stored secret header with the flag %s", async (_, flags, typed, expectedValue) => {
+      expect(component.headers()[0]).toEqual(expect.objectContaining({ key: "X-Api-Key", value: WEBHOOK_CENSORED }));
+      component.setHeaderSecret(0, flags[0]);
+      if (typed !== undefined) {
+        component.updateHeader(0, { value: typed });
+      }
+      if (flags.length > 1) {
+        component.setHeaderSecret(0, flags[1]);
+      }
+
+      const body = await postedBody();
+
+      const secret = flags[flags.length - 1];
+      expect(body["header.X-Api-Key"]).toBe(expectedValue);
+      expect(body["secret.header.X-Api-Key"]).toBe(secret ? "1" : undefined);
+      expect(body["header.X-Source"]).toBe("privacyidea");
+      expect(body["secret.header.X-Source"]).toBeUndefined();
     });
   });
 
