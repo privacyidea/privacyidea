@@ -100,7 +100,7 @@ describe("TokenDetailsDescriptionComponent", () => {
     clickButton("Edit");
     type("abcd");
 
-    expect(fixture.nativeElement.querySelector("mat-hint").textContent).toContain(
+    expect(fixture.nativeElement.querySelector(".mat-mdc-form-field-hint-end").textContent).toContain(
       `4 / ${tokenService.maxDescriptionLength}`
     );
   });
@@ -118,6 +118,52 @@ describe("TokenDetailsDescriptionComponent", () => {
 
     expect(tokenService.saveTokenDetail).toHaveBeenCalledWith("Mock serial", "description", "new description");
     expect(reload).toHaveBeenCalled();
+    expect(textarea()).toBeNull();
+  });
+
+  it("shows its edit buttons in the card header", () => {
+    create(false);
+
+    expect(fixture.nativeElement.querySelector(".details-card-actions button[aria-label='Edit']")).not.toBeNull();
+  });
+
+  it.each([
+    ["Ctrl+Enter", { ctrlKey: true }],
+    ["Cmd+Enter", { metaKey: true }]
+  ])("saves on %s and tells about the keys", async (_, modifier) => {
+    create(false);
+    clickButton("Edit");
+    type("new description");
+    expect(fixture.nativeElement.textContent).toContain("Ctrl+Enter saves, Escape cancels.");
+
+    textarea()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ...modifier }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(tokenService.saveTokenDetail).toHaveBeenCalledWith("Mock serial", "description", "new description");
+    expect(textarea()).toBeNull();
+  });
+
+  it("does not save a too long text on Ctrl+Enter", async () => {
+    create(false);
+    clickButton("Edit");
+    type("x".repeat(tokenService.maxDescriptionLength + 1));
+
+    textarea()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+    await fixture.whenStable();
+
+    expect(tokenService.saveTokenDetail).not.toHaveBeenCalled();
+  });
+
+  it("cancels on Escape", () => {
+    create(false);
+    clickButton("Edit");
+    type("new description");
+
+    textarea()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    fixture.detectChanges();
+
+    expect(tokenService.saveTokenDetail).not.toHaveBeenCalled();
     expect(textarea()).toBeNull();
   });
 

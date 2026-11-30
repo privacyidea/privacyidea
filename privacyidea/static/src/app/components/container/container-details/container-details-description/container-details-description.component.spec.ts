@@ -113,6 +113,33 @@ describe("ContainerDetailsDescriptionComponent", () => {
     expect(textarea()).toBeNull();
   });
 
+  it("shows its edit buttons in the card header", () => {
+    expect(fixture.nativeElement.querySelector(".details-card-actions button[aria-label='Edit']")).not.toBeNull();
+  });
+
+  it("saves on Ctrl+Enter", async () => {
+    clickButton("Edit");
+    type("new text");
+
+    textarea()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(containerService.setContainerDescription).toHaveBeenCalledWith("CONT-1", "new text");
+    expect(textarea()).toBeNull();
+  });
+
+  it("cancels on Escape", () => {
+    clickButton("Edit");
+    type("new text");
+
+    textarea()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    fixture.detectChanges();
+
+    expect(containerService.setContainerDescription).not.toHaveBeenCalled();
+    expect(textarea()).toBeNull();
+  });
+
   it("accepts any length, since the backend limit differs from the token description", () => {
     clickButton("Edit");
     type("x".repeat(500));

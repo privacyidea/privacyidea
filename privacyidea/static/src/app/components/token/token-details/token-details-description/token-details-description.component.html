@@ -21,58 +21,62 @@
   [class.is-editing]="field.isEditing()"
   title="Description"
   i18n-title="@@common.description">
-  <div class="value-row">
-    <div class="value-content">
-      @if (field.isEditing()) {
-        @if (selfService()) {
-          <mat-form-field
-            class="input-width-xl description"
-            subscriptSizing="dynamic">
-            <textarea
-              [formField]="descriptionForm"
-              i18n-placeholder="@@common.enterDescription"
-              matInput
-              placeholder="Enter description"
-              rows="3"></textarea>
-            <mat-hint align="end">{{ draft().length }} / {{ tokenService.maxDescriptionLength }} </mat-hint>
-            @if (hasError(descriptionForm, ERR.maxLength)) {
-              <mat-error i18n="@@token.descriptionMust"
-                >Description must not exceed {{ tokenService.maxDescriptionLength }} characters.</mat-error
-              >
-            }
-          </mat-form-field>
-        } @else {
-          <mat-form-field
-            class="input-width-xl description"
-            subscriptSizing="dynamic">
-            <textarea
-              [formField]="descriptionForm"
-              appAutofocus
-              matInput
-              rows="3"></textarea>
-            <mat-hint align="end">{{ draft().length }} / {{ tokenService.maxDescriptionLength }} </mat-hint>
-            @if (hasError(descriptionForm, ERR.maxLength)) {
-              <mat-error i18n="@@token.descriptionMust"
-                >Description must not exceed {{ tokenService.maxDescriptionLength }} characters.</mat-error
-              >
-            }
-          </mat-form-field>
+  <ng-container ngProjectAs="[cardActions]">
+    @if (editable()) {
+      <app-edit-buttons
+        [cancelEdit]="field.cancel"
+        [element]="field.editButtonsElement"
+        [isEditingInfo]="false"
+        [isEditingUser]="false"
+        [saveEdit]="field.commit"
+        [shouldHideEdit]="isAnyEditingOrRevoked()"
+        [toggleEdit]="field.toggle"></app-edit-buttons>
+    }
+  </ng-container>
+  @if (field.isEditing()) {
+    @if (selfService()) {
+      <mat-form-field
+        class="input-width-xl description"
+        subscriptSizing="dynamic">
+        <textarea
+          (keydown.control.enter)="field.commit()"
+          (keydown.meta.enter)="field.commit()"
+          (keydown.escape)="field.cancel()"
+          [formField]="descriptionForm"
+          i18n-placeholder="@@common.enterDescription"
+          matInput
+          placeholder="Enter description"
+          rows="3"></textarea>
+        <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
+        <mat-hint align="end">{{ draft().length }} / {{ tokenService.maxDescriptionLength }} </mat-hint>
+        @if (hasError(descriptionForm, ERR.maxLength)) {
+          <mat-error i18n="@@token.descriptionMust"
+            >Description must not exceed {{ tokenService.maxDescriptionLength }} characters.</mat-error
+          >
         }
-      } @else {
-        <span class="description-text">{{ element().value || "-" }}</span>
-      }
-    </div>
-    <div class="value-edit">
-      @if (editable()) {
-        <app-edit-buttons
-          [cancelEdit]="field.cancel"
-          [element]="field.editButtonsElement"
-          [isEditingInfo]="false"
-          [isEditingUser]="false"
-          [saveEdit]="field.commit"
-          [shouldHideEdit]="isAnyEditingOrRevoked()"
-          [toggleEdit]="field.toggle"></app-edit-buttons>
-      }
-    </div>
-  </div>
+      </mat-form-field>
+    } @else {
+      <mat-form-field
+        class="input-width-xl description"
+        subscriptSizing="dynamic">
+        <textarea
+          (keydown.control.enter)="field.commit()"
+          (keydown.meta.enter)="field.commit()"
+          (keydown.escape)="field.cancel()"
+          [formField]="descriptionForm"
+          appAutofocus
+          matInput
+          rows="3"></textarea>
+        <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
+        <mat-hint align="end">{{ draft().length }} / {{ tokenService.maxDescriptionLength }} </mat-hint>
+        @if (hasError(descriptionForm, ERR.maxLength)) {
+          <mat-error i18n="@@token.descriptionMust"
+            >Description must not exceed {{ tokenService.maxDescriptionLength }} characters.</mat-error
+          >
+        }
+      </mat-form-field>
+    }
+  } @else {
+    <span class="description-text">{{ element().value || "-" }}</span>
+  }
 </app-details-card>

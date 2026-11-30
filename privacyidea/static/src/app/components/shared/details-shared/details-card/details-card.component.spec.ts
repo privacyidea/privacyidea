@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, provideZonelessChangeDetection } from "@angular/core";
+import { Component, provideZonelessChangeDetection, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { DetailsCardComponent } from "./details-card.component";
 import { axe } from "@testing/axe";
@@ -46,13 +46,69 @@ class HostComponent {}
 })
 class CollapsibleWithActionsHostComponent {}
 
+@Component({
+  standalone: true,
+  imports: [DetailsCardComponent],
+  template: `<app-details-card title="Description">
+      <ng-container ngProjectAs="[cardActions]">
+        @if (editing()) {
+          <button
+            type="button"
+            class="cancel"
+            (click)="editing.set(false)">
+            Cancel
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="edit"
+            (click)="editing.set(true)">
+            Edit
+          </button>
+        }
+      </ng-container>
+      @if (editing()) {
+        <textarea aria-label="Description"></textarea>
+      }
+    </app-details-card>
+    <button
+      type="button"
+      class="outside">
+      Outside
+    </button>`
+})
+class EditingHostComponent {
+  readonly editing = signal(false);
+}
+
+// jest.setup.ts replaces MutationObserver by an inert mock. This stand-in keeps the callback, so a spec delivers the
+// "actions changed" notification itself, after it has changed the DOM.
+class RecordingMutationObserver {
+  static instances: RecordingMutationObserver[] = [];
+
+  constructor(private readonly callback: () => void) {
+    RecordingMutationObserver.instances.push(this);
+  }
+
+  observe = jest.fn();
+  disconnect = jest.fn();
+
+  takeRecords(): MutationRecord[] {
+    return [];
+  }
+
+  static notifyAll(): void {
+    RecordingMutationObserver.instances.forEach((observer) => observer.callback());
+  }
+}
+
 describe("DetailsCardComponent", () => {
   let fixture: ComponentFixture<DetailsCardComponent>;
   let component: DetailsCardComponent;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent],
+      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 
@@ -115,6 +171,65 @@ describe("DetailsCardComponent", () => {
 
     it("passes the axe accessibility checks with actions", async () => {
       expect(await axe(render())).toHaveNoViolations();
+    });
+  });
+
+  describe("focus when the header actions change", () => {
+    const mockedMutationObserver = globalThis.MutationObserver;
+
+    beforeEach(() => {
+      RecordingMutationObserver.instances = [];
+      globalThis.MutationObserver = RecordingMutationObserver as unknown as typeof MutationObserver;
+    });
+
+    afterEach(() => {
+      globalThis.MutationObserver = mockedMutationObserver;
+    });
+
+    const settle = async (hostFixture: ComponentFixture<EditingHostComponent>): Promise<void> => {
+      hostFixture.detectChanges();
+      await hostFixture.whenStable();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      RecordingMutationObserver.notifyAll();
+    };
+
+    async function render(): Promise<ComponentFixture<EditingHostComponent>> {
+      const hostFixture = TestBed.createComponent(EditingHostComponent);
+      await settle(hostFixture);
+      return hostFixture;
+    }
+
+    it("moves the focus to the new header action when the focused field disappears", async () => {
+      const hostFixture = await render();
+      const host: HTMLElement = hostFixture.nativeElement;
+      hostFixture.componentInstance.editing.set(true);
+      await settle(hostFixture);
+      host.querySelector<HTMLTextAreaElement>("textarea")!.focus();
+
+      hostFixture.componentInstance.editing.set(false);
+      await settle(hostFixture);
+
+      expect(document.activeElement).toBe(host.querySelector("button.edit"));
+    });
+
+    it("does not take the focus on the first render", async () => {
+      const hostFixture = await render();
+      hostFixture.componentInstance.editing.set(true);
+      await settle(hostFixture);
+
+      expect(document.activeElement).not.toBe(hostFixture.nativeElement.querySelector("button.cancel"));
+    });
+
+    it("leaves the focus where the user moved it", async () => {
+      const hostFixture = await render();
+      const host: HTMLElement = hostFixture.nativeElement;
+      host.querySelector<HTMLButtonElement>("button.edit")!.focus();
+      host.querySelector<HTMLButtonElement>("button.outside")!.focus();
+
+      hostFixture.componentInstance.editing.set(true);
+      await settle(hostFixture);
+
+      expect(document.activeElement).toBe(host.querySelector("button.outside"));
     });
   });
 

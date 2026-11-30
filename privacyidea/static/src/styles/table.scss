@@ -96,10 +96,6 @@ $description-width: 18rem;
   }
 }
 
-// Standardized description card (token-details + container-details): sized to
-// hold an input-width-xl (616px) field plus the inline edit buttons. The field
-// is a multi-line textarea, so longer text wraps to more rows instead of
-// widening the card.
 // Standardized detail-card width tiers (s/m/l), analogous to .input-width-*.
 // The card is fixed at its tier width — it neither grows nor shrinks with the
 // row/zoom.
@@ -222,9 +218,12 @@ $description-width: 18rem;
   }
 }
 
+// Description card of the token and container details: card width m, like its neighbours. The textarea
+// (input-width-xl, up to 616px) fills the card, so the text in view mode and the field have the same width;
+// longer text wraps to more rows instead of widening the card.
 @mixin details-description-card {
   align-self: flex-start;
-  flex: 0 1 var(--card-width-l);
+  flex: 0 1 var(--card-width-m);
   min-height: 160.5px;
 
   // Long unbroken values (e.g. "WWWW…") must wrap, not overflow the card.
