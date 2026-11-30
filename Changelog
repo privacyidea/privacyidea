@@ -18,8 +18,8 @@ Version 3.15
   Enhancements:
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before
     the update keep their local time (#6012)
-  * The policy editor of the WebUI requires at least one selected value for actions with a multiple choice. For
-    `push_key_algorithms` it keeps the order in which the values are checked (#2943)
+  * The policy editor of the WebUI keeps the values of `push_key_algorithms` in the order in which they are checked
+    (#2943)
 
 Version 3.14.1
 
