@@ -15,6 +15,12 @@ Version 3.15
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before
     the update keep their local time (#6012)
 
+  Fixes:
+  * WebUI: Without admin policies, an administrator can enroll HOTP, TOTP, mOTP, daypassword and application specific
+    password tokens with an own OTP key. The same applies to users without user policies. The rights no longer
+    contain the actions `<type>_force_server_generate` if a scope has no policies, as the server does not force the key
+    generation in this case either (#2638)
+
 Version 3.14.1
 
   Features:
