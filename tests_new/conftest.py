@@ -11,9 +11,15 @@ import logging
 import os
 import shutil
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+
+# The local time is UTC on every machine. time_machine gives a stopped clock in UTC; with another local time the clock
+# would jump back by the offset, and caches that compare the local time, like the configuration, would not reload.
+os.environ["TZ"] = "UTC"
+time.tzset()
 
 # The database has to be chosen before privacyidea is imported: TestingConfig reads TEST_DATABASE_URL when its class
 # is defined.
@@ -38,6 +44,9 @@ elif _worker:
         os.environ["TEST_DATABASE_URL"] = f"{_url}_{_worker}"
 
 import pytest  # noqa: E402
+
+# The assertions in the helpers show the compared values like the assertions in the tests
+pytest.register_assert_rewrite("tests_new.helpers")
 from flask import Flask, g, request  # noqa: E402
 from sqlalchemy import Sequence, event, text  # noqa: E402
 from sqlalchemy.engine import Engine  # noqa: E402

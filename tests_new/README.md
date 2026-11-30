@@ -170,6 +170,12 @@ name, as CI expects. The log file of the app goes to a temporary folder.
 The clock is set with the `time_machine` fixture of `time-machine`: `time_machine.move_to(moment, tick=False)`. OTP
 values come from `helpers/otp.py`, which computes them without privacyIDEA code.
 
+The local time zone is UTC in every test process. A test that changes the configuration while the clock is moved only
+moves it forward from the real time, for example `datetime.now(UTC) + timedelta(minutes=31)`: the configuration cache
+does not reload while the clock is before its last check.
+
+pytest rewrites the assertions in `helpers/`, so a failing helper shows the compared values.
+
 ## Moving tests from `tests/`
 
 The old tests are frozen: no new tests in old files. A bug fix in an area that is not migrated yet gets its test here.
