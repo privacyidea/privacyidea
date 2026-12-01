@@ -350,7 +350,7 @@ def hide_version(request, response):
 
 
 def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: list[str],
-                           error: PrivacyIDEAError) -> NoReturn:
+                           error: PrivacyIDEAError, serial: str | None = None) -> NoReturn:
     """
     Refuse the request with *error*, classified as ``NOT_AUTHORIZED`` for *reason* by the authorization *policies*
     that refused it.
@@ -374,6 +374,7 @@ def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: 
     :param reason: why the policies refused the request
     :param policies: the names of the policies that refused the request
     :param error: the error the request is refused with
+    :param serial: the serial for the event that is logged when nothing is staged
     :raises PrivacyIDEAError: *error*, always
     """
     context = get_ca_context()
@@ -389,7 +390,7 @@ def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: 
         else:
             # The transaction of the request, so that a filter by transaction also finds the refusal
             log_authentication(AuthEventType.NOT_AUTHORIZED, request, user=request.User, reasons=[reason],
-                               reason_detail=reason_detail,
+                               reason_detail=reason_detail, serial=serial,
                                transaction_id=get_optional_one_of(getattr(request, "all_data", None) or {},
                                                                   ["transaction_id", "state"]))
         context.rejected_by_post_policy = True
@@ -1419,7 +1420,7 @@ def is_authorized(request, response):
     return response
 
 
-def raise_if_not_authorized(request: Request) -> None:
+def raise_if_not_authorized(request: Request, serial: str | None = None) -> None:
     """
     Refuse the request if the AUTHZ policy authorized=deny_access applies to the user of the request.
 
@@ -1427,6 +1428,8 @@ def raise_if_not_authorized(request: Request) -> None:
     decide before it changes anything, for example before the cancellation of an enrollment deletes the token.
 
     :param request: The request object
+    :param serial: The serial of the token or container that the request acts on, for the log entry of a refusal
+        when the request staged no entry
     :raises ValidateError: if the policy denies the authentication
     """
     authorized_pol = Match.user(g, scope=SCOPE.AUTHZ, action=PolicyAction.AUTHORIZED,
@@ -1436,7 +1439,8 @@ def raise_if_not_authorized(request: Request) -> None:
         if list(authorized_pol)[0] == AUTHORIZED.DENY:
             # Raises the error
             _reject_not_authorized(request, AuthEventReason.AUTHORIZATION_DENIED, _policy_names(authorized_pol),
-                                   ValidateError("User is not authorized to authenticate under these conditions."))
+                                   ValidateError("User is not authorized to authenticate under these conditions."),
+                                   serial=serial)
 
 
 def check_verify_enrollment(request, response):

@@ -764,8 +764,10 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
     challenges = get_challenges(transaction_id=transaction_id)
     owner = _user_in_user_store(_enrollment_owner(challenges[0])) if challenges else None
     # The log entry of a refusal is for the owner only if the request acts for the owner. A container owner who
-    # did not start the enrollment did not send this request.
+    # did not start the enrollment did not send this request. Only an entry for the owner names the serial of the
+    # token or container: for a serial, the authentication log looks up its owner if the entry has no user.
     log_user = request.User
+    log_serial = None
 
     # Only the owner of the enrolled token or container can cancel the enrollment. The refusals before
     # confirm_attempt below do not settle on the attempt of the transaction, so each is logged as an attempt of its
@@ -787,6 +789,7 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
                     f"was created for. The cancellation is refused.")
     else:
         log_user = owner
+        log_serial = challenges[0].serial
         if request.User and request.User.login and request.User != owner:
             log_authentication(AuthEventType.ENROLLMENT_CANCELED_FAIL, request, user=request.User,
                                transaction_id=transaction_id)
@@ -802,7 +805,7 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
         if rejection is not None:
             return rejection
         api_key_required(request)
-        raise_if_not_authorized(request)
+        raise_if_not_authorized(request, serial=log_serial)
 
         # Cancelling the enrollment step of a chain is a step of that chain: the request acts on this very
         # transaction, so it settles the attempt claimed for it rather than starting one of its own. A refusal of
@@ -838,6 +841,7 @@ def _handle_enrollment_cancellation(data: dict) -> Response:
         AuthEventType.LOGIN_SUCCESS if success else refusal_event,
         request,
         user=user,
+        serial=log_serial,
         transaction_id=transaction_id,
         reasons=None if success else refusal_reasons,
     )
@@ -928,20 +932,35 @@ def _handle_fido2_auth(context: dict, credential_id: str):
         _record_context_reason(context, AuthEventReason.TOKEN_TYPE_DISABLED, token.get_serial())
         raise PolicyError(_("The authentication method is not available."))
 
-    # Also for the answers of enrollment challenges, as check_user_pass does
-    if not _check_time_limit(context, user, token.get_serial()):
-        return  # Result remains False
-
-    # Handle Enrollment vs Authentication (attestation_object was read with the shape check above)
+    # The registration has to answer the enroll_via_multichallenge challenge of a token that waits for it. An
+    # enrollment started at /token/init is completed there. (attestation_object was read with the shape check above)
+    answers_enrollment = False
     if attestation_object:
-        # The registration has to answer the enroll_via_multichallenge challenge of a token that waits for it. An
-        # enrollment started at /token/init is completed there.
         enrollment_challenges = [challenge for challenge in
                                  get_challenges(serial=token.get_serial(), transaction_id=transaction_id)
                                  if challenge.is_valid()
                                  and challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)]
-        if (token.get_type() != PasskeyTokenClass.get_class_type()
-                or token.rollout_state != RolloutState.CLIENTWAIT or not enrollment_challenges):
+        answers_enrollment = bool(token.get_type() == PasskeyTokenClass.get_class_type()
+                                  and token.rollout_state == RolloutState.CLIENTWAIT and enrollment_challenges)
+
+    # The registration completes the login of the user the enrollment was created for. As for the cancellation of the
+    # enrollment and for the answer by serial, the token needs an owner in a user store. This is checked before the
+    # authentication limits, as on the serial path.
+    if answers_enrollment and not _user_in_user_store(user):
+        log.warning(f"The registration for token {token.get_serial()} answers an enrollment, but the token has no "
+                    f"owner that can be resolved in a user store.")
+        context["details"]["message"] = "No user found for the token with the given credential ID!"
+        context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
+        context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
+        return  # Result remains False
+
+    # Also for the answers of enrollment challenges, as check_user_pass does
+    if not _check_time_limit(context, user, token.get_serial()):
+        return  # Result remains False
+
+    # Handle Enrollment vs Authentication
+    if attestation_object:
+        if not answers_enrollment:
             log.warning(f"Registration data for token {token.get_serial()} does not answer a pending enrollment.")
             context["details"]["message"] = _("Authentication failed.")
             # The transaction holds no enrollment challenge of this token
@@ -949,16 +968,6 @@ def _handle_fido2_auth(context: dict, credential_id: str):
             context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
             _record_context_reason(context, AuthEventReason.CHALLENGE_UNKNOWN_TRANSACTION, token.get_serial())
             context["serial_list"].append(token.get_serial())
-            return  # Result remains False
-
-        # The registration completes the login of the user the enrollment was created for. As for the cancellation
-        # of the enrollment, the token needs an owner in a user store.
-        if not _user_in_user_store(user):
-            log.warning(f"The registration for token {token.get_serial()} answers an enrollment, but the token has no "
-                        f"owner that can be resolved in a user store.")
-            context["details"]["message"] = "No user found for the token with the given credential ID!"
-            context[AUTH_EVENT_TYPE_KEY] = AuthEventType.USER_UNKNOWN
-            context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
             return  # Result remains False
 
         # Enrollment
@@ -1131,23 +1140,20 @@ def _require_otponly_session(serial: str) -> None:
         raise refusal
 
 
-def _enrollment_challenge_token(serial: str) -> TokenClass | None:
+def _answers_enrollment_challenge(token: TokenClass | None) -> bool:
     """
-    The token with the given serial, if the request answers a challenge of an enrollment via multichallenge of it.
+    Whether the request answers a challenge of an enrollment via multichallenge of the token.
 
-    :param serial: The serial of the token as the request names it
-    :return: The token, or None if the transaction of the request holds no enrollment challenge of the token
+    :param token: The token that the request names, or None
+    :return: True if the transaction of the request holds an enrollment challenge of the token
     """
     transaction_id = get_optional_one_of(request.all_data, ["transaction_id", "state"])
-    token = get_one_token(serial=serial, silent_fail=True) if transaction_id else None
-    if not token:
-        return None
+    if not token or not transaction_id:
+        return False
     # The challenges are looked up with the serial of the token, as the token layer does: a database can find the
     # token for a serial in other letter case, while the challenge cache compares the serial exactly.
-    if any(challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)
-           for challenge in get_challenges(serial=token.get_serial(), transaction_id=transaction_id)):
-        return token
-    return None
+    return any(challenge.get_data().get(PolicyAction.ENROLL_VIA_MULTICHALLENGE)
+               for challenge in get_challenges(serial=token.get_serial(), transaction_id=transaction_id))
 
 
 def _handle_serial_auth(context: dict, serial: str):
@@ -1189,8 +1195,7 @@ def _handle_serial_auth(context: dict, serial: str):
 
     # The answer to an enrollment challenge completes the login of the user the enrollment was created for. As for
     # the cancellation of the enrollment, the token needs an owner in a user store.
-    enrollment_token = _enrollment_challenge_token(serial)
-    if enrollment_token:
+    if _answers_enrollment_challenge(token):
         # The request answers a challenge of this token, so a refused answer is still a step of the attempt of that
         # challenge, as on the passkey path.
         confirm_attempt_for_serials([token_serial])

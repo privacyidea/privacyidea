@@ -392,12 +392,25 @@ class UtilsTestCase(MyApiTestCase):
         def no_user_information_for_the_uid() -> contextlib.AbstractContextManager:
             return mock.patch.object(PasswdIdResolver, "get_user_info", return_value={})
 
+        def login_name_on_the_second_request() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "lookup_username", return_value="cornelius")
+
+        def resolver_deleted() -> contextlib.AbstractContextManager:
+            return mock.patch("privacyidea.api.lib.utils.get_resolver_object", return_value=None)
+
         cases = [("existing user", lambda: existing_user, [], self.resolvername1, existing_uid),
                  ("unresolved owner", lambda: User(uid="9999", resolver=self.resolvername1, realm=self.realm1), [],
                   self.resolvername1, None),
                  ("owner and the user store does not answer",
                   lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
                   [no_login_name_for_the_uid, user_store_does_not_answer], self.resolvername1, existing_uid),
+                 # As the HTTP resolver does for a failed first request
+                 ("owner and the user store answers the second request",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, login_name_on_the_second_request], self.resolvername1, existing_uid),
+                 ("owner whose resolver no longer exists",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, resolver_deleted], self.resolvername1, None),
                  # As an LDAP resolver with several login name attributes does for an entry without the username
                  # attribute. The request names the user, so the user information is not needed.
                  ("user named by a login name that the user store has no login name for",
