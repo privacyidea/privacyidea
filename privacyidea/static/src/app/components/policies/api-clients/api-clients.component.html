@@ -234,8 +234,6 @@
             @if (authService.actionAllowed("api_client_rotate")) {
               <button
                 (click)="rotateKey(client)"
-                aria-label="Rotate Key"
-                i18n-aria-label="@@apiClient.rotateKey"
                 matTooltip="Rotate Key"
                 i18n-matTooltip="@@apiClient.rotateKey"
                 mat-icon-button>
@@ -245,8 +243,6 @@
             @if (authService.actionAllowed("api_client_delete")) {
               <button
                 (click)="deleteClient(client)"
-                aria-label="Delete"
-                i18n-aria-label="@@common.delete"
                 matTooltip="Delete"
                 i18n-matTooltip="@@common.delete"
                 mat-icon-button>

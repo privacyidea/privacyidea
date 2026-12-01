@@ -184,8 +184,6 @@
             @if (authService.actionAllowed("remembered_device_revoke")) {
               <button
                 (click)="revokeDevice(device)"
-                aria-label="Revoke this device"
-                i18n-aria-label="@@apiClient.revokeThisDevice"
                 matTooltip="Revoke this device"
                 i18n-matTooltip="@@apiClient.revokeThisDevice"
                 mat-icon-button>
@@ -194,7 +192,6 @@
               @if (device.user) {
                 <button
                   (click)="revokeAllForUser(device)"
-                  [attr.aria-label]="userDevicesTooltip()"
                   [matTooltip]="userDevicesTooltip()"
                   mat-icon-button>
                   <mat-icon>delete_sweep</mat-icon>

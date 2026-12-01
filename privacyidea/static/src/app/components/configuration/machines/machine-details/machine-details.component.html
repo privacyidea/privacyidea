@@ -210,8 +210,6 @@
               @if (!isEditing(token.id)) {
                 <button
                   (click)="startEdit(token)"
-                  aria-label="Edit Options"
-                  i18n-aria-label="@@machine.editOptions"
                   i18n-matTooltip="@@machine.editOptions"
                   mat-icon-button
                   matTooltip="Edit Options">
@@ -219,8 +217,6 @@
                 </button>
                 <button
                   (click)="detachToken(token)"
-                  aria-label="Detach"
-                  i18n-aria-label="@@machine.detach"
                   color="warn"
                   i18n-matTooltip="@@machine.detach"
                   mat-icon-button
@@ -230,8 +226,6 @@
               } @else {
                 <button
                   (click)="saveOptions(token)"
-                  aria-label="Save Options"
-                  i18n-aria-label="@@machine.saveOptions"
                   color="primary"
                   i18n-matTooltip="@@machine.saveOptions"
                   mat-icon-button
@@ -240,8 +234,6 @@
                 </button>
                 <button
                   (click)="cancelEdit(token)"
-                  aria-label="Cancel"
-                  i18n-aria-label="@@common.cancel"
                   class="red"
                   i18n-matTooltip="@@common.cancel"
                   mat-icon-button
