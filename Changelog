@@ -36,6 +36,14 @@ Version 3.15
     or as an administrator password, and a database dump alone does not allow an offline attack on the cached
     password hash. All existing authentication cache entries become invalid (#5925)
 
+  Fixes:
+  * WebUI: The token enrollment, the token wizard and the rollover dialog take the values of the enrollment policies,
+    like the hash algorithm, OTP length or SMS gateways, for the selected user, realm or token instead of the
+    logged-in administrator. The new endpoint `GET /token/init/policies` returns these values. A container template
+    sets the two-step enrollment and the SMS gateway of its tokens regardless of these policies, which apply when the
+    template is used. An empty SMS gateway uses the system default gateway. The rollover of an enrolled SMS token
+    offers no gateway, the token keeps its gateway (#6253)
+
 Version 3.14.1
 
   Features:

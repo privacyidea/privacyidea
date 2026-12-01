@@ -157,6 +157,31 @@ describe("SmsGatewayService", () => {
       httpMock.expectOne((r) => r.url === "/smsgateway/providers");
     });
 
+    it("requests the gateway list in the container template editor", () => {
+      contentServiceMock.onAnyContainerTemplatesRoute = signal(true);
+      TestBed.tick();
+
+      const req = httpMock.expectOne((r) => r.url === "/smsgateway/");
+      expect(req.request.method).toBe("GET");
+      req.flush(MockPiResponse.fromValue([]));
+      httpMock.expectNone((r) => r.url === "/smsgateway/providers");
+    });
+
+    it("does not request the gateway list on enrollment or rollover, the gateways come from the policy", () => {
+      contentServiceMock.onTokenEnrollmentLikely = signal(true);
+      TestBed.tick();
+
+      httpMock.expectNone((r) => r.url === "/smsgateway/");
+    });
+
+    it("does not request the gateway list in the container template editor without smsgateway_read", () => {
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
+      contentServiceMock.onAnyContainerTemplatesRoute = signal(true);
+      TestBed.tick();
+
+      httpMock.expectNone((r) => r.url === "/smsgateway/");
+    });
+
     it("should not request the gateways or providers without smsgateway_read", () => {
       authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
       contentServiceMock.onExternalSms = signal(true);
