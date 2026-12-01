@@ -108,6 +108,40 @@ class BodyActionHostComponent {
   readonly assigned = signal(true);
 }
 
+@Component({
+  standalone: true,
+  imports: [DetailsCardComponent],
+  template: `<app-details-card title="Tokens">
+      <ng-container ngProjectAs="[cardActions]">
+        @if (editing()) {
+          <button
+            type="button"
+            class="cancel">
+            Cancel
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="edit">
+            Edit
+          </button>
+        }
+      </ng-container>
+      @if (row()) {
+        <button
+          type="button"
+          class="remove">
+          Remove
+        </button>
+      }
+    </app-details-card>
+    <p class="outside">Outside</p>`
+})
+class RemovableRowHostComponent {
+  readonly editing = signal(false);
+  readonly row = signal(true);
+}
+
 // jest.setup.ts replaces MutationObserver by an inert mock. This stand-in keeps the callback, so a spec delivers the
 // "actions changed" notification itself, after it has changed the DOM.
 class RecordingMutationObserver {
@@ -270,6 +304,37 @@ describe("DetailsCardComponent", () => {
       await settle(hostFixture);
 
       expect(document.activeElement).toBe(host.querySelector("button.outside"));
+    });
+
+    describe("after a body element with the focus was removed", () => {
+      async function removeFocusedRow(): Promise<ComponentFixture<RemovableRowHostComponent>> {
+        const hostFixture = TestBed.createComponent(RemovableRowHostComponent);
+        await settle(hostFixture);
+        hostFixture.nativeElement.querySelector("button.remove").focus();
+        hostFixture.componentInstance.row.set(false);
+        await settle(hostFixture);
+        return hostFixture;
+      }
+
+      it("restores the focus on the next header change", async () => {
+        const hostFixture = await removeFocusedRow();
+
+        hostFixture.componentInstance.editing.set(true);
+        await settle(hostFixture);
+
+        expect(document.activeElement).toBe(hostFixture.nativeElement.querySelector("button.cancel"));
+      });
+
+      it("does not restore it once the user has clicked outside the card", async () => {
+        const hostFixture = await removeFocusedRow();
+        hostFixture.nativeElement.querySelector("p.outside").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+        hostFixture.componentInstance.editing.set(true);
+        await settle(hostFixture);
+
+        expect(document.activeElement).toBe(document.body);
+      });
+
     });
   });
 

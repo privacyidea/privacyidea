@@ -56,9 +56,23 @@ export class DetailsCardComponent {
       });
     });
     const destroyRef = inject(DestroyRef);
+    // Focusing or clicking elsewhere ends the wait for a restore, even when the focus had already fallen to the page.
+    const leaveCard = (event: Event) => {
+      if (!this.host.contains(event.target as Node)) {
+        this.focusWasInside = false;
+      }
+    };
+    document.addEventListener("focusin", leaveCard);
+    document.addEventListener("pointerdown", leaveCard);
+    destroyRef.onDestroy(() => {
+      document.removeEventListener("focusin", leaveCard);
+      document.removeEventListener("pointerdown", leaveCard);
+    });
     afterNextRender(() => {
+      // Only added and removed actions; attribute changes also come from a blur (FocusMonitor's cdk-focused classes),
+      // and reacting to those would pull the focus back to the first action on every Tab.
       const observer = new MutationObserver(() => this.keepFocusInCard());
-      observer.observe(this.actions().nativeElement, { childList: true, subtree: true, attributes: true });
+      observer.observe(this.actions().nativeElement, { childList: true, subtree: true });
       destroyRef.onDestroy(() => observer.disconnect());
     });
   }
@@ -71,6 +85,7 @@ export class DetailsCardComponent {
     if (!this.focusWasInside || (active && active !== document.body)) {
       return;
     }
+    this.focusWasInside = false;
     const enabledButton = "button:not([disabled])";
     const target =
       this.actions().nativeElement.querySelector<HTMLElement>(enabledButton) ??
