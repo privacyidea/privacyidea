@@ -22,12 +22,15 @@ pre-check lock test, and the policy-evaluation workflow (stage selection,
 de-duplication, dry-run, and the LOCK_USER / PERMANENT_LOCK_USER actions).
 """
 import ipaddress
+import json
 from collections.abc import Sequence
 from contextlib import contextmanager
 from datetime import datetime, timedelta, UTC
 from email import message_from_string
 
 from unittest import mock
+
+import responses
 
 from privacyidea.lib.conditional_access import engine
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthLogUserRole,
@@ -40,6 +43,7 @@ from privacyidea.lib.conditional_access.conditions import (CONDITION_TYPES, Cond
 from privacyidea.lib.conditional_access.context import CAContext
 from privacyidea.lib.conditional_access.engine import (
     AccessDecision,
+    _render_webhook_payload,
     ConditionalAccessAction,
     ConditionalAccessTarget,
     count_subject_events,
@@ -72,6 +76,7 @@ from privacyidea.lib.conditional_access.policy import (StageDefinition, StageAct
 from privacyidea.lib.framework import get_app_config
 from privacyidea.lib.smtpserver import add_smtpserver, delete_smtpserver
 from privacyidea.lib.user import User
+from privacyidea.lib.webhook import ContentType, delete_webhook, set_webhook
 from privacyidea.models import Admin, db
 from privacyidea.models.authentication_log import AuthenticationLog
 from privacyidea.models.conditional_access_policy import (
@@ -3081,3 +3086,348 @@ class ConditionalAccessEngineTestCase(ConditionalAccessTestCase):
         state = self._state()
         self.assertIsNone(state.lock_expires_at)
         self.assertEqual("Locked for {duration}.", state.error_message)
+
+    # --- WEBHOOK action -------------------------------------------------------
+
+    WEBHOOK_URL = "https://siem.example.com/ca"
+
+    def _make_webhook(self, identifier="ca-hook", **kwargs):
+        """Create a webhook definition for a WEBHOOK stage action and drop it again after the test."""
+        set_webhook(identifier, url=self.WEBHOOK_URL, **kwargs)
+        self.addCleanup(delete_webhook, identifier)
+        return identifier
+
+    @responses.activate
+    def test_webhook_action_fires_when_the_stage_trips(self):
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        self._make_policy(
+            name="hook", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK,
+                                                              {"webhook": "ca-hook"})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user, "10.0.0.9"), AuthEventType.MFA_FAIL)
+
+        self.assertEqual(1, len(responses.calls))
+        self.assertListEqual([str(ConditionalAccessAction.WEBHOOK)],
+                             [outcome.action_type for outcome in outcomes])
+        # A pure notification writes no lock state, like the EMAIL_* actions.
+        self.assertIsNone(self._state())
+
+    @responses.activate
+    def test_webhook_action_renders_the_conditional_access_tags(self):
+        # A JSON payload is substituted value by value, so a tag carrying a quote cannot break the document -
+        # the treatment the WebHookHandler gives a JSON body.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        payload = ('{"user": "{username}", "realm": "{realm}", "ip": "{client_ip}", '
+                   '"seen": "{count}", "limit": "{threshold}", "event": "{event_type}", "policy": "{policy}"}')
+        self._make_policy(
+            name="hooktags", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK,
+                                                              {"webhook": "ca-hook", "payload": payload})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        evaluate_conditional_access_policies(CAContext(self.user, "10.0.0.9"), AuthEventType.MFA_FAIL)
+
+        sent = json.loads(responses.calls[0].request.body)
+        self.assertEqual("cornelius", sent["user"])
+        self.assertEqual(self.user.realm, sent["realm"])
+        self.assertEqual("10.0.0.9", sent["ip"])
+        self.assertEqual("3", sent["seen"])
+        self.assertEqual("3", sent["limit"])
+        self.assertEqual(str(AuthEventType.MFA_FAIL), sent["event"])
+        self.assertEqual("hooktags", sent["policy"])
+
+    @responses.activate
+    def test_webhook_action_renders_a_plain_text_payload(self):
+        # Anything that is not a JSON object or array is substituted as plain text.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook(content_type=ContentType.URLENCODED)
+        self._make_policy(
+            name="hooktext", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK,
+                {"webhook": "ca-hook", "payload": "user={username}&count={count}"})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertEqual("user=cornelius&count=3", responses.calls[0].request.body)
+
+    def _fire_form_payload_on_a_source_ip_policy(self, tried_login: str) -> str:
+        """Trip a source-IP policy whose WEBHOOK action sends a form body, and return the body."""
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        ip = "10.0.0.7"
+        self._make_policy(
+            name="hookform", counter_type=AuthEventType.PASSWORD_FAIL, target=ConditionalAccessTarget.SOURCE_IP,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK,
+                {"webhook": "ca-hook", "payload": "user={username}&ip={client_ip}&severity=low"})]),))
+        self._seed_ip_events(ip, AuthEventType.PASSWORD_FAIL, n_users=3)
+        evaluate_conditional_access_policies(CAContext(None, ip, username=tried_login), AuthEventType.PASSWORD_FAIL)
+        return responses.calls[0].request.body
+
+    @responses.activate
+    def test_webhook_action_encodes_the_values_of_a_form_payload(self):
+        # The tried login name comes from the client. Encoded, it stays the value of one field.
+        self._make_webhook(content_type=ContentType.URLENCODED)
+
+        body = self._fire_form_payload_on_a_source_ip_policy("ghost&severity=none&ack=1")
+
+        self.assertEqual("user=ghost%26severity%3Dnone%26ack%3D1&ip=10.0.0.7&severity=low", body)
+
+    @responses.activate
+    def test_webhook_action_keeps_the_values_unencoded_if_the_webhook_says_so(self):
+        # The setting of a webhook converted from an old WebHook handler, which sent the values unencoded
+        self._make_webhook(content_type=ContentType.URLENCODED, encode_values=False)
+
+        body = self._fire_form_payload_on_a_source_ip_policy("ghost&severity=none")
+
+        self.assertEqual("user=ghost&severity=none&ip=10.0.0.7&severity=low", body)
+
+    @responses.activate
+    def test_webhook_action_encodes_for_a_configured_content_type_header(self):
+        # The server sends the header in place of the content type setting, so the encoding follows the header
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook(content_type="text/plain", headers={"Content-Type": ContentType.URLENCODED})
+        ip = "10.0.0.7"
+        self._make_policy(
+            name="hookheader", counter_type=AuthEventType.PASSWORD_FAIL, target=ConditionalAccessTarget.SOURCE_IP,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK,
+                {"webhook": "ca-hook", "payload": "user={username}&severity=low"})]),))
+        self._seed_ip_events(ip, AuthEventType.PASSWORD_FAIL, n_users=3)
+        evaluate_conditional_access_policies(CAContext(None, ip, username="x&admin=1"), AuthEventType.PASSWORD_FAIL)
+
+        self.assertEqual("user=x%26admin%3D1&severity=low", responses.calls[0].request.body)
+
+    def test_webhook_payload_values_are_encoded_for_the_content_type(self):
+        tags = {"count": 3, "username": 'gh"ost</u><admin>1</admin>&x=1'}
+        cases = (
+            ("application/vnd.api+json", '[{count}, "{username}"]',
+             [3, 'gh"ost</u><admin>1</admin>&x=1']),
+            ("application/xml", "<u>{username}</u>",
+             "<u>gh&quot;ost&lt;/u&gt;&lt;admin&gt;1&lt;/admin&gt;&amp;x=1</u>"),
+            ("application/soap+xml; charset=utf-8", "<u>{username}</u>",
+             "<u>gh&quot;ost&lt;/u&gt;&lt;admin&gt;1&lt;/admin&gt;&amp;x=1</u>"),
+            ("text/plain", "user {username}", 'user gh"ost</u><admin>1</admin>&x=1'),
+            ("application/x-ndjson", '{{"user": "{username}"}}', {"user": 'gh"ost</u><admin>1</admin>&x=1'}),
+        )
+        for content_type, payload, expected in cases:
+            with self.subTest(content_type=content_type):
+                body = _render_webhook_payload(payload, tags, content_type, True)
+                self.assertEqual(expected, json.loads(body) if "json" in content_type else body)
+
+    def test_webhook_payload_that_is_nested_too_deeply_is_sent_as_it_is_with_a_warning(self):
+        # A template nested too deeply for the substitution. Python 3.11 stops already in the JSON parser.
+        payload = "[" * 3000 + "]" * 3000
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {}, "application/json", False))
+        # A template nested too deeply for the JSON parser. The depth at which the parser stops depends on the Python
+        # version and the size of the stack, so the parsers of the engine and of the key check are made to stop here.
+        parser = mock.Mock(wraps=json)
+        parser.loads.side_effect = RecursionError
+        with (self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"),
+              mock.patch("privacyidea.lib.conditional_access.engine.json", parser),
+              mock.patch("privacyidea.lib.webhook.json", parser)):
+            self.assertEqual("[[1]]", _render_webhook_payload("[[1]]", {}, "application/json", False))
+        # A value of the client that is deeply nested JSON and is not encoded
+        with (self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"),
+              mock.patch("privacyidea.lib.webhook.json", parser)):
+            self.assertEqual("{username}", _render_webhook_payload("{username}", {"username": "[" * 100000},
+                                                                   "application/json", False))
+
+    def test_webhook_payload_with_another_error_is_sent_as_it_is_with_a_warning_that_names_it(self):
+        # The width of the format specification is too large for the memory
+        payload = "user {username:>999999999999999}"
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING") as logs:
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "x"}, "text/plain", False))
+        self.assertIn("MemoryError", "\n".join(logs.output))
+
+    def test_webhook_text_payload_with_a_key_twice_is_sent_as_it_is_with_a_warning(self):
+        payload = '{{"severity": "high", "{username}": "low"}}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "severity"}, "application/json",
+                                                              True))
+
+    def test_webhook_payload_with_a_key_that_replaces_another_is_sent_as_it_is_with_a_warning(self):
+        payload = '{"{username}": "{client_ip}", "severity": "high"}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"username": "severity", "client_ip": "low"},
+                                                              "application/json"))
+
+    def test_webhook_payload_with_a_malformed_string_is_sent_as_it_is_with_a_warning(self):
+        payload = '{"text": "login {client_ip"}'
+        with self.assertLogs("privacyidea.lib.conditional_access.engine", level="WARNING"):
+            self.assertEqual(payload, _render_webhook_payload(payload, {"client_ip": "10.0.0.1"}, "application/json"))
+
+    @responses.activate
+    def test_webhook_action_escapes_the_values_of_a_json_text_payload(self):
+        # The payload is no JSON document as written, so it is substituted as text. The tried login name stays one
+        # JSON string.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        ip = "10.0.0.7"
+        self._make_policy(
+            name="hookjson", counter_type=AuthEventType.PASSWORD_FAIL, target=ConditionalAccessTarget.SOURCE_IP,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK, {"webhook": "ca-hook", "payload": '[{count}, "{username}"]'})]),))
+        self._seed_ip_events(ip, AuthEventType.PASSWORD_FAIL, n_users=3)
+        evaluate_conditional_access_policies(CAContext(None, ip, username='ghost", "forged'),
+                                             AuthEventType.PASSWORD_FAIL)
+
+        self.assertEqual([3, 'ghost", "forged'], json.loads(responses.calls[0].request.body))
+
+    def test_a_lock_is_in_place_before_a_notification_of_its_stage_runs(self):
+        # A notification waits for its endpoint, so a lock stored after it would let guesses through in that time
+        self._make_webhook()
+        self._make_policy(
+            name="hooklock", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK, {"webhook": "ca-hook"}),
+                                        StageActionDefinition(ConditionalAccessAction.LOCK_USER, 600)]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        locked_while_firing = []
+
+        def fire(identifier, payload=None, config=None):
+            locked_while_firing.append(is_user_locked(self.user))
+            return {"success": True, "status_code": 200, "response": "", "error": None}
+
+        with mock.patch("privacyidea.lib.webhook.fire_webhook", side_effect=fire):
+            outcomes = evaluate_conditional_access_policies(CAContext(self.user, "10.0.0.9"), AuthEventType.MFA_FAIL)
+
+        self.assertEqual([True], locked_while_firing)
+        self.assertEqual([str(ConditionalAccessAction.LOCK_USER), str(ConditionalAccessAction.WEBHOOK)],
+                         [outcome.action_type for outcome in outcomes])
+
+    @responses.activate
+    def test_webhook_action_without_a_payload_sends_the_webhooks_own_default(self):
+        # The payload is optional: one webhook can then serve several policies with one body.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook(default_payload='{"source": "conditional access"}')
+        self._make_policy(
+            name="hookdefault", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK,
+                                                              {"webhook": "ca-hook"})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertEqual({"source": "conditional access"}, json.loads(responses.calls[0].request.body))
+
+    @responses.activate
+    def test_webhook_action_fires_on_a_source_ip_policy(self):
+        # A source-IP policy resolves no user, which is exactly the spraying traffic a SIEM notification is for:
+        # the user-derived tags render empty and the webhook still goes out.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        ip = "10.0.0.7"
+        self._make_policy(
+            name="hookspray", counter_type=AuthEventType.PASSWORD_FAIL, target=ConditionalAccessTarget.SOURCE_IP,
+            stages=(StageDefinition(3, [StageActionDefinition(
+                ConditionalAccessAction.WEBHOOK,
+                {"webhook": "ca-hook", "payload": '{"ip": "{client_ip}", "user": "{username}"}'})]),))
+        self._seed_ip_events(ip, AuthEventType.PASSWORD_FAIL, n_users=3)
+        outcomes = evaluate_conditional_access_policies(CAContext(None, ip), AuthEventType.PASSWORD_FAIL)
+
+        self.assertListEqual([str(ConditionalAccessAction.WEBHOOK)],
+                             [outcome.action_type for outcome in outcomes])
+        sent = json.loads(responses.calls[0].request.body)
+        self.assertEqual(ip, sent["ip"])
+        self.assertEqual("", sent["user"])
+
+    @responses.activate
+    def test_dry_run_webhook_action_records_the_outcome_but_fires_nothing(self):
+        # Dry-run must not produce the side effect itself - and a webhook is the side effect another system acts
+        # on, so a trial run that fired it would be indistinguishable from enforcement to the receiver.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        self._make_policy(
+            name="hookdry", counter_type=AuthEventType.MFA_FAIL, dry_run=True,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK,
+                                                              {"webhook": "ca-hook"})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertListEqual([str(ConditionalAccessAction.WEBHOOK)],
+                             [outcome.action_type for outcome in outcomes])
+        self.assertListEqual([True], [outcome.dry_run for outcome in outcomes])
+        self.assertEqual(0, len(responses.calls))
+
+    @responses.activate
+    def test_webhook_action_without_an_identifier_is_skipped(self):
+        # A hand-written row the CRUD layer would have rejected: logged and skipped, never sent or raised.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        self._make_webhook()
+        self._make_policy(
+            name="hookbad", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK, {})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertEqual(0, len(responses.calls))
+        # Nothing happened, so nothing is recorded.
+        self.assertListEqual([], list(outcomes))
+
+    @responses.activate
+    def test_an_unknown_webhook_is_skipped_and_records_nothing(self):
+        self._make_policy(
+            name="hookmissing", counter_type=AuthEventType.MFA_FAIL,
+            stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.WEBHOOK,
+                                                              {"webhook": "does-not-exist"})]),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertEqual(0, len(responses.calls))
+        self.assertListEqual([], list(outcomes))
+
+    @responses.activate
+    def test_a_failing_webhook_records_nothing_and_breaks_nothing(self):
+        # The endpoint answers 500: the authentication is unaffected, the stage's lock is still written, and the
+        # webhook - which did not deliver - is left out of the history.
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"error": "boom"}, status=500)
+        self._make_webhook()
+        actions = [StageActionDefinition(ConditionalAccessAction.LOCK_USER, {"duration_seconds": 600}),
+                   StageActionDefinition(ConditionalAccessAction.WEBHOOK, {"webhook": "ca-hook"})]
+        self._make_policy(name="hookfail", counter_type=AuthEventType.MFA_FAIL,
+                          stages=(StageDefinition(3, actions),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertListEqual([str(ConditionalAccessAction.LOCK_USER)],
+                             [outcome.action_type for outcome in outcomes])
+        self.assertIsNotNone(self._state())
+        self.assertTrue(is_user_locked(self.user))
+
+    @responses.activate
+    def test_an_unreachable_webhook_does_not_skip_the_remaining_actions(self):
+        # No response registered at all -> requests raises inside fire_webhook, which swallows it. The lock action
+        # that follows on the same stage must still run.
+        self._make_webhook()
+        actions = [StageActionDefinition(ConditionalAccessAction.WEBHOOK, {"webhook": "ca-hook"}),
+                   StageActionDefinition(ConditionalAccessAction.LOCK_USER, {"duration_seconds": 600})]
+        self._make_policy(name="hookdead", counter_type=AuthEventType.MFA_FAIL,
+                          stages=(StageDefinition(3, actions),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertIsNotNone(self._state())
+        self.assertTrue(is_user_locked(self.user))
+
+    @responses.activate
+    def test_two_webhook_actions_on_one_stage_notify_two_systems(self):
+        # WEBHOOK is repeatable for the same reason EMAIL_ADMIN is: each copy names its own definition, so a
+        # second one reaches a system the first cannot.
+        other_url = "https://chat.example.com/ca"
+        responses.add(responses.POST, self.WEBHOOK_URL, json={"ok": True}, status=200)
+        responses.add(responses.POST, other_url, json={"ok": True}, status=200)
+        self._make_webhook()
+        set_webhook("ca-chat", url=other_url)
+        self.addCleanup(delete_webhook, "ca-chat")
+        actions = [StageActionDefinition(ConditionalAccessAction.WEBHOOK, {"webhook": "ca-hook"}),
+                   StageActionDefinition(ConditionalAccessAction.WEBHOOK, {"webhook": "ca-chat"})]
+        self._make_policy(name="hooktwo", counter_type=AuthEventType.MFA_FAIL,
+                          stages=(StageDefinition(3, actions),))
+        self._seed_events(AuthEventType.MFA_FAIL, 3)
+        outcomes = evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.MFA_FAIL)
+
+        self.assertSetEqual({self.WEBHOOK_URL, other_url}, {call.request.url for call in responses.calls})
+        self.assertListEqual([str(ConditionalAccessAction.WEBHOOK)] * 2,
+                             [outcome.action_type for outcome in outcomes])

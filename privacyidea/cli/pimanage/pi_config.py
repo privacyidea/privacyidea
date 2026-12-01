@@ -48,8 +48,9 @@ from privacyidea.lib.realm import (get_realms, delete_realm, set_default_realm,
 from privacyidea.lib.resolver import (save_resolver, get_resolver_list)
 from privacyidea.lib.utils import get_version_number
 from privacyidea.lib.utils.export import EXPORT_FUNCTIONS, IMPORT_FUNCTIONS
-from privacyidea.lib.utils.import_plan import (PlanEntry, apply_import_plan, build_import_plan, format_import_plan,
-                                               plan_has_changes)
+from privacyidea.lib.utils.import_plan import (MissingWebhookError, PlanEntry, apply_import_plan, build_import_plan,
+                                               format_import_plan, plan_has_changes)
+import privacyidea.lib.webhook  # noqa: F401
 from privacyidea.cli.pimanage.challenge import challenge_cli
 from privacyidea.cli.pimanage.metrics import metrics_cli
 from privacyidea.cli.pimanage.remembered_device import remembered_device_cli
@@ -737,6 +738,10 @@ def config_import(ctx: click.Context, infile: TextIO, types: tuple[str, ...], na
     def on_error(typ: str, entry: PlanEntry | None, e: Exception) -> None:
         if entry is not None:
             click.secho(f"Could not delete {typ} {_plan_entry_name(typ, entry)}: {e}", fg="red")
+            return
+        if isinstance(e, MissingWebhookError):
+            # The event handlers are imported, so neither "could not import" nor --skip-invalid applies
+            click.secho(f"After the import of type {typ}: {e.message}", fg="red")
             return
         click.secho(f"Could not successfully import data of type {typ}: {e!r}", fg="red")
         if _accepts_parameter(IMPORT_FUNCTIONS[typ]['func'], "skip_invalid") and not skip_invalid:
