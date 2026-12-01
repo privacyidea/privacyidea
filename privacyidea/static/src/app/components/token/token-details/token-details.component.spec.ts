@@ -223,6 +223,32 @@ describe("TokenDetailsComponent", () => {
     expect(reloadSpy).toHaveBeenCalled();
   });
 
+  it("saveInfo sends the entries with the keys the token maintains and reloads the details", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    component.tokenDetails.set({
+      ...component.tokenDetails(),
+      readonly_info_keys: ["tokenkind", "hashlib"],
+      settable_info_keys: ["hashlib"]
+    });
+
+    component.saveInfo({ b: "2" });
+
+    expect(tokenSvc.setTokenInfos).toHaveBeenCalledWith("Mock serial", { b: "2" }, ["tokenkind", "hashlib"],
+      ["hashlib"]);
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("deleteInfo deletes the entry and reloads the details", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+
+    component.deleteInfo("a");
+
+    expect(tokenSvc.deleteInfo).toHaveBeenCalledWith("Mock serial", "a");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
   it("saveDescription saves the description and reloads the details", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
@@ -587,7 +613,7 @@ describe("TokenDetailsComponent", () => {
 
     expect(handle.save).toHaveBeenCalled();
     expect(saveUserSpy).toHaveBeenCalled();
-    expect(component.infoChild!.saveInfo).toHaveBeenCalledWith(component.infoData()[0]);
+    expect(component.infoChild!.saveInfo).toHaveBeenCalled();
   });
 
   describe("validity of the inline edits", () => {

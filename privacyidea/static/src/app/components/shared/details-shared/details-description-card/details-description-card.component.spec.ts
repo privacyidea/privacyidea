@@ -32,7 +32,7 @@ describe("DetailsDescriptionCardComponent", () => {
   const button = (label: string): HTMLButtonElement | null =>
     fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
 
-  /** Clicks an edit button; the page's `blockEditing` follows the registry like in the details pages. */
+  // Clicks an edit button; the page's `blockEditing` follows the registry like in the details pages.
   const clickButton = (label: string): void => {
     button(label)!.click();
     fixture.componentRef.setInput("blockEditing", registry.anyEditing());

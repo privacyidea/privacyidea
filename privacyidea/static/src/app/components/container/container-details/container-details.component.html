@@ -131,13 +131,17 @@
         </app-details-card>
       </div>
 
-      <app-container-details-info
+      <app-details-info-card
         class="details-info-area"
-        [detailData]="containerDetailData()"
-        [infoData]="infoData()"
-        [isAnyEditingOrRevoked]="isAnyEditing()"
-        [(isEditingInfo)]="isEditingInfo"
-        [isEditingUser]="isEditingUser()" />
+        [info]="containerInfo()"
+        [hiddenKeys]="hiddenInfoKeys"
+        [readonlyKeys]="internalInfoKeys()"
+        [undeletableKeys]="internalInfoKeys()"
+        [editable]="authService.actionAllowed('container_info')"
+        [blockEditing]="isAnyEditing()"
+        [(isEditing)]="isEditingInfo"
+        (save)="saveInfo($event)"
+        (deleteEntry)="deleteInfo($event)" />
     </div>
   </div>
   </div>

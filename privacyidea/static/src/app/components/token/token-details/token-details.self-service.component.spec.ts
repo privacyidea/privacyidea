@@ -50,10 +50,6 @@ import {
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { of } from "rxjs";
 import { ROUTE_PATHS } from "@app/route_paths";
-// NOTE: token-details.component must be loaded before the self-service component.
-// token-details-info.component imports TIMESTAMP_INFO_KEYS from token-details.component;
-// loading the info component first leaves the parent's @ViewChild(TokenDetailsInfoComponent)
-// query with an undefined selector (circular import initialization order).
 import { TokenDetailsComponent } from "./token-details.component";
 import { TokenDetailsSelfServiceComponent } from "./token-details.self-service.component";
 

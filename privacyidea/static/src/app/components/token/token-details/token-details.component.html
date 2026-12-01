@@ -227,16 +227,18 @@
       </app-details-card>
     }
 
-    <app-token-details-info
+    <app-details-info-card
       class="details-info-area"
-      [detailData]="tokenDetailData"
-      [infoData]="infoData"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-      [isEditingInfo]="isEditingInfo"
-      [isEditingUser]="isEditingUser"
-      [readonlyInfoKeys]="readonlyInfoKeys"
-      [settableInfoKeys]="settableInfoKeys"
-      [undeletableInfoKeys]="undeletableInfoKeys"></app-token-details-info>
+      [info]="tokenInfo()"
+      [hiddenKeys]="hiddenInfoKeys"
+      [readonlyKeys]="readonlyInfoKeys()"
+      [settableKeys]="settableInfoKeys()"
+      [undeletableKeys]="undeletableInfoKeys()"
+      [editable]="authService.actionAllowed('settokeninfo')"
+      [blockEditing]="isAnyEditingOrRevoked()"
+      [(isEditing)]="isEditingInfo"
+      (save)="saveInfo($event)"
+      (deleteEntry)="deleteInfo($event)" />
   </div>
 </div>
 }

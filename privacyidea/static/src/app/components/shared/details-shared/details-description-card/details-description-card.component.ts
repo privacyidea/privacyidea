@@ -49,7 +49,7 @@ export class DetailsDescriptionCardComponent {
   // The page sends the text to the server and reloads the object.
   readonly save = output<string>();
 
-  /** The text being edited; the shown description stays untouched until the save has been reloaded. */
+  // The text being edited; the shown description stays untouched until the save has been reloaded.
   protected readonly draft = signal("");
   protected readonly descriptionForm = form(this.draft, (f) => {
     maxLength(f, () => this.maxLength());

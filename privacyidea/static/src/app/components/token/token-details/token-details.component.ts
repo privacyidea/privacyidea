@@ -47,6 +47,7 @@ import { tokenTypes } from "@utils/token.utils";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
+  BLOB_INFO_KEYS,
   CERTIFICATE_HINT_STATES,
   formatTokenTimestamp,
   infoDetailsKeyMap,
@@ -66,6 +67,7 @@ import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
@@ -80,7 +82,6 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
 import { TokenDetailsCountersComponent } from "./token-details-counters/token-details-counters.component";
-import { TokenDetailsInfoComponent } from "./token-details-info/token-details-info.component";
 import { TokenDetailsMachineComponent } from "./token-details-machine/token-details-machine.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -96,7 +97,7 @@ import {
     MatIcon,
     NgClass,
     DetailsUserCardComponent,
-    TokenDetailsInfoComponent,
+    DetailsInfoCardComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,
     TokenDetailsStatusComponent,
@@ -249,6 +250,12 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         .filter((detail) => detail.value !== undefined);
     }
   });
+  // The token info, for the Information card; empty until the token has loaded.
+  protected readonly tokenInfo = computed(
+    () => (this.infoData()[0]?.value || undefined) as Record<string, string> | undefined
+  );
+  // Timestamps are shown in the Status and User cards, files in the Certificate card.
+  protected readonly hiddenInfoKeys: readonly string[] = [...TIMESTAMP_INFO_KEYS, ...BLOB_INFO_KEYS];
   userData = linkedSignal({
     source: this.tokenDetails,
     computation: (details) => {
@@ -330,7 +337,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  @ViewChild(TokenDetailsInfoComponent) infoChild?: TokenDetailsInfoComponent;
+  @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
   @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
   @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
 
@@ -359,9 +366,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.saveUser();
     }
     if (this.isEditingInfo()) {
-      const infoElement = this.infoData().find((d) => d.keyMap.key === "info");
-      if (infoElement) {
-        this.infoChild?.saveInfo(infoElement as unknown as EditableElement<Record<string, string>>);
+      if (this.tokenInfo()) {
+        this.infoChild?.saveInfo();
       } else {
         this.isEditingInfo.set(false);
       }
@@ -453,6 +459,24 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           this.tokenDetailResource.reload();
         }
       });
+  }
+
+  saveInfo(entries: Record<string, string>): void {
+    this.tokenService
+      .setTokenInfos(this.tokenSerial(), entries, this.readonlyInfoKeys(), this.settableInfoKeys())
+      .subscribe({
+        next: () => {
+          this.tokenDetailResource.reload();
+        }
+      });
+  }
+
+  deleteInfo(key: string): void {
+    this.tokenService.deleteInfo(this.tokenSerial(), key).subscribe({
+      next: () => {
+        this.tokenDetailResource.reload();
+      }
+    });
   }
 
   saveDescription(description: string): void {

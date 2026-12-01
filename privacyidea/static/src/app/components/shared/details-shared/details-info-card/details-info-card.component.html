@@ -17,39 +17,38 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <app-details-card
-  [collapseLocked]="isEditingInfo()"
+  [collapseLocked]="isEditing()"
   [collapsible]="true"
   i18n-title="@@common.information"
   title="Information">
   <ng-container ngProjectAs="[cardActions]">
-    @if (authService.actionAllowed("settokeninfo") && editButtonsElement(); as buttonsElement) {
+    @if (editable() && info()) {
       <app-edit-buttons
-        [cancelEdit]="toggleInfoEdit.bind(this)"
-        [element]="buttonsElement"
-        [isEditingInfo]="isEditingInfo()"
-        [isEditingUser]="isEditingUser()"
+        [cancelEdit]="toggleEdit.bind(this)"
+        [element]="editButtonsElement()"
+        [isEditingInfo]="isEditing()"
+        [isEditingUser]="false"
         [saveEdit]="saveInfo.bind(this)"
-        [shouldHideEdit]="isAnyEditingOrRevoked()"
-        [toggleEdit]="toggleInfoEdit.bind(this)"></app-edit-buttons>
+        [shouldHideEdit]="blockEditing() || isEditing()"
+        [toggleEdit]="toggleEdit.bind(this)"></app-edit-buttons>
     }
   </ng-container>
-  @if (infoData()[0]; as element) {
-    @let info = asInfoMap(element.value);
+  @if (info(); as info) {
     <dl class="info-grid">
-      @for (key of visibleInfoKeys(info); track key) {
+      @for (key of visibleKeys(info); track key) {
         <dt class="info-key">{{ key }}:</dt>
         <dd class="info-value">
-          @if (isEditingInfo() && (isInfoKeyEditable(key) || isInfoKeyDeletable(key))) {
+          @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
             <div class="info-edit-row">
-              @if (isInfoKeyEditable(key)) {
+              @if (isKeyEditable(key)) {
                 <mat-form-field
                   class="info-edit-field input-width-l"
                   subscriptSizing="dynamic">
                   @if (infoForm[key]; as entry) {
                     <textarea
-                      (keydown.control.enter)="saveInfoByKeys()"
-                      (keydown.meta.enter)="saveInfoByKeys()"
-                      (keydown.escape)="cancelInfoByKeys()"
+                      (keydown.control.enter)="saveByKeys()"
+                      (keydown.meta.enter)="saveByKeys()"
+                      (keydown.escape)="cancelByKeys()"
                       [formField]="entry"
                       matInput
                       rows="1"></textarea>
@@ -58,9 +57,9 @@
               } @else {
                 <span class="info-value-readonly">{{ info[key] }}</span>
               }
-              @if (isInfoKeyDeletable(key)) {
+              @if (isKeyDeletable(key)) {
                 <button
-                  (click)="deleteInfo(key)"
+                  (click)="deleteEntry.emit(key)"
                   aria-label="Delete Information"
                   i18n-aria-label="@@container.deleteInformation"
                   mat-icon-button>
@@ -74,16 +73,16 @@
         </dd>
       }
     </dl>
-    @if (isEditingInfo()) {
+    @if (isEditing()) {
       <mat-divider class="info-divider" />
       <div class="info-add-row">
         <mat-form-field
           class="input-width-s"
           subscriptSizing="dynamic">
           <input
-            (keydown.control.enter)="saveInfoByKeys()"
-            (keydown.meta.enter)="saveInfoByKeys()"
-            (keydown.escape)="cancelInfoByKeys()"
+            (keydown.control.enter)="saveByKeys()"
+            (keydown.meta.enter)="saveByKeys()"
+            (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.key"
             i18n-placeholder="@@common.addNewKey"
             matInput
@@ -100,9 +99,9 @@
           class="input-width-xl"
           subscriptSizing="dynamic">
           <textarea
-            (keydown.control.enter)="saveInfoByKeys()"
-            (keydown.meta.enter)="saveInfoByKeys()"
-            (keydown.escape)="cancelInfoByKeys()"
+            (keydown.control.enter)="saveByKeys()"
+            (keydown.meta.enter)="saveByKeys()"
+            (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.value"
             i18n-placeholder="@@common.addNewInfo"
             matInput
