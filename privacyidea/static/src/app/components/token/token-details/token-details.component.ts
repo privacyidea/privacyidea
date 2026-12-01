@@ -338,6 +338,13 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.scheduleFit();
     });
 
+    // A focus restore still waiting when another token opens belongs to the previous one, for example after a failed
+    // reload.
+    effect(() => {
+      this.tokenSerial();
+      this.focusMachineActionPending.set(false);
+    });
+
     // A deleted machine card takes the focus with it. When the reloaded assignments arrive, the focus goes to the
     // header button that adds one again, or to "More" when the header has moved it there. For an HOTP token that
     // button only appears when no assignment is left; otherwise the focus goes to the next assignment's card.

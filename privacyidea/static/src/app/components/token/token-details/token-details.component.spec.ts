@@ -552,6 +552,63 @@ describe("TokenDetailsComponent", () => {
 
       expect(document.activeElement).toBe(other);
     });
+
+    const headerButton = (label: string): HTMLButtonElement =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.textContent?.includes(label)
+      )!;
+
+    const deliverReloadedApplications = async (applications: TokenApplication[]): Promise<void> => {
+      machineSvc.tokenApplications.set(applications);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+    };
+
+    it("moves the focus to More when the header has moved the button there", async () => {
+      jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
+      component.tokenType.set("sshkey");
+      fixture.detectChanges();
+      headerButton("Attach to Machine").classList.add("sub-overflow-hidden");
+      const more = fixture.nativeElement.querySelector(".header-status-actions .overflow-more-btn");
+      expect(more).not.toBeNull();
+
+      component.focusMachineActionAfterRemoval();
+      await deliverReloadedApplications([]);
+
+      expect(document.activeElement).toBe(more);
+    });
+
+    it("moves the focus to the next assignment's card when an HOTP token keeps one", async () => {
+      jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
+      jest.spyOn(component["authService"], "actionAllowed").mockReturnValue(true);
+      const assignment = (id: number) =>
+        ({ serial: "Mock serial", application: "offline", type: "hotp", id, hostname: "", options: {} }) as TokenApplication;
+      machineSvc.tokenApplications.set([assignment(1), assignment(2)]);
+      component.tokenType.set("hotp");
+      fixture.detectChanges();
+
+      component.focusMachineActionAfterRemoval();
+      await deliverReloadedApplications([assignment(2)]);
+
+      const remaining = fixture.nativeElement.querySelector(".machine-panel .details-card-actions button");
+      expect(remaining).not.toBeNull();
+      expect(document.activeElement).toBe(remaining);
+    });
+
+    it("drops a pending focus restore when another token opens", async () => {
+      jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
+      component.tokenType.set("sshkey");
+      fixture.detectChanges();
+
+      component.focusMachineActionAfterRemoval();
+      component.tokenSerial.set("Other serial");
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await deliverReloadedApplications([]);
+
+      expect(document.activeElement).toBe(document.body);
+    });
   });
 
   describe("verify enrollment card", () => {
