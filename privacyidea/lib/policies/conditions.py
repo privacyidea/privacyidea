@@ -321,9 +321,9 @@ class PolicyConditionClass:
         token = None
         if serial:
             from privacyidea.lib.token import get_tokens
-            # A list of serials, for example "A,B" in a token list request, or a wildcard can match more than one
-            # token. Like a serial without a token, it gives no single token, and the missing-data handling of the
-            # condition decides.
+            # A list of serials, for example "A,B" in a token list request, can match more than one token. Like a
+            # serial without a token, it then gives no single token, and the missing-data handling of the condition
+            # decides. A list with only one existing token gives this token. A serial with "*" matches exactly.
             tokens = get_tokens(serial=serial)
             if len(tokens) == 1:
                 token = tokens[0]
