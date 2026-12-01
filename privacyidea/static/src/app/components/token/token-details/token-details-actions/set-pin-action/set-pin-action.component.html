@@ -58,6 +58,9 @@
         <span i18n="@@common.setPin">Set PIN</span>
       </button>
     }
+    @if (authService.actionAllowed("setpin") && authService.actionsAllowed(["setrandompin", "otp_pin_set_random"])) {
+      <mat-divider class="set-pin-divider" />
+    }
     @if (authService.actionsAllowed(["setrandompin", "otp_pin_set_random"])) {
       <button
         (click)="setRandomPin()"
