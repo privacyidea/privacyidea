@@ -1,21 +1,14 @@
-@use "styles-api" as styles;
-
 :host {
   display: flex;
   flex-direction: column;
   width: fit-content;
 }
 
-// Sits on the token-details page container, beside the details cards, so the shallow raise.
 .set-pin-panel {
-  @include styles.card-raised(3);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 12px 12px;
-  box-sizing: border-box;
-  width: fit-content;
 }
 
 .set-pin-fields {

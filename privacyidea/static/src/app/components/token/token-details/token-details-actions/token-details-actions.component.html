@@ -17,57 +17,39 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 @if (hasAnyAction) {
-  <div class="actions-sections-row">
-    @if (authService.actionAllowed("setpin") || authService.actionsAllowed(["setrandompin", "otp_pin_set_random"])) {
-      <section class="actions-section actions-section--pin">
-        <app-set-pin-action>
-          <h4
-            panelTitle
-            class="details-card-title"
-            i18n="@@token.pinSetup"
-            >PIN Setup</h4
-          >
-        </app-set-pin-action>
-      </section>
-    }
+  @if (authService.actionAllowed("setpin") || authService.actionsAllowed(["setrandompin", "otp_pin_set_random"])) {
+    <app-details-card
+      class="actions-section"
+      title="PIN Setup"
+      i18n-title="@@token.pinSetup">
+      <app-set-pin-action />
+    </app-details-card>
+  }
 
-    @if (tokenType() !== "passkey" && tokenType() !== "webauthn" && authService.actionAllowed("resync")) {
-      <section class="actions-section actions-section--sync test-sync-section">
-        <app-resync-token-action>
-          <h4
-            panelTitle
-            class="details-card-title"
-            i18n="@@token.sync"
-            >Sync</h4
-          >
-        </app-resync-token-action>
-      </section>
-    }
+  @if (tokenType() !== "passkey" && tokenType() !== "webauthn" && authService.actionAllowed("resync")) {
+    <app-details-card
+      class="actions-section"
+      title="Sync"
+      i18n-title="@@token.sync">
+      <app-resync-token-action />
+    </app-details-card>
+  }
 
-    @if (tokenType() === "passkey") {
-      <section class="actions-section actions-section--test">
-        <app-test-passkey-action [token]="token()">
-          <h4
-            panelTitle
-            class="details-card-title"
-            i18n="@@token.test"
-            >Test</h4
-          >
-        </app-test-passkey-action>
-      </section>
-    }
+  @if (tokenType() === "passkey") {
+    <app-details-card
+      class="actions-section"
+      title="Test"
+      i18n-title="@@token.test">
+      <app-test-passkey-action [token]="token()" />
+    </app-details-card>
+  }
 
-    @if (tokenType() !== "passkey" && tokenType() !== "webauthn") {
-      <section class="actions-section actions-section--test test-sync-section">
-        <app-test-otp-pin-action [tokenType]="tokenType()">
-          <h4
-            panelTitle
-            class="details-card-title"
-            i18n="@@token.test"
-            >Test</h4
-          >
-        </app-test-otp-pin-action>
-      </section>
-    }
-  </div>
+  @if (tokenType() !== "passkey" && tokenType() !== "webauthn") {
+    <app-details-card
+      class="actions-section"
+      title="Test"
+      i18n-title="@@token.test">
+      <app-test-otp-pin-action [tokenType]="tokenType()" />
+    </app-details-card>
+  }
 }
