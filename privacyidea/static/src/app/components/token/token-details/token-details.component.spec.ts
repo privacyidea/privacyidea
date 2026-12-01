@@ -614,6 +614,21 @@ describe("TokenDetailsComponent", () => {
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 
+  it("offers the audit log next to the heading instead of among the header actions", () => {
+    jest.spyOn(component["authService"], "actionAllowed").mockImplementation((action) => action === "auditlog");
+    component.tokenIsActive.set(!component.tokenIsActive());
+    fixture.detectChanges();
+
+    const auditButton = Array.from(fixture.nativeElement.querySelectorAll(".details-header button") as HTMLButtonElement[]).find(
+      (button) => button.querySelector("mat-icon")?.textContent?.trim() === "receipt_long"
+    );
+    expect(auditButton?.getAttribute("aria-label")).toBe("Show in audit log");
+    const headerLabels = Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).map(
+      (button) => button.textContent ?? ""
+    );
+    expect(headerLabels.some((label) => label.includes("Show in Audit"))).toBe(false);
+  });
+
   it("showTokenAuditLog sets the audit filter with the token serial", () => {
     const auditSvc = TestBed.inject(AuditService) as unknown as MockAuditService;
     component["showTokenAuditLog"]();

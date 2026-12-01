@@ -40,7 +40,7 @@
     [serial]="tokenSerial()"
     entityLabel="Token"
     i18n-entityLabel="@@common.token"
-    [showAuditButton]="false"
+    [showAuditButton]="authService.actionAllowed('auditlog')"
     [auditRoute]="ROUTE_PATHS.AUDIT"
     (auditClick)="showTokenAuditLog()">
     <ng-container headerExtra>
@@ -111,16 +111,6 @@
           mat-stroked-button>
           <mat-icon>sync</mat-icon>
           <span i18n="@@common.rollover">Rollover</span>
-        </button>
-      }
-      @if (authService.actionAllowed("auditlog")) {
-        <button
-          (click)="showTokenAuditLog()"
-          [routerLink]="[ROUTE_PATHS.AUDIT]"
-          class="action-button-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>receipt_long</mat-icon>
-          <span i18n="@@token.showAudit">Show in Audit</span>
         </button>
       }
       @if (authService.actionsAllowed(["manage_machine_tokens", "machinelist"])) {

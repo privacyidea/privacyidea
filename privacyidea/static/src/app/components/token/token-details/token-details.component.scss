@@ -1,6 +1,5 @@
 @use "styles-api" as styles;
 @use "table";
-@use "@angular/material" as mat;
 
 :host {
   display: flex;
@@ -46,26 +45,6 @@
   align-items: center;
   gap: 8px;
   overflow: hidden;
-
-  // The overflow directive creates the "More" button from this component's renderer, so it carries
-  // this component's scoping attribute and these rules reach it directly. The compound selector
-  // outranks the global .overflow-more-btn.mat-mdc-button rule in overflow.scss.
-  .overflow-more-btn.mat-mdc-button {
-    @include mat.button-overrides(
-      (
-        text-label-text-color: var(--mat-sys-primary)
-      )
-    );
-    border: 1px solid var(--mat-sys-primary);
-    background: var(--mat-sys-surface-container-lowest);
-    box-sizing: border-box;
-    width: 180px;
-    min-width: 180px;
-
-    &:hover {
-      background: var(--sky-bg);
-    }
-  }
 }
 
 // Full width above the grid, outside it, so that it does not count as the top row the panel width is fitted to.
