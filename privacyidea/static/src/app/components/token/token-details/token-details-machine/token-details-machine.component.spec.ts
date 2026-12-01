@@ -65,7 +65,7 @@ describe("TokenDetailsMachineComponent", () => {
     const machine = {
       serial: "Mock serial",
       application: "ssh",
-      type: "ssh",
+      type: "sshkey",
       id: 42,
       machine_id: "machine1",
       hostname: "host1",
@@ -94,8 +94,8 @@ describe("TokenDetailsMachineComponent", () => {
   });
 
   describe("cards", () => {
-    const offline = { serial: "S", application: "offline", type: "offline", id: 1, hostname: "", options: { count: "10" } };
-    const ssh = { serial: "S", application: "ssh", type: "ssh", id: 2, hostname: "host1", options: { user: "root" } };
+    const offline = { serial: "S", application: "offline", type: "hotp", id: 1, hostname: "", options: { count: "10" } };
+    const ssh = { serial: "S", application: "ssh", type: "sshkey", id: 2, hostname: "host1", options: { user: "root" } };
     const cards = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll("app-details-card"));
     const deleteButton = (card: HTMLElement): HTMLButtonElement | null =>
       card.querySelector(".details-card-actions button");

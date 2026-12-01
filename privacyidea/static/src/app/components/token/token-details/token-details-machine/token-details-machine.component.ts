@@ -94,7 +94,7 @@ export class TokenDetailsMachineComponent {
       .afterClosed()
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.unassignMachine(machine.id, machine.type);
+          this.unassignMachine(machine.id, machine.application);
         }
       });
   }
