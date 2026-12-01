@@ -1,19 +1,15 @@
+@use "table";
+
 :host {
   display: contents;
 }
 
+// The cards are items of the page's card grid, since the host is display: contents.
 .machine-panel {
+  @include table.card-width(m);
   box-sizing: border-box;
-  width: fit-content;
   order: 5;
   align-self: flex-start;
-}
-
-.machine-panel-row {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 8px;
 }
 
 .machine-grid {
@@ -23,7 +19,6 @@
   row-gap: 4px;
   margin: 0;
   padding: 0;
-  flex: 1 1 auto;
   min-width: 0;
 
   .machine-key {
@@ -37,9 +32,4 @@
     overflow-wrap: anywhere;
     align-self: center;
   }
-}
-
-.machine-delete-button {
-  flex: 0 0 auto;
-  align-self: center;
 }

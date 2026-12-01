@@ -126,6 +126,7 @@
       @if (authService.actionsAllowed(["manage_machine_tokens", "machinelist"])) {
         @if (tokenType() === "sshkey") {
           <button
+            #machineAction
             (click)="attachSshToMachineDialog()"
             class="action-button-secondary button-width-l"
             mat-stroked-button>
@@ -152,6 +153,7 @@
           }
         } @else if (tokenType() === "hotp" && !isAttachedToMachine()) {
           <button
+            #machineAction
             (click)="attachHotpToMachineDialog()"
             class="action-button-secondary button-width-l"
             mat-stroked-button>
@@ -197,7 +199,9 @@
       [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
     @if ((tokenType() === "sshkey" || tokenType() === "hotp") && machineService.canListTokenApplications()) {
-      <app-token-details-machine class="details-card--machine" />
+      <app-token-details-machine
+        class="details-card--machine"
+        (removed)="focusMachineActionAfterRemoval()" />
     }
 
     <app-token-details-actions

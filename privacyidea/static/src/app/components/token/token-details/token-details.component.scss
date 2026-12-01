@@ -85,14 +85,6 @@
   > * {
     flex-grow: 0;
   }
-
-  // app-token-details-machine is display:contents and renders 0..N machine
-  // panels; size those unwrapped panels like the sibling cards.
-  > .details-card--machine > * {
-    flex: 0 0 28rem;
-    min-width: 0;
-    box-sizing: border-box;
-  }
 }
 
 .details-card--machine {

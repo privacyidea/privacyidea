@@ -17,18 +17,21 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import {
+  afterNextRender,
   AfterViewInit,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   OnDestroy,
   OnInit,
   Renderer2,
   signal,
   ViewChild,
+  viewChild,
   WritableSignal
 } from "@angular/core";
 import { MatButton } from "@angular/material/button";
@@ -335,11 +338,40 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.isAttachedToMachine();
       this.scheduleFit();
     });
+
+    // A deleted machine card takes the focus with it. When the reloaded assignments arrive, the focus goes to the
+    // header button that adds one again, or to "More" when the header has moved it there. For an HOTP token that
+    // button only appears when no assignment is left; otherwise the focus goes to the next assignment's card.
+    effect(() => {
+      const applications = this.machineService.tokenApplications();
+      if (!this.focusMachineActionPending() || applications === this.applicationsBeforeRemoval) return;
+      afterNextRender(
+        () => {
+          this.focusMachineActionPending.set(false);
+          // The header's overflow menu moves a new button into "More" only after this render, so look after it.
+          setTimeout(() => {
+            const button: HTMLElement | undefined = this.machineAction()?.nativeElement;
+            const overflowed = button?.classList.contains("sub-overflow-hidden");
+            const target = overflowed
+              ? button?.closest(".header-status-actions")?.querySelector<HTMLElement>(".overflow-more-btn")
+              : (button ??
+                this.hostRef.nativeElement.querySelector<HTMLElement>(".machine-panel .details-card-actions button"));
+            target?.focus();
+          });
+        },
+        { injector: this.injector }
+      );
+    });
   }
 
   @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
   @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
   @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
+
+  private readonly machineAction = viewChild("machineAction", { read: ElementRef });
+  private readonly focusMachineActionPending = signal(false);
+  private applicationsBeforeRemoval: unknown;
+  private readonly injector = inject(Injector);
 
   private resizeObserver?: ResizeObserver;
   private fitRafId = 0;
@@ -579,6 +611,11 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           }
         }
       });
+  }
+
+  focusMachineActionAfterRemoval(): void {
+    this.applicationsBeforeRemoval = this.machineService.tokenApplications();
+    this.focusMachineActionPending.set(true);
   }
 
   attachSshToMachineDialog(): void {

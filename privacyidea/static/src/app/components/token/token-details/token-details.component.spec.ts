@@ -508,6 +508,27 @@ describe("TokenDetailsComponent", () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector("app-token-details-machine")).toBeNull();
     });
+
+    it("moves the focus to the button that adds an assignment again after a card was deleted", async () => {
+      jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
+      component.tokenType.set("sshkey");
+      fixture.detectChanges();
+      const attach = Array.from(
+        fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]
+      ).find((button) => button.textContent?.includes("Attach to Machine"))!;
+
+      component.focusMachineActionAfterRemoval();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).not.toBe(attach);
+
+      machineSvc.tokenApplications.set([]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+
+      expect(document.activeElement).toBe(attach);
+    });
   });
 
   describe("verify enrollment card", () => {
