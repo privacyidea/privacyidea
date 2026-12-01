@@ -83,7 +83,7 @@ describe("CopyButtonComponent", () => {
     jest.useFakeTimers();
     const status: HTMLElement = fixture.nativeElement.querySelector("[role=status]");
     expect(status.getAttribute("aria-live")).toBe("polite");
-    expect(status.classList).toContain("visually-hidden");
+    expect(status.classList).toContain("copy-status");
     expect(status.textContent?.trim()).toBe("");
 
     component.onCopy();
