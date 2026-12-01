@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, inject, Input, linkedSignal, Signal, signal, WritableSignal } from "@angular/core";
+import { Component, computed, inject, Input, linkedSignal, Signal, signal, viewChild, WritableSignal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatIconButton } from "@angular/material/button";
 import { MatDivider } from "@angular/material/divider";
@@ -96,6 +96,7 @@ export class TokenDetailsInfoComponent {
   });
   /** Whether the entries may be saved: the "add" row is empty or complete and names a new key. */
   readonly canSave = computed(() => !this.isEditingInfo() || this.newInfoForm().valid());
+  private readonly card = viewChild.required(DetailsCardComponent);
   /** The info element for the edit buttons, which disable Save while the "add" row is incomplete. */
   protected readonly editButtonsElement = computed(() => {
     const element = this.infoData()[0] as EditableElement<Record<string, string>> | undefined;
@@ -130,9 +131,26 @@ export class TokenDetailsInfoComponent {
   toggleInfoEdit(): void {
     if (this.isEditingInfo()) {
       this.tokenService.tokenDetailResource.reload();
+    } else {
+      // The edit button stays in the header of a collapsed card, so editing opens the card.
+      this.card().expanded.set(true);
     }
     this.newInfoForm().reset({ key: "", value: "" });
     this.isEditingInfo.update((b) => !b);
+  }
+
+  // Save comes before the fields in the focus order, so the fields also save on Ctrl+Enter and cancel on Escape.
+  protected saveInfoByKeys(): void {
+    const element = this.infoData()[0];
+    if (this.isEditingInfo() && element) {
+      this.saveInfo(element as EditableElement<Record<string, string>>);
+    }
+  }
+
+  protected cancelInfoByKeys(): void {
+    if (this.isEditingInfo()) {
+      this.toggleInfoEdit();
+    }
   }
 
   saveInfo(element: EditableElement<Record<string, string>>): void {

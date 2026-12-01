@@ -131,19 +131,13 @@
         </app-details-card>
       </div>
 
-      <app-details-card
+      <app-container-details-info
         class="details-info-area"
-        title="Information"
-        i18n-title="@@common.information"
-        [collapsible]="true"
-        [collapseLocked]="isEditingInfo()">
-        <app-container-details-info
-          [detailData]="containerDetailData()"
-          [infoData]="infoData()"
-          [isAnyEditingOrRevoked]="isAnyEditing()"
-          [(isEditingInfo)]="isEditingInfo"
-          [isEditingUser]="isEditingUser()" />
-      </app-details-card>
+        [detailData]="containerDetailData()"
+        [infoData]="infoData()"
+        [isAnyEditingOrRevoked]="isAnyEditing()"
+        [(isEditingInfo)]="isEditingInfo"
+        [isEditingUser]="isEditingUser()" />
     </div>
   </div>
   </div>

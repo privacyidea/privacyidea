@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, inject, input, linkedSignal, model, WritableSignal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal, model, viewChild, WritableSignal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatIconButton } from "@angular/material/button";
 import { MatDivider } from "@angular/material/divider";
@@ -28,6 +28,7 @@ import {
   InfoEntry,
   infoEntryRules
 } from "@components/shared/details-shared/field-editing/info-entry.rules";
+import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
@@ -44,7 +45,7 @@ export interface ContainerInfoDetail<T = unknown> {
 @Component({
   selector: "app-container-details-info",
   standalone: true,
-  imports: [MatFormFieldModule, MatInput, FormField, MatIconButton, MatIcon, MatDivider, EditButtonsComponent],
+  imports: [MatFormFieldModule, MatInput, FormField, MatIconButton, MatIcon, MatDivider, EditButtonsComponent, DetailsCardComponent],
   templateUrl: "./container-details-info.component.html",
   styleUrl: "./container-details-info.component.scss"
 })
@@ -79,6 +80,7 @@ export class ContainerDetailsInfoComponent {
   });
   /** Whether the entries may be saved: the "add" row is empty or complete and names a new key. */
   readonly canSave = computed(() => !this.isEditingInfo() || this.newInfoForm().valid());
+  private readonly card = viewChild.required(DetailsCardComponent);
   /** The info element for the edit buttons, which disable Save while the "add" row is incomplete. */
   protected readonly editButtonsElement = computed(() => {
     const element = this.infoData()[0] as ContainerInfoDetail<Record<string, string>> | undefined;
@@ -98,8 +100,25 @@ export class ContainerDetailsInfoComponent {
   }
 
   toggleInfoEdit(): void {
+    if (!this.isEditingInfo()) {
+      // The edit button stays in the header of a collapsed card, so editing opens the card.
+      this.card().expanded.set(true);
+    }
     this.isEditingInfo.update((b) => !b);
     this.newInfoForm().reset({ key: "", value: "" });
+  }
+
+  // Save comes before the fields in the focus order, so the fields also save on Ctrl+Enter and cancel on Escape.
+  protected saveInfoByKeys(): void {
+    if (this.isEditingInfo()) {
+      this.saveInfo();
+    }
+  }
+
+  protected cancelInfoByKeys(): void {
+    if (this.isEditingInfo()) {
+      this.toggleInfoEdit();
+    }
   }
 
   saveInfo(): void {

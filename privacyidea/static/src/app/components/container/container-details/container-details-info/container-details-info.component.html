@@ -16,10 +16,13 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-@if (infoData()[0]; as element) {
-  @let info = asMap(element.value);
-  @if (authService.actionAllowed("container_info") && editButtonsElement(); as buttonsElement) {
-    <div class="info-actions-row">
+<app-details-card
+  [collapseLocked]="isEditingInfo()"
+  [collapsible]="true"
+  i18n-title="@@common.information"
+  title="Information">
+  <ng-container ngProjectAs="[cardActions]">
+    @if (authService.actionAllowed("container_info") && editButtonsElement(); as buttonsElement) {
       <app-edit-buttons
         [cancelEdit]="toggleInfoEdit.bind(this)"
         [element]="buttonsElement"
@@ -28,69 +31,82 @@
         [saveEdit]="saveInfo.bind(this)"
         [shouldHideEdit]="isAnyEditingOrRevoked()"
         [toggleEdit]="toggleInfoEdit.bind(this)"></app-edit-buttons>
-    </div>
-  }
-  <dl class="info-grid">
-    @for (key of displayInfoKeys(info); track key) {
-      <dt class="info-key">{{ key }}:</dt>
-      <dd class="info-value">
-        @if (isEditingInfo()) {
-          <div class="info-edit-row">
-            <mat-form-field
-              class="info-edit-field input-width-l"
-              subscriptSizing="dynamic">
-              <textarea
-                [value]="draftInfo()[key]"
-                (input)="setInfoValue(key, $any($event.target).value)"
-                matInput
-                rows="1"></textarea>
-            </mat-form-field>
-            <button
-              (click)="deleteInfo(key)"
-              aria-label="Delete Information"
-              i18n-aria-label="@@container.deleteInformation"
-              mat-icon-button>
-              <mat-icon>delete_outlined</mat-icon>
-            </button>
-          </div>
-        } @else {
-          <span>{{ info[key] }}</span>
-        }
-      </dd>
     }
-  </dl>
-  @if (isEditingInfo()) {
-    <mat-divider class="margin-8" />
-    <div class="info-add-row">
-      <mat-form-field
-        class="input-width-s"
-        subscriptSizing="dynamic">
-        <input
-          [formField]="newInfoForm.key"
-          i18n-placeholder="@@common.addNewKey"
-          matInput
-          placeholder="Add new key" />
-        @if (hasError(newInfoForm.key, ERR.required)) {
-          <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
-        }
-        @if (hasError(newInfoForm.key, INFO_KEY_EXISTS)) {
-          <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
-        }
-      </mat-form-field>
-      <span class="flex ali-center">:</span>
-      <mat-form-field
-        class="input-width-xl"
-        subscriptSizing="dynamic">
-        <textarea
-          [formField]="newInfoForm.value"
-          i18n-placeholder="@@common.addNewInfo"
-          matInput
-          placeholder="Add new info"
-          rows="1"></textarea>
-        @if (hasError(newInfoForm.value, ERR.required)) {
-          <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
-        }
-      </mat-form-field>
-    </div>
+  </ng-container>
+  @if (infoData()[0]; as element) {
+    @let info = asMap(element.value);
+    <dl class="info-grid">
+      @for (key of displayInfoKeys(info); track key) {
+        <dt class="info-key">{{ key }}:</dt>
+        <dd class="info-value">
+          @if (isEditingInfo()) {
+            <div class="info-edit-row">
+              <mat-form-field
+                class="info-edit-field input-width-l"
+                subscriptSizing="dynamic">
+                <textarea
+                  (keydown.control.enter)="saveInfoByKeys()"
+                  (keydown.meta.enter)="saveInfoByKeys()"
+                  (keydown.escape)="cancelInfoByKeys()"
+                  [value]="draftInfo()[key]"
+                  (input)="setInfoValue(key, $any($event.target).value)"
+                  matInput
+                  rows="1"></textarea>
+              </mat-form-field>
+              <button
+                (click)="deleteInfo(key)"
+                aria-label="Delete Information"
+                i18n-aria-label="@@container.deleteInformation"
+                mat-icon-button>
+                <mat-icon>delete_outlined</mat-icon>
+              </button>
+            </div>
+          } @else {
+            <span>{{ info[key] }}</span>
+          }
+        </dd>
+      }
+    </dl>
+    @if (isEditingInfo()) {
+      <mat-divider class="margin-8" />
+      <div class="info-add-row">
+        <mat-form-field
+          class="input-width-s"
+          subscriptSizing="dynamic">
+          <input
+            (keydown.control.enter)="saveInfoByKeys()"
+            (keydown.meta.enter)="saveInfoByKeys()"
+            (keydown.escape)="cancelInfoByKeys()"
+            [formField]="newInfoForm.key"
+            i18n-placeholder="@@common.addNewKey"
+            matInput
+            placeholder="Add new key" />
+          @if (hasError(newInfoForm.key, ERR.required)) {
+            <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
+          }
+          @if (hasError(newInfoForm.key, INFO_KEY_EXISTS)) {
+            <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
+          }
+        </mat-form-field>
+        <span class="flex ali-center">:</span>
+        <mat-form-field
+          class="input-width-xl"
+          subscriptSizing="dynamic">
+          <textarea
+            (keydown.control.enter)="saveInfoByKeys()"
+            (keydown.meta.enter)="saveInfoByKeys()"
+            (keydown.escape)="cancelInfoByKeys()"
+            [formField]="newInfoForm.value"
+            i18n-placeholder="@@common.addNewInfo"
+            matInput
+            placeholder="Add new info"
+            rows="1"></textarea>
+          <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
+          @if (hasError(newInfoForm.value, ERR.required)) {
+            <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    }
   }
-}
+</app-details-card>

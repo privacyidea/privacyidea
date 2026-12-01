@@ -338,4 +338,54 @@ describe("ContainerDetailsInfoComponent", () => {
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });
+
+  describe("header actions and keys", () => {
+    const allowEditing = (): void => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["container_info"]
+      });
+      fixture.detectChanges();
+    };
+    const headerButton = (label: string): HTMLButtonElement | null =>
+      fixture.nativeElement.querySelector(`.details-card-actions button[aria-label="${label}"]`);
+    const newValueField = (): HTMLTextAreaElement =>
+      fixture.nativeElement.querySelector("textarea[placeholder='Add new info']");
+
+    it("shows Edit in the header of the collapsed card and opens the card when editing starts", () => {
+      allowEditing();
+      expect(component["card"]().expanded()).toBe(false);
+
+      headerButton("Edit")!.click();
+      fixture.detectChanges();
+
+      expect(component.isEditingInfo()).toBe(true);
+      expect(component["card"]().expanded()).toBe(true);
+    });
+
+    it("saves on Ctrl+Enter in a field", () => {
+      allowEditing();
+      (containerService.setContainerInfos as jest.Mock).mockReturnValue(of({}));
+      component.isEditingInfo.set(true);
+      component.newInfo.set({ key: "b", value: "2" });
+      fixture.detectChanges();
+
+      newValueField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+
+      expect(containerService.setContainerInfos).toHaveBeenCalledWith("CONT-7", { a: "1", b: "2" });
+      expect(component.isEditingInfo()).toBe(false);
+    });
+
+    it("cancels on Escape in a field and names the keys", () => {
+      allowEditing();
+      component.isEditingInfo.set(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain("Ctrl+Enter saves, Escape cancels.");
+
+      newValueField().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+      expect(containerService.setContainerInfos).not.toHaveBeenCalled();
+      expect(component.isEditingInfo()).toBe(false);
+    });
+  });
 });

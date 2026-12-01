@@ -125,12 +125,6 @@ $description-width: 18rem;
 
 // Shared key/value layout for the token & container "Information" cards.
 @mixin details-info-grid {
-  .info-actions-row {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 4px;
-  }
-
   .info-grid {
     display: grid;
     grid-template-columns: minmax(140px, max-content) 1fr;

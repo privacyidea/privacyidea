@@ -21,20 +21,20 @@
   [collapsible]="true"
   i18n-title="@@common.information"
   title="Information">
+  <ng-container ngProjectAs="[cardActions]">
+    @if (authService.actionAllowed("settokeninfo") && editButtonsElement(); as buttonsElement) {
+      <app-edit-buttons
+        [cancelEdit]="toggleInfoEdit.bind(this)"
+        [element]="buttonsElement"
+        [isEditingInfo]="isEditingInfo()"
+        [isEditingUser]="isEditingUser()"
+        [saveEdit]="saveInfo.bind(this)"
+        [shouldHideEdit]="isAnyEditingOrRevoked()"
+        [toggleEdit]="toggleInfoEdit.bind(this)"></app-edit-buttons>
+    }
+  </ng-container>
   @if (infoData()[0]; as element) {
     @let info = asInfoMap(element.value);
-    @if (authService.actionAllowed("settokeninfo") && editButtonsElement(); as buttonsElement) {
-      <div class="info-actions-row">
-        <app-edit-buttons
-          [cancelEdit]="toggleInfoEdit.bind(this)"
-          [element]="buttonsElement"
-          [isEditingInfo]="isEditingInfo()"
-          [isEditingUser]="isEditingUser()"
-          [saveEdit]="saveInfo.bind(this)"
-          [shouldHideEdit]="isAnyEditingOrRevoked()"
-          [toggleEdit]="toggleInfoEdit.bind(this)"></app-edit-buttons>
-      </div>
-    }
     <dl class="info-grid">
       @for (key of visibleInfoKeys(info); track key) {
         <dt class="info-key">{{ key }}:</dt>
@@ -47,6 +47,9 @@
                   subscriptSizing="dynamic">
                   @if (infoForm[key]; as entry) {
                     <textarea
+                      (keydown.control.enter)="saveInfoByKeys()"
+                      (keydown.meta.enter)="saveInfoByKeys()"
+                      (keydown.escape)="cancelInfoByKeys()"
                       [formField]="entry"
                       matInput
                       rows="1"></textarea>
@@ -78,6 +81,9 @@
           class="input-width-s"
           subscriptSizing="dynamic">
           <input
+            (keydown.control.enter)="saveInfoByKeys()"
+            (keydown.meta.enter)="saveInfoByKeys()"
+            (keydown.escape)="cancelInfoByKeys()"
             [formField]="newInfoForm.key"
             i18n-placeholder="@@common.addNewKey"
             matInput
@@ -94,11 +100,15 @@
           class="input-width-xl"
           subscriptSizing="dynamic">
           <textarea
+            (keydown.control.enter)="saveInfoByKeys()"
+            (keydown.meta.enter)="saveInfoByKeys()"
+            (keydown.escape)="cancelInfoByKeys()"
             [formField]="newInfoForm.value"
             i18n-placeholder="@@common.addNewInfo"
             matInput
             placeholder="Add new info"
             rows="1"></textarea>
+          <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
           @if (hasError(newInfoForm.value, ERR.required)) {
             <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
           }
