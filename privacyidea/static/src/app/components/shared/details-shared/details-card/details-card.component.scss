@@ -52,6 +52,17 @@
       touch-target-size: 32px
     )
   );
+  // Buttons with a label, such as a menu trigger, get the same 32px height for the same reason.
+  @include mat.button-overrides(
+    (
+      outlined-container-height: 32px,
+      outlined-touch-target-size: 32px,
+      filled-container-height: 32px,
+      filled-touch-target-size: 32px,
+      text-container-height: 32px,
+      text-touch-target-size: 32px
+    )
+  );
 
   &:empty {
     display: none;

@@ -126,9 +126,9 @@
           <app-container-add-token (addToken)="addTokenToContainer($event)"></app-container-add-token>
         </app-details-card>
 
-        <app-details-card class="details-card--tokens">
-          <app-container-details-token-table [containerTokenData]="containerTokenData()" />
-        </app-details-card>
+        <app-container-details-token-table
+          class="details-card--tokens"
+          [containerTokenData]="containerTokenData()" />
       </div>
 
       <app-details-info-card

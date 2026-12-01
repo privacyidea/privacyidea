@@ -188,6 +188,24 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.tableState.status()).toBe("ready");
   });
 
+  it("shows its title and the token actions in the card header, the actions only with rows", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["container_list", "enable"]
+    });
+    const header = (): HTMLElement => fixture.nativeElement.querySelector(".details-card-header");
+    fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+    fixture.detectChanges();
+
+    expect(header().querySelector(".details-card-title")!.textContent).toContain("Tokens in Container");
+    expect(header().querySelector(".details-card-actions app-container-details-token-actions")).not.toBeNull();
+
+    fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+    fixture.detectChanges();
+
+    expect(header().querySelector("app-container-details-token-actions")).toBeNull();
+  });
+
   it("gates the table on its read right, row count and filter", () => {
     expectsTableStateGating({
       state: component.tableState,
