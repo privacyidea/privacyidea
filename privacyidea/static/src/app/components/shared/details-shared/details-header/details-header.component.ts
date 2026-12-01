@@ -33,10 +33,10 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 })
 export class DetailsHeaderComponent {
   serial = input.required<string>();
-  entityLabel = input("Token");
+  entityLabel = input($localize`:@@common.token:Token`);
   showAuditButton = input(false);
   auditRoute = input("/logs/audit");
-  auditTooltip = input("Show in audit log");
+  auditTooltip = input($localize`:@@audit.showAuditLog:Show in audit log`);
 
   auditClick = output<void>();
 }

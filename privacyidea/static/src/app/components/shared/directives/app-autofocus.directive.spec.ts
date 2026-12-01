@@ -18,6 +18,7 @@
  **/
 import { Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatSelectModule } from "@angular/material/select";
 import { AutofocusDirective } from "./app-autofocus.directive";
 
 @Component({
@@ -48,6 +49,30 @@ class NestedInputHostComponent {}
 })
 class NoFocusableHostComponent {}
 
+@Component({
+  standalone: true,
+  imports: [AutofocusDirective],
+  template: `<div
+    id="focusable-host"
+    role="button"
+    tabindex="0"
+    appAutofocus>
+    <div class="trigger">value</div>
+  </div>`
+})
+class FocusableHostComponent {}
+
+@Component({
+  standalone: true,
+  imports: [AutofocusDirective, MatSelectModule],
+  template: `<mat-select
+    aria-label="Realm"
+    appAutofocus>
+    <mat-option value="a">a</mat-option>
+  </mat-select>`
+})
+class MatSelectHostComponent {}
+
 const flushMicrotasks = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
 async function render<T>(type: new () => T): Promise<ComponentFixture<T>> {
@@ -69,6 +94,16 @@ describe("AutofocusDirective", () => {
     const fixture = await render(NestedInputHostComponent);
     const input = fixture.nativeElement.querySelector("#nested") as HTMLInputElement;
     expect(document.activeElement).toBe(input);
+  });
+
+  it("focuses a host that takes the focus itself, not its content", async () => {
+    const fixture = await render(FocusableHostComponent);
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector("#focusable-host"));
+  });
+
+  it("focuses a mat-select", async () => {
+    const fixture = await render(MatSelectHostComponent);
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector("mat-select"));
   });
 
   it("does nothing when neither host nor descendants are focusable", async () => {
