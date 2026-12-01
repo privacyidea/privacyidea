@@ -50,6 +50,7 @@ from privacyidea.lib.conditional_access.authentication_log import (ClientLabelSo
 from privacyidea.lib.conditional_access.request_context import AuthPrincipal, get_ca_context, claimed_ca_message
 from privacyidea.lib.error import ResolverError, UserError
 from privacyidea.lib.user import User
+from privacyidea.lib.resolver import get_resolver_object
 from privacyidea.lib.audit import getAudit
 from privacyidea.lib.config import get_from_config, SYSCONF
 from privacyidea.lib.event import EventConfiguration
@@ -301,6 +302,38 @@ def _determine_user_role(user: User | None, internal_admin: bool) -> AuthLogUser
     return AuthLogUserRole.USER
 
 
+def _user_id_not_in_user_store(user: User) -> bool:
+    """
+    Whether the user store answers that the user id of the user does not exist, for example for the owner of a token
+    whose user was deleted. As for an orphaned token, an empty login name means that the user does not exist. Unlike
+    the orphan check, this function makes an exception for an LDAP resolver with several login name attributes.
+
+    Only a user with a user id but without a login name is asked for, since the user store or its cache gave the
+    login name of every other user. A user that the request names by a login name exists.
+
+    An LDAP resolver with several login name attributes answers an empty login name also for an entry without the
+    attribute that it maps to the username. For such a resolver, the user information of the user id shows whether
+    the entry exists. Other resolvers do not decide by the user information, because an HTTP resolver fills in the
+    mapped attributes also for a successful answer without a user. An error of the user store is no answer, so the
+    user id then counts as existing.
+
+    :param user: The user with a resolver
+    :return: True if the user store does not know the user id
+    """
+    if not user.uid or user.login or user.used_login:
+        return False
+    try:
+        resolver = get_resolver_object(user.resolver)
+        if resolver is None:
+            return True
+        if resolver.lookup_username(user.uid):
+            return False
+        return not (resolver.has_multiple_loginnames and resolver.get_user_info(user.uid))
+    except Exception as error:
+        log.debug(f"Could not look up the user id {user.uid!r} in the resolver {user.resolver!r}: {error!r}")
+        return False
+
+
 def request_endpoint() -> str | None:
     """
     The endpoint of the current request, as its path with a trailing slash removed (``/auth``,
@@ -405,9 +438,11 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
 
     The ``(resolver, uid, realm)`` identity tuple is only written for a resolved
     user; an unresolvable user (e.g. USER_UNKNOWN) is logged with resolver and uid
-    None while realm and username are still captured from the User object. A
-    USER_UNKNOWN event for the owner of a token whose user id the user store no
-    longer resolves keeps the resolver, but not the uid.
+    None while realm and username are still captured from the User object. An
+    entry for the owner of a token whose user id the user store no longer
+    resolves keeps the resolver, but not the uid, whatever its event type, and
+    also after a later stage changes its event type. The principal for
+    conditional access then has no uid either.
 
     ``username`` overrides the login name derived from the User object. It is needed for
     local administrators, who have no User object (the login name is not stored there) but
@@ -497,10 +532,10 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
             log.debug(f"Could not resolve the token owner for the authentication log: {ex!r}")
     principal_user = user
     logged_uid = user.uid if resolved else None
-    if event_type == AuthEventType.USER_UNKNOWN and resolved and user.uid and not user.login:
+    if resolved and _user_id_not_in_user_store(user):
         # The owner of a token whose user id the user store no longer resolves. The row and the principal keep the
-        # resolver but carry no user id, so that conditional access does not count this USER_UNKNOWN event for a user
-        # id that the user store can give to another user later.
+        # resolver but carry no user id, so that conditional access does not count the event for a user id that the
+        # user store can give to another user later, and does not lock that user id.
         principal_user = User(realm=user.realm, resolver=user.resolver)
         logged_uid = None
     # The login this row is recorded under: the caller's override where it has one, else the User object's. Resolved

@@ -1169,10 +1169,14 @@ def _handle_serial_auth(context: dict, serial: str):
         except ResourceNotFoundError:
             raise ParameterError(_("Given serial does not belong to given user!"))
 
+    # The attempt is matched with the serial as the token stores it, and the log entries and the audit entry name
+    # this serial. A database can find the token for a serial in other letter case.
+    token = get_one_token(serial=serial, silent_fail=True)
+    token_serial = token.get_serial() if token else serial
+
     # Resolve the token owner so the auth log, audit log and per-user policies see the authenticating user even
     # when the request only carries a serial.
     if not user or not user.exist():
-        token = get_one_token(serial=serial, silent_fail=True)
         if token and token.user:
             user = token.user
             request.User = user
@@ -1188,8 +1192,7 @@ def _handle_serial_auth(context: dict, serial: str):
     enrollment_token = _enrollment_challenge_token(serial)
     if enrollment_token:
         # The request answers a challenge of this token, so a refused answer is still a step of the attempt of that
-        # challenge, as on the passkey path. The attempt is matched with the serial as the token stores it.
-        token_serial = enrollment_token.get_serial()
+        # challenge, as on the passkey path.
         confirm_attempt_for_serials([token_serial])
         if not _user_in_user_store(user):
             log.warning(f"The token {token_serial} answers an enrollment challenge, but has no owner that can be "
@@ -1201,8 +1204,8 @@ def _handle_serial_auth(context: dict, serial: str):
 
     if user and user.exist():
         # A refused answer is still a step of the attempt of the challenge it answers, as in the token layer
-        confirm_attempt_for_serials([serial])
-        if not _check_time_limit(context, user, serial):
+        confirm_attempt_for_serials([token_serial])
+        if not _check_time_limit(context, user, token_serial):
             return  # Result remains False
 
     # Perform Check
@@ -1222,8 +1225,8 @@ def _handle_serial_auth(context: dict, serial: str):
         # The one token the request named and check_otp verified. Recorded here because check_otp reports back only
         # a message, so without this the rows would name no token although the request named exactly one. The audit
         # entry is logged directly, since serial_list would also update the last authentication on success.
-        context[AUTH_EVENT_SERIALS_KEY] = [serial]
-        g.audit_object.log({"serial": serial})
+        context[AUTH_EVENT_SERIALS_KEY] = [token_serial]
+        g.audit_object.log({"serial": token_serial})
     context[LOG_AUTORESYNC_KEY] = details.pop(LOG_AUTORESYNC_KEY, None)
 
     context["result"] = success

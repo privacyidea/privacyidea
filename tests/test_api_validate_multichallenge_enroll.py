@@ -1765,9 +1765,9 @@ class MultiChallengeEnrollTest(MyApiTestCase):
                 elif owner_state == "user store does not answer":
                     self.assertEqual(400, res.status_code, res.json)
                     self.assertEqual(907, result["error"]["code"], res.json)
-                    self.assertIn(AuthEventType.USER_STORE_UNAVAILABLE,
-                                  [entry.event_type for entry in
-                                   get_authentication_logs(transaction_ids=transaction_id)])
+                    # The failed answer is a step of the attempt of the enrollment
+                    assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED,
+                                               AuthEventType.USER_STORE_UNAVAILABLE], transaction_id=transaction_id)
                 else:
                     self.assertFalse(result["value"], res.json)
                     self.assertEqual(AUTH_RESPONSE.REJECT, result["authentication"], res.json)

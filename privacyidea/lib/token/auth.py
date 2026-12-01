@@ -160,7 +160,7 @@ def check_otp(serial: str, otpval: str) -> tuple[bool, dict]:
         reply_dict[AUTH_EVENT_TYPE_KEY] = AuthEventType.NO_USABLE_TOKEN
         if reason:
             reply_dict[AUTH_EVENT_REASON_KEY] = [reason]
-            reply_dict[AUTH_EVENT_REASON_DETAIL_KEY] = build_reason_detail(reasons={serial: reason})
+            reply_dict[AUTH_EVENT_REASON_DETAIL_KEY] = build_reason_detail(reasons={token_object.get_serial(): reason})
         return False, reply_dict
     res = token_object.check_otp(otpval) >= 0
     if res:
@@ -171,7 +171,8 @@ def check_otp(serial: str, otpval: str) -> tuple[bool, dict]:
         if increase_auth_counters:
             token_object.inc_count_auth()
         reply_dict["message"] = _("OTP verification failed.")
-    _add_autoresync_info(reply_dict, [token_object], serial)
+    # The audit entry names the serial as the token stores it
+    _add_autoresync_info(reply_dict, [token_object], token_object.get_serial())
     return res, reply_dict
 
 
