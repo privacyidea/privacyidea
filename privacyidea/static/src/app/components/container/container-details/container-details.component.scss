@@ -48,7 +48,7 @@
 
 // Scoped under .details-grid so this beats the grid's `> *` flex rule.
 .details-grid > .details-info-area {
-  @include table.card-width(s);
+  @include table.card-width(m);
 }
 
 // The Status and Container cards: a pair of compact fact groups, sized like the token cards' own single-fact cards
