@@ -27,14 +27,16 @@
           mat-icon-button
           (click)="confirmUnassign(machine)"
           [attr.aria-label]="ssh ? sshDeleteLabel : offlineDeleteLabel">
-          <mat-icon>delete_outlined</mat-icon>
+          <mat-icon>delete</mat-icon>
         </button>
       }
     </ng-container>
-    <dl class="machine-grid">
+    <dl class="info-grid">
       @for (entry of visibleEntries(machine); track entry[0]) {
-        <dt class="machine-key">{{ entry[0] }}</dt>
-        <dd class="machine-value">{{ entry[1] }}</dd>
+        <dt class="info-key">{{ entry[0] }}:</dt>
+        <dd class="info-value">
+          <span>{{ entry[1] }}</span>
+        </dd>
       }
     </dl>
   </app-details-card>

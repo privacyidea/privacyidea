@@ -185,13 +185,13 @@ $description-width: 18rem;
     }
   }
 
-  // The add row holds a key and a value field whose .input-width-* caps are
-  // wider than the card, so they shrink to the card instead of overflowing it.
   // Separates the stored entries from the row that adds one.
   .info-divider {
     margin: 16px 0;
   }
 
+  // The add row holds a key and a value field whose .input-width-* caps are
+  // wider than the card, so they shrink to the card instead of overflowing it.
   .info-add-row {
     display: flex;
     flex-direction: row;
