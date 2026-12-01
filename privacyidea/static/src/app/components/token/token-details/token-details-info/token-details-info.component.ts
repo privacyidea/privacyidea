@@ -58,7 +58,15 @@ import { BLOB_INFO_KEYS, TIMESTAMP_INFO_KEYS } from "../token-details.constants"
   styleUrl: "./token-details-info.component.scss"
 })
 export class TokenDetailsInfoComponent {
+  private static nextInstanceId = 0;
+  private readonly instanceId = TokenDetailsInfoComponent.nextInstanceId++;
   protected readonly Object = Object;
+  protected keyId(index: number): string {
+    return `token-info-key-${this.instanceId}-${index}`;
+  }
+  protected deleteId(index: number): string {
+    return `token-info-delete-${this.instanceId}-${index}`;
+  }
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
   protected readonly INFO_KEY_EXISTS = INFO_KEY_EXISTS;

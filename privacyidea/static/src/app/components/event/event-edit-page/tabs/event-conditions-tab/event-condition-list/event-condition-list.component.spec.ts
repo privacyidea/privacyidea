@@ -52,6 +52,16 @@ describe("EventConditionListComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("names every condition control with the visible condition name", () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const labelled = Array.from(root.querySelectorAll("[aria-labelledby]"));
+    expect(labelled.length).toBeGreaterThan(0);
+    for (const el of labelled) {
+      const target = root.querySelector(`[id="${el.getAttribute("aria-labelledby")!.split(" ")[0]}"]`);
+      expect(target?.classList).toContain("action-label");
+    }
+  });
+
   it("should initialize editConditions from input", () => {
     expect(component.editConditions()).toEqual({ condA: "valA", condB: "valB" });
   });

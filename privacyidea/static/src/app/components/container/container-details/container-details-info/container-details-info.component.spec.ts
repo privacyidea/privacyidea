@@ -142,7 +142,7 @@ describe("ContainerDetailsInfoComponent", () => {
       fixture.detectChanges();
 
       const labelId = field().getAttribute("aria-labelledby")!;
-      expect(fixture.nativeElement.querySelector(`dt[id="${labelId}"]`)).toBeTruthy();
+      expect(fixture.nativeElement.querySelector(`dt [id="${labelId}"]`)?.textContent).toBe("a");
     });
 
     it("labels the 'add' inputs", () => {

@@ -24,7 +24,7 @@
       <div>
         <div class="condition-name-container">
           <span
-            [id]="'condition-label-' + conditionName"
+            [id]="conditionLabelId(conditionName)"
             class="action-label"
             >{{ conditionName }}</span>
           @if (showDescription[conditionName]) {
@@ -64,7 +64,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectedConditionInput
-                [aria-labelledby]="'condition-label-' + conditionName"
+                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [multiple]="true"
                 [required]="inputRequired()"
@@ -84,7 +84,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectedConditionInput
-                [aria-labelledby]="'condition-label-' + conditionName"
+                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [required]="inputRequired()"
                 [value]="editConditions()[conditionName]"
@@ -105,7 +105,7 @@
               @case ("int") {
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="'condition-label-' + conditionName"
+                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
@@ -120,7 +120,7 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="'condition-label-' + conditionName"
+                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
