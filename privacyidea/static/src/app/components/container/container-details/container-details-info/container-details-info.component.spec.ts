@@ -149,10 +149,10 @@ describe("ContainerDetailsInfoComponent", () => {
       fixture.componentRef.setInput("isEditingInfo", true);
       fixture.detectChanges();
 
-      const add = fixture.nativeElement.querySelector(".info-add-row");
-      const labels = Array.from(add.querySelectorAll("mat-label")).map((l) => (l.textContent ?? "").trim());
+      const add: HTMLElement = fixture.nativeElement.querySelector(".info-add-row");
+      const labels = Array.from(add.querySelectorAll("mat-label")).map((l: Element) => (l.textContent ?? "").trim());
       expect(labels).toEqual(["Add new key", "Add new info"]);
-      expect(add.querySelector("input").getAttribute("placeholder")).toBeNull();
+      expect(add.querySelector("input")?.getAttribute("placeholder")).toBeNull();
     });
 
     it("keeps typed text in the draft and leaves the stored info alone", () => {
