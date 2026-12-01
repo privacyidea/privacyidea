@@ -1939,10 +1939,8 @@ def get_static_policy_definitions(scope=None):
     # "group": ment to be used for grouping actions for better finding
     # "mainmenu": list of enabled Menus. If this action is set, this menu
     #                 is visible in the WebUI
-    # "permissive": False marks a bool action that restricts something, like "hotp_force_server_generate". The
-    #               server treats it as not set when the scope has no active policies, so ui_get_rights leaves it
-    #               out of the rights it returns in that case. Missing means True. Only relevant for SCOPE.ADMIN and
-    #               SCOPE.USER, where no policies means every permissive action is allowed.
+    # "permissive": False marks a bool action that restricts something. It is not a right when the scope has no
+    #               active policies. Default is True.
 
     pol = {
         SCOPE.REGISTER: {
@@ -3567,12 +3565,8 @@ def get_policy_action_menus(scope: str) -> MappingProxyType:
 @functools.lru_cache(maxsize=2)
 def get_rights_without_policies(scope: str) -> tuple[str, ...]:
     """
-    Return the actions a user or admin has in a scope without any active policy: all actions of the scope in the
-    order of the policy definitions, except the restrictive ones (definition key "permissive" is False). A
-    restrictive action like "hotp_force_server_generate" only takes effect when a policy sets it, so it must not be
-    part of the rights without policies.
-
-    Like :func:`get_policy_action_menus`, this is built once per scope and process.
+    Return the actions of a scope that are rights without any active policy, in the order of the policy
+    definitions. Restrictive actions ("permissive" is False) are left out.
 
     :param scope: SCOPE.ADMIN or SCOPE.USER
     :return: The action names

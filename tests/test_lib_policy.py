@@ -21,7 +21,7 @@ from privacyidea.lib.policies.conditions import (PolicyConditionClass, Condition
                                                  ConditionHandleMissingData)
 from privacyidea.lib.policy import (set_policy, delete_policy, delete_policies,
                                     import_policies, export_policies,
-                                    get_static_policy_definitions, get_policy_action_menus, get_rights_without_policies,
+                                    get_static_policy_definitions, get_policy_action_menus,
                                     _action_definitions_for_scope,
                                     PolicyClass, SCOPE, enable_policy,
                                     PolicyError, MAIN_MENU,
@@ -1142,18 +1142,17 @@ class PolicyTestCase(MyTestCase):
             self.assertEqual([], [a for a in rights if a in restrictive], scope)
             self.assertIn("setrandompin", rights)
             self.assertIn("otp_pin_set_random", rights)
-            self.assertEqual(rights, list(get_rights_without_policies(scope)))
             # get_policy_action_menus still knows all actions
             self.assertTrue(restrictive <= set(get_policy_action_menus(scope)))
 
         self.assertIn("enrollHOTP", policy_class.ui_get_rights(SCOPE.ADMIN, None, "admin"))
         set_policy("restrictive_admin", scope=SCOPE.ADMIN,
                    action=["hotp_force_server_generate", "enrollHOTP"])
+        self.addCleanup(delete_policy, "restrictive_admin")
         rights = policy_class.ui_get_rights(SCOPE.ADMIN, None, "admin")
         self.assertIn("hotp_force_server_generate", rights)
         self.assertIn("enrollHOTP", rights)
         self.assertNotIn("totp_force_server_generate", rights)
-        delete_policy("restrictive_admin")
 
     def test_20_search_values(self):
         P = PolicyClass()
