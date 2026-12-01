@@ -81,6 +81,33 @@ class EditingHostComponent {
   readonly editing = signal(false);
 }
 
+@Component({
+  standalone: true,
+  imports: [DetailsCardComponent],
+  template: `<app-details-card title="User">
+    <ng-container ngProjectAs="[cardActions]">
+      @if (assigned()) {
+        <button
+          type="button"
+          class="unassign"
+          (click)="assigned.set(false)">
+          Unassign
+        </button>
+      }
+    </ng-container>
+    @if (!assigned()) {
+      <button
+        type="button"
+        class="assign">
+        Assign
+      </button>
+    }
+  </app-details-card>`
+})
+class BodyActionHostComponent {
+  readonly assigned = signal(true);
+}
+
 // jest.setup.ts replaces MutationObserver by an inert mock. This stand-in keeps the callback, so a spec delivers the
 // "actions changed" notification itself, after it has changed the DOM.
 class RecordingMutationObserver {
@@ -108,7 +135,7 @@ describe("DetailsCardComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent],
+      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent, BodyActionHostComponent],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 
@@ -186,7 +213,7 @@ describe("DetailsCardComponent", () => {
       globalThis.MutationObserver = mockedMutationObserver;
     });
 
-    const settle = async (hostFixture: ComponentFixture<EditingHostComponent>): Promise<void> => {
+    const settle = async (hostFixture: ComponentFixture<unknown>): Promise<void> => {
       hostFixture.detectChanges();
       await hostFixture.whenStable();
       await new Promise<void>((resolve) => setTimeout(resolve));
@@ -210,6 +237,18 @@ describe("DetailsCardComponent", () => {
       await settle(hostFixture);
 
       expect(document.activeElement).toBe(host.querySelector("button.edit"));
+    });
+
+    it("falls back to the first button of the body when the header has no action left", async () => {
+      const hostFixture = TestBed.createComponent(BodyActionHostComponent);
+      await settle(hostFixture);
+      const host: HTMLElement = hostFixture.nativeElement;
+      host.querySelector<HTMLButtonElement>("button.unassign")!.focus();
+
+      hostFixture.componentInstance.assigned.set(false);
+      await settle(hostFixture);
+
+      expect(document.activeElement).toBe(host.querySelector("button.assign"));
     });
 
     it("does not take the focus on the first render", async () => {

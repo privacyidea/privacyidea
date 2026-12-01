@@ -64,13 +64,18 @@ export class DetailsCardComponent {
   }
 
   // Ending an edit removes the focused field or button and swaps the header actions; the browser then drops the focus
-  // to the page. It goes to the first header action instead, for example Edit after Cancel.
+  // to the page. It goes to the first header action instead, for example Edit after Cancel, or, when the header has
+  // none, to the first button of the body, for example Assign User after Unassign.
   private keepFocusInCard(): void {
     const active = document.activeElement;
     if (!this.focusWasInside || (active && active !== document.body)) {
       return;
     }
-    this.actions().nativeElement.querySelector<HTMLElement>("button:not([disabled])")?.focus();
+    const enabledButton = "button:not([disabled])";
+    const target =
+      this.actions().nativeElement.querySelector<HTMLElement>(enabledButton) ??
+      this.host.querySelector<HTMLElement>(`.details-card-body ${enabledButton}`);
+    target?.focus();
   }
 
   protected toggleExpanded(): void {

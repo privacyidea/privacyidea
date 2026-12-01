@@ -92,8 +92,8 @@ export function formatContainerTimestamp(value: string | undefined): string | un
 }
 
 const containerUserDetailsKeyMap = [
-  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_name", label: $localize`:@@common.user:User` },
+  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_resolver", label: $localize`:@@common.resolver:Resolver` },
   { key: "user_id", label: $localize`:@@common.userId:User ID` }
 ];

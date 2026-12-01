@@ -17,9 +17,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass } from "@angular/common";
-import { Component, computed, ElementRef, inject, input, model, output, viewChild } from "@angular/core";
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, model, output, viewChild } from "@angular/core";
 import { MatAutocomplete, MatAutocompleteTrigger } from "@angular/material/autocomplete";
-import { MatIconButton } from "@angular/material/button";
+import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
@@ -30,14 +30,14 @@ import { CopyableComponent } from "@components/shared/copyable/copyable.componen
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
-import { EditableElement, EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
+import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 
-// The User card of the token and container details. It shows the owner and the fields to choose one; the page sends
-// the assign and unassign requests, so the card works for any object a user can own.
+// The User card of the token and container details. It shows the owner, or that there is none with the action to
+// choose one; the page sends the assign and unassign requests, so the card works for any object a user can own.
 @Component({
   selector: "app-details-user-card",
   standalone: true,
@@ -46,11 +46,11 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
     ClearableInputComponent,
     CopyableComponent,
     DetailsCardComponent,
-    EditButtonsComponent,
     MatAutocomplete,
     MatAutocompleteTrigger,
     MatFormFieldModule,
     MatIcon,
+    MatButton,
     MatIconButton,
     MatInput,
     MatSelectModule,
@@ -66,7 +66,9 @@ export class DetailsUserCardComponent {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
+  private readonly injector = inject(Injector);
   private readonly userTrigger = viewChild(MatAutocompleteTrigger);
+  private readonly assignButton = viewChild("assignButton", { read: ElementRef });
   // Whether the user list was open when the current key went down, read before the list's trigger handles the key.
   private userListOpenAtKeydown = false;
 
@@ -91,12 +93,7 @@ export class DetailsUserCardComponent {
   protected readonly canSave = computed(
     () => this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== ""
   );
-  // The user row as the edit buttons get it, with the save condition as its validity.
-  protected readonly editElement = computed(() => {
-    const row = this.userRow();
-    return row ? { ...row, valid: this.canSave } : undefined;
-  });
-  protected readonly showActions = computed(() => !this.blockEditing() || this.isEditing());
+  protected readonly assigned = computed(() => !!this.userRow()?.value);
 
   protected startEdit(): void {
     this.isEditing.set(true);
@@ -106,6 +103,10 @@ export class DetailsUserCardComponent {
   protected cancelEdit(): void {
     this.isEditing.set(false);
     this.userService.selectionFilter.set("");
+    // The form took the focus with it; it goes back to the button that opened it.
+    afterNextRender(() => (this.assignButton()?.nativeElement as HTMLElement | undefined)?.focus(), {
+      injector: this.injector
+    });
   }
 
   protected saveEdit(): void {
@@ -122,9 +123,8 @@ export class DetailsUserCardComponent {
     );
   }
 
-  // Save and Cancel sit in the card header, before the fields in the focus order, so the user field also saves on Enter
-  // and cancels on Escape. While the user list is open, the keys belong to the list: Enter picks an option, Escape
-  // closes it.
+  // The user field also saves on Enter and cancels on Escape. While the user list is open, the keys belong to the list:
+  // Enter picks an option, Escape closes it.
   protected saveOnEnter(event: Event): void {
     if (this.userListOpenAtKeydown) {
       return;

@@ -26,3 +26,45 @@
 .value-content {
   min-width: 0;
 }
+
+// The assign form: the realm first, since the user list depends on it, then the user, then Save and Cancel.
+.user-assign-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+}
+
+.user-assign-actions {
+  display: flex;
+  gap: 8px;
+}
+
+// A compact version of the empty state of the tables (app-table-state), sized for a card.
+.user-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+}
+
+.user-empty-icon-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.user-empty-heading {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}

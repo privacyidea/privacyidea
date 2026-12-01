@@ -201,9 +201,9 @@ describe("TokenDetailsComponent", () => {
     expect(component.isAttachedToMachine()).toBe(true);
   });
 
-  it("lists the realm before the user in the User card", () => {
+  it("lists the user before the realm in the User card", () => {
     const keys = component.userData().map((row) => row.keyMap.key);
-    expect(keys.indexOf("user_realm")).toBeLessThan(keys.indexOf("username"));
+    expect(keys.indexOf("username")).toBeLessThan(keys.indexOf("user_realm"));
   });
 
   it("saveUser assigns the selected user and realm, then resets the selection and leaves edit mode", () => {
