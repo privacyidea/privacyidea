@@ -82,6 +82,20 @@ describe("UserCustomAttributesComponent", () => {
       expect(editButtons().length).toBe(0);
     });
 
+    it("connects the edit input to the visible key label of its row", () => {
+      (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
+      (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
+      fixture.detectChanges();
+
+      editButtons()[1].click();
+      fixture.detectChanges();
+
+      const rowInput = fixture.nativeElement.querySelector("app-detail-field-row input") as HTMLInputElement;
+      const labelId = rowInput.getAttribute("aria-labelledby");
+      expect(labelId).toMatch(/^detail-field-label-\d+$/);
+      expect(fixture.nativeElement.querySelector(`#${labelId}`)).not.toBeNull();
+    });
+
     it("saves the edited value under the same key and closes the row", async () => {
       (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
       (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });

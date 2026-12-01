@@ -139,6 +139,7 @@
       @for (attr of draft().attributesList(); track attr.key) {
         @let isEditing = draft().editingKey() === attr.key;
         <app-detail-field-row
+          #row="appDetailFieldRow"
           [label]="attr.key"
           [isEditing]="isEditing">
           @if (isEditing) {
@@ -150,14 +151,12 @@
               @if (draft().isEditValueInput()) {
                 <input
                   [formField]="draft().editValueForm"
-                  aria-label="Attribute Value"
-                  i18n-aria-label="@@user.attributeValue"
+                  [attr.aria-labelledby]="row.labelId"
                   matInput />
               } @else {
                 <mat-select
                   [formField]="draft().editValueForm"
-                  aria-label="Attribute Value"
-                  i18n-aria-label="@@user.attributeValue">
+                  [aria-labelledby]="row.labelId">
                   @for (v of draft().editValueOptions(); track v) {
                     <mat-option [value]="v">{{ v }}</mat-option>
                   }
@@ -192,6 +191,7 @@
               @if (draft().canEdit(attr.key)) {
                 <button
                   (click)="draft().startEdit(attr.key, attr.value)"
+                  [attr.aria-describedby]="row.labelId"
                   aria-label="Edit custom attribute"
                   i18n-aria-label="Edit custom attribute@@user.editCustomAttribute"
                   mat-icon-button>
@@ -201,6 +201,7 @@
               @if (draft().deletableAttributes().includes(attr.key) || draft().deletableAttributes().includes("*")) {
                 <button
                   (click)="draft().delete(attr.key)"
+                  [attr.aria-describedby]="row.labelId"
                   aria-label="Delete custom attribute"
                   i18n-aria-label="Delete custom attribute@@user.deleteCustomAttribute"
                   mat-icon-button>

@@ -49,10 +49,18 @@ export interface ContainerInfoDetail<T = unknown> {
   styleUrl: "./container-details-info.component.scss"
 })
 export class ContainerDetailsInfoComponent {
+  private static nextInstanceId = 0;
+  private readonly instanceId = ContainerDetailsInfoComponent.nextInstanceId++;
   private readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   protected readonly Object = Object;
+  protected keyId(index: number): string {
+    return `container-info-key-${this.instanceId}-${index}`;
+  }
+  protected deleteId(index: number): string {
+    return `container-info-delete-${this.instanceId}-${index}`;
+  }
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
   protected readonly INFO_KEY_EXISTS = INFO_KEY_EXISTS;

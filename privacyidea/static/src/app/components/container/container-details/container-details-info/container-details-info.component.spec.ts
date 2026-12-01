@@ -137,6 +137,24 @@ describe("ContainerDetailsInfoComponent", () => {
       expect(field().value).toBe("1");
     });
 
+    it("labels the editor with its key cell", () => {
+      fixture.componentRef.setInput("isEditingInfo", true);
+      fixture.detectChanges();
+
+      const labelId = field().getAttribute("aria-labelledby")!;
+      expect(fixture.nativeElement.querySelector(`dt[id="${labelId}"]`)).toBeTruthy();
+    });
+
+    it("labels the 'add' inputs", () => {
+      fixture.componentRef.setInput("isEditingInfo", true);
+      fixture.detectChanges();
+
+      const add = fixture.nativeElement.querySelector(".info-add-row");
+      const labels = Array.from(add.querySelectorAll("mat-label")).map((l) => (l.textContent ?? "").trim());
+      expect(labels).toEqual(["Add new key", "Add new info"]);
+      expect(add.querySelector("input").getAttribute("placeholder")).toBeNull();
+    });
+
     it("keeps typed text in the draft and leaves the stored info alone", () => {
       fixture.componentRef.setInput("isEditingInfo", true);
       fixture.detectChanges();

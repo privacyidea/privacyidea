@@ -36,8 +36,10 @@
       </div>
     }
     <dl class="info-grid">
-      @for (key of visibleInfoKeys(info); track key) {
-        <dt class="info-key">{{ key }}:</dt>
+      @for (key of visibleInfoKeys(info); track key; let i = $index) {
+        <dt
+          [id]="'token-info-key-' + i"
+          class="info-key">{{ key }}:</dt>
         <dd class="info-value">
           @if (isEditingInfo() && (isInfoKeyEditable(key) || isInfoKeyDeletable(key))) {
             <div class="info-edit-row">
@@ -47,6 +49,7 @@
                   subscriptSizing="dynamic">
                   @if (infoForm[key]; as entry) {
                     <textarea
+                      [attr.aria-labelledby]="'token-info-key-' + i"
                       [formField]="entry"
                       matInput
                       rows="1"></textarea>
@@ -58,6 +61,8 @@
               @if (isInfoKeyDeletable(key)) {
                 <button
                   (click)="deleteInfo(key)"
+                  [attr.aria-labelledby]="'token-info-delete-' + i + ' token-info-key-' + i"
+                  [id]="'token-info-delete-' + i"
                   aria-label="Delete Information"
                   i18n-aria-label="@@container.deleteInformation"
                   mat-icon-button>
@@ -77,11 +82,10 @@
         <mat-form-field
           class="input-width-s"
           subscriptSizing="dynamic">
+          <mat-label i18n="@@common.addNewKey">Add new key</mat-label>
           <input
             [formField]="newInfoForm.key"
-            i18n-placeholder="@@common.addNewKey"
-            matInput
-            placeholder="Add new key" />
+            matInput />
           @if (hasError(newInfoForm.key, ERR.required)) {
             <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
           }
@@ -93,11 +97,10 @@
         <mat-form-field
           class="input-width-xl"
           subscriptSizing="dynamic">
+          <mat-label i18n="@@common.addNewInfo">Add new info</mat-label>
           <textarea
             [formField]="newInfoForm.value"
-            i18n-placeholder="@@common.addNewInfo"
             matInput
-            placeholder="Add new info"
             rows="1"></textarea>
           @if (hasError(newInfoForm.value, ERR.required)) {
             <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
