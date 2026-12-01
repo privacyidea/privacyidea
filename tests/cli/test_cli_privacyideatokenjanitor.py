@@ -86,8 +86,8 @@ class PITokenJanitorLoadTestCase(CliTestCase):
                                                   + PSKC_PACKAGE.format(serial="BAD1", counter="ten")))
         self.assertEqual(0, result.exit_code, result.output)
         self.assertIn("Successfully imported 1 tokens.", result.output)
-        self.assertIn("The following tokens were not imported, because their MAC is not valid or a value is not a "
-                      "number: ['BAD1']", result.output)
+        self.assertIn("The following tokens were not read from the PSKC file because they could not be validated: "
+                      "['BAD1']", result.output)
         self.assertEqual(["GOOD1"], [token.get_serial() for token in get_tokens()])
         self.assertEqual(3, get_one_token(serial="GOOD1").token.count)
         remove_token("GOOD1")

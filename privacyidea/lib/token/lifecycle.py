@@ -192,12 +192,14 @@ def init_token(param: dict, user: User = None, tokenrealms: list[str] = None, to
     :return: token object or None. Its attribute ``newly_created`` is True if the token was created by this call and
         False if an existing token was updated.
     :rtype: TokenClass
-    :raises PolicyError: if UTF-8 cannot encode the PIN, or the mOTP PIN of an mOTP token. An existing token stays as
-        it was.
+    :raises PolicyError: if UTF-8 cannot encode the PIN of a token type that stores it, or the mOTP PIN of an mOTP
+        token. An existing token stays as it was.
     """
-    # Checked before the first write: a rollover would otherwise change the key and the owner first
-    refuse_unencodable_pin(param.get("pin"))
     token_type = param.get("type") or "hotp"
+    # Checked before the first write: a rollover would otherwise change the key and the owner first. The passkey
+    # token ignores the parameter pin, so it is not checked there.
+    if token_type.lower() != "passkey":
+        refuse_unencodable_pin(param.get("pin"))
     if token_type.lower() == "motp":
         # The mOTP token stores the parameter motppin as its user PIN
         refuse_unencodable_pin(param.get("motppin"))

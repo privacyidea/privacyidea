@@ -139,6 +139,8 @@ def parseOATHcsv(csv):
         }
     """
     parsed_tokens = {}
+    # The number of the line that each serial in parsed_tokens comes from
+    line_numbers = {}
     version = 0
 
     csv_array = csv.split('\n')
@@ -190,19 +192,27 @@ def parseOATHcsv(csv):
                 raise TokenImportException(f"Unknown token type in line {line_number}.")
             try:
                 params = tok_class.get_import_csv(values)
-                # The token import stores the OTP length as a number. It is checked only for the token types whose
-                # parameters keep it: the password, passkey, OCRA and TAN tokens do not read the fourth column for it.
-                # The value stays text.
-                if isinstance(params.get("otplen"), str):
-                    int(params["otplen"])
             except (ValueError, IndexError) as error:
-                # For example a time step or an OTP length that is not a number
+                # For example a time step that is not a number
                 raise TokenImportException(f"Line {line_number} contains a value that is not valid.") from error
             # The parameters hold the OTP key of the token, so only the serial and the type are logged
             log.debug(f"read the line of the token {serial!s} of type {ttype!s}")
 
             params["user"] = user
+            # A later line with the same serial replaces this one
             parsed_tokens[serial] = params
+            line_numbers[serial] = line_number
+
+    # The token import stores the OTP length as a number. It is checked only for the line that remains for each
+    # serial, and only for the token types whose parameters keep it: the password, passkey, OCRA and TAN tokens do not
+    # read the fourth column for it. The value stays text.
+    for serial, params in parsed_tokens.items():
+        if isinstance(params.get("otplen"), str):
+            try:
+                int(params["otplen"])
+            except ValueError as error:
+                raise TokenImportException(f"Line {line_numbers[serial]} contains a value that is not "
+                                           "valid.") from error
 
     return parsed_tokens
 
@@ -370,7 +380,8 @@ def parseSafeNetXML(xml):
     try:
         elem_tokencontainer = etree.fromstring(xml)
     except etree.ParseError as e:
-        # The message of the XML parser names a position in the data, not a value
+        # The message of the XML parser names a position in the data. For an undefined entity, it also names the
+        # entity.
         log.debug(traceback.format_exc())
         raise TokenImportException(f'Could not parse XML data: {e!s}')
     except ValueError as e:

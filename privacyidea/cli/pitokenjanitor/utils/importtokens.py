@@ -101,8 +101,8 @@ def pskc(ctx: click.Context, pskc_file: TextIO, preshared_key: str | None, valid
             print(f"--- Failed to import token. {e}")
 
     if not_parsed_tokens:
-        print("The following tokens were not imported, because their MAC is not valid or a value is not a number: "
-              f"{not_parsed_tokens}")
+        print(f"The following tokens were not read from the PSKC file"
+              f" because they could not be validated: {not_parsed_tokens}")
     print(f"Successfully imported {success} tokens.")
     print(f"Failed to import {failed} tokens: {failed_tokens}")
 

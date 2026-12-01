@@ -675,9 +675,19 @@ class ImportOTPTestCase(MyTestCase):
                     parseOATHcsv(csv)
                 self.assertEqual(message, context.exception.message)
 
+    def test_00_import_oath_repeated_serial(self):
+        # A later line with the same serial replaces the earlier line. Only the OTP length of the line that remains
+        # is checked, and its line number is in the message.
+        key = "3132333435363738393031323334353637383930"
+        tokens = parseOATHcsv(f"tok1, {key}, hotp, six\ntok1, {key}, hotp, 8\ntok2, {key}, totp, 6\n")
+        self.assertEqual({"tok1": "8", "tok2": "6"}, {serial: params["otplen"] for serial, params in tokens.items()})
+        with self.assertRaises(TokenImportException) as context:
+            parseOATHcsv(f"tok1, {key}, hotp, 8\ntok2, {key}, totp, 6\ntok1, {key}, hotp, six\n")
+        self.assertEqual("Line 3 contains a value that is not valid.", context.exception.message)
+
     def test_00_import_errors_name_no_imported_value(self):
-        # An import error reaches the HTTP response and the audit log. It names a line, a KeyPackage or the serial of
-        # a Key, but no other value of the file, because the value can be a key.
+        # An import error reaches the HTTP response and the audit log. For the files of this test, it names a line, a
+        # KeyPackage or the serial of a Key, but no other value of the file, because the value can be a key.
         key = "3132333435363738393031323334353637383930"
         secret_cell = "x" + key
         broken_inputs = {}

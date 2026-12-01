@@ -957,7 +957,7 @@ class TestPiTokenJanitorActions:
         result = app.test_cli_runner().invoke(cli, ["import", "pskc", str(pskc_file)])
         assert result.exit_code == 0, result.output
         assert "Successfully imported 1 tokens." in result.output
-        assert ("The following tokens were not imported, because their MAC is not valid or a value is not a number: "
+        assert ("The following tokens were not read from the PSKC file because they could not be validated: "
                 "['BAD1']") in result.output
         with app.app_context():
             assert [token.get_serial() for token in get_tokens()] == ["GOOD1"]

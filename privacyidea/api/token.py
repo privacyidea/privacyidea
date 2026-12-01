@@ -165,7 +165,6 @@ overall policy concept.
 
 @token_blueprint.route('/init', methods=['POST'])
 @prepolicy(check_token_init, request)
-@prepolicy(refuse_unencodable_pins, request, action="init")
 @prepolicy(check_max_token_realm, request)
 @prepolicy(require_description, request)
 @prepolicy(check_max_token_user, request)
@@ -177,6 +176,7 @@ overall policy concept.
 @prepolicy(twostep_enrollment_activation, request)
 @prepolicy(twostep_enrollment_parameters, request)
 @prepolicy(init_random_pin, request)
+@prepolicy(refuse_unencodable_pins, request, action="init")
 @prepolicy(encrypt_pin, request)
 @prepolicy(check_otp_pin, request)
 @prepolicy(check_external, request, action="init")

@@ -24,6 +24,7 @@ from collections.abc import Callable
 from io import BytesIO
 import string
 import unittest
+from types import SimpleNamespace
 from urllib.parse import quote, urlencode
 
 import pytest
@@ -32,6 +33,7 @@ from dateutil.tz import tzlocal
 from flask import Response
 from mock import mock
 
+from privacyidea.api.lib.prepolicy import refuse_unencodable_pins
 from privacyidea.lib import _
 from privacyidea.lib.cache import redis_feature_enabled
 from privacyidea.lib.caconnector import save_caconnector
@@ -7357,6 +7359,44 @@ class APITokenInvalidInputTestCase(MyApiTestCase):
                         self._remove_tokens()
                 self.assertEqual(200, answers[0][0], answers[0])
                 self.assertEqual(answers[0], answers[1])
+
+    def test_02b_a_pin_that_the_token_does_not_get_is_not_checked(self):
+        # The policy otp_pin_random replaces the PIN of the request with a random PIN, and the passkey token ignores
+        # the PIN at enrollment. Such a request gives the same answer with an unencodable PIN as with a normal one.
+        unencodable = self.lone_surrogate_pin * 6
+        set_policy("random_pin", scope=SCOPE.ENROLL, action=f"{PolicyAction.OTPPINRANDOM}=8")
+        self.addCleanup(delete_policies, ["random_pin"])
+        answers = []
+        for value in ("abcdef", unencodable):
+            try:
+                res = self._request("/token/init", {"serial": self.serial, "type": "hotp", "otpkey": self.otpkey,
+                                                    "user": "cornelius", "realm": self.realm1, "pin": value})
+                answers.append((res.status_code, res.json["result"]["value"]))
+                # The token has the random PIN
+                self.assertFalse(get_one_token(serial=self.serial).check_pin(value))
+            finally:
+                self._remove_tokens()
+        self.assertEqual([(200, True), (200, True)], answers)
+
+        # The check of the endpoint and the library function leave the PIN of a passkey alone. The enrollment of a
+        # passkey needs the relying party.
+        set_policy("relying_party", scope=SCOPE.ENROLL,
+                   action="webauthn_relying_party_id=example.com, webauthn_relying_party_name=example")
+        self.addCleanup(delete_policies, ["relying_party"])
+        passkey_answers = []
+        for value in ("abcdef", unencodable):
+            try:
+                res = self._request("/token/init", {"type": "passkey", "pin": value, "user": "cornelius",
+                                                    "realm": self.realm1})
+                passkey_answers.append((res.status_code, res.json["result"]["status"],
+                                        res.json["result"].get("error", {}).get("message")))
+            finally:
+                self._remove_tokens()
+        self.assertEqual([(200, True, None), (200, True, None)], passkey_answers)
+        self.assertTrue(refuse_unencodable_pins(SimpleNamespace(all_data={"type": "passkey", "pin": unencodable}),
+                                                action="init"))
+        token = init_token({"serial": "PASSKEY01", "type": "passkey", "pin": unencodable})
+        self.assertEqual("", token.token.pin_hash or "")
 
     def test_09_rollover_of_an_motp_token_without_type(self):
         # The type of the existing token makes motppin a PIN. The request is refused before the pre event handlers

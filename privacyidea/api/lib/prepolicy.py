@@ -858,23 +858,29 @@ def refuse_unencodable_pins(request: Request = None, action: str = None) -> bool
     It decorates ``/token/init``, ``/token/assign`` and ``/token/setpin``, and checks only the parameters that the
     endpoint stores as a PIN: "otppin", "userpin" and "sopin" for setting the PIN (``action`` SETPIN), "pin"
     everywhere else, and also "motppin" for an mOTP token (``action`` "init"). The endpoint ignores the other
-    parameters, so their values are not checked.
+    parameters, so their values are not checked. The passkey token ignores "pin" at enrollment, so it is not checked
+    there.
 
     On ``/token/assign`` and ``/token/setpin`` it runs before the other policy functions. On ``/token/init`` it runs
-    directly after check_token_init, which checks the rights on an existing token and writes the type of the token
-    to the request data: the type of an existing token, else the requested type or hotp. So the type of a token is
-    not told to a caller without rights on it. In both cases it runs before the pre event handlers, so a refused
-    request changes nothing.
+    after check_token_init, which checks the rights on an existing token and writes the type of the token to the
+    request data: the type of an existing token, else the requested type or hotp. So the type of a token is not told
+    to a caller without rights on it. It also runs after init_random_pin, which replaces the PIN of the request with
+    a random PIN, so only the PIN that the token gets is checked. In both cases it runs before the pre event
+    handlers, so a refused request changes nothing. Because of this, a pre event handler that removes or replaces
+    the PIN of the request does not prevent the refusal.
 
     :raises PolicyError: if one of the checked parameters cannot be encoded
     """
     params = request.all_data
+    token_type = (params.get("type") or "hotp").lower()
     if action == PolicyAction.SETPIN:
         pin_parameters = ["otppin", "userpin", "sopin"]
+    elif action == "init" and token_type == "passkey":
+        pin_parameters = []
     else:
         pin_parameters = ["pin"]
         # The mOTP token stores the parameter motppin as its user PIN
-        if action == "init" and (params.get("type") or "hotp").lower() == "motp":
+        if action == "init" and token_type == "motp":
             pin_parameters.append("motppin")
     for key in pin_parameters:
         refuse_unencodable_pin(params.get(key))

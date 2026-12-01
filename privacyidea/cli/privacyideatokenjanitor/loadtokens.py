@@ -93,7 +93,7 @@ def loadtokens(ctx: click.Context, pskc: TextIO, preshared_key_hex: str | None, 
             print(f"--- Failed to import token. {e!s}")
 
     if not_parsed_tokens:
-        print("The following tokens were not imported, because their MAC is not valid or a value is not a number: "
-              f"{not_parsed_tokens!s}")
+        print("The following tokens were not read from the PSKC file"
+              f" because they could not be validated: {not_parsed_tokens!s}")
     print(f"Successfully imported {success!s} tokens.")
     print(f"Failed to import {failed!s} tokens: {failed_tokens!s}")

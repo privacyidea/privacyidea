@@ -456,18 +456,29 @@ def check_censored_password(identifier: str, saved: dict, action: str, server: s
     check_stored_secret_settings("SMTP server", identifier, saved_settings, requested, "password", action)
 
 
+def _database_limits_column_length() -> bool:
+    """
+    Tell whether the database keeps a string column to its length. SQLite does not: it stores and returns a longer
+    value unchanged, so a long encrypted value works there.
+
+    :return: False for SQLite, True for every other database
+    """
+    return db.session.get_bind().dialect.name != "sqlite"
+
+
 def _check_encrypted_length(encrypted_value: str, column: InstrumentedAttribute, name: str) -> None:
     """
     Refuse an encrypted value that is longer than its database column. Some databases refuse such a value with an
-    internal error, others cut it, and then it can not be decrypted.
+    internal error, others cut it, and then it can not be decrypted. SQLite stores the whole value, so a value that
+    works there today is not refused.
 
     :param encrypted_value: the encrypted value, the hexlified IV and data
     :param column: the column of the SMTP server table that stores the value
     :param name: the name of the value for the error message
-    :raises ParameterError: if the encrypted value does not fit into the column
+    :raises ParameterError: if the encrypted value does not fit into the column of a database that limits it
     """
     column_length = column.property.columns[0].type.length
-    if len(encrypted_value) > column_length:
+    if len(encrypted_value) > column_length and _database_limits_column_length():
         raise ParameterError(f"The {name} is too long.")
 
 
