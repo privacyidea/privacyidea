@@ -341,6 +341,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     // A deleted machine card takes the focus with it. When the reloaded assignments arrive, the focus goes to the
     // header button that adds one again, or to "More" when the header has moved it there. For an HOTP token that
     // button only appears when no assignment is left; otherwise the focus goes to the next assignment's card.
+    // If the user has moved the focus elsewhere meanwhile, it stays there.
     effect(() => {
       const applications = this.machineService.tokenApplications();
       if (!this.focusMachineActionPending() || applications === this.applicationsBeforeRemoval) return;
@@ -349,6 +350,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           this.focusMachineActionPending.set(false);
           // The header's overflow menu moves a new button into "More" only after this render, so look after it.
           setTimeout(() => {
+            const active = document.activeElement;
+            if (active && active !== document.body) return;
             const button: HTMLElement | undefined = this.machineAction()?.nativeElement;
             const overflowed = button?.classList.contains("sub-overflow-hidden");
             const target = overflowed

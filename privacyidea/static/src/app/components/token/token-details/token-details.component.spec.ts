@@ -529,6 +529,29 @@ describe("TokenDetailsComponent", () => {
 
       expect(document.activeElement).toBe(attach);
     });
+
+    it("leaves the focus where the user moved it before the reloaded assignments arrive", async () => {
+      jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
+      component.tokenType.set("sshkey");
+      fixture.detectChanges();
+      const buttons = Array.from(
+        fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]
+      );
+      const attach = buttons.find((button) => button.textContent?.includes("Attach to Machine"))!;
+      const other = buttons.find((button) => button !== attach)!;
+
+      component.focusMachineActionAfterRemoval();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      other.focus();
+
+      machineSvc.tokenApplications.set([]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+
+      expect(document.activeElement).toBe(other);
+    });
   });
 
   describe("verify enrollment card", () => {
