@@ -135,7 +135,8 @@ describe("DetailsCardComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent, BodyActionHostComponent],
+      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent,
+        BodyActionHostComponent],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 

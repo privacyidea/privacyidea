@@ -233,7 +233,8 @@ describe("DetailsUserCardComponent", () => {
         return event;
       };
       const openUserList = (): void => {
-        const trigger = fixture.debugElement.query(By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
+        const trigger = fixture.debugElement.query(
+          By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
         jest.spyOn(trigger, "panelOpen", "get").mockReturnValue(true);
       };
 
