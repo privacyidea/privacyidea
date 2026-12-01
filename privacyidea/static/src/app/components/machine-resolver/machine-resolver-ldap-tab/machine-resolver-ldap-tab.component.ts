@@ -21,6 +21,7 @@ import { Component, effect, input, linkedSignal, output, untracked } from "@angu
 import { disabled, form, FormField } from "@angular/forms/signals";
 import { MatButton } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
+import { MatDivider } from "@angular/material/divider";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
@@ -119,7 +120,16 @@ function toData(model: LdapFormModel, base: MachineResolverData): LdapMachineRes
   selector: "app-machine-resolver-ldap-tab",
   templateUrl: "./machine-resolver-ldap-tab.component.html",
   styleUrls: ["./machine-resolver-ldap-tab.component.scss"],
-  imports: [FormField, MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule, MatButton, MatIcon],
+  imports: [
+    FormField,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatCheckboxModule,
+    MatButton,
+    MatDivider,
+    MatIcon
+  ],
   standalone: true
 })
 export class MachineResolverLdapTabComponent {
