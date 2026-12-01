@@ -24,6 +24,7 @@
     <input
       [value]="value()"
       (input)="value.set($any($event.target).value)"
+      [attr.aria-labelledby]="labelledBy()"
       matInput
       type="number" />
   </mat-form-field>
@@ -35,6 +36,7 @@
     <textarea
       [value]="value()"
       (input)="value.set($any($event.target).value)"
+      [attr.aria-labelledby]="labelledBy()"
       matInput
       rows="1"></textarea>
   </mat-form-field>

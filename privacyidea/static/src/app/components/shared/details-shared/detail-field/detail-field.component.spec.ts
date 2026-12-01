@@ -103,6 +103,16 @@ describe("DetailFieldComponent", () => {
     expect(registry.anyEditing()).toBe(false);
   });
 
+  it("names the edit control by the row label", () => {
+    internals.field.toggle();
+    fixture.detectChanges();
+
+    const label = fixture.nativeElement.querySelector(".detail-field-label") as HTMLElement;
+    const control = fixture.nativeElement.querySelector("input, textarea") as HTMLElement;
+    expect(label.id).not.toBe("");
+    expect(control.getAttribute("aria-labelledby")).toBe(label.id);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 
