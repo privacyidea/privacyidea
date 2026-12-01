@@ -304,7 +304,9 @@
           <button
             (click)="test()"
             [disabled]="isTesting() || !smtpForm().valid()"
+            aria-label="Send Test Email"
             class="margin-right-16"
+            i18n-aria-label="@@smtpServer.sendTestEmail"
             i18n-matTooltip="@@smtpServer.sendTestEmail"
             mat-icon-button
             matSuffix

@@ -41,6 +41,9 @@
   @if (advancedKeywordFilters().length > 0) {
     <button
       (click)="onToggleAdvancedFilter()"
+      [attr.aria-expanded]="showAdvancedFilter()"
+      aria-label="More filters"
+      i18n-aria-label="@@keywordFilter.moreFilters"
       class="more-keyword-button"
       extended
       mat-fab>

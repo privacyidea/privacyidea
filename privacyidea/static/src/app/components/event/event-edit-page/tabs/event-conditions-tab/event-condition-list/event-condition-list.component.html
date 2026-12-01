@@ -27,6 +27,8 @@
           @if (showDescription[conditionName]) {
             <button
               (click)="disableShowDescription(conditionName)"
+              aria-label="Hide Description"
+              i18n-aria-label="@@event.hideDescription"
               i18n-matTooltip="@@event.hideDescription"
               mat-icon-button
               matTooltip="Hide Description">
@@ -35,6 +37,8 @@
           } @else {
             <button
               (click)="enableShowDescription(conditionName)"
+              aria-label="Show Description"
+              i18n-aria-label="@@event.showDescription"
               i18n-matTooltip="@@event.showDescription"
               mat-icon-button
               matTooltip="Show Description">
@@ -135,6 +139,7 @@
         }
         <button
           (click)="onActionButtonClicked(conditionName); $event.stopPropagation()"
+          [attr.aria-label]="toolTipText()"
           [matTooltip]="toolTipText()"
           class="action-button"
           mat-icon-button>

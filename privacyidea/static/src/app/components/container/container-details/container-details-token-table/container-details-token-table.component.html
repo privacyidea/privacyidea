@@ -149,6 +149,8 @@
                             mat-icon-button
                             color="primary"
                             (click)="assignUserToToken(element.token)"
+                            aria-label="Assign Owner"
+                            i18n-aria-label="@@container.assignOwner"
                             matTooltip="Assign Owner"
                             i18n-matTooltip="@@container.assignOwner">
                             <mat-icon>person_add</mat-icon>
@@ -190,6 +192,8 @@
                 @if (authService.actionAllowed("container_remove_token")) {
                   <button
                     (click)="removeTokenFromContainer(containerSerial(), element.token.serial)"
+                    aria-label="Remove Token from Container"
+                    i18n-aria-label="@@common.removeTokenFrom"
                     i18n-matTooltip="@@common.removeTokenFrom"
                     mat-icon-button
                     matTooltip="Remove Token from Container">
@@ -199,6 +203,8 @@
                 @if (authService.actionAllowed("delete")) {
                   <button
                     (click)="deleteTokenFromContainer(element.token.serial)"
+                    aria-label="Delete Token"
+                    i18n-aria-label="@@common.deleteToken"
                     i18n-matTooltip="@@common.deleteToken"
                     mat-icon-button
                     matTooltip="Delete Token">

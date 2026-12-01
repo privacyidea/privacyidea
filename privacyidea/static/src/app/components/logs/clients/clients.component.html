@@ -83,7 +83,9 @@
                         <button
                           (click)="showInAuditLog(column.key, client[column.key])"
                           [routerLink]="[ROUTE_PATHS.AUDIT]"
+                          aria-label="Show in audit log"
                           class="ml-4 small-icon-button"
+                          i18n-aria-label="@@audit.showAuditLog"
                           i18n-matTooltip="@@audit.showAuditLog"
                           mat-icon-button
                           matTooltip="Show in audit log">
