@@ -85,7 +85,7 @@ export class TokenDetailsMachineComponent {
           title: ssh ? this.sshDeleteLabel : this.offlineDeleteLabel,
           message: ssh
             ? $localize`:@@token.deleteSshKeyAssignmentMessage:The machine then no longer receives this SSH key from privacyIDEA.`
-            : $localize`:@@token.deleteOfflineParameterMessage:The token can then no longer be used offline until offline use is set up again.`,
+            : $localize`:@@token.deleteOfflineParameterMessage:privacyIDEA no longer provides offline values for this token. Values a machine has already stored stay usable there until the machine asks privacyIDEA for new ones.`,
           items: [],
           itemType: "",
           confirmAction: { label: $localize`:@@common.delete:Delete`, value: true, type: "destruct" }
