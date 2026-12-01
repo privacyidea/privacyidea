@@ -36,8 +36,9 @@
   grid-column: span 2;
 }
 
-.checkbox-container {
-  display: flex;
-  align-items: center;
-  min-height: var(--mat-form-field-container-height, 56px);
+// Heads the settings it fills in, on a row of its own and at its own width.
+.preassign-button {
+  grid-column: span 2;
+  justify-self: start;
 }
+

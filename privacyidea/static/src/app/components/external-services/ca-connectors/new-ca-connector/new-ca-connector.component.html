@@ -391,7 +391,7 @@
           </div>
         }
 
-        <div class="flex-row gap-16 margin-bottom-16">
+        <div class="flex-row gap-16 ali-center margin-bottom-16">
           @if (availableCas().length > 0) {
             <mat-form-field
               class="input-width-l">
@@ -410,7 +410,7 @@
           <button
             (click)="loadAvailableCas()"
             [disabled]="!canLoadAvailableCas() || isLoadingCas()"
-            class="action-button-secondary button-width-l margin-bottom-16"
+            class="action-button-secondary button-width-l margin-top-label-room margin-bottom-16"
             mat-stroked-button>
             <mat-icon>assured_workload</mat-icon>
             <span i18n="@@caConnector.getAvailableCas">Get Available CAs</span>
