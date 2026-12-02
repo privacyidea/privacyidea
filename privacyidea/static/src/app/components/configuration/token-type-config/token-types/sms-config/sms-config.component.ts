@@ -58,7 +58,9 @@ export class SmsConfigComponent {
   protected readonly hasError = hasError;
 
   config = input.required<TokenTypeConfigForm>();
-  protected readonly panel = panelCompleteness(this.config, () => SMS_KEYS);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(this.config, () => SMS_KEYS, this.refusedSaves);
   smsGateways = input.required<string[]>();
   smsGatewaysListable = input.required<boolean>();
   expanded = input<boolean>(false);

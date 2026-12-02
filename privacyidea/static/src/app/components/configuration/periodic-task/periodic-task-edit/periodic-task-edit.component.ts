@@ -62,7 +62,7 @@ import {
 import { SystemService } from "@services/system/system.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, identifierName, requiredNonEmptyArray } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { parseBooleanValue } from "@utils/parse-boolean-value";
 import { firstValueFrom } from "rxjs";
 
@@ -108,6 +108,7 @@ export class PeriodicTaskEditComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   protected readonly Object = Object;
   protected readonly parseBooleanValue = parseBooleanValue;
@@ -250,7 +251,7 @@ export class PeriodicTaskEditComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.canSave()) {
-      await touchAll(this.editTaskForm);
+      this.revealInvalid(this.editTaskForm);
       return false;
     }
     try {
