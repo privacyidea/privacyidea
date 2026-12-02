@@ -51,7 +51,6 @@
     @if (authService.actionAllowed("setpin")) {
       <button
         (click)="setPin()"
-        [disabled]="!repeatPinForm().valid()"
         class="action-button-secondary button-width-l"
         mat-stroked-button>
         <mat-icon>password</mat-icon>

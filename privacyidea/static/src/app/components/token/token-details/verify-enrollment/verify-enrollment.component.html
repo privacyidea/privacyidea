@@ -27,12 +27,14 @@
       <input
         [formField]="otpForm"
         matInput />
+      @if (hasError(otpForm, ERR.required)) {
+        <mat-error i18n="@@token.otpRequired">OTP is required.</mat-error>
+      }
     </mat-form-field>
 
     <button
       mat-stroked-button
       class="action-button-secondary button-width-l margin-top-label-room"
-      [disabled]="!otpForm().valid()"
       (click)="verifyOTP()">
       <mat-icon>verified_user</mat-icon>
       <span i18n="@@token.verifyEnrollment">Verify Enrollment</span>

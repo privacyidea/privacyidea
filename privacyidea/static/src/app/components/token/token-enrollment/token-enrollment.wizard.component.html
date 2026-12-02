@@ -32,8 +32,11 @@
       >Enroll {{ tokenType().name }} Token</h3
     >
   }
+  <!-- novalidate: the browser checks required fields before it submits and would block the submit silently, so the
+       enrollment shows and focuses the field errors itself. -->
   <form
     class="margin-left-16 enroll-sections"
+    novalidate
     (submit)="$event.preventDefault(); enrollToken()">
     <div class="enroll-button-container margin-top-16">
       <!-- A disabled button fires no hover events, so the wrapper carries the tooltip. -->
@@ -41,7 +44,7 @@
         [matTooltip]="enrollmentBlockedReason() ?? ''"
         [matTooltipDisabled]="!enrollmentBlockedReason()">
         <button
-          [disabled]="isFormInvalid() || enrolling()"
+          [disabled]="!!enrollmentBlockedReason() || enrolling()"
           class="action-button-primary button-width-m"
           mat-stroked-button
           type="submit">

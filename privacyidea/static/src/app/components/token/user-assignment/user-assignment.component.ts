@@ -27,7 +27,7 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { ERR, markRequired } from "@utils/form-rules.utils";
-import { blurErrorStateMatcher, clearField, hasError } from "@utils/form-state.utils";
+import { blurErrorStateMatcher, clearField, hasError, touchAll } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-user-assignment",
@@ -100,6 +100,12 @@ export class UserAssignmentComponent {
         this.userService.selectionFilter.set(users[0]);
       }
     });
+  }
+
+  /** Touches the realm and the user field, so each shows its error. */
+  touchAll(): void {
+    void touchAll(this.realmForm);
+    void touchAll(this.userFilterForm);
   }
 
   onlyAddToRealmChange(checked: boolean) {

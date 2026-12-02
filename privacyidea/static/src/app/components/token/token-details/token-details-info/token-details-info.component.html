@@ -89,6 +89,11 @@
             <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
           }
         </mat-form-field>
+        @if (newInfoForm.key().required()) {
+          <span
+            class="required-marker flex ali-center"
+            aria-hidden="true">*</span>
+        }
         <span class="flex ali-center">:</span>
         <mat-form-field
           class="input-width-xl"
@@ -103,6 +108,11 @@
             <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
           }
         </mat-form-field>
+        @if (newInfoForm.value().required()) {
+          <span
+            class="required-marker flex ali-center"
+            aria-hidden="true">*</span>
+        }
       </div>
     }
   }
