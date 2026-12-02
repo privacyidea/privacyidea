@@ -1,9 +1,11 @@
 @use "styles-api" as styles;
 @use "table";
 
-// The width of the page area (its size container) from which the information takes two columns: two m cards, an xs
-// card, the gaps and the panel's padding. Container queries cannot read custom properties, so it is a literal.
+// The widths of the page area (its size container) from which the information takes two columns, and from which the
+// side column fits next to it: the cards, the gaps and the panel's padding. Container queries cannot read custom
+// properties, so they are literals.
 $three-columns: 1376px;
+$two-columns: 832px;
 
 :host {
   display: flex;
@@ -13,25 +15,18 @@ $three-columns: 1376px;
   width: 100%;
 }
 
+// As wide as the columns of .details-grid, plus a classic scrollbar when the page scrolls: the columns have fixed
+// widths, so the browser can size the panel to them, which it cannot do for wrapping cards.
 .details-container {
   @include styles.main-component-style;
   display: flex;
   flex-direction: column;
-  // The info and side columns; without a card in the side column, only the info one. The loading state has the
-  // full width. The widths match the column modes of .details-grid below.
-  width: table.details-panel-width(m, xs);
+  width: fit-content;
   height: 100%;
 
-  &:has(.details-grid):not(:has(.details-column--side app-details-card)) {
-    width: table.details-panel-width(m);
-  }
-
-  @container (min-width: #{$three-columns}) {
-    width: table.details-panel-width(m, m, xs);
-
-    &:has(.details-grid):not(:has(.details-column--side app-details-card)) {
-      width: table.details-panel-width(m, m);
-    }
+  // The header takes the width of the columns instead of widening the panel; its overflow menu handles the rest.
+  :is(app-details-header, .sticky-header, .header-status-actions) {
+    contain: inline-size;
   }
 
   .mat-mdc-select-value-text {
@@ -39,11 +34,17 @@ $three-columns: 1376px;
   }
 }
 
-// The pre-data state: the same width as the loaded page, just centering the spinner in it meanwhile.
+// The pre-data state has no columns to size it, so it takes the width of the loaded page with a side column, just
+// centering the spinner in it meanwhile.
 .details-container--loading {
   align-items: center;
   justify-content: center;
   min-height: 15rem;
+  width: table.details-panel-width(m, xs);
+
+  @container (min-width: #{$three-columns}) {
+    width: table.details-panel-width(m, m, xs);
+  }
 }
 
 .details-header h3 {
@@ -61,15 +62,22 @@ $three-columns: 1376px;
 
 // Information on the left, the action cards on the right. The information is two columns, A (the token itself) and
 // B (what it is linked to): side by side where the page is wide enough, otherwise B continues below A. Where the
-// information and the side column do not fit next to each other, the side column wraps below and every column takes
+// information and the side column do not fit next to each other, the side column goes below and every column takes
 // the width the panel has, up to an m card. The order is A, B, side in every mode, so the reading and tab order follow
-// the visual order.
+// the visual order. The side column is an implicit column, so a page without one has no empty track.
 .details-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, var(--card-width-m));
+  // Within a scrollbar's width above a breakpoint, the panel is capped at the page area and the side column gives way.
+  grid-auto-columns: minmax(0, var(--card-width-xs));
+  align-items: start;
   gap: 16px;
   margin-top: 8px;
+
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: auto;
+    grid-auto-flow: column;
+  }
 }
 
 .details-info {
@@ -77,14 +85,16 @@ $three-columns: 1376px;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 16px;
-  flex: 1 1 var(--card-width-m);
   min-width: 0;
-  max-width: var(--card-width-m);
+
+  // Next to the side column the information keeps its width, so the side column is the one that gives way.
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: var(--card-width-m);
+    min-width: auto;
+  }
 
   @container (min-width: #{$three-columns}) {
     grid-template-columns: repeat(2, var(--card-width-m));
-    flex: 0 0 auto;
-    max-width: none;
   }
 }
 
@@ -104,10 +114,6 @@ $three-columns: 1376px;
   }
 }
 
-.details-column--side {
-  flex: 1 1 var(--card-width-xs);
-
-  &:not(:has(app-details-card)) {
-    display: none;
-  }
+.details-column--side:not(:has(app-details-card)) {
+  display: none;
 }
