@@ -335,12 +335,14 @@ $labelled-field-wrapper: ".mat-mdc-text-field-wrapper:not(.mdc-text-field--no-la
   height: 0;
 }
 
-.mat-mdc-form-field-required .mdc-floating-label {
+.mat-mdc-form-field-required-marker,
+.required-marker {
   font-weight: bold;
 }
 
-.mat-mdc-form-field-required-marker {
-  font-weight: bold;
+.mat-mdc-form-field:not(.mat-form-field-disabled):not(.mat-form-field-invalid) .mat-mdc-form-field-required-marker,
+.required-marker {
+  color: var(--mat-sys-error);
 }
 
 .info-container {

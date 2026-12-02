@@ -89,6 +89,10 @@ describe("PasswordRecoveryResetComponent", () => {
     expect(submit.hasAttribute("aria-label")).toBe(false);
   });
 
+  it("shows no required star on the password fields", () => {
+    expect(fixture.nativeElement.querySelectorAll(".mat-mdc-form-field-required-marker").length).toBe(0);
+  });
+
   it("disables the submit button until both passwords are given and equal", () => {
     expect(component.isSubmitDisabled()).toBe(true);
     component.password.set("secret");

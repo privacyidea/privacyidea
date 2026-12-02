@@ -124,6 +124,32 @@ describe("LoginComponent", () => {
     });
   });
 
+  describe("required marker", () => {
+    it("shows no required star on the username and password fields", () => {
+      const host: HTMLElement = fixture.nativeElement;
+      expect(host.querySelectorAll(".mat-mdc-form-field-required-marker").length).toBe(0);
+      expect(host.querySelector("input#username")?.getAttribute("aria-required")).toBe("true");
+      expect(host.querySelector("input#password")?.getAttribute("aria-required")).toBe("true");
+    });
+
+    it("shows no required star on the OTP field after a challenge", () => {
+      authService.authenticate.mockReturnValue(
+        of(
+          new MockPiResponse<AuthData, AuthDetail>({
+            detail: { message: "Please enter OTP" },
+            result: { authentication: "CHALLENGE", status: true }
+          })
+        )
+      );
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const otp: HTMLElement | null = fixture.nativeElement.querySelector("input#otp");
+      expect(otp).not.toBeNull();
+      expect(otp!.closest("mat-form-field")!.querySelector(".mat-mdc-form-field-required-marker")).toBeNull();
+    });
+  });
+
   describe("when already logged in", () => {
     it("does not warn (loginGuard redirects authenticated users away from the login route)", () => {
       authService.isAuthenticated.set(true);
