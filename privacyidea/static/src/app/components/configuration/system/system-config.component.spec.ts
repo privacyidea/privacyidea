@@ -631,13 +631,19 @@ describe("SystemConfigComponent", () => {
       expect(component.canSave()).toBe(false);
     });
 
-    it("shows the errors of a stored invalid setting and does not save it", async () => {
+    it("shows the error of a stored invalid setting only after a refused save", async () => {
       jest.spyOn(authService, "actionAllowed").mockReturnValue(true);
       await loadConfig({ DefaultSyncWindow: "5.0" });
 
-      expect(el().querySelector("mat-error")?.textContent).toContain("whole number");
+      expect(el().querySelector("mat-error")).toBeNull();
       expect(component.canSave()).toBe(false);
-      expect(el().querySelector<HTMLButtonElement>(".action-button-primary")!.disabled).toBe(false);
+      const saveButton = el().querySelector<HTMLButtonElement>(".action-button-primary")!;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush();
+
+      expect(el().querySelector("mat-error")?.textContent).toContain("whole number");
       expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
     });
 

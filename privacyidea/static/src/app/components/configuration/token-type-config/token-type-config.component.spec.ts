@@ -573,7 +573,7 @@ describe("TokenTypeConfigComponent", () => {
     });
 
     describe("a loaded config", () => {
-      it("shows the error of a stored duplicate question without a touch", async () => {
+      it("shows no error for a stored duplicate question until a save is refused", async () => {
         systemService.systemConfig.set({
           [QUESTION_NUMBER_OF_ANSWERS]: "2",
           "question.question.0": "Pet?",
@@ -581,15 +581,27 @@ describe("TokenTypeConfigComponent", () => {
         });
         await flush();
 
-        expect(component.configForm.values["question.question.1"]().touched()).toBe(true);
+        expect(component.configForm.values["question.question.1"]().touched()).toBe(false);
+        expect(query("app-questionnaire-config mat-error")).toBeNull();
+
+        expect(await component.save()).toBe(false);
+        await flush();
+
         expect(query("app-questionnaire-config mat-error")?.textContent).toContain("This question already exists.");
       });
 
-      it("shows the error of a stored incomplete panel without a touch", async () => {
+      it("shows no error for a stored incomplete panel until a save is refused", async () => {
         jest.spyOn(component.authService, "actionAllowed").mockReturnValue(true);
         systemService.systemConfig.set({ [YUBICO_ID]: "12345" });
         await flush();
 
+        expect(query("app-yubico-config mat-error")).toBeNull();
+        expect(query("app-yubico-config .panel-incomplete")?.textContent).toContain("Incomplete");
+
+        expect(await component.save()).toBe(false);
+        await flush();
+
+        expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
         expect(query("app-yubico-config mat-error")).not.toBeNull();
       });
 
