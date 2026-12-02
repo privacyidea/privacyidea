@@ -247,7 +247,9 @@ export class EventActionTabComponent {
   }
 
   private isOptionRequired(name: string): boolean {
-    return !!this.actionOptions()[name]?.required && this.checkOptionVisibility(name);
+    const definition = this.actionOptions()[name];
+    // A checkbox always has a value, so a required bool option never blocks saving.
+    return !!definition?.required && definition.type !== "bool" && this.checkOptionVisibility(name);
   }
 
   private isEmpty(value: EventActionOptionValue | undefined): boolean {
