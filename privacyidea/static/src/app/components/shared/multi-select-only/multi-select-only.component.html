@@ -30,6 +30,7 @@
     [aria-label]="label() ? '' : ariaLabel()"
     [value]="selectedItems()"
     [multiple]="true"
+    [required]="required()"
     [disabled]="isDisabled()"
     (selectionChange)="onSelectionChange($event)"
     (closed)="resetMarker()">

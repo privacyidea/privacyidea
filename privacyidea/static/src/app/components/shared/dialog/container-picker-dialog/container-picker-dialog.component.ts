@@ -27,9 +27,11 @@ import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dial
 import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { DialogAction } from "@models/dialog";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface ContainerPickerOwner {
   username: string;
@@ -48,6 +50,7 @@ export interface ContainerPickerResult {
     AutofocusDirective,
     ClearableInputComponent,
     DialogWrapperComponent,
+    ErrorStateDirective,
     MatAutocomplete,
     MatAutocompleteTrigger,
     MatButton,
@@ -90,6 +93,10 @@ export class ContainerPickerDialogComponent extends AbstractDialogComponent<unkn
 
   readonly assignToUser = signal(true);
 
+  // Set once Add was refused for an unknown serial, so the field shows its error from then on.
+  protected readonly addAttempted = signal(false);
+  private readonly revealInvalid = injectRevealInvalid();
+
   private readonly chosenContainer = computed(() =>
     this.containerService.pickableContainerDetails().find((container) => container.serial === this.trimmedSerial())
   );
@@ -127,8 +134,7 @@ export class ContainerPickerDialogComponent extends AbstractDialogComponent<unkn
         previousOwner: this.previousOwner()
       },
       type: "confirm",
-      primary: true,
-      disabled: !this.selectableSerials().includes(this.trimmedSerial())
+      primary: true
     }
   ]);
 
@@ -144,6 +150,11 @@ export class ContainerPickerDialogComponent extends AbstractDialogComponent<unkn
   }
 
   onAction(result: ContainerPickerResult): void {
+    if (!this.selectableSerials().includes(this.trimmedSerial())) {
+      this.addAttempted.set(true);
+      this.revealInvalid();
+      return;
+    }
     this.close(result);
   }
 }

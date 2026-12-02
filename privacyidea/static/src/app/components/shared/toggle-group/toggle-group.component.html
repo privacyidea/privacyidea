@@ -18,6 +18,7 @@
 -->
 <mat-button-toggle-group
   [attr.aria-label]="groupLabel()"
+  [attr.aria-required]="required() || null"
   [value]="value()"
   [disabled]="disabled()"
   [hideSingleSelectionIndicator]="hideSelectionIndicator()"

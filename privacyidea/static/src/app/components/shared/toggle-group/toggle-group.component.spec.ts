@@ -30,6 +30,7 @@ import { axe } from "@testing/axe";
       [values]="values()"
       [labels]="labels()"
       groupLabel="Mode"
+      [required]="required()"
       [disabled]="disabled()"
       [hideSelectionIndicator]="hideIndicator()"
       [value]="value()"
@@ -40,6 +41,7 @@ class HostComponent {
   readonly group = viewChild.required(ToggleGroupComponent);
   readonly values = signal<readonly (string | number)[]>(["a", "b", "c"]);
   readonly labels = signal<readonly string[] | undefined>(undefined);
+  readonly required = signal(false);
   readonly disabled = signal(false);
   readonly hideIndicator = signal(false);
   readonly value = signal<string | number | undefined>("b");
@@ -81,6 +83,16 @@ describe("ToggleGroupComponent", () => {
 
   it("carries the app-toggle-group class on its host", () => {
     expect(root().querySelector("app-toggle-group")!.classList).toContain("app-toggle-group");
+  });
+
+  it("tells screen readers a choice is required when required is set", async () => {
+    const group = (): Element => root().querySelector("[role=radiogroup]")!;
+    expect(group().hasAttribute("aria-required")).toBe(false);
+
+    host.required.set(true);
+    await render();
+
+    expect(group().getAttribute("aria-required")).toBe("true");
   });
 
   it("renders one radio per value inside a labelled radiogroup", () => {

@@ -65,6 +65,9 @@ export class MultiSelectOnlyComponent<T = string | number> {
 
   readonly subscriptSizing = input<"dynamic" | "fixed">("fixed");
 
+  /** Tells screen readers that a selection is required. */
+  readonly required = input(false);
+
   /** Error shown below the field; empty while the selection is acceptable. */
   readonly errorText = input<string>("");
 
