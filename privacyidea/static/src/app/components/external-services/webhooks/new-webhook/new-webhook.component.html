@@ -30,8 +30,8 @@
       <h3
         class="margin-8"
         i18n="@@webhook.createWebhook"
-        >Create Webhook
-      </h3>
+        >Create Webhook</h3
+      >
     }
 
     <div
@@ -88,8 +88,8 @@
             }
             @if (hasError(webhookForm.identifier, ERR.reservedName)) {
               <mat-error i18n="@@common.cannotBeNamed"
-                >Cannot be named "{{ webhookForm.identifier().value() }}".
-              </mat-error>
+                >Cannot be named "{{ webhookForm.identifier().value() }}".</mat-error
+              >
             }
             @if (hasError(webhookForm.identifier, ERR.nameTaken)) {
               <mat-error i18n="@@webhook.identifierTaken"
