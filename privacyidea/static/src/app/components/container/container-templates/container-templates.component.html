@@ -95,7 +95,7 @@
             [ngClass]="column.value.width ? 'col-width-' + column.value.width : 'col-width-flex'">
             <div class="table-header-container">
               @if (column.value.label) {
-                <div>{{ column.value.label }}</div>
+                <div class="table-header-label">{{ column.value.label }}</div>
               }
               @if (column.value.filterable) {
                 <div class="flex">
