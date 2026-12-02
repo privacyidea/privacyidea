@@ -28,6 +28,17 @@
   padding: 8px;
 }
 
+// The heading keeps the look of the plain title: body font size, bold, no browser margins.
+.details-card-heading {
+  margin: 0;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.details-card-title {
+  display: block;
+}
+
 .details-card-toggle {
   display: flex;
   align-items: center;
