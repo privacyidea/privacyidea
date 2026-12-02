@@ -753,10 +753,10 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         delete_policy("pincontent")
         delete_policy("pinhandling")
 
-    def _random_pin_request(self, data: dict) -> Request:
+    def _random_pin_request(self, data: dict, path: str = "/token/init") -> Request:
         self.addCleanup(self._delete_random_pin_policies)
         g.logged_in_user = {"username": "admin1", "realm": "", "role": "admin"}
-        env = EnvironBuilder(method="POST", data={}, headers={}).get_environ()
+        env = EnvironBuilder(method="POST", path=path, data={}, headers={}).get_environ()
         env["REMOTE_ADDR"] = "10.0.0.1"
         g.client_ip = env["REMOTE_ADDR"]
         req = Request(env)

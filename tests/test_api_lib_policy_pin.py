@@ -778,6 +778,21 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self.assertEqual(200, status, result)
         self.assertTrue(get_one_token(serial="SETPIN1").token.check_pin("Compliant123"))
 
+    def test_02a_assign_and_setpin_check_a_missing_pin_for_a_token_with_a_pending_enrollment(self):
+        set_policy("admin", scope=SCOPE.ADMIN, action="enrollHOTP, assign, setpin, otp_pin_minlength=8")
+        for state in (RolloutState.CLIENTWAIT, RolloutState.VERIFY_PENDING, RolloutState.PENDING):
+            with self.subTest(state=state):
+                serial = f"PENDING_{state}"
+                token = init_token({"type": "hotp", "serial": serial, "otpkey": self.otpkey})
+                token.token.rollout_state = state
+                token.save()
+
+                status, result = self._post("/token/assign", {"serial": serial, "user": "cornelius",
+                                                              "realm": self.realm1}, self.at)
+                self._assert_refused_by_pin_policy(status, result, 8)
+                status, result = self._post("/token/setpin", {"serial": serial}, self.at)
+                self._assert_refused_by_pin_policy(status, result, 8)
+
     def test_03_the_type_specific_policy_applies_to_any_spelling_of_the_type(self):
         set_policy("user", scope=SCOPE.USER, action="enrollSPASS, enrollpin, spass_otp_pin_minlength=12",
                    realm=self.realm1)

@@ -255,7 +255,7 @@ def _get_single_token(serial: str | None) -> TokenClass | None:
     return None
 
 
-def _continues_enrollment(params: dict) -> bool:
+def _continues_enrollment(token: TokenClass | None, params: dict) -> bool:
     """
     Check if the request continues the enrollment of an existing token.
 
@@ -264,10 +264,10 @@ def _continues_enrollment(params: dict) -> bool:
     PIN of that first request. A restart of a two-step enrollment (``2stepinit`` and ``rollover`` for a token in
     the state clientwait) starts the enrollment anew, like :meth:`TokenClass.update` does.
 
+    :param token: The token of the request, None if the request names no single existing token
     :param params: The request data
     :return: True if the token of the request exists and its enrollment is pending
     """
-    token = _get_single_token(get_optional(params, "serial"))
     if token is None or token.rollout_state not in RolloutState.enrollment_pending_states():
         return False
     restart = (token.rollout_state == RolloutState.CLIENTWAIT
@@ -290,7 +290,7 @@ def init_random_pin(request=None, action=None):
     pin_pols = Match.user(g, scope=SCOPE.ENROLL, action=PolicyAction.OTPPINRANDOM,
                           user_object=user_object).action_values(unique=True)
     if len(pin_pols) == 1:
-        if _continues_enrollment(request.all_data):
+        if _continues_enrollment(_get_single_token(get_optional(request.all_data, "serial")), request.all_data):
             # The random PIN was created and handled with the first request of the enrollment. A PIN in this
             # request must not replace it.
             log.debug("The request continues the enrollment, keeping the random PIN of the first request.")
@@ -680,8 +680,9 @@ def check_otp_pin(request=None, action=None):
 
     The PIN that is checked is the parameter the endpoint stores: "otppin" for setting the PIN
     (``action`` SETPIN), "pin" everywhere else. A PIN that is not given is checked as an empty one.
-    For a rollover or the verification of an enrollment, the PIN policies only apply when a PIN
-    is given.
+    For a rollover, the verification of an enrollment or, at ``/token/init``, the continuation of
+    an enrollment (the second step of a two-step enrollment), the PIN policies only apply when a
+    PIN is given.
 
     Token types that do not use a PIN at all (``using_pin = False``) are exempt, whether the
     request identifies the token by serial or, as at enrollment, only by its type. The
@@ -700,7 +701,10 @@ def check_otp_pin(request=None, action=None):
     tokentype = params.get("type")
     rollover = params.get("rollover")
     verify = params.get("verify")
-    if (rollover or verify or _continues_enrollment(params)) and params.get(pin_parameter) is None:
+    # Only /token/init continues an enrollment. /token/assign and /token/setpin store the PIN they are given.
+    token = _get_single_token(serial)
+    continues_enrollment = request.path.rstrip("/") == "/token/init" and _continues_enrollment(token, params)
+    if (rollover or verify or continues_enrollment) and params.get(pin_parameter) is None:
         log.debug(f"No PIN given for the rollover ({rollover}), verification ({verify}) or continued enrollment, "
                   f"skipping the PIN policies.")
         return True
@@ -709,20 +713,20 @@ def check_otp_pin(request=None, action=None):
         serial = path_elems[-1]
         # Also set it for later use
         request.all_data["serial"] = serial
+        token = _get_single_token(serial)
     pin_user = request.User
     if serial:
         # if this is a token, that does not use a pin, we ignore this check
         # And immediately return true
-        tokensobject_list = get_tokens(serial=serial)
-        if len(tokensobject_list) == 1:
-            if tokensobject_list[0].using_pin is False:
+        if token is not None:
+            if token.using_pin is False:
                 return True
-            tokentype = tokensobject_list[0].token.tokentype
+            tokentype = token.token.tokentype
             # Fall back to the token owner only when no user was supplied, so an admin setting a
             # PIN by serial still gets the owner's realm/user-scoped PIN policy. Guarding on
             # token_owner matters: for an unowned token .user is None, and passing None to
             # check_pin would match every policy instead of only the unscoped ones.
-            token_owner = tokensobject_list[0].user
+            token_owner = token.user
             if token_owner and not request.User:
                 pin_user = token_owner
     # the default tokentype is still HOTP. Token types are stored in lower case, and so are the names of the
