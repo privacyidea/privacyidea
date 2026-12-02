@@ -183,6 +183,48 @@ describe("EventConditionListComponent", () => {
     expect(component.editConditions()["token_locked"]).toBe("True");
   });
 
+  it("marks the typed value of a configured condition as required", () => {
+    const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+    eventService.moduleConditions.set({
+      textCond: { type: "str", desc: "descText" },
+      selectCond: { type: "str", desc: "descSelect", value: ["x", "y"] },
+      emptyCond: { type: "str", desc: "descEmpty", value: [] }
+    });
+    fixture.componentRef.setInput("conditions", { textCond: "a", selectCond: "x", emptyCond: "" });
+    fixture.componentRef.setInput("inputRequired", true);
+    fixture.detectChanges();
+
+    const markers = () => fixture.nativeElement.querySelectorAll(".condition-value-container .required-marker");
+    expect(markers().length).toBe(2);
+    expect(markers()[0].getAttribute("aria-hidden")).toBe("true");
+
+    fixture.componentRef.setInput("inputRequired", false);
+    fixture.detectChanges();
+
+    expect(markers().length).toBe(0);
+  });
+
+  it("marks an empty condition value red once revealEmpty is set", () => {
+    const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+    eventService.moduleConditions.set({ textCond: { type: "str", desc: "descText" } });
+    fixture.componentRef.setInput("conditions", { textCond: "" });
+    fixture.componentRef.setInput("inputRequired", true);
+    fixture.componentRef.setInput("revealEmpty", false);
+    fixture.detectChanges();
+
+    const formField = () => fixture.nativeElement.querySelector(".condition-value-container mat-form-field");
+    expect(formField().classList).not.toContain("mat-form-field-invalid");
+    expect(fixture.nativeElement.querySelector("mat-error")).toBeNull();
+
+    fixture.componentRef.setInput("revealEmpty", true);
+    fixture.detectChanges();
+
+    expect(formField().classList).toContain("mat-form-field-invalid");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain(
+      "Enter a value or remove the condition."
+    );
+  });
+
   it("clearConditionValue should reset the value and emit when emitOnConditionValueChange is true", () => {
     const emitSpy = jest.fn();
     fixture.componentRef.setInput("emitOnConditionValueChange", true);

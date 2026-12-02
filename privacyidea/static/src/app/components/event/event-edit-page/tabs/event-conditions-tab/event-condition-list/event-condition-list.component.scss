@@ -39,3 +39,8 @@
 .font-size-16 {
   font-size: 16px;
 }
+
+.condition-value-container .required-marker {
+  // Sits against the field instead of one gap away from it.
+  margin-left: -12px;
+}

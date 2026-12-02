@@ -25,7 +25,8 @@ import {
   inject,
   OnDestroy,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { disabled, form, FormField, pattern, required, validate } from "@angular/forms/signals";
@@ -58,7 +59,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, EVENT_NAME_PATTERN, requiredNonEmptyArray } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { EventSelectionComponent } from "./event-selection/event-selection.component";
 import { EventActionOptionValues, EventActionTabComponent } from "./tabs/event-action-tab/event-action-tab.component";
 import { EventConditionsTabComponent } from "./tabs/event-conditions-tab/event-conditions-tab.component";
@@ -126,8 +127,14 @@ export class EventEditPageComponent implements OnDestroy {
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly revealInvalid = injectRevealInvalid();
+  private readonly actionTab = viewChild(EventActionTabComponent);
   private editEventId: string | null = null;
   availableTabs: eventTab[] = ["action", "conditions"];
+  /** The open tab. A refused save opens the first tab with an error. */
+  readonly selectedTabIndex = signal(0);
+  /** Set by a refused save, so an empty value of a configured condition shows its error. */
+  readonly revealEmptyConditions = signal(false);
   // original event handler serves as input for child components to avoid a loop of change detection
   event = signal(EMPTY_EVENT);
   // edited event handler
@@ -271,7 +278,12 @@ export class EventEditPageComponent implements OnDestroy {
 
   async saveEvent(): Promise<boolean> {
     if (!this.canSave()) {
-      await touchAll(this.editForm);
+      this.revealEmptyConditions.set(true);
+      const invalidTab = this.firstInvalidTab();
+      if (invalidTab !== -1) {
+        this.selectedTabIndex.set(invalidTab);
+      }
+      this.revealInvalid(this.editForm, () => this.actionTab()?.touchAll());
       return false;
     }
     return new Promise((resolve) => {
@@ -299,7 +311,17 @@ export class EventEditPageComponent implements OnDestroy {
     });
   }
 
-  async deleteEvent(): Promise<void> {
+  /** The index of the first tab, in the order of `availableTabs`, that holds an error, or -1. */
+  private firstInvalidTab(): number {
+    const invalid: Record<eventTab, boolean> = {
+      events: false,
+      action: this.editForm.action().invalid() || !this.validOptions(),
+      conditions: this.editForm.conditions().invalid()
+    };
+    return this.availableTabs.findIndex((tab) => invalid[tab]);
+  }
+
+    async deleteEvent(): Promise<void> {
     const result = await this.eventService.deleteWithConfirmDialog(this.event());
     if (!result) {
       return;
