@@ -76,12 +76,12 @@
         flex-shrink: 0;
       }
       // A header wider than its column's tier in another language (German "Geltungsbereich" for Scope) wraps
-      // and hyphenates beside the filter and sort buttons instead of overflowing the column.
+      // beside the filter and sort buttons instead of overflowing the column, hyphenated by the header cell's
+      // hyphens: auto (styles/table-global.scss).
       > .table-header-label {
         flex-shrink: 1;
         min-width: 0;
         white-space: normal;
-        hyphens: auto;
       }
     }
 
