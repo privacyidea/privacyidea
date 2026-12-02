@@ -71,6 +71,9 @@ Version 3.14.1
     (#6007, #6111, #6114, #6157)
   * WebUI: Each page sets the title of the browser tab, and controls have names for screen readers. The self-service
     pages work better with the keyboard, and the dark theme has a better contrast (#6052, #6269, #6276)
+  * WebUI: Required fields show a red asterisk. The Save, Enroll and Create buttons and the buttons of dialogs stay
+    enabled while a form is incomplete. A click saves nothing, shows every missing field in red and moves the focus
+    to the first one (#6407)
   * WebUI: Many pages got smaller improvements, for example a subscription warning, the resolver order of a realm and a
     faster authentication log (#5679, #6050, #6107, #6113, #6238)
 
