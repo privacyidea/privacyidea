@@ -445,16 +445,30 @@ describe("UserNewResolverComponent", () => {
     );
   });
 
-  it("should save the resolver under the trimmed name", async () => {
+  it("should refuse a resolver name with surrounding spaces and show the name error", async () => {
     component.resolverNameModel.set({ resolverName: "  res1  " });
     setResolverType("passwdresolver");
     await detectChangesStable();
     component.passwdResolver()?.model.set({ fileName: "/etc/passwd" });
 
-    resolverService.postResolver.mockReturnValue(of(new MockPiResponse({ result: { status: true, value: 1 } })));
-    await component.onSave();
+    const success = await component.onSave();
 
-    expect(resolverService.postResolver).toHaveBeenCalledWith("res1", expect.anything());
+    expect(success).toBe(false);
+    expect(resolverService.postResolver).not.toHaveBeenCalled();
+    expect(component.resolverNameForm.resolverName().touched()).toBe(true);
+  });
+
+  it("should refuse an invalid resolver name and show the name error", async () => {
+    component.resolverNameModel.set({ resolverName: "bad name!" });
+    setResolverType("passwdresolver");
+    await detectChangesStable();
+    component.passwdResolver()?.model.set({ fileName: "/etc/passwd" });
+
+    const success = await component.onSave();
+
+    expect(success).toBe(false);
+    expect(resolverService.postResolver).not.toHaveBeenCalled();
+    expect(component.resolverNameForm.resolverName().touched()).toBe(true);
   });
 
   it("should limit the quick test to one user and send no size limit with the full test", async () => {

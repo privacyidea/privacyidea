@@ -264,6 +264,10 @@ export class UserNewResolverComponent implements OnDestroy {
       this._notificationService.warning($localize`:@@resolver.pleaseEnterResolver:Please enter a resolver name.`);
       return false;
     }
+    if (!this.resolverNameForm.resolverName().valid()) {
+      this._revealInvalidFields();
+      return false;
+    }
     if (!this.resolverType()) {
       this._notificationService.warning($localize`:@@resolver.pleaseSelectResolver:Please select a resolver type.`);
       return false;
