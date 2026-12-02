@@ -101,6 +101,8 @@ export class PolicyActionItemComponent {
 
   // The text and the textarea write strings, so they bind the value form as a text field.
   readonly textField = this.valueForm as unknown as FieldTree<string>;
+  /** True once an add attempt revealed that the value is missing or invalid. */
+  readonly showInvalid = computed(() => this.valueForm().touched() && this.valueForm().invalid());
 
   readonly currentAction = computed(() => ({ name: this.selectableAction().actionName, value: this.valueModel() }));
   readonly valueHasComma = computed(() => hasUnescapedComma(this.currentAction()?.value));
@@ -137,6 +139,7 @@ export class PolicyActionItemComponent {
   addAction(value?: string | number | boolean) {
     if (!this.valueForm().valid()) {
       this.revealInvalid(this.valueForm);
+      this.selectorComponent()?.focus();
       return;
     }
     const name = this.selectableAction().actionName;

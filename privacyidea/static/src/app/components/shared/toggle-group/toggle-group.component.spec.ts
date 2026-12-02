@@ -31,6 +31,7 @@ import { axe } from "@testing/axe";
       [labels]="labels()"
       groupLabel="Mode"
       [required]="required()"
+      [invalid]="invalid()"
       [disabled]="disabled()"
       [hideSelectionIndicator]="hideIndicator()"
       [value]="value()"
@@ -42,6 +43,7 @@ class HostComponent {
   readonly values = signal<readonly (string | number)[]>(["a", "b", "c"]);
   readonly labels = signal<readonly string[] | undefined>(undefined);
   readonly required = signal(false);
+  readonly invalid = signal(false);
   readonly disabled = signal(false);
   readonly hideIndicator = signal(false);
   readonly value = signal<string | number | undefined>("b");
@@ -93,6 +95,24 @@ describe("ToggleGroupComponent", () => {
     await render();
 
     expect(group().getAttribute("aria-required")).toBe("true");
+  });
+
+  it("marks the group invalid for screen readers and sighted users when invalid is set", async () => {
+    const group = (): Element => root().querySelector("[role=radiogroup]")!;
+    expect(group().hasAttribute("aria-invalid")).toBe(false);
+    expect(group().classList).not.toContain("app-toggle-group-invalid");
+
+    host.invalid.set(true);
+    await render();
+
+    expect(group().getAttribute("aria-invalid")).toBe("true");
+    expect(group().classList).toContain("app-toggle-group-invalid");
+
+    host.invalid.set(false);
+    await render();
+
+    expect(group().hasAttribute("aria-invalid")).toBe(false);
+    expect(group().classList).not.toContain("app-toggle-group-invalid");
   });
 
   it("renders one radio per value inside a labelled radiogroup", () => {

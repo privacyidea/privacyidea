@@ -745,6 +745,41 @@ describe("PolicyActionItemComponent", () => {
     expect(select).toBeTruthy();
   });
 
+  describe("incomplete add row", () => {
+    it("focuses the toggle group and marks it invalid when adding without a value", () => {
+      fixture.componentRef.setInput("selectableAction", {
+        ...defaultAction,
+        detail: { type: "str", desc: "switch", value: ["0", "1"] }
+      });
+      fixture.componentRef.setInput("actionValue", "");
+      fixture.detectChanges();
+      const toggleGroup = fixture.debugElement.query(By.directive(MockToggleGroupComponent));
+      expect(toggleGroup.componentInstance.invalid()).toBe(false);
+
+      fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(toggleGroup.componentInstance.focus).toHaveBeenCalled();
+      expect(toggleGroup.componentInstance.invalid()).toBe(true);
+    });
+
+    it("marks the multi select invalid when adding with an empty selection", () => {
+      fixture.componentRef.setInput("selectableAction", {
+        ...defaultAction,
+        detail: { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] }
+      });
+      fixture.componentRef.setInput("actionValue", "");
+      fixture.detectChanges();
+      const multiSelect = fixture.debugElement.query(By.directive(MultiSelectOnlyComponent));
+      expect(multiSelect.componentInstance.invalid()).toBe(false);
+
+      fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(multiSelect.componentInstance.invalid()).toBe(true);
+    });
+  });
+
   describe("selectedItems", () => {
     it("should split a space-separated string value into an array", () => {
       component.updateSelectedActionValue("val1 val2 val3");

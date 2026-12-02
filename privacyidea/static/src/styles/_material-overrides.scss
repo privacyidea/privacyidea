@@ -567,6 +567,11 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
   .mat-button-toggle-checked .mat-button-toggle-label-content {
     font-weight: 600;
   }
+
+  // A group the user tried to leave without a choice gets the outline of an invalid form field.
+  .app-toggle-group-invalid.mat-button-toggle-group {
+    border-color: var(--mat-sys-error);
+  }
 }
 
 .tab-list {

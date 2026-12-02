@@ -77,6 +77,27 @@ describe("MultiSelectOnlyComponent", () => {
     });
   });
 
+  describe("invalid", () => {
+    const field = (): HTMLElement => fixture.nativeElement.querySelector("mat-form-field");
+    const select = (): HTMLElement => fixture.nativeElement.querySelector("mat-select");
+
+    it("shows the field in the error state and tells screen readers when invalid is set", () => {
+      fixture.componentRef.setInput("invalid", true);
+      fixture.detectChanges();
+
+      expect(field().classList).toContain("mat-form-field-invalid");
+      expect(select().getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("shows no error state when invalid is not set", () => {
+      fixture.componentRef.setInput("invalid", false);
+      fixture.detectChanges();
+
+      expect(field().classList).not.toContain("mat-form-field-invalid");
+      expect(select().getAttribute("aria-invalid")).not.toBe("true");
+    });
+  });
+
   describe("Computed Signals & State", () => {
     it("should remove duplicates from items", () => {
       fixture.componentRef.setInput("items", ["A", "B", "A", "C", "B"]);

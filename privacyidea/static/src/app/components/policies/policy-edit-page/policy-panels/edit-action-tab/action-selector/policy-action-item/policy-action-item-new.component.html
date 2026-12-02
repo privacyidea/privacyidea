@@ -59,6 +59,7 @@
             i18n-placeholder="@@policy.selectOptions"
             placeholder="Select options..."
             [required]="valueForm().required()"
+            [invalid]="showInvalid()"
             [items]="actionValues"
             [itemLabel]="valueLabelOf"
             [selectedItems]="selectedItems()"
@@ -75,6 +76,7 @@
               [labels]="valueLabels()"
               [groupLabel]="valueLabel()"
               [required]="valueForm().required()"
+              [invalid]="showInvalid()"
               [hideSelectionIndicator]="true"
               [value]="selectedValue()"
               (valueChange)="updateSelectedActionValue($event ?? '')" />
