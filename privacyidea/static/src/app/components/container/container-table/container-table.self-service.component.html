@@ -61,11 +61,14 @@
         aria-label="Container Data Table"
         class="container-table"
         i18n-aria-label="@@container.containerData"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         mat-table
         multiTemplateDataRows>
         @for (column of columnKeysMapSelfService(); track column) {
           <ng-container [matColumnDef]="column.key">
             <th
+              [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
               *matHeaderCellDef
               [ngClass]="'col-width-' + column.width"
               mat-header-cell>
@@ -93,6 +96,16 @@
                 @switch (column.key) {
                   @case ("serial") {
                     @if (element.serial) {
+                      <button
+                        (click)="toggleExpanded(element)"
+                        [attr.aria-controls]="detailId(element.serial)"
+                        [attr.aria-expanded]="isExpanded(element)"
+                        [attr.aria-label]="expandLabel(element)"
+                        class="expand-button"
+                        mat-icon-button
+                        type="button">
+                        <mat-icon>{{ isExpanded(element) ? "expand_less" : "expand_more" }}</mat-icon>
+                      </button>
                       <app-copyable [copyText]="element.serial">
                         <a
                           [appTruncationTooltip]="element.serial"
@@ -137,8 +150,9 @@
           <td
             *matCellDef="let element"
             [attr.colspan]="columnKeysSelfService().length"
+            [id]="detailId(element.serial)"
             mat-cell>
-            @if (expandedElement === element) {
+            @if (isExpanded(element)) {
               <div
                 animate.enter="detail-expand-enter"
                 animate.leave="detail-expand-leave"
@@ -179,9 +193,8 @@
           mat-header-row></tr>
 
         <tr
-          (click)="expandedElement = expandedElement === row ? null : row"
           *matRowDef="let row; columns: columnKeysSelfService()"
-          [class.example-expanded-row]="expandedElement === row"
+          [class.example-expanded-row]="isExpanded(row)"
           class="example-element-row"
           mat-row></tr>
 

@@ -202,14 +202,6 @@ export class PoliciesTableComponent {
     this.tableUtilsService.onSortButtonClick(column, this.sort, DEFAULT_SORT);
   }
 
-  ariaSort(column: string): "ascending" | "descending" | "none" {
-    const { active, direction } = this.sort();
-    if (active !== column || direction === "") {
-      return "none";
-    }
-    return direction === "asc" ? "ascending" : "descending";
-  }
-
   onFilterUpdate(newFilter: FilterValueGeneric<PolicyDetail>): void {
     this.filter.set(newFilter);
   }

@@ -258,14 +258,6 @@ export class ContainerTemplatesComponent {
     this.tableUtilsService.onSortButtonClick(column, this.activeSort, UNSORTED);
   }
 
-  ariaSort(column: string): "ascending" | "descending" | "none" {
-    const { active, direction } = this.activeSort();
-    if (active !== column || direction === "") {
-      return "none";
-    }
-    return direction === "asc" ? "ascending" : "descending";
-  }
-
   onPageEvent(event: PageEvent): void {
     this.pageSize.set(event.pageSize);
     this.pageIndex.set(event.pageIndex);

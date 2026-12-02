@@ -108,6 +108,7 @@
 
         <ng-container matColumnDef="username">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('username', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -181,6 +182,7 @@
 
         <ng-container matColumnDef="realm">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('realm', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -217,6 +219,7 @@
 
         <ng-container matColumnDef="resolver">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('resolver', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -301,6 +304,7 @@
         <!-- Lock expiry column -->
         <ng-container matColumnDef="lock_expires_at">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('lock_expires_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -331,6 +335,7 @@
 
         <ng-container matColumnDef="locked_at">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('locked_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
