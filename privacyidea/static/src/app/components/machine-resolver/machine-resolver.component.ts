@@ -94,7 +94,7 @@ export class MachineResolverComponent {
       id: "new",
       label: $localize`:@@machine.newMachineResolver:New Machine Resolver`,
       tone: "primary",
-      width: "l",
+      width: "xl",
       icon: "lan",
       iconClass: "icon-badge-pad-3",
       badge: true,
