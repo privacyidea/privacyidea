@@ -89,7 +89,7 @@
             mat-header-cell>
             <div class="table-header-container">
               @if (column.value.label) {
-                <div>{{ column.value.label }}</div>
+                <div class="table-header-label">{{ column.value.label }}</div>
               }
               @if (isFilterable(column.key)) {
                 <div class="flex">
