@@ -16,10 +16,57 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { signal } from "@angular/core";
-import { TestBed } from "@angular/core/testing";
-import { FieldTree, form, required } from "@angular/forms/signals";
-import { blurErrorStateMatcher, clearField, hasError, touchAll } from "./form-state.utils";
+import { Component, signal } from "@angular/core";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { FieldTree, FormField, form, required } from "@angular/forms/signals";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatInputModule } from "@angular/material/input";
+import {
+  blurErrorStateMatcher,
+  clearField,
+  focusFirstInvalid,
+  hasError,
+  injectRevealInvalid,
+  touchAll
+} from "./form-state.utils";
+
+@Component({
+  selector: "app-reveal-host",
+  imports: [FormField, MatFormFieldModule, MatInputModule],
+  template: `
+    <input
+      id="skipped"
+      aria-invalid="true"
+      disabled />
+    <mat-form-field>
+      <input
+        id="first"
+        matInput
+        [formField]="form.first" />
+    </mat-form-field>
+    <mat-form-field>
+      <input
+        id="second"
+        matInput
+        [formField]="form.second" />
+    </mat-form-field>
+    <mat-form-field>
+      <input
+        id="third"
+        matInput
+        [formField]="form.third" />
+    </mat-form-field>
+  `
+})
+class RevealHostComponent {
+  readonly model = signal({ first: "", second: "", third: "" });
+  readonly form = form(this.model, (f) => {
+    required(f.first);
+    required(f.second);
+    required(f.third);
+  });
+  readonly reveal = injectRevealInvalid();
+}
 
 describe("form-state.utils", () => {
   interface Model {
@@ -175,6 +222,88 @@ describe("form-state.utils", () => {
       expect(matcher.isErrorState(control(false, true), null)).toBe(false);
       expect(matcher.isErrorState(control(true, false), null)).toBe(false);
       expect(matcher.isErrorState(null, null)).toBe(false);
+    });
+  });
+
+  describe("reveal helpers", () => {
+    let fixture: ComponentFixture<RevealHostComponent>;
+    let host: RevealHostComponent;
+    const input = (id: string): HTMLInputElement => fixture.nativeElement.querySelector(`#${id}`);
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({ imports: [RevealHostComponent] }).compileComponents();
+      fixture = TestBed.createComponent(RevealHostComponent);
+      host = fixture.componentInstance;
+      await render();
+    });
+
+    describe("focusFirstInvalid", () => {
+      it("focusFirstInvalid focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
+        host.model.set({ first: "ok", second: "", third: "" });
+        await touchAll(host.form);
+        await render();
+
+        expect(focusFirstInvalid(fixture.nativeElement)).toBe(true);
+        expect(document.activeElement).toBe(input("second"));
+      });
+
+      it("returns false and focuses nothing when no control is invalid", async () => {
+        host.model.set({ first: "a", second: "b", third: "c" });
+        await touchAll(host.form);
+        await render();
+        input("third").blur();
+
+        expect(focusFirstInvalid(fixture.nativeElement)).toBe(false);
+        expect(document.activeElement).not.toBe(input("first"));
+      });
+
+      it("focuses a field in an expansion panel that is still opening once the panel has opened", () => {
+        const panel = document.createElement("div");
+        panel.className = "mat-expansion-panel";
+        panel.innerHTML =
+          '<div class="mat-expansion-panel-content"><div class="mat-form-field-invalid"><input /></div></div>';
+        document.body.appendChild(panel);
+        const field = panel.querySelector("input")!;
+        // A browser ignores focus() while the panel content is still inert or hidden at the start of its transition.
+        let opening = true;
+        const realFocus = field.focus.bind(field);
+        field.focus = (options?: FocusOptions) => (opening ? undefined : realFocus(options));
+
+        try {
+          expect(focusFirstInvalid(panel)).toBe(true);
+          expect(document.activeElement).not.toBe(field);
+
+          opening = false;
+          const content = panel.querySelector(".mat-expansion-panel-content")!;
+          content.dispatchEvent(new Event("transitionend", { bubbles: true }));
+
+          expect(document.activeElement).toBe(field);
+        } finally {
+          panel.remove();
+        }
+      });
+    });
+
+    describe("injectRevealInvalid", () => {
+      it("injectRevealInvalid touches every target and then focuses the first invalid field", async () => {
+        const callback = jest.fn();
+        expect(host.form.first().touched()).toBe(false);
+        expect(host.form.second().touched()).toBe(false);
+
+        host.reveal(host.form, callback, null, undefined);
+        await render();
+
+        expect(host.form.first().touched()).toBe(true);
+        expect(host.form.second().touched()).toBe(true);
+        expect(host.form.third().touched()).toBe(true);
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(input("first"));
+      });
     });
   });
 });
