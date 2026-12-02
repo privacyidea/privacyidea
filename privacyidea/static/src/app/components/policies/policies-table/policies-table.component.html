@@ -91,38 +91,40 @@
               @if (column.value.label) {
                 <div class="table-header-label">{{ column.value.label }}</div>
               }
-              @if (isFilterable(column.key)) {
+              @if (isFilterable(column.key) || column.value.sortable) {
                 <div class="flex">
-                  @if (column.key === "scope") {
-                    <app-multi-select-filter
-                      [label]="column.value.label"
-                      [options]="policyService.allPolicyScopes()"
-                      [selected]="selectedScopes()"
-                      (selectionChange)="setScopeFilter($event)" />
-                  } @else {
+                  @if (isFilterable(column.key)) {
+                    @if (column.key === "scope") {
+                      <app-multi-select-filter
+                        [label]="column.value.label"
+                        [options]="policyService.allPolicyScopes()"
+                        [selected]="selectedScopes()"
+                        (selectionChange)="setScopeFilter($event)" />
+                    } @else {
+                      <button
+                        [attr.aria-label]="column.value.label | filterByLabel"
+                        (click)="$event.stopPropagation(); onFilterClick(column.key)"
+                        [disabled]="policyService.allPolicies().length === 0"
+                        class="filter-button"
+                        mat-icon-button>
+                        <mat-icon class="keyword-button-icon margin-left-0">
+                          {{ getFilterIconName(column.key) }}
+                        </mat-icon>
+                      </button>
+                    }
+                  }
+                  @if (column.value.sortable) {
                     <button
-                      [attr.aria-label]="column.value.label | filterByLabel"
-                      (click)="$event.stopPropagation(); onFilterClick(column.key)"
+                      [attr.aria-label]="column.value.label | sortByLabel"
+                      (click)="onSortClick(column.key)"
                       [disabled]="policyService.allPolicies().length === 0"
-                      class="filter-button"
-                      mat-icon-button>
-                      <mat-icon class="keyword-button-icon margin-left-0">
-                        {{ getFilterIconName(column.key) }}
-                      </mat-icon>
+                      class="sort-button"
+                      mat-icon-button
+                      type="button">
+                      <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
                     </button>
                   }
                 </div>
-              }
-              @if (column.value.sortable) {
-                <button
-                  [attr.aria-label]="column.value.label | sortByLabel"
-                  (click)="onSortClick(column.key)"
-                  [disabled]="policyService.allPolicies().length === 0"
-                  class="sort-button"
-                  mat-icon-button
-                  type="button">
-                  <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
-                </button>
               }
             </div>
           </th>

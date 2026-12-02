@@ -371,12 +371,9 @@ $button-low-contrast-variant: linear-gradient(
 }
 
 .filter-button {
-  top: 0;
-  right: 2px;
   height: 24px;
   width: 24px;
   padding: 0;
-  margin-left: 8px;
   // Pins Material's 48px touch target to the visible 24px box.
   @include mat.icon-button-overrides(
     (

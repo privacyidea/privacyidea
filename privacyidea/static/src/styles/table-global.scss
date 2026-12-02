@@ -147,6 +147,13 @@ table.mat-mdc-table .mat-mdc-header-cell {
   }
 }
 
+// The row of a header cell: its label, then its filter and sort buttons, grouped. The gap spaces the label from the
+// buttons; the filter and sort buttons inside the group sit side by side. The tables write this row as a
+// .flex.ali-center, a .table-header-container (label in its own element) or a .header-cell.
+table.mat-mdc-table .mat-mdc-header-cell > :is(.flex.ali-center, .table-header-container, .header-cell) {
+  column-gap: 8px;
+}
+
 // Once scrolled, the sticky cell sits flush with the top of the region's scrollport, and its top
 // border - the strip between that edge and the cell's padding box, where the fill starts - is not
 // painted on a sticky cell either (as with its border-bottom above), so the rows scrolling beneath

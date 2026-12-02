@@ -68,8 +68,6 @@
       display: flex;
       flex-direction: row;
       align-items: center;
-      // 4px rather than 8px leaves a German label such as "Priorität" room on one line in an s column.
-      gap: 4px;
       white-space: nowrap;
       flex-wrap: nowrap;
       > div {
