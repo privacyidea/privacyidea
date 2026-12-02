@@ -52,7 +52,7 @@
         <div class="center">
           <mat-slide-toggle
             #slideToggle
-            [aria-label]="getSectionLabel(condition[0])"
+            [aria-label]="conditionLabel(condition)"
             [checked]="condition[4]"
             (change)="updateActiveState($index, $event.checked); slideToggle._switchElement.nativeElement.blur()">
           </mat-slide-toggle>

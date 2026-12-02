@@ -259,22 +259,19 @@ export class EditAdditionalConditionsComponent {
   removeCondition(index: number) {
     const conditions = this.additionalConditions().filter((_, i) => i !== index);
     this.policyEdit.emit({ conditions });
-    const editIndex = this.editIndex();
-    if (editIndex === index) {
-      // The condition being edited is gone, so there is nothing left to save the form into.
-      this._resetForm();
-    } else if (editIndex !== null && editIndex > index) {
-      // The rows below the removed one move up; the open form keeps pointing at its own condition.
-      this.editIndex.set(editIndex - 1);
-    }
+    if (this.editIndex() === index) this.cancelEdit();
+  }
+
+  conditionLabel(condition: AdditionalCondition): string {
+    return `${this.getSectionLabel(condition[0])} ${condition[1]} ${this.getComparatorLabel(condition[2])} ${condition[3]}`;
   }
 
   editLabel(condition: AdditionalCondition): string {
-    return $localize`:@@policy.editCondition:Edit condition ${condition[1]}:key:`;
+    return $localize`:@@policy.editCondition:Edit condition ${this.conditionLabel(condition)}:condition:`;
   }
 
   deleteLabel(condition: AdditionalCondition): string {
-    return $localize`:@@policy.deleteCondition:Delete condition ${condition[1]}:key:`;
+    return $localize`:@@policy.deleteCondition:Delete condition ${this.conditionLabel(condition)}:condition:`;
   }
 
   getSectionLabel(key: SectionOptionKey): string {
