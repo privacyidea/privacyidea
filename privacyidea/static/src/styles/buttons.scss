@@ -483,9 +483,9 @@ $button-low-contrast-variant: linear-gradient(
 }
 
 // Material makes room for a group's checkmark only on the checked toggle (padding-left: 30px), so selecting one would
-// widen the group. In the dashboard presets any number of toggles can be checked, so each reserves the 30px in both
-// states, split evenly while unchecked: the width is set once by the longest label and the label only slides aside
-// for the checkmark.
+// widen the group. Of the dashboard presets, only the multi-select groups show a checkmark, and any number of their
+// toggles can be checked, so each reserves the 30px in both states, split evenly while unchecked: the width is set
+// once by the longest label and the label only slides aside for the checkmark.
 .chart-range-presets .mat-button-toggle-button:has(.mat-button-toggle-checkbox-wrapper) {
   padding-inline: 15px;
 }
