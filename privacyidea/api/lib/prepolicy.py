@@ -68,6 +68,7 @@ import importlib
 import logging
 import re
 from dataclasses import replace
+from datetime import timedelta
 
 import jwt
 from flask import g, current_app, Request
@@ -1444,26 +1445,21 @@ def auditlog_age(request=None, action=None):
         user = None
     policies = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).policies(write_to_audit_log=False)
     if policies:
-        # Only the policies with the highest priority apply. Different values of these policies are no conflict: each
-        # of them allows to read the audit log of its time, so the longest time applies.
+        # Only the policies with the highest priority apply
         highest_priority = policies[0]["priority"]
         policies = [policy for policy in policies if policy["priority"] == highest_priority]
     audit_age = g.policy_object.extract_action_values(policies, PolicyAction.AUDIT_AGE)
-    g.audit_object.add_policy({name for policy_names in audit_age.values() for name in policy_names})
-    timelimit = None
-    timelimit_s = None
-    for aa in audit_age:
-        if not timelimit:
-            timelimit_s = aa
-            timelimit = parse_timedelta(timelimit_s)
-        else:
-            # We will use the longest allowed timelimit
-            if parse_timedelta(aa) > timelimit:
-                timelimit_s = aa
-                timelimit = parse_timedelta(timelimit_s)
-
-        log.debug(f"auditlog_age: {timelimit_s!s}")
-        request.all_data["timelimit"] = timelimit_s
+    if audit_age:
+        # Different values of these policies are no conflict. The time limit applies to the whole audit query and not
+        # per realm, so the shortest time applies: then no entry is older than the time that one of the policies allows.
+        # A time of 0 sets no limit, so it counts as the longest time.
+        times = {value: parse_timedelta(value) or timedelta.max for value in audit_age}
+        shortest_time = min(times.values())
+        shortest_values = [value for value, time in times.items() if time == shortest_time]
+        timelimit = shortest_values[0]
+        g.audit_object.add_policy({name for value in shortest_values for name in audit_age[value]})
+        log.debug(f"auditlog_age: {timelimit!s}")
+        request.all_data["timelimit"] = timelimit
 
     return True
 

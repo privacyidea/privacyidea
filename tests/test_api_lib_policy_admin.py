@@ -101,7 +101,7 @@ from privacyidea.lib.users.internal_user_attributes import InternalUserAttribute
 from privacyidea.lib.utils import (create_img, generate_charlists_from_pin_policy,
                                    CHARLIST_CONTENTPOLICY, check_pin_contents)
 from privacyidea.lib.utils import hexlify_and_unicode, AUTH_RESPONSE
-from .base import (MyApiTestCase)
+from .base import FakeAudit, MyApiTestCase
 from .test_lib_tokens_webauthn import (ALLOWED_TRANSPORTS, CRED_ID, ASSERTION_RESPONSE_TMPL,
                                        ASSERTION_CHALLENGE, RP_ID, RP_NAME, ORIGIN)
 
@@ -610,25 +610,49 @@ class PrePolicyAdminTestCase(PrePolicyHelperMixin, MyApiTestCase):
         # Check if the timelimit was added
         self.assertEqual(req.all_data.get("timelimit"), "1d")
 
-        # Two policies with the same priority and different values are no conflict: the longest time applies
+        # Two policies with the same priority and different values are no conflict: the shortest time applies
         set_policy(name="a_age_long", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=30d")
-        g.policy_object = PolicyClass()
-        req.all_data = {"user": "Unknown"}
-        auditlog_age(req)
-        self.assertEqual("30d", req.all_data.get("timelimit"))
-
-        # A policy with a higher priority still wins, also with a shorter time
-        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", priority=2)
-        set_policy(name="a_age_long", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=30d", priority=2)
-        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=2h", priority=1)
+        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=2h")
         g.policy_object = PolicyClass()
         req.all_data = {"user": "Unknown"}
         auditlog_age(req)
         self.assertEqual("2h", req.all_data.get("timelimit"))
 
+        # A policy with a higher priority still wins, also with a longer time
+        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", priority=2)
+        set_policy(name="a_age_long", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=30d", priority=1)
+        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=2h", priority=2)
+        g.policy_object = PolicyClass()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertEqual("30d", req.all_data.get("timelimit"))
+        delete_policy("a_age_long")
+
+        # A time of 0 sets no limit, so it counts as the longest time
+        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=10d", priority=2)
+        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=0d", priority=2)
+        g.policy_object = PolicyClass()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertEqual("10d", req.all_data.get("timelimit"))
+        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=0h", priority=2)
+        g.policy_object = PolicyClass()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertIn(req.all_data.get("timelimit"), ("0d", "0h"))
+
+        # Two values for the same time: the audit names the policies of both
+        set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", priority=2)
+        set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=24h", priority=2)
+        g.policy_object = PolicyClass()
+        g.audit_object = FakeAudit()
+        req.all_data = {"user": "Unknown"}
+        auditlog_age(req)
+        self.assertIn(req.all_data.get("timelimit"), ("1d", "24h"))
+        self.assertEqual({"a_age", "a_age_short"}, set(g.audit_object.audit_data["policies"]))
+
         # finally delete policy
         delete_policy("a_age")
-        delete_policy("a_age_long")
         delete_policy("a_age_short")
 
     def test_18b_hide_audit_columns(self):

@@ -31,6 +31,7 @@ from dateutil.tz import tzlocal
 from flask import Response
 from mock import mock
 
+from privacyidea.api.token import WRITTEN_SET_FIELDS
 from privacyidea.lib import _
 from privacyidea.lib.cache import redis_feature_enabled
 from privacyidea.lib.caconnector import save_caconnector
@@ -7268,19 +7269,31 @@ class TokenActionForUserWithoutSerialTestCase(MyApiTestCase):
                 self.assertTrue(token_state(get_one_token(serial="ACTION_ONE")), endpoint)
 
     def test_02_more_than_one_token_asks_for_the_serial(self) -> None:
-        init_token({"type": "hotp", "serial": "ACTION_TWO", "genkey": 1}, user=User("cornelius", self.realm1))
-        for endpoint, data in (("disable", {}), ("enable", {}), ("reset", {}), ("set", {"description": "changed"}),
+        # The second token is a remote token, so that the request for remote.user names a token that takes it
+        init_token({"type": "remote", "serial": "ACTION_TWO", "remote.server": "https://remote.example.com",
+                    "remote.user": "unchanged"}, user=User("cornelius", self.realm1))
+        # A fail counter above 0 shows a reset
+        for serial in ("ACTION_ONE", "ACTION_TWO"):
+            token = get_one_token(serial=serial)
+            token.token.failcount = 3
+            token.token.save()
+        written_field_values = {"description": "changed", "count_window": "20", "sync_window": "2000",
+                                "hashlib": "sha256", "max_failcount": "20", "count_auth_max": "20",
+                                "count_auth_success_max": "20", "validity_period_start": "2030-01-01T10:00+0200",
+                                "validity_period_end": "2031-01-01T10:00+0200"}
+        # Every field that POST /token/set writes is in the table
+        self.assertEqual(WRITTEN_SET_FIELDS, set(written_field_values))
+        set_rows = [("set", {field: value}) for field, value in sorted(written_field_values.items())]
+        tokens_before = {serial: get_one_token(serial=serial).get_as_dict() for serial in ("ACTION_ONE", "ACTION_TWO")}
+        for endpoint, data in (("disable", {}), ("enable", {}), ("reset", {}), *set_rows,
                                ("set", {"remote.user": "changed"}), ("revoke", {})):
             with self.subTest(endpoint=endpoint, data=data):
                 res = self._post(endpoint, data)
                 self.assertEqual(400, res.status_code, res.json)
                 self.assertIn("Give the serial of the token", res.json["result"]["error"]["message"])
-        # No token was changed
-        for serial in ("ACTION_ONE", "ACTION_TWO"):
-            token = get_one_token(serial=serial)
-            self.assertTrue(token.token.active)
-            self.assertFalse(token.is_revoked())
-            self.assertNotEqual("changed", token.token.description)
+                # No token was changed. The check after each request also finds a change that a later request undoes.
+                for serial, token_before in tokens_before.items():
+                    self.assertEqual(token_before, get_one_token(serial=serial).get_as_dict(), serial)
 
     def test_03_policy_condition_leaves_one_token(self) -> None:
         # The user has two tokens, but the admin policy allows the action only for the HOTP token

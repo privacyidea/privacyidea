@@ -1784,7 +1784,7 @@ class FourEyesTokenHelperCheckTestCase(MyApiTestCase):
     A four-eyes token checks the credentials of other users, the helpers, against the tokens of its realms. The check
     accepts the same helper credentials for every caller and every authentication policy of the helpers. A helper PIN
     alone starts a challenge for each helper token that has a challenge mode, also without a challenge_response
-    policy. Push and WebAuthn tokens of the helpers are left out.
+    policy. Push, WebAuthn and passkey tokens of the helpers are left out.
     """
 
     otp_key = "3132333435363738393031323334353637383930"
@@ -1956,13 +1956,13 @@ class FourEyesTokenHelperCheckTestCase(MyApiTestCase):
             "applspec": outcome(challenges=0, fail_counter=0, auth_counter=0),
             "email": outcome(challenges=2, fail_counter=2, auth_counter=2, messages=(2, 0, 0)),
             "sms": outcome(challenges=2, fail_counter=2, auth_counter=2, messages=(0, 2, 0)),
-            "passkey": outcome(challenges=0, fail_counter=0, auth_counter=4),
             "spass": outcome(challenges=0, fail_counter=2, auth_counter=3),
-            # Push and WebAuthn tokens are left out, so the check does not touch them. A push token needs the request
-            # also to check a credential. A WebAuthn token can not answer within the four-eyes login, and its
-            # challenge needs the request.
+            # Push, WebAuthn and passkey tokens are left out, so the check does not touch them. A push token needs the
+            # request also to check a credential. A WebAuthn token or a passkey can not answer within the four-eyes
+            # login, because its answer and its challenge need the request.
             "push": outcome(challenges=0, fail_counter=0, auth_counter=0),
             "webauthn": outcome(challenges=0, fail_counter=0, auth_counter=0),
+            "passkey": outcome(challenges=0, fail_counter=0, auth_counter=0),
             # The token checks the PIN itself and sends only the OTP value to the remote server
             "remote": outcome(challenges=2, fail_counter=2, auth_counter=2, forwarded=("000000",)),
             # The remote server checks the PIN, so each helper credential goes to it, and that server can start its

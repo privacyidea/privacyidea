@@ -129,9 +129,11 @@ log = logging.getLogger(__name__)
 
 # The fields POST /token/set writes through their own setter. Some of them are token info entries a token class
 # maintains, so they would otherwise be written a second time as a settable token info entry.
-HANDLED_SET_FIELDS = frozenset({"serial", "user", "realm", "resolver", "description", "count_window",
-                                "sync_window", "hashlib", "max_failcount", "count_auth_max",
-                                "count_auth_success_max", "validity_period_start", "validity_period_end"})
+WRITTEN_SET_FIELDS = frozenset({"description", "count_window", "sync_window", "hashlib", "max_failcount",
+                                "count_auth_max", "count_auth_success_max", "validity_period_start",
+                                "validity_period_end"})
+# The written fields and the fields that select the token
+HANDLED_SET_FIELDS = WRITTEN_SET_FIELDS | {"serial", "user", "realm", "resolver"}
 
 __doc__ = """
 The token REST API manages the lifecycle of authentication tokens -
@@ -1373,15 +1375,18 @@ def set_api(serial=None):
     """
     user = request.User
 
-    description = get_optional(request.all_data, "description")
-    count_window = get_optional(request.all_data, "count_window")
-    sync_window = get_optional(request.all_data, "sync_window")
-    hashlib = get_optional(request.all_data, "hashlib")
-    max_failcount = get_optional(request.all_data, "max_failcount")
-    count_auth_max = get_optional(request.all_data, "count_auth_max")
-    count_auth_success_max = get_optional(request.all_data, "count_auth_success_max")
-    validity_period_start = get_optional(request.all_data, "validity_period_start")
-    validity_period_end = get_optional(request.all_data, "validity_period_end")
+    # The fields are read through WRITTEN_SET_FIELDS. So a new field must be in it, and then the check for one token
+    # below also covers the new field.
+    fields = {field: get_optional(request.all_data, field) for field in WRITTEN_SET_FIELDS}
+    description = fields["description"]
+    count_window = fields["count_window"]
+    sync_window = fields["sync_window"]
+    hashlib = fields["hashlib"]
+    max_failcount = fields["max_failcount"]
+    count_auth_max = fields["count_auth_max"]
+    count_auth_success_max = fields["count_auth_success_max"]
+    validity_period_start = fields["validity_period_start"]
+    validity_period_end = fields["validity_period_end"]
 
     # Token info entries a token class maintains but that change over the lifetime of a token, e.g.
     # "remote.user" or "phone". A parameter counts as one when some token class declares it settable, so the
@@ -1391,10 +1396,8 @@ def set_api(serial=None):
     settable_info = {key: value for key, value in request.all_data.items() if key in settable_keys}
 
     if not serial:
-        fields = (description, count_window, sync_window, hashlib, max_failcount, count_auth_max,
-                  count_auth_success_max, validity_period_start, validity_period_end)
         # A request without a field changes no token, so it can name more than one token
-        if settable_info or any(field is not None for field in fields):
+        if settable_info or any(value is not None for value in fields.values()):
             serial = _get_single_serial(request.all_data)
         serial = serial or get_required(request.all_data, "serial")
     g.audit_object.log({"serial": serial})

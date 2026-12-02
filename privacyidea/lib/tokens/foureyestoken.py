@@ -263,19 +263,18 @@ class FourEyesTokenClass(TokenClass):
         that leaves the PIN check to its server sends each credential to that server, and that server can start its
         own challenge.
 
-        The check leaves out push and WebAuthn tokens. A push token needs the request also to check a credential. A
-        WebAuthn token can not answer within the four-eyes login, and its challenge needs the request. Because of
-        this, a failed four-eyes login does not raise the fail counter or count_auth of a WebAuthn token. The PIN of
-        a WebAuthn token alone gives a failed login and not an internal error. Earlier, a failed four-eyes login
-        raised both counters of a WebAuthn token in some cases. A push token in the realm or a WebAuthn PIN alone
-        ended the request with an internal error.
+        The check leaves out push, WebAuthn and passkey tokens. A push token needs the request also to check a
+        credential. A WebAuthn token or a passkey can not answer within the four-eyes login, because its answer and
+        its challenge need the request. So a failed four-eyes login does not raise the fail counter or count_auth of
+        these tokens, and the PIN of a WebAuthn token alone gives a failed login.
 
         :param realm: The realm where to authenticate
         :param password: The PIN + OTP
         :return: token_id or None
         """
         serial = None
-        res, reply = check_realm_pass(realm, password, exclude_types=[self.get_tokentype(), "push", "webauthn"])
+        res, reply = check_realm_pass(realm, password,
+                                      exclude_types=[self.get_tokentype(), "push", "webauthn", "passkey"])
         if res:
             serial = reply.get("serial")
         return serial
