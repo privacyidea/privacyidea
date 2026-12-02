@@ -35,7 +35,7 @@
   </ng-container>
   @if (info(); as info) {
     <dl class="info-grid">
-      @for (key of visibleKeys(info); track key) {
+      @for (key of visibleKeys(info); track key; let index = $index) {
         <dt class="info-key">{{ key }}:</dt>
         <dd class="info-value">
           @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
@@ -59,7 +59,7 @@
               }
               @if (isKeyDeletable(key)) {
                 <button
-                  (click)="deleteEntry.emit(key)"
+                  (click)="deleteEntryAt(key, index)"
                   aria-label="Delete Information"
                   i18n-aria-label="@@container.deleteInformation"
                   mat-icon-button>

@@ -16,7 +16,22 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, input, linkedSignal, model, output, viewChild, WritableSignal } from "@angular/core";
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  viewChild,
+  WritableSignal
+} from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatIconButton } from "@angular/material/button";
 import { MatDivider } from "@angular/material/divider";
@@ -75,6 +90,11 @@ export class DetailsInfoCardComponent {
   readonly deleteEntry = output<string>();
 
   private readonly card = viewChild.required(DetailsCardComponent);
+  private readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  // The key and position of an entry being deleted. Its row takes the focus with it when the reloaded entries no
+  // longer hold it.
+  private readonly deletedEntry = signal<{ key: string; index: number } | undefined>(undefined);
 
   protected readonly newInfo: WritableSignal<InfoEntry> = linkedSignal({
     source: () => this.isEditing(),
@@ -99,6 +119,39 @@ export class DetailsInfoCardComponent {
     value: this.info(),
     valid: this.canSave
   }));
+
+  constructor() {
+    // The focus goes to the next entry with a field or delete button, or to the add row after the last one. If the user
+    // has moved the focus elsewhere meanwhile, it stays there.
+    effect(() => {
+      const deleted = this.deletedEntry();
+      const info = this.info();
+      if (!deleted) return;
+      if (!this.isEditing()) {
+        this.deletedEntry.set(undefined);
+        return;
+      }
+      if (!info || deleted.key in info) return;
+      this.deletedEntry.set(undefined);
+      afterNextRender(
+        () => {
+          const active = document.activeElement;
+          if (active && active !== document.body) return;
+          const values = Array.from(this.host.querySelectorAll<HTMLElement>(".info-grid dd")).slice(deleted.index);
+          const target =
+            values.map((value) => value.querySelector<HTMLElement>("textarea, button")).find((element) => !!element) ??
+            this.host.querySelector<HTMLElement>(".info-add-row input");
+          target?.focus();
+        },
+        { injector: this.injector }
+      );
+    });
+  }
+
+  protected deleteEntryAt(key: string, index: number): void {
+    this.deletedEntry.set({ key, index });
+    this.deleteEntry.emit(key);
+  }
 
   protected visibleKeys(info: Record<string, string>): string[] {
     return Object.keys(info).filter((key) => !this.hiddenKeys().includes(key));

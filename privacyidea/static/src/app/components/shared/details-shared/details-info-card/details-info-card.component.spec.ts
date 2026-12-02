@@ -164,6 +164,54 @@ describe("DetailsInfoCardComponent", () => {
       expect(deleted).toHaveBeenCalledWith("a");
     });
 
+    describe("focus after deleting an entry", () => {
+      const deleteButton = (key: string): HTMLButtonElement =>
+        valueOf(key).querySelector<HTMLButtonElement>("button[aria-label='Delete Information']")!;
+      const deleteWithKeyboard = (key: string): void => {
+        deleteButton(key).focus();
+        deleteButton(key).click();
+      };
+      const reloadWithout = async (key: string): Promise<void> => {
+        const info: Record<string, string> = { ...component.info() };
+        delete info[key];
+        set("info", info);
+        await fixture.whenStable();
+      };
+
+      it("moves to the next entry with a field, past one the server maintains", async () => {
+        deleteWithKeyboard("a");
+        await reloadWithout("a");
+
+        expect(document.activeElement).toBe(valueOf("settable").querySelector("textarea"));
+      });
+
+      it("moves to the add row after the last entry", async () => {
+        deleteWithKeyboard("settable");
+        await reloadWithout("settable");
+
+        expect(document.activeElement).toBe(newKeyField());
+      });
+
+      it("stays where the user has moved it meanwhile", async () => {
+        deleteWithKeyboard("a");
+        newValueField().focus();
+        await reloadWithout("a");
+
+        expect(document.activeElement).toBe(newValueField());
+      });
+
+      it("waits until the reloaded entries no longer hold the deleted one", async () => {
+        deleteWithKeyboard("a");
+        set("info", { ...component.info() });
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(deleteButton("a"));
+
+        await reloadWithout("a");
+
+        expect(document.activeElement).toBe(valueOf("settable").querySelector("textarea"));
+      });
+    });
+
     it("saves on Ctrl+Enter in a field and names the keys", () => {
       expect(fixture.nativeElement.textContent).toContain("Ctrl+Enter saves, Escape cancels.");
       type(newKeyField(), "b");
