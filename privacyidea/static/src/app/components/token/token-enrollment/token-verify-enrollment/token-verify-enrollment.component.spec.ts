@@ -115,18 +115,23 @@ describe("TokenVerifyEnrollmentComponent", () => {
     expect(message!.nativeElement.closest("mat-form-field")).toBeNull();
   });
 
-  it("should disable verify action if input is invalid", () => {
+  it("keeps the verify action enabled while the input is empty", () => {
     component.verifyOTP_value.set("");
     fixture.detectChanges();
-    expect(component.invalidInputSignal()).toBe(true);
-    expect(component.actions()[0].disabled).toBe(true);
+    expect(component.actions()[0].disabled).toBe(false);
   });
 
-  it("should enable verify action if input is valid", () => {
-    component.verifyOTP_value.set("123456");
+  it("sends no request and reveals the empty input when Verify is chosen", async () => {
+    component.verifyOTP_value.set("");
+    component.onAction("verify");
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(component.invalidInputSignal()).toBe(false);
-    expect(component.actions()[0].disabled).toBe(false);
+
+    expect(mockTokenService.verifyToken).not.toHaveBeenCalled();
+    expect(host.flow.sendStepRequest).not.toHaveBeenCalled();
+    expect(component.verifyOTPForm().touched()).toBe(true);
+    expect(component.verifyOTPForm().valid()).toBe(false);
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("OTP is required.");
   });
 
   it("offers only Verify; the dialog around it offers the way out", () => {
