@@ -18,9 +18,16 @@
 -->
 <div class="policy-action-item">
   <div class="detail-text">
-    <span
-      class="detail-label"
-      [innerHTML]="selectableAction().label | highlight: highlight()"></span>
+    <div class="detail-title">
+      <span
+        class="detail-label"
+        [innerHTML]="selectableAction().label | highlight: highlight()"></span>
+      @if (valueForm().required()) {
+        <span
+          class="required-marker"
+          aria-hidden="true">*</span>
+      }
+    </div>
     @if (selectableAction().detail.desc; as description) {
       <span
         class="detail-description"
@@ -51,6 +58,7 @@
             subscriptSizing="dynamic"
             i18n-placeholder="@@policy.selectOptions"
             placeholder="Select options..."
+            [required]="valueForm().required()"
             [items]="actionValues"
             [itemLabel]="valueLabelOf"
             [selectedItems]="selectedItems()"
@@ -66,6 +74,7 @@
               [values]="actionValues"
               [labels]="valueLabels()"
               [groupLabel]="valueLabel()"
+              [required]="valueForm().required()"
               [hideSelectionIndicator]="true"
               [value]="selectedValue()"
               (valueChange)="updateSelectedActionValue($event ?? '')" />
@@ -75,7 +84,9 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectElement
+                [appErrorState]="valueForm().touched() && valueForm().invalid()"
                 [aria-label]="valueLabel()"
+                [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateSelectedActionValue($event.value)">
                 @for (option of valueOptions(); track option.value) {
@@ -138,7 +149,6 @@
         #buttonElement
         mat-icon-button
         [attr.aria-label]="addLabel()"
-        [disabled]="!valueForm().valid()"
         (click)="$event.stopPropagation(); addAction()">
         <mat-icon>add</mat-icon>
       </button>

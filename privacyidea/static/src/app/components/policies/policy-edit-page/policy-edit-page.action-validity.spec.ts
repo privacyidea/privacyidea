@@ -119,7 +119,7 @@ describe("PolicyEditPageComponent – added action validity", () => {
     await typeNumber("");
 
     expect(component.canSave()).toBe(false);
-    expect(saveButton().disabled).toBe(true);
+    expect(saveButton().disabled).toBe(false);
     expect(fixture.nativeElement.querySelector(".policy-action-item.invalid")).not.toBeNull();
     expect(fixture.nativeElement.querySelector(".policy-action-item mat-error")?.textContent?.trim()).toBe(
       "Value is required."
@@ -131,7 +131,7 @@ describe("PolicyEditPageComponent – added action validity", () => {
     await typeNumber("");
 
     expect(component.canSave()).toBe(false);
-    expect(saveButton().disabled).toBe(true);
+    expect(saveButton().disabled).toBe(false);
   });
 
   it("allows the save again once the emptied number is corrected", async () => {
@@ -202,13 +202,10 @@ describe("PolicyEditPageComponent – added action validity", () => {
     await settle();
 
     await typeNumber("");
-    await component.onSave();
 
-    expect(policyService.savePolicyEdits).toHaveBeenCalledTimes(1);
-    const saved = policyService.savePolicyEdits.mock.calls[0][1] as PolicyDetail;
-    expect(saved.action).toEqual({ max_token_per_user: "5" });
-    expect(saved.action).not.toEqual({ max_token_per_user: "" });
-    expect(saved.action).not.toEqual({ max_token_per_user: 0 });
+    expect(await component.onSave()).toBe(false);
+    expect(policyService.savePolicyEdits).not.toHaveBeenCalled();
+    expect(component.editedPolicy().action).toEqual({ max_token_per_user: "5" });
   });
 
   it(

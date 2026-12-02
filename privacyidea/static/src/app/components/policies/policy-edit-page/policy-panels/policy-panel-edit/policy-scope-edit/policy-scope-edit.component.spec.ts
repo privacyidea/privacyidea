@@ -80,6 +80,19 @@ describe("PolicyScopeEditComponent", () => {
     expect(fixture.nativeElement.querySelector("mat-hint").textContent.trim()).toBe("Choose a scope to save.");
   });
 
+  it("marks the empty scope select invalid after touch", () => {
+    const formField = (): HTMLElement => fixture.nativeElement.querySelector("mat-form-field");
+    fixture.componentRef.setInput("scope", "");
+    fixture.detectChanges();
+    expect(formField().classList).not.toContain("mat-form-field-invalid");
+
+    component.touch();
+    fixture.detectChanges();
+
+    expect(formField().classList).toContain("mat-form-field-invalid");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent.trim()).toBe("Choose a scope to save.");
+  });
+
   it("should disable the select when the scope is locked", () => {
     fixture.componentRef.setInput("disabled", true);
     fixture.detectChanges();

@@ -22,7 +22,19 @@
   gap: 4px;
 }
 
+.detail-title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.detail-title .required-marker {
+  flex: none;
+}
+
 .detail-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

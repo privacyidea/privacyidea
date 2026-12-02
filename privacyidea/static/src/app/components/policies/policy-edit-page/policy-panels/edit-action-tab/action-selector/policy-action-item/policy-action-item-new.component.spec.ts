@@ -24,8 +24,10 @@ import { FormField } from "@angular/forms/signals";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelect, MatSelectModule } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { HighlightPipe } from "@components/shared/pipes/highlight.pipe";
 import { PolicyActionDetail, PolicyService } from "@services/policies/policies.service";
+import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
 import { MockToggleGroupComponent } from "@testing/mock-components/mock-toggle-group.component";
 import { MockPolicyService } from "@testing/mock-services";
 import { INVALID_ACTION_VALUE } from "../../action-value.rule";
@@ -57,7 +59,15 @@ describe("PolicyActionItemComponent", () => {
     })
       .overrideComponent(PolicyActionItemComponent, {
         set: {
-          imports: [FormField, MockToggleGroupComponent, MatSelectModule, MatInputModule, HighlightPipe]
+          imports: [
+            FormField,
+            MockToggleGroupComponent,
+            MultiSelectOnlyComponent,
+            MatSelectModule,
+            MatInputModule,
+            HighlightPipe,
+            ErrorStateDirective
+          ]
         }
       })
       .compileComponents();
@@ -142,6 +152,72 @@ describe("PolicyActionItemComponent", () => {
       "testAction"
     );
     expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Add testAction");
+  });
+
+  it("marks the value input of a str action as required for screen readers", () => {
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "A string" } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".detail-value input[matInput]").getAttribute("aria-required")).toBe(
+      "true"
+    );
+
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "bool", desc: "A toggle" } });
+    fixture.detectChanges();
+
+    expect(component.valueForm().required()).toBe(false);
+  });
+
+  describe("required star", () => {
+    const star = (): Element | null => fixture.nativeElement.querySelector(".detail-text .required-marker");
+    const show = (detail: PolicyActionDetail) => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail });
+      fixture.detectChanges();
+    };
+
+    it("shows a required star next to the name of an action whose value is typed", () => {
+      show({ type: "str", desc: "A string" });
+      expect(star()).not.toBeNull();
+      expect(star()!.textContent?.trim()).toBe("*");
+      expect(star()!.getAttribute("aria-hidden")).toBe("true");
+
+      show({ type: "str", desc: "many", value: ["1", "2", "3"] });
+      expect(star()).not.toBeNull();
+    });
+
+    it("shows no required star for a bool action and for an empty list of values", () => {
+      show({ type: "bool", desc: "A toggle" });
+      expect(star()).toBeNull();
+
+      show({ type: "str", desc: "none", value: [] });
+      expect(star()).toBeNull();
+    });
+  });
+
+  it("tells screen readers that a choice from the options is required", () => {
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "many", value: ["1", "2", "3"] }
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector(".detail-value mat-select").getAttribute("aria-required")).toBe("true");
+
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "switch", value: ["0", "1"] }
+    });
+    fixture.detectChanges();
+    const toggleGroup = fixture.debugElement.query(By.directive(MockToggleGroupComponent));
+    expect(toggleGroup.componentInstance.required()).toBe(true);
+
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] }
+    });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select").getAttribute("aria-required")
+    ).toBe("true");
   });
 
   it("should emit actionAdd with explicit value when addAction is called with a value", () => {
@@ -266,12 +342,13 @@ describe("PolicyActionItemComponent", () => {
       ["int", "input", "7"],
       ["text", "textarea", "x"]
     ] as const)(
-      "enables the add button once the %s control holds a valid value",
+      "keeps the add button enabled and turns the value valid once the %s control holds a valid value",
       async (actionType, selector, text) => {
         setType(actionType);
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(addButton().disabled).toBe(true);
+        expect(component.valueForm().valid()).toBe(false);
+        expect(addButton().disabled).toBe(false);
 
         await type(control(selector), text);
 
@@ -280,13 +357,30 @@ describe("PolicyActionItemComponent", () => {
       }
     );
 
-    it("keeps an emptied number empty and the add button disabled instead of turning it into 0", async () => {
+    it("keeps an emptied number empty and invalid instead of turning it into 0", async () => {
       setType("int", "5");
       await type(control("input"), "");
 
       expect(component.currentAction().value).toBe("");
       expect(component.valueForm().valid()).toBe(false);
-      expect(addButton().disabled).toBe(true);
+      expect(addButton().disabled).toBe(false);
+    });
+
+    it("keeps Add enabled for an empty required value, adds nothing and focuses the value input", async () => {
+      setType("str");
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const spy = jest.spyOn(component.actionAdd, "emit");
+      expect(addButton().disabled).toBe(false);
+
+      addButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(control("input").closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(control("input"));
     });
 
     it("rejects a non-integer number", async () => {
@@ -311,7 +405,8 @@ describe("PolicyActionItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toContain("parse");
-      expect(addButton().disabled).toBe(true);
+      expect(component.valueForm().valid()).toBe(false);
+      expect(addButton().disabled).toBe(false);
     });
 
     it("reports a blank string as invalid with the invalidValue kind", async () => {
@@ -328,7 +423,7 @@ describe("PolicyActionItemComponent", () => {
 
     it("does not add on Enter while the value is blank", () => {
       setType("str");
-      const spy = jest.spyOn(component, "addAction");
+      const spy = jest.spyOn(component.actionAdd, "emit");
 
       control("input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
@@ -377,13 +472,19 @@ describe("PolicyActionItemComponent", () => {
       expect(spy).not.toHaveBeenCalled();
     });
 
-    it.each(["str", "int", "text"] as const)("disables the add button while the %s value is invalid", (actionType) => {
-      policyServiceMock.actionValueIsValid.mockReturnValue(false);
-      setType(actionType, "x");
+    it.each(["str", "int", "text"] as const)(
+      "keeps the add button enabled but adds nothing while the %s value is invalid",
+      (actionType) => {
+        policyServiceMock.actionValueIsValid.mockReturnValue(false);
+        setType(actionType, "x");
+        const spy = jest.spyOn(component.actionAdd, "emit");
 
-      const button = fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement;
-      expect(button.disabled).toBe(true);
-    });
+        const button = fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement;
+        expect(button.disabled).toBe(false);
+        button.click();
+        expect(spy).not.toHaveBeenCalled();
+      }
+    );
 
     it.each([
       ["str", "input"],
@@ -507,7 +608,7 @@ describe("PolicyActionItemComponent", () => {
     });
   });
 
-  it("should not call addAction on Enter key if input is invalid", () => {
+  it("should not add the action on Enter key if input is invalid", () => {
     policyServiceMock.actionValueIsValid.mockReturnValue(false);
     fixture.componentRef.setInput("selectableAction", {
       ...defaultAction,
@@ -515,7 +616,7 @@ describe("PolicyActionItemComponent", () => {
     });
     fixture.detectChanges();
 
-    const spy = jest.spyOn(component, "addAction");
+    const spy = jest.spyOn(component.actionAdd, "emit");
     const input = fixture.debugElement.query(By.css("input"));
 
     input.triggerEventHandler("keydown.enter", {});

@@ -65,7 +65,7 @@
         ) {
           <button
             (click)="save()"
-            [disabled]="!canSave || !hasChanges"
+            [disabled]="isEditMode() && !hasChanges"
             class="action-button-primary button-width-s"
             mat-stroked-button>
             <mat-icon>save</mat-icon>

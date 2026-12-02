@@ -25,6 +25,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelect, MatSelectModule } from "@angular/material/select";
 import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { HighlightPipe } from "@components/shared/pipes/highlight.pipe";
 import { ToggleGroupComponent } from "@components/shared/toggle-group/toggle-group.component";
 import {
@@ -41,6 +42,7 @@ import {
   valueDisplayLabels,
   ValueLabelOptions
 } from "@utils/value-label.utils";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 import { actionValueRule } from "../../action-value.rule";
 
 export interface SelectableAction {
@@ -62,13 +64,15 @@ export interface SelectableAction {
     MatSelectModule,
     MatAutocompleteModule,
     MultiSelectOnlyComponent,
-    HighlightPipe
+    HighlightPipe,
+    ErrorStateDirective
   ],
   templateUrl: "./policy-action-item-new.component.html",
   styleUrls: ["./policy-action-item-new.component.scss"]
 })
 export class PolicyActionItemComponent {
   readonly policyService: PolicyServiceInterface = inject(PolicyService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   readonly selectableAction = input.required<SelectableAction>();
   readonly highlight = input<string>("");
@@ -129,7 +133,12 @@ export class PolicyActionItemComponent {
     return valueList as (string | number)[];
   });
 
+  /** Adds the action. While the value does not suit the action, it adds nothing and shows the value's error. */
   addAction(value?: string | number | boolean) {
+    if (!this.valueForm().valid()) {
+      this.revealInvalid(this.valueForm);
+      return;
+    }
     const name = this.selectableAction().actionName;
     const finalValue = value !== undefined ? value : this.currentAction().value;
     this.actionAdd.emit({ name, value: finalValue });
@@ -144,9 +153,6 @@ export class PolicyActionItemComponent {
   }
 
   onEnter(): void {
-    if (!this.valueForm().valid()) {
-      return;
-    }
     this.addAction();
   }
 
