@@ -232,9 +232,9 @@ be assigned.
 Unassign
 ---------
 
-The *Unassign User* button in the header of the *User* card of the token details unassigns the token. After that, the
-token can be assigned to a new user. Unassigning removes the OTP PIN and resets the fail counter. The token stays active
-and keeps its token realms; disable it if it must not be used until it is assigned again.
+The unassign icon button in the header of the *User* card of the token details unassigns the token. After that, the
+token can be assigned to a new user. Unassigning removes the OTP PIN and resets the fail counter. The token stays
+active and keeps its token realms; disable it if it must not be used until it is assigned again.
 
 Add to Container
 ----------------

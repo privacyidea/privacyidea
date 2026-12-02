@@ -67,7 +67,7 @@ User
 
 If no user is assigned, the *User* card shows the button *Assign User*. Click it, select a realm in *Select Realm of
 User* and start typing the user's name in *Enter User*. Select one of the suggested users and save the assignment. The
-*Unassign User* button in the header of the *User* card unassigns the user. Clicking on the assigned user's name
+unassign icon button in the header of the *User* card unassigns the user. Clicking on the assigned user's name
 redirects to the :ref:`user_details` page.
 
 .. _container_template_comparison:
