@@ -4,11 +4,10 @@
   display: contents;
 }
 
-// The cards are items of the page's card grid, since the host is display: contents.
+// The cards are items of the page's main column, since the host is display: contents.
 .machine-panel {
   @include table.card-width(m);
   box-sizing: border-box;
-  order: 5;
   align-self: flex-start;
 }
 

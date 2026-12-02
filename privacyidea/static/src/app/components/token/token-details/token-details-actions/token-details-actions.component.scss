@@ -1,12 +1,6 @@
-// Unwrap into the parent details grid so each action card flows as its own grid item, like the other detail cards.
+// Unwrap into the page's column so each action card is its own item there, like the other detail cards.
 :host {
   display: contents;
-}
-
-.actions-section {
-  flex: 0 0 auto;
-  width: fit-content;
-  align-self: flex-start;
 }
 
 // The forms keep the space below the card title they had in their own frames.

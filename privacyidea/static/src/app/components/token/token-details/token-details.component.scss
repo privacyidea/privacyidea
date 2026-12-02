@@ -1,6 +1,10 @@
 @use "styles-api" as styles;
 @use "table";
 
+// The width of the page area (its size container) from which the information takes two columns: two m cards, an xs
+// card, the gaps and the panel's padding. Container queries cannot read custom properties, so it is a literal.
+$three-columns: 1376px;
+
 :host {
   display: flex;
   justify-content: center;
@@ -13,21 +17,29 @@
   @include styles.main-component-style;
   display: flex;
   flex-direction: column;
-  // Width is fixed to the rendered top-row width by the component (see
-  // fitWidthToTopRow) so the panel hugs the cards with no trailing whitespace.
-  // Falls back to a representative width (the default status+counters+user top
-  // row) until that measurement runs, so the loading placeholder below is not
-  // narrower than the loaded page.
-  width: table.details-panel-width(s, m, m);
+  // The info and side columns; without a card in the side column, only the info one. The loading state has the
+  // full width. The widths match the column modes of .details-grid below.
+  width: table.details-panel-width(m, xs);
   height: 100%;
+
+  &:has(.details-grid):not(:has(.details-column--side app-details-card)) {
+    width: table.details-panel-width(m);
+  }
+
+  @container (min-width: #{$three-columns}) {
+    width: table.details-panel-width(m, m, xs);
+
+    &:has(.details-grid):not(:has(.details-column--side app-details-card)) {
+      width: table.details-panel-width(m, m);
+    }
+  }
 
   .mat-mdc-select-value-text {
     font-size: 14px;
   }
 }
 
-// The pre-data state: the same fallback width as .details-container above, just
-// centering the spinner in it meanwhile.
+// The pre-data state: the same width as the loaded page, just centering the spinner in it meanwhile.
 .details-container--loading {
   align-items: center;
   justify-content: center;
@@ -47,43 +59,55 @@
   overflow: hidden;
 }
 
-// Full width above the grid, outside it, so that it does not count as the top row the panel width is fitted to.
-.details-verify-card {
-  display: block;
+// Information on the left, the action cards on the right. The information is two columns, A (the token itself) and
+// B (what it is linked to): side by side where the page is wide enough, otherwise B continues below A. Where the
+// information and the side column do not fit next to each other, the side column wraps below and every column takes
+// the width the panel has, up to an m card. The order is A, B, side in every mode, so the reading and tab order follow
+// the visual order.
+.details-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
   margin-top: 8px;
-  // With the grid's own top margin, the cards below keep the 16px gap the grid has between its cards.
-  margin-bottom: 8px;
 }
 
-.details-grid {
-  @include table.details-cards-flex;
-  margin-top: 8px;
-  // Cards keep their own width (no growing); the panel is fixed to the rendered
-  // top-row width by the component (fitWidthToTopRow) so there is no trailing
-  // whitespace.
-  > * {
-    flex-grow: 0;
+.details-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  flex: 1 1 var(--card-width-m);
+  min-width: 0;
+  max-width: var(--card-width-m);
+
+  @container (min-width: #{$three-columns}) {
+    grid-template-columns: repeat(2, var(--card-width-m));
+    flex: 0 0 auto;
+    max-width: none;
   }
 }
 
-.details-card--machine {
-  display: contents;
+.details-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  max-width: var(--card-width-m);
+
+  // All cards take the column's width, whatever width tier they have elsewhere.
+  > * {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
 }
 
-// Scoped under .details-grid so this beats the grid's `> *` flex rule (which,
-// after view-encapsulation attributes, is more specific than a lone class).
-.details-grid > .details-card--user {
-  @include table.card-width(m);
-  display: block;
-  align-self: flex-start;
-  box-sizing: border-box;
-}
+.details-column--side {
+  flex: 1 1 var(--card-width-xs);
 
-// Scoped under .details-grid so this beats the grid's `> *` flex rule.
-.details-grid > .details-info-area {
-  @include table.card-width(m);
-}
-
-.details-grid > .details-certificate-area {
-  @include table.card-width(m);
+  &:not(:has(app-details-card)) {
+    display: none;
+  }
 }

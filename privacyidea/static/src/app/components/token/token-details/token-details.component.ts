@@ -18,7 +18,6 @@
  **/
 import {
   afterNextRender,
-  AfterViewInit,
   Component,
   computed,
   effect,
@@ -28,7 +27,6 @@ import {
   linkedSignal,
   OnDestroy,
   OnInit,
-  Renderer2,
   signal,
   ViewChild,
   viewChild,
@@ -65,7 +63,7 @@ import {
   TokenHotpMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-hotp-machine-attach-dialog/token-hotp-machine-attach-dialog";
 
-import { NgClass } from "@angular/common";
+import { NgClass, NgTemplateOutlet } from "@angular/common";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
@@ -99,6 +97,7 @@ import {
     StickyHeaderDirective,
     MatIcon,
     NgClass,
+    NgTemplateOutlet,
     DetailsUserCardComponent,
     DetailsInfoCardComponent,
     TokenDetailsActionsComponent,
@@ -120,8 +119,7 @@ import {
   templateUrl: "./token-details.component.html",
   styleUrls: ["./token-details.component.scss"]
 })
-export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly renderer = inject(Renderer2);
+export class TokenDetailsComponent implements OnInit, OnDestroy {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
@@ -287,6 +285,10 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     const type = this.tokenDetails()?.tokentype;
     return !(type === "webauthn" || type === "passkey" || type === "push");
   });
+  // Without a Counters card, or with the tall Certificate card in the second column, the Information card balances the
+  // two information columns better at the end of the first one. It depends on the token type only, so nothing moves
+  // while a card is edited or expanded.
+  protected readonly infoInFirstColumn = computed(() => !this.showCounters() || this.showCertificateData());
   descriptionRow = computed(
     () => this.tokenDetailData().find((r) => r.keyMap.key === "description") as EditableElement<string> | undefined
   );
@@ -329,15 +331,6 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.containerService.compatibleWithSelectedTokenType.set(this.tokenDetails().tokentype);
     });
 
-    // Re-fit the panel width whenever the set of rendered cards can change.
-    effect(() => {
-      this.tokenType();
-      this.showCounters();
-      this.descriptionRow();
-      this.isAttachedToMachine();
-      this.scheduleFit();
-    });
-
     // A focus restore still waiting when another token opens belongs to the previous one, for example after a failed
     // reload.
     effect(() => {
@@ -374,16 +367,11 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
-  @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
-  @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
 
   private readonly machineAction = viewChild("machineAction", { read: ElementRef });
   private readonly focusMachineActionPending = signal(false);
   private applicationsBeforeRemoval: unknown;
   private readonly injector = inject(Injector);
-
-  private resizeObserver?: ResizeObserver;
-  private fitRafId = 0;
 
   ngOnInit(): void {
     this.pendingChangesService.registerHasChanges(
@@ -416,65 +404,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     return true;
   }
 
-  ngAfterViewInit(): void {
-    // Track the available width (viewport/zoom changes) and re-fit the panel.
-    this.resizeObserver = new ResizeObserver(() => this.scheduleFit());
-    this.resizeObserver.observe(this.hostRef.nativeElement);
-    this.scheduleFit();
-  }
-
   ngOnDestroy(): void {
     this.pendingChangesService.clearAllRegistrations();
-    this.resizeObserver?.disconnect();
-    if (this.fitRafId) cancelAnimationFrame(this.fitRafId);
-  }
-
-  private scheduleFit(): void {
-    if (this.fitRafId) cancelAnimationFrame(this.fitRafId);
-    this.fitRafId = requestAnimationFrame(() => {
-      this.fitRafId = 0;
-      this.fitWidthToTopRow();
-    });
-  }
-
-  // Fixes the panel width to the rendered top row so it hugs the cards with no
-  // trailing whitespace. Cards have non-uniform widths and do not grow, so this
-  // is measured rather than computed: lay the grid out at full width, then read
-  // back the span of the first row and size the container's content box to it.
-  private fitWidthToTopRow(): void {
-    const container = this.scrollContainer?.nativeElement;
-    const grid = this.detailsGrid?.nativeElement;
-    if (!container || !grid) return;
-
-    // Let the grid wrap at the full available width before measuring.
-    this.renderer.setStyle(container, "width", "100%");
-
-    const items: HTMLElement[] = [];
-    for (const child of Array.from(grid.children) as HTMLElement[]) {
-      // display:contents wrappers (e.g. the machine card) have no box of their
-      // own; their children are the actual flex items.
-      if (child.getClientRects().length === 0) {
-        items.push(...(Array.from(child.children) as HTMLElement[]));
-      } else {
-        items.push(child);
-      }
-    }
-
-    const rects = items.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
-    if (!rects.length) {
-      this.renderer.removeStyle(container, "width");
-      return;
-    }
-
-    const top = Math.min(...rects.map((r) => r.top));
-    const firstRow = rects.filter((r) => r.top - top < 2);
-    const rowSpan = Math.max(...firstRow.map((r) => r.right)) - Math.min(...firstRow.map((r) => r.left));
-
-    const styles = getComputedStyle(container);
-    const padX = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    const borderX = parseFloat(styles.borderLeftWidth) + parseFloat(styles.borderRightWidth);
-
-    this.renderer.setStyle(container, "width", `${Math.ceil(rowSpan + padX + borderX)}px`);
   }
 
   resetFailCount(): void {

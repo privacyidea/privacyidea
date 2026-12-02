@@ -19,7 +19,6 @@
 @if (hasAnyAction) {
   @if (authService.actionAllowed("setpin") || authService.actionsAllowed(["setrandompin", "otp_pin_set_random"])) {
     <app-details-card
-      class="actions-section"
       title="PIN Setup"
       i18n-title="@@token.pinSetup">
       <app-set-pin-action />
@@ -28,7 +27,6 @@
 
   @if (tokenType() !== "passkey" && tokenType() !== "webauthn" && authService.actionAllowed("resync")) {
     <app-details-card
-      class="actions-section"
       title="Sync"
       i18n-title="@@token.sync">
       <app-resync-token-action />
@@ -37,7 +35,6 @@
 
   @if (tokenType() === "passkey") {
     <app-details-card
-      class="actions-section"
       title="Test"
       i18n-title="@@token.test">
       <app-test-passkey-action [token]="token()" />
@@ -46,7 +43,6 @@
 
   @if (tokenType() !== "passkey" && tokenType() !== "webauthn") {
     <app-details-card
-      class="actions-section"
       title="Test"
       i18n-title="@@token.test">
       <app-test-otp-pin-action [tokenType]="tokenType()" />

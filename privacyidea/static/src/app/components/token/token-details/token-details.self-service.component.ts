@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { NgClass } from "@angular/common";
+import { NgClass, NgTemplateOutlet } from "@angular/common";
 import { Component, computed } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
@@ -53,6 +53,7 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     DetailsHeaderComponent,
     MatButtonModule,
     NgClass,
+    NgTemplateOutlet,
     MatIconModule,
     MatProgressSpinner,
     ScrollToTopDirective

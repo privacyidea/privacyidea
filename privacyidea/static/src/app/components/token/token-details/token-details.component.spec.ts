@@ -18,7 +18,7 @@
  **/
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { ElementRef, signal } from "@angular/core";
+import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { of, throwError } from "rxjs";
 
@@ -50,6 +50,7 @@ import {
   MockValidateService
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { TokenDetailsComponent } from "./token-details.component";
 import { By } from "@angular/platform-browser";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -534,11 +535,9 @@ describe("TokenDetailsComponent", () => {
       jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
       component.tokenType.set("sshkey");
       fixture.detectChanges();
-      const buttons = Array.from(
-        fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]
-      );
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll("button") as HTMLButtonElement[]);
       const attach = buttons.find((button) => button.textContent?.includes("Attach to Machine"))!;
-      const other = buttons.find((button) => button !== attach)!;
+      const other = buttons.find((button) => button !== attach && !button.disabled)!;
 
       component.focusMachineActionAfterRemoval();
       fixture.detectChanges();
@@ -622,11 +621,12 @@ describe("TokenDetailsComponent", () => {
       jest.spyOn(component["authService"], "actionAllowed").mockImplementation((action) => action === "enrollTOTP");
     });
 
-    it("is shown above the grid while the enrollment waits for its verification", () => {
+    it("is shown at the top of the side column while the enrollment waits for its verification", () => {
       showToken("totp", "verify");
       const card = verifyCard();
       expect(card).not.toBeNull();
-      expect(card!.nextElementSibling?.classList).toContain("details-grid");
+      expect(card!.parentElement?.classList).toContain("details-column--side");
+      expect(card!.parentElement!.firstElementChild).toBe(card);
     });
 
     it("is hidden without the right to enroll the token type", () => {
@@ -796,82 +796,75 @@ describe("TokenDetailsComponent", () => {
     expect(header.nativeElement.classList).toContain("sticky-header");
   });
 
-  describe("fitWidthToTopRow", () => {
-    const rect = (top: number, left: number, right: number): DOMRect =>
-      ({ top, left, right, bottom: top + 100, width: right - left, height: 100, x: left, y: top }) as DOMRect;
+  describe("columns", () => {
+    type ColumnName = "info-a" | "info-b" | "side";
+    const column = (name: ColumnName): HTMLElement =>
+      fixture.nativeElement.querySelector(`.details-grid .details-column--${name}`);
+    const cards = (name: ColumnName): string[] =>
+      Array.from(column(name).children).map((card) => card.tagName.toLowerCase());
 
-    const cardEl = (r: DOMRect, hasBox = true): HTMLElement => {
-      const el = document.createElement("div");
-      el.getBoundingClientRect = () => r;
-      el.getClientRects = () => (hasBox ? [r] : []) as unknown as DOMRectList;
-      return el;
+    it("shows the token itself in the first information column", () => {
+      component.tokenDetailData.set([
+        {
+          keyMap: { key: "description", label: "Description", group: "assignment" },
+          value: "some description",
+          isEditing: signal(false)
+        }
+      ]);
+      fixture.detectChanges();
+
+      expect(cards("info-a")).toEqual([
+        "app-token-details-status",
+        "app-details-description-card",
+        "app-token-details-counters"
+      ]);
+    });
+
+    it("shows what the token is linked to in the second information column", () => {
+      expect(cards("info-b")).toEqual([
+        "app-details-user-card",
+        "app-token-details-assignments",
+        "app-token-details-machine",
+        "app-details-info-card"
+      ]);
+    });
+
+    const showToken = (tokentype: TokenTypeKey, rollout_state = "enrolled") => {
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state });
+      fixture.detectChanges();
     };
+    const lastCard = (name: ColumnName): string | undefined => cards(name).at(-1);
 
-    const makeContainer = (): HTMLElement => {
-      const el = document.createElement("div");
-      el.style.padding = "16px";
-      el.style.borderWidth = "0px";
-      el.style.borderStyle = "solid";
-      return el;
-    };
+    it("keeps the Information card at the end of the second column for a token with counters", () => {
+      showToken("hotp");
 
-    it("fixes the container width to the rendered top-row span plus padding", () => {
-      const grid = document.createElement("div");
-      grid.appendChild(cardEl(rect(0, 0, 400))); // first row
-      grid.appendChild(cardEl(rect(0, 416, 1000))); // first row
-      // display:contents wrapper (no box of its own) with a first-row child.
-      const wrapper = cardEl(rect(0, 0, 0), false);
-      wrapper.appendChild(cardEl(rect(0, 1016, 1200)));
-      grid.appendChild(wrapper);
-      grid.appendChild(cardEl(rect(200, 0, 400))); // second row -> ignored
-
-      const container = makeContainer();
-      component.scrollContainer = { nativeElement: container } as ElementRef<HTMLElement>;
-      component["detailsGrid"] = { nativeElement: grid } as ElementRef<HTMLElement>;
-
-      component["fitWidthToTopRow"]();
-
-      // span = max right (1200) - min left (0) = 1200; + 2 * 16 padding = 1232.
-      expect(container.style.width).toBe("1232px");
+      expect(lastCard("info-b")).toBe("app-details-info-card");
+      expect(cards("info-a")).not.toContain("app-details-info-card");
     });
 
-    it("clears the fixed width when there are no measurable cards", () => {
-      const container = makeContainer();
-      container.style.width = "500px";
-      component.scrollContainer = { nativeElement: container } as ElementRef<HTMLElement>;
-      component["detailsGrid"] = { nativeElement: document.createElement("div") } as ElementRef<HTMLElement>;
+    it.each(["passkey", "webauthn", "push"] as TokenTypeKey[])(
+      "moves the Information card to the end of the first column for a %s token, which has no counters",
+      (tokentype) => {
+        showToken(tokentype);
 
-      component["fitWidthToTopRow"]();
+        expect(lastCard("info-a")).toBe("app-details-info-card");
+        expect(cards("info-b")).not.toContain("app-details-info-card");
+        // Saving the page's pending edits reaches the card through this query, wherever the card is placed.
+        expect(component.infoChild).toBeInstanceOf(DetailsInfoCardComponent);
+      }
+    );
 
-      expect(container.style.width).toBe("");
+    it("moves the Information card to the end of the first column while the Certificate card is shown", () => {
+      showToken("certificate", "pending");
+
+      expect(cards("info-b")).toContain("app-details-card");
+      expect(lastCard("info-a")).toBe("app-details-info-card");
     });
 
-    it("does nothing when the grid reference is missing", () => {
-      const container = makeContainer();
-      container.style.width = "300px";
-      component.scrollContainer = { nativeElement: container } as ElementRef<HTMLElement>;
-      component["detailsGrid"] = undefined;
-
-      expect(() => component["fitWidthToTopRow"]()).not.toThrow();
-      expect(container.style.width).toBe("300px");
-    });
-
-    it("scheduleFit runs the fit on the next animation frame", () => {
-      const rafSpy = jest
-        .spyOn(window, "requestAnimationFrame")
-        .mockImplementation((cb: FrameRequestCallback) => {
-          cb(0);
-          return 1;
-        });
-      const fitSpy = jest
-        .spyOn(component as unknown as { fitWidthToTopRow: () => void }, "fitWidthToTopRow")
-        .mockReturnValue(undefined);
-
-      component["scheduleFit"]();
-
-      expect(fitSpy).toHaveBeenCalledTimes(1);
-      rafSpy.mockRestore();
-      fitSpy.mockRestore();
+    it("shows the action cards in the side column, after the information", () => {
+      expect(cards("side")).toEqual(["app-token-details-actions"]);
+      expect(column("info-a").nextElementSibling).toBe(column("info-b"));
+      expect(column("info-b").parentElement!.nextElementSibling).toBe(column("side"));
     });
   });
 });
