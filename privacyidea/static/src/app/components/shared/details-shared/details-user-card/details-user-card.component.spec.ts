@@ -28,6 +28,7 @@ import { UserService } from "@services/user/user.service";
 import { axe } from "@testing/axe";
 import { MockContentService, MockRealmService, MockTableUtilsService, MockUserService } from "@testing/mock-services";
 import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
+import { MatOption } from "@angular/material/core";
 import { By } from "@angular/platform-browser";
 import { DetailsUserCardComponent } from "./details-user-card.component";
 
@@ -232,10 +233,13 @@ describe("DetailsUserCardComponent", () => {
         userInput().dispatchEvent(event);
         return event;
       };
+      const userTrigger = (): MatAutocompleteTrigger =>
+        fixture.debugElement.query(By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
       const openUserList = (): void => {
-        const trigger = fixture.debugElement.query(
-          By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
-        jest.spyOn(trigger, "panelOpen", "get").mockReturnValue(true);
+        jest.spyOn(userTrigger(), "panelOpen", "get").mockReturnValue(true);
+      };
+      const highlightOption = (): void => {
+        jest.spyOn(userTrigger(), "activeOption", "get").mockReturnValue({} as MatOption);
       };
 
       beforeEach(() => {
@@ -261,14 +265,24 @@ describe("DetailsUserCardComponent", () => {
         expect(assign).toHaveBeenCalledTimes(1);
       });
 
-      it("leaves Enter to the open user list", () => {
+      it("leaves Enter to the open user list while an option is highlighted", () => {
         const assign = jest.fn();
         component.assign.subscribe(assign);
         openUserList();
+        highlightOption();
 
         press("Enter");
 
         expect(assign).not.toHaveBeenCalled();
+      });
+
+      it("saves on Enter while the user list is open without a highlighted option", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        openUserList();
+
+        expect(press("Enter").defaultPrevented).toBe(true);
+        expect(assign).toHaveBeenCalledTimes(1);
       });
 
       it("cancels on Escape", () => {

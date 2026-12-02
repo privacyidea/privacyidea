@@ -69,8 +69,10 @@ export class DetailsUserCardComponent {
   private readonly injector = inject(Injector);
   private readonly userTrigger = viewChild(MatAutocompleteTrigger);
   private readonly assignButton = viewChild("assignButton", { read: ElementRef });
-  // Whether the user list was open when the current key went down, read before the list's trigger handles the key.
+  // Whether the user list was open, and whether an option in it was highlighted, when the current key went down; read
+  // before the list's trigger handles the key.
   private userListOpenAtKeydown = false;
+  private optionActiveAtKeydown = false;
 
   readonly userData = input.required<EditableElement[]>();
   // The key of the row holding the user name; the realm row is "user_realm" on every page.
@@ -118,15 +120,19 @@ export class DetailsUserCardComponent {
     // and prevents the default of every Escape, so only here the state before the key is still known.
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
       "keydown",
-      () => (this.userListOpenAtKeydown = this.userTrigger()?.panelOpen ?? false),
+      () => {
+        const trigger = this.userTrigger();
+        this.userListOpenAtKeydown = trigger?.panelOpen ?? false;
+        this.optionActiveAtKeydown = this.userListOpenAtKeydown && !!trigger?.activeOption;
+      },
       { capture: true }
     );
   }
 
-  // The user field also saves on Enter and cancels on Escape. While the user list is open, the keys belong to the list:
-  // Enter picks an option, Escape closes it.
+  // The user field also saves on Enter and cancels on Escape. While the user list is open, Escape belongs to the list,
+  // which closes; Enter belongs to it only while an option is highlighted, which it picks.
   protected saveOnEnter(event: Event): void {
-    if (this.userListOpenAtKeydown) {
+    if (this.optionActiveAtKeydown) {
       return;
     }
     event.preventDefault();
