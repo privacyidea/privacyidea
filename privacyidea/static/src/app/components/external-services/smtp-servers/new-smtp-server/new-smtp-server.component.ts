@@ -38,7 +38,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
 interface SmtpFormModel {
@@ -102,6 +102,7 @@ export class NewSmtpServerComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   protected data: SmtpServer | null = null;
@@ -125,7 +126,10 @@ export class NewSmtpServerComponent implements OnDestroy {
   /** Recipient of the test email. It is not part of the server definition, so typing it leaves `smtpForm` pristine. */
   recipientModel = signal({ recipient: "" });
 
-  recipientForm = form(this.recipientModel);
+  recipientForm = form(this.recipientModel, (f) => {
+    required(f.recipient);
+    email(f.recipient);
+  });
 
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
@@ -200,6 +204,7 @@ export class NewSmtpServerComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.smtpForm().valid()) {
+      this.revealInvalid(this.smtpForm);
       return false;
     }
     const server: SmtpFormModel = { ...this.smtpModel() };
@@ -219,12 +224,14 @@ export class NewSmtpServerComponent implements OnDestroy {
   }
 
   async test(): Promise<void> {
-    if (this.smtpForm().valid()) {
-      this.isTesting.set(true);
-      const params = { ...this.smtpModel(), recipient: this.recipientModel().recipient };
-      await this.smtpService.testSmtpServer(params);
-      this.isTesting.set(false);
+    if (!this.smtpForm().valid() || !this.recipientForm().valid()) {
+      this.revealInvalid(this.smtpForm, this.recipientForm);
+      return;
     }
+    this.isTesting.set(true);
+    const params = { ...this.smtpModel(), recipient: this.recipientModel().recipient };
+    await this.smtpService.testSmtpServer(params);
+    this.isTesting.set(false);
   }
 
   async deleteServer(): Promise<void> {

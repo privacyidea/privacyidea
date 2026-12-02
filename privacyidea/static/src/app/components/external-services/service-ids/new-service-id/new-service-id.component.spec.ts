@@ -81,6 +81,20 @@ describe("NewServiceIdComponent", () => {
     expect(component.serviceIdModel().servicename).toBe("");
   });
 
+  it("keeps Save enabled on a new service ID and focuses the identifier on click", async () => {
+    const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(serviceIdServiceMock.postServiceId).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[placeholder="myNewService"]'));
+  });
+
   it("should call save when form is valid", async () => {
     component.serviceIdModel.update((m) => ({
       ...m,

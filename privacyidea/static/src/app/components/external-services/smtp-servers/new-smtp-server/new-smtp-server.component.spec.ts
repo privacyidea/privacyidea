@@ -122,6 +122,18 @@ describe("NewSmtpServerComponent", () => {
       expect(component.showTLS()).toBe(false);
     });
 
+    it("keeps Save enabled on a new server and focuses the first required field on click", async () => {
+      const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush(fixture);
+      await fixture.whenStable();
+
+      expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputOf(fixture, "mySmtpServer"));
+    });
+
     it("should call save when form is valid", async () => {
       component.smtpModel.update((m) => ({
         ...m,
@@ -230,6 +242,7 @@ describe("NewSmtpServerComponent", () => {
         sender: "test@test.com",
         timeout: 5
       }));
+      component.recipientModel.set({ recipient: "live-check@example.org" });
       await component.test();
       expect(smtpServiceMock.testSmtpServer).toHaveBeenCalled();
     });
@@ -617,13 +630,37 @@ describe("NewSmtpServerComponent bound controls", () => {
       );
     });
 
-    it("disables the test button while the server form is invalid", async () => {
+    it("keeps Test enabled on an invalid server, sends no test mail and focuses the first required field", async () => {
       const button = () =>
         fixture.nativeElement.querySelector("button[mat-icon-button][matSuffix]") as HTMLButtonElement;
-      expect(button().disabled).toBe(false);
       component.smtpModel.update((m) => ({ ...m, server: "" }));
+      component.recipientModel.set({ recipient: "rcpt@example.com" });
       await flush(fixture);
-      expect(button().disabled).toBe(true);
+      expect(button().disabled).toBe(false);
+
+      button().click();
+      await flush(fixture);
+      await fixture.whenStable();
+
+      expect(smtpService.testSmtpServer).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputOf(fixture, "smtp://mail.example.com"));
+    });
+
+    it("shows the required recipient error and sends no test mail when the recipient is empty", async () => {
+      const button = fixture.nativeElement.querySelector("button[mat-icon-button][matSuffix]") as HTMLButtonElement;
+      expect(component.recipientModel().recipient).toBe("");
+
+      button.click();
+      await flush(fixture);
+      await fixture.whenStable();
+      await flush(fixture);
+
+      expect(smtpService.testSmtpServer).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.textContent).toContain("Recipient is required.");
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector("mat-form-field input:not([placeholder])")
+      );
+      expect(component.hasChanges).toBe(false);
     });
   });
 
