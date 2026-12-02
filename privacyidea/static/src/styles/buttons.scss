@@ -468,35 +468,43 @@ $button-low-contrast-variant: linear-gradient(
   padding: 0 4px;
 }
 
-// Every button in a dashboard preset group shares the group's width evenly, rather than each sizing to its own
-// label: with "1 h" beside "30 d" the toggles would otherwise line up unevenly, and the narrower ones would be the
-// harder targets to hit.
+// Every button in a dashboard preset group shares one width, that of the group's longest label, so the toggles line up
+// evenly in every language. In a group that is not stretched, 1fr resolves to the widest label; in a fixed-width column
+// the group fills it and shares it equally. The 32px keeps short labels such as "1 h" from making narrow targets, and
+// max-content keeps a label from being clipped when its column gets too narrow.
 .chart-range-presets .mat-button-toggle-group {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(32px, 1fr);
 }
 
 .chart-range-presets .mat-button-toggle {
-  flex: 1 1 0;
-  // Flex items default to a content-based minimum width (min-width: auto), which for this nowrap label wins over
-  // flex-basis: 0 and leaves the widest label's toggle wider than the rest. Zeroing it lets flex-grow alone decide.
-  min-width: 0;
+  min-width: max-content;
 }
 
-// Every dashboard preset group sized up from the shared 0-floor above, each by its own class so a group only grows
-// as far as the column it sits in allows. The conditional-access widget's two groups answer to nothing above them;
-// the authentication-activity widget's does (see .auth-range-presets and $label-column in its own stylesheet), which
-// is why it gets the same floor as ca-range-presets rather than a bigger one of its own. The extra class carries
-// more specificity than the shared rule above so it wins without !important.
-.chart-range-presets.ca-range-presets .mat-button-toggle {
-  min-width: 32px;
+// Material makes room for a group's checkmark only on the checked toggle (padding-left: 30px), so selecting one would
+// widen the group. In the dashboard presets any number of toggles can be checked, so each reserves the 30px in both
+// states, split evenly while unchecked: the width is set once by the longest label and the label only slides aside
+// for the checkmark.
+.chart-range-presets .mat-button-toggle-button:has(.mat-button-toggle-checkbox-wrapper) {
+  padding-inline: 15px;
 }
 
-.chart-range-presets.ca-kind-presets .mat-button-toggle {
-  min-width: 72px;
+.chart-range-presets .mat-button-toggle-checked .mat-button-toggle-button:has(.mat-button-toggle-checkbox-wrapper) {
+  padding-inline: 30px 0;
 }
 
-.chart-range-presets.auth-range-presets .mat-button-toggle {
-  min-width: 32px;
+// The operator toggles of a conditional-access condition hold at most one checked toggle, so the group reserves the
+// 30px only once: on its two outer edges while nothing is checked, which Material's own padding replaces as soon as
+// one toggle is. The group keeps its width; the border between the toggles moves with the selection.
+.ca-condition-subject .mat-button-toggle-group:not(:has(.mat-button-toggle-checked)) {
+  .mat-button-toggle:first-of-type .mat-button-toggle-button {
+    padding-inline-start: 15px;
+  }
+
+  .mat-button-toggle:last-of-type .mat-button-toggle-button {
+    padding-inline-end: 15px;
+  }
 }
 
 // Unselected toggle buttons in UI Settings (corners/depth): the token's transparent default lets
