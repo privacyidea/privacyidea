@@ -176,6 +176,12 @@ A PIN given in the enrollment request is replaced. The random PIN follows the
 ``otp_pin_contents`` policy (token type specific or common) of the enrolling
 administrator or user if exactly one value applies.
 
+The random PIN is created with the first request of an enrollment. Requests that
+continue this enrollment, like the verification of the token or the second step
+of a two-step enrollment, keep this PIN and ignore a PIN given in them. A
+rollover of an enrolled token and the restart of a two-step enrollment, like
+"Regenerate QR Code", get a new random PIN.
+
 .. note:: To use the random PIN, you also need to define a
    :ref:`policy_pinhandling` policy.
 

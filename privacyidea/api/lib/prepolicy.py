@@ -108,6 +108,7 @@ from privacyidea.lib.token import (get_tokens, get_realms_of_token, get_token_ty
 from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.tokens.certificatetoken import ACTION as CERTIFICATE_ACTION
 from privacyidea.lib.tokens.indexedsecrettoken import PIIXACTION
+from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.tokens.passkeytoken import PasskeyTokenClass, DEFAULT_USER_LABEL
 from privacyidea.lib.tokens.push_types import PushAction
 # Token specific imports!
@@ -243,6 +244,37 @@ def set_random_pin(request=None, action=None):
     return True
 
 
+def _get_single_token(serial: str | None) -> TokenClass | None:
+    """
+    Return the token with the given serial, or None if there is not exactly one.
+    """
+    if serial:
+        tokensobject_list = get_tokens(serial=serial)
+        if len(tokensobject_list) == 1:
+            return tokensobject_list[0]
+    return None
+
+
+def _continues_enrollment(params: dict) -> bool:
+    """
+    Check if the request continues the enrollment of an existing token.
+
+    A request against a token in a pending enrollment state (the second step of a two-step enrollment, the
+    verification of the enrollment) continues the enrollment that started with the first request. It keeps the
+    PIN of that first request. A restart of a two-step enrollment (``2stepinit`` and ``rollover`` for a token in
+    the state clientwait) starts the enrollment anew, like :meth:`TokenClass.update` does.
+
+    :param params: The request data
+    :return: True if the token of the request exists and its enrollment is pending
+    """
+    token = _get_single_token(get_optional(params, "serial"))
+    if token is None or token.rollout_state not in RolloutState.enrollment_pending_states():
+        return False
+    restart = (token.rollout_state == RolloutState.CLIENTWAIT
+               and is_true(get_optional(params, "2stepinit")) and is_true(get_optional(params, "rollover")))
+    return not restart
+
+
 def init_random_pin(request=None, action=None):
     """
     This policy function is to be used as a decorator in the API init function
@@ -258,6 +290,12 @@ def init_random_pin(request=None, action=None):
     pin_pols = Match.user(g, scope=SCOPE.ENROLL, action=PolicyAction.OTPPINRANDOM,
                           user_object=user_object).action_values(unique=True)
     if len(pin_pols) == 1:
+        if _continues_enrollment(request.all_data):
+            # The random PIN was created and handled with the first request of the enrollment. A PIN in this
+            # request must not replace it.
+            log.debug("The request continues the enrollment, keeping the random PIN of the first request.")
+            request.all_data.pop("pin", None)
+            return True
         # check pin contents policy per token type, otherwise fall back.
         # Use the same user_object the OTPPINRANDOM/PINHANDLING lookups use
         # (derived from the request params), so all of this enrollment's PIN
@@ -662,9 +700,9 @@ def check_otp_pin(request=None, action=None):
     tokentype = params.get("type")
     rollover = params.get("rollover")
     verify = params.get("verify")
-    if (rollover or verify) and params.get(pin_parameter) is None:
-        log.debug(f"No PIN given for the rollover ({rollover}) or verification ({verify}), skipping the PIN "
-                  f"policies.")
+    if (rollover or verify or _continues_enrollment(params)) and params.get(pin_parameter) is None:
+        log.debug(f"No PIN given for the rollover ({rollover}), verification ({verify}) or continued enrollment, "
+                  f"skipping the PIN policies.")
         return True
     if not serial and action == PolicyAction.SETPIN:
         path_elems = request.path.split("/")
@@ -1015,11 +1053,7 @@ def twostep_enrollment_activation(request=None, action=None):
     serial = get_optional(request.all_data, "serial")
     # check_token_init runs before and writes the type of an existing token to the request data
     token_type = get_optional(request.all_data, "type", default="hotp").lower()
-    token = None
-    if serial:
-        tokensobject_list = get_tokens(serial=serial)
-        if len(tokensobject_list) == 1:
-            token = tokensobject_list[0]
+    token = _get_single_token(serial)
     # Differentiate between an admin enrolling a token for the
     # user and a user self-enrolling a token.
     # In any case, the policy's user attribute is matched against the
