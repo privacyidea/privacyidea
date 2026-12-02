@@ -148,10 +148,11 @@
         i18n="@@common.noUserAssigned">
         No user assigned
       </p>
-      @if (assignAllowed() && !blockEditing()) {
+      @if (assignAllowed()) {
         <button
           #assignButton
           (click)="startEdit()"
+          [disabled]="blockEditing()"
           class="action-button-primary button-width-m"
           mat-stroked-button>
           <mat-icon>person_add</mat-icon>

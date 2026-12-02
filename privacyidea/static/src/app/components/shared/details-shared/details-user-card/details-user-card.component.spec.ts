@@ -142,10 +142,10 @@ describe("DetailsUserCardComponent", () => {
       expect(fixture.nativeElement.querySelector(".user-empty-state")).not.toBeNull();
     });
 
-    it("hides Assign User while another field of the page is edited", () => {
+    it("disables Assign User while another field of the page is edited, so the card keeps its layout", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true });
 
-      expect(button("Assign User")).toBeNull();
+      expect(button("Assign User")!.disabled).toBe(true);
     });
 
     it("starts editing with the realm and user fields, even before a realm is selected", () => {
