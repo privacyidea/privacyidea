@@ -214,6 +214,17 @@ describe("DetailsUserCardComponent", () => {
       expect(button("Save")!.disabled).toBe(false);
     });
 
+    it("can save only an assign form with the realm and the user, and nothing blocks saving without an open form", () => {
+      render({ userData: noUser, assignAllowed: true, isEditing: false });
+      chooseUser("", "");
+      expect(component.canSave()).toBe(true);
+
+      component.isEditing.set(true);
+      expect(component.canSave()).toBe(false);
+      chooseUser("realm1", "alice");
+      expect(component.canSave()).toBe(true);
+    });
+
     it("emits assign on save and leaves the request to the page", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
       chooseUser("realm1", "alice");

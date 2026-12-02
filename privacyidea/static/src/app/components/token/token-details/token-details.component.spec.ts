@@ -765,6 +765,16 @@ describe("TokenDetailsComponent", () => {
       expect(component.infoChild!.saveInfo).not.toHaveBeenCalled();
     });
 
+    it("saveAllInlineEdits saves nothing while the user assignment is incomplete", async () => {
+      const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
+      component.userChild = { canSave: signal(false) } as unknown as TokenDetailsComponent["userChild"];
+      component.isEditingUser.set(true);
+
+      await expect(component.saveAllInlineEdits()).resolves.toBe(false);
+
+      expect(saveUserSpy).not.toHaveBeenCalled();
+    });
+
     it("reports the validity to the pending changes service", () => {
       const pending = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       const validChanges = (pending.registerValidChanges as jest.Mock).mock.calls.at(-1)![0] as () => boolean;

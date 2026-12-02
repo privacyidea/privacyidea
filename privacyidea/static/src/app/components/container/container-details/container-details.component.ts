@@ -399,6 +399,7 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   }
 
   @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
+  @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
   ngOnInit(): void {
     this.pendingChangesService.registerHasChanges(() => this.isUserEditing());
@@ -408,7 +409,9 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
 
   /** False while an open inline edit holds a value that must not be saved. */
   protected canSaveInlineEdits(): boolean {
-    return !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true);
+    return (
+      !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true) && (this.userChild?.canSave() ?? true)
+    );
   }
 
   async saveAllInlineEdits(): Promise<boolean> {

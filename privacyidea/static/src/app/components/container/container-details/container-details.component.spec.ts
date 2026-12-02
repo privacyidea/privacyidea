@@ -23,6 +23,7 @@ import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import {
   ContainerDetailsComponent,
   formatContainerTimestamp
@@ -542,6 +543,17 @@ describe("ContainerDetailsComponent", () => {
 
       expect(result).toBe(false);
       expect(infoSaveSpy).not.toHaveBeenCalled();
+    });
+
+    it("saveAllInlineEdits saves nothing while the user assignment is incomplete", async () => {
+      const userSaveSpy = jest.spyOn(component, "saveUser").mockReturnValue();
+      component.userChild = { canSave: signal(false) } as unknown as DetailsUserCardComponent;
+      component.isEditingUser.set(true);
+
+      const result = await component.saveAllInlineEdits();
+
+      expect(result).toBe(false);
+      expect(userSaveSpy).not.toHaveBeenCalled();
     });
 
     it("saveAllInlineEdits is a no-op when nothing is in edit mode", async () => {

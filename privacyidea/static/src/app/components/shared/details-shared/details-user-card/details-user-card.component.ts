@@ -91,9 +91,11 @@ export class DetailsUserCardComponent {
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
   protected readonly userRow = computed(() => this.userData().find((detail) => detail.keyMap.key === this.userKey()));
-  // Saving needs both: the realm and the user to search in it.
-  protected readonly canSave = computed(
-    () => this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== ""
+  // Saving needs both: the realm and the user to search in it. Without an open form there is nothing to save.
+  readonly canSave = computed(
+    () =>
+      !this.isEditing() ||
+      (this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== "")
   );
   protected readonly assigned = computed(() => !!this.userRow()?.value);
 
