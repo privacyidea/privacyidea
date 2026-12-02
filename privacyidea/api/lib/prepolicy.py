@@ -872,16 +872,20 @@ def refuse_unencodable_pins(request: Request = None, action: str = None) -> bool
     :raises PolicyError: if one of the checked parameters cannot be encoded
     """
     params = request.all_data
-    token_type = (params.get("type") or "hotp").lower()
+    # Only /token/init reads the type. The PIN check on /token/assign and /token/setpin does not depend on a type, so a
+    # type value in their request data does not change the check. On /token/init, check_token_init wrote the type in
+    # lower case.
     if action == PolicyAction.SETPIN:
         pin_parameters = ["otppin", "userpin", "sopin"]
-    elif action == "init" and token_type == "passkey":
+    elif action != "init":
+        pin_parameters = ["pin"]
+    elif params.get("type") == "passkey":
         pin_parameters = []
+    elif params.get("type") == "motp":
+        # The mOTP token stores the parameter motppin as its user PIN
+        pin_parameters = ["pin", "motppin"]
     else:
         pin_parameters = ["pin"]
-        # The mOTP token stores the parameter motppin as its user PIN
-        if action == "init" and token_type == "motp":
-            pin_parameters.append("motppin")
     for key in pin_parameters:
         refuse_unencodable_pin(params.get(key))
     return True

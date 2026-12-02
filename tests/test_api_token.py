@@ -49,7 +49,7 @@ from privacyidea.lib.container import (
     init_container,
     set_container_realms,
 )
-from privacyidea.lib.error import ParameterError, ResolverError, ResourceNotFoundError, TokenAdminError
+from privacyidea.lib.error import ParameterError, PolicyError, ResolverError, ResourceNotFoundError, TokenAdminError
 from privacyidea.lib.event import EventConfiguration, delete_event, set_event
 from privacyidea.lib.eventhandler.logginghandler import LoggingEventHandler
 from privacyidea.lib.policies.actions import PolicyAction
@@ -7359,6 +7359,51 @@ class APITokenInvalidInputTestCase(MyApiTestCase):
                         self._remove_tokens()
                 self.assertEqual(200, answers[0][0], answers[0])
                 self.assertEqual(answers[0], answers[1])
+
+    def test_02a_a_type_that_the_endpoint_does_not_use_is_not_read(self):
+        # The PIN check on /token/assign and /token/setpin does not depend on a type, so it does not read a type of the
+        # request. A type value of any kind gives the same answer as no type, and the exceptions for the PIN of a
+        # passkey and an mOTP token do not apply.
+        unencodable = self.lone_surrogate_pin * 6
+        type_values = (42, True, {"type": "hotp"}, ["hotp"], "passkey", "motp")
+
+        def owned() -> None:
+            init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey}, user=User("cornelius",
+                                                                                                   self.realm1))
+
+        for type_value in type_values:
+            with self.subTest(endpoint="setpin", type=type_value):
+                answers = []
+                for request_data in ({"serial": self.serial, "otppin": "123456"},
+                                     {"serial": self.serial, "otppin": "123456", "type": type_value}):
+                    try:
+                        owned()
+                        res = self._request("/token/setpin", request_data)
+                        answers.append((res.status_code, res.json["result"]["status"], res.json["result"]["value"]))
+                    finally:
+                        self._remove_tokens()
+                self.assertEqual(200, answers[0][0], answers[0])
+                self.assertEqual(answers[0], answers[1])
+
+                try:
+                    owned()
+                    res = self._request("/token/setpin", {"serial": self.serial, "otppin": unencodable,
+                                                          "type": type_value})
+                    self.assertEqual(403, res.status_code, res.json)
+                    self.assertEqual("Not allowed character in PIN!", res.json["result"]["error"]["message"])
+                finally:
+                    self._remove_tokens()
+
+        # On /token/assign, the token limit of the user also reads the type of the request. So the PIN check is called
+        # directly here.
+        for type_value in type_values:
+            with self.subTest(endpoint="assign", type=type_value):
+                self.assertTrue(refuse_unencodable_pins(SimpleNamespace(all_data={"pin": "123456", "type": type_value,
+                                                                                  "motppin": unencodable}),
+                                                        action="assign"))
+                with self.assertRaisesRegex(PolicyError, "Not allowed character in PIN!"):
+                    refuse_unencodable_pins(SimpleNamespace(all_data={"pin": unencodable, "type": type_value}),
+                                            action="assign")
 
     def test_02b_a_pin_that_the_token_does_not_get_is_not_checked(self):
         # The policy otp_pin_random replaces the PIN of the request with a random PIN, and the passkey token ignores
