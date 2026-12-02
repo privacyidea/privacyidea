@@ -39,6 +39,7 @@ import { challengesTriggered, isAuthenticationSuccessful } from "@app/app.compon
 import { resolveLandingPath$ } from "@app/guards/auth.guard";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { LoginLogoComponent } from "@components/shared/login-logo/login-logo.component";
+import { PageHeadingComponent } from "@components/shared/page-heading/page-heading.component";
 import { parseRealms, RealmSelectComponent, realmParam } from "@components/shared/realm-select/realm-select.component";
 import {
   AuthResponse,
@@ -71,6 +72,7 @@ const PUSH_POLLING_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
     MatInput,
     MatLabel,
     LoginLogoComponent,
+    PageHeadingComponent,
     RouterLink,
     MatIconModule,
     MatButtonModule,
