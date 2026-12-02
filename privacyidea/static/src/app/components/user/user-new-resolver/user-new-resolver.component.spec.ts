@@ -387,6 +387,35 @@ describe("UserNewResolverComponent", () => {
     expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("fill in all required fields"));
   });
 
+  it.each([
+    ["ldapresolver", () => component.ldapResolver()!.ldapForm.LDAPURI],
+    ["sqlresolver", () => component.sqlResolver()!.sqlForm.Server],
+    ["passwdresolver", () => component.passwdResolver()!.passwdForm.fileName],
+    ["scimresolver", () => component.scimResolver()!.scimForm.Authserver],
+    ["httpresolver", () => component.httpResolver()!.httpForm.endpoint]
+  ] as const)(
+    "keeps Save enabled with an incomplete resolver and touches the fields of the active type on click (%s)",
+    async (type, requiredField) => {
+      component.resolverNameModel.set({ resolverName: "res" });
+      setResolverType(type);
+      await detectChangesStable();
+      component.passwdResolver()?.model.set({ fileName: "" });
+      await detectChangesStable();
+      const postSpy = jest.spyOn(resolverService, "postResolver");
+      const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Save")
+      )!;
+      expect(saveButton.disabled).toBe(false);
+      expect(requiredField()().touched()).toBe(false);
+
+      saveButton.click();
+      await detectChangesStable();
+
+      expect(requiredField()().touched()).toBe(true);
+      expect(postSpy).not.toHaveBeenCalled();
+    }
+  );
+
   it.each(["test", ".", ".."])("rejects the reserved name %p", (name) => {
     setResolverType("passwdresolver");
     component.resolverNameModel.set({ resolverName: name });
@@ -872,6 +901,31 @@ describe("UserNewResolverComponent", () => {
           expect.objectContaining({ type: "httpresolver", test_username: "alice", test_userid: "1001" })
         );
       });
+    });
+
+    describe("test buttons with incomplete type fields", () => {
+      it.each(["Quick Resolver Test", "Test Connection"])(
+        "keeps Test Connection and Quick Test enabled with incomplete LDAP fields and touches them instead of testing (%s)",
+        async (label) => {
+          setResolverType("ldapresolver");
+          await detectChangesStable();
+          const button = (Array.from(fixture.nativeElement.querySelectorAll(".sticky-controls button")) as HTMLButtonElement[]).find(
+            (b) => b.textContent?.includes(label)
+          )!;
+          resolverService.postResolverTest.mockClear();
+
+          expect(component.isAdditionalFieldsInvalid).toBe(true);
+          expect(button.disabled).toBe(false);
+
+          button.click();
+          await detectChangesStable();
+
+          expect(resolverService.postResolverTest).not.toHaveBeenCalled();
+          const active = document.activeElement as HTMLElement;
+          expect(active).not.toBe(button);
+          expect(active.closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+        }
+      );
     });
 
     describe("resolver name", () => {
