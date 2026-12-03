@@ -64,6 +64,29 @@ describe("DetailsCardComponent", () => {
     expect(hostFixture.nativeElement.querySelector(".projected-content")?.textContent).toBe("content");
   });
 
+  it("should render the collapse button inside an h2 heading", () => {
+    fixture.componentRef.setInput("title", "Status");
+    fixture.componentRef.setInput("collapsible", true);
+    fixture.detectChanges();
+    const heading: HTMLElement = fixture.nativeElement.querySelector("h2");
+    const button = heading.querySelector("button");
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute("aria-expanded")).not.toBeNull();
+    expect(button?.getAttribute("aria-controls")).toBeTruthy();
+    expect(button?.closest("h2")).toBe(heading);
+    expect(fixture.nativeElement.querySelector("button h2, button h4")).toBeNull();
+    expect(Array.from(fixture.nativeElement.querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]"))).toEqual([heading]);
+    expect(heading.textContent).toContain("Status");
+  });
+
+  it("should render a non-collapsible title as an h2 heading", () => {
+    fixture.componentRef.setInput("title", "Status");
+    fixture.detectChanges();
+    const headings: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]"));
+    expect(headings.map((h) => h.tagName)).toEqual(["H2"]);
+    expect(headings[0].textContent?.trim()).toBe("Status");
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

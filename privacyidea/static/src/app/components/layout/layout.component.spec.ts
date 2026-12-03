@@ -22,6 +22,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter, RouterOutlet } from "@angular/router";
 import { MatProgressBar } from "@angular/material/progress-bar";
 import { DebugNoticeComponent } from "@components/layout/debug-notice/debug-notice.component";
+import { PageHeadingComponent } from "@components/shared/page-heading/page-heading.component";
 import { SubscriptionExpiredNoticeComponent } from "@components/layout/subscription-expired-notice/subscription-expired-notice.component";
 import { NoRealmDialogService } from "@services/no-realm-dialog/no-realm-dialog.service";
 import { LayoutComponent } from "@components/layout/layout.component";
@@ -88,6 +89,7 @@ describe("LayoutComponent", () => {
             NavigationSelfServiceStubComponent,
             NavigationSelfServiceWizardStubComponent,
             DebugNoticeComponent,
+            PageHeadingComponent,
             SubscriptionExpiredNoticeComponent
           ]
         }
@@ -112,10 +114,55 @@ describe("LayoutComponent", () => {
     expect(layoutElement.querySelector("router-outlet")).toBeTruthy();
   });
 
-  it("leaves the page's single main landmark to the app shell", () => {
-    fixture.detectChanges();
+  describe("landmarks and skip link", () => {
+    let authService: MockAuthService;
 
-    expect(fixture.nativeElement.querySelector("main")).toBeNull();
+    beforeEach(() => {
+      authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+    });
+
+    it.each(["admin", "user"] as const)("renders exactly one main around the routed content for %s", (role) => {
+      authService.role.set(role);
+      fixture.detectChanges();
+
+      const mains = fixture.nativeElement.querySelectorAll("main");
+      expect(mains).toHaveLength(1);
+      expect(mains[0].id).toBe("main-content");
+      expect(mains[0].getAttribute("tabindex")).toBe("-1");
+      expect(mains[0].querySelector("router-outlet")).not.toBeNull();
+      expect(mains[0].querySelector("h1.visually-hidden")).not.toBeNull();
+    });
+
+    it("keeps the navigation outside the main landmark", () => {
+      authService.role.set("user");
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector("main app-navigation-self-service")).toBeNull();
+      expect(fixture.nativeElement.querySelector("main app-navigation")).toBeNull();
+    });
+
+    it("places the skip link before all other content, pointing at main", () => {
+      fixture.detectChanges();
+
+      const first = fixture.nativeElement.querySelector(".layout").firstElementChild as HTMLAnchorElement;
+      expect(first.classList.contains("skip-link")).toBe(true);
+      expect(first.getAttribute("href")).toBe("#main-content");
+      expect(first.textContent).toContain("Skip to main content");
+    });
+
+    it("moves focus to main without following the hash link when the skip link is activated", () => {
+      fixture.detectChanges();
+      const link = fixture.nativeElement.querySelector(".skip-link") as HTMLAnchorElement;
+      const main = fixture.nativeElement.querySelector("main") as HTMLElement;
+      document.body.appendChild(fixture.nativeElement);
+
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      link.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(main);
+      fixture.nativeElement.remove();
+    });
   });
 
   describe("admin content padding", () => {
