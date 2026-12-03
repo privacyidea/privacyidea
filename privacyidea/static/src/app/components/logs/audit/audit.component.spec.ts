@@ -358,7 +358,6 @@ describe("AuditComponent (template rendering)", () => {
 
       expect(hrefOf(fixture.nativeElement, "alice")).toBe("/users/details/alice?realm=r1");
     });
-
   });
 
   it.each([
