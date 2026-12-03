@@ -16,9 +16,10 @@ from pytest_socket import SocketConnectBlockedError
 from sqlalchemy import func, select
 
 from privacyidea.lib import health
+from privacyidea.lib.container import init_container
 from privacyidea.lib.resolvers import LDAPIdResolver
 from privacyidea.lib.token import get_tokens, init_token
-from privacyidea.models import Config, MetricAggregate, Token, db
+from privacyidea.models import Config, MetricAggregate, Token, TokenContainer, db
 
 TIMESTAMP_KEY = "__timestamp__"
 
@@ -45,6 +46,19 @@ def test_ids_start_at_one(clean_db):
     token = init_token({"type": "spass", "serial": "FIRST"})
 
     assert token.token.id == 1
+
+
+def test_container_written_by_a_test_is_in_the_database(clean_db):
+    serial = init_container({"type": "generic"})["container_serial"]
+
+    assert db.session.execute(select(TokenContainer.id).where(TokenContainer.serial == serial)).scalar_one() == 1
+
+
+def test_identity_ids_start_at_one(clean_db):
+    # The ids of containers come from an Identity column, not from a declared sequence
+    serial = init_container({"type": "generic"})["container_serial"]
+
+    assert db.session.execute(select(TokenContainer.id).where(TokenContainer.serial == serial)).scalar_one() == 1
 
 
 def test_value_set_on_g_by_a_test(app_context):
