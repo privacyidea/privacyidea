@@ -493,7 +493,9 @@ describe("TokenEnrollmentDataComponent", () => {
         close: jest.fn()
       };
       jest.spyOn(window, "open").mockReturnValue(printWindow as unknown as Window);
-      fixture.nativeElement.querySelector("app-otp-values button").click();
+      const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("app-otp-values button");
+      expect(fixture.nativeElement.querySelector("app-otp-values mat-expansion-panel-header").getAttribute("aria-expanded")).toBe("true");
+      printButton.click();
       fixture.detectChanges();
 
       expect(unsaved.at(-1)).toBe("");
