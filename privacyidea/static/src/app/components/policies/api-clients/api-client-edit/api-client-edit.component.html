@@ -38,8 +38,7 @@
           (click)="onCancel()"
           class="action-button-secondary button-width-s"
           mat-stroked-button>
-          <mat-icon>chevron_left</mat-icon>
-          <span>{{ cancelLabel() }}</span>
+          <span i18n="@@common.cancel">Cancel</span>
         </button>
         @if (isEditMode() && authService.actionAllowed("api_client_delete")) {
           <button
