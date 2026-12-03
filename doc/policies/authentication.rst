@@ -542,6 +542,11 @@ The authentication that starts the PIN change does not count for the authenticat
 (``count_auth`` and ``count_auth_success``). The confirmation of the new PIN completes the authentication and counts
 it. A PIN change that the user does not finish does not count.
 
+The new PIN has to match the PIN policies in the user scope, for example ``otp_pin_minlength``. If the token has no
+owner, the PIN policies of every realm of the token apply. A token in no realm gets only the PIN policies without user
+and realm. Outside of the authentication, an administrator can set the PIN of a token without owner with
+``/token/setpin``. Then only the PIN policies in the admin scope without a user, realm or resolver apply.
+
 A registration token does not start a PIN change, because the token deletes itself after the successful
 authentication.
 
@@ -1538,7 +1543,11 @@ be used for a login, see :ref:`api_clients_recognizing_device`. Recognition is
     the feature available to a client. That is a *client-level* answer; whether
     it applies to a specific user is decided at issuance and recognition, so a
     policy scoped to specific users/realms may still report ``true`` to the
-    client.
+    client. The capabilities request has no user, token or container. If a
+    condition of a ``remember_device`` policy raises an error because of this
+    missing data, the request skips the conditions on user, token and
+    container in every ``remember_device`` policy. Then only the conditions on
+    the data of the request decide.
 
 Removing or deactivating the policy does not end the devices that are already
 remembered. While no ``remember_device`` policy applies to a user, their devices
