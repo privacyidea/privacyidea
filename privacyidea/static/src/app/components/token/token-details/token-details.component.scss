@@ -72,6 +72,8 @@
 .details-verify-card {
   display: block;
   margin-top: 8px;
+  // With the grid's own top margin, the cards below keep the 16px gap the grid has between its cards.
+  margin-bottom: 8px;
 }
 
 .details-grid {
@@ -108,5 +110,9 @@
 
 // Scoped under .details-grid so this beats the grid's `> *` flex rule.
 .details-grid > .details-info-area {
+  @include table.card-width(m);
+}
+
+.details-grid > .details-certificate-area {
   @include table.card-width(m);
 }

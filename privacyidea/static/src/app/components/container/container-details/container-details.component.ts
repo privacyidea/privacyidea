@@ -40,14 +40,13 @@ import { ContainerDetailsDescriptionComponent } from "@components/container/cont
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
-import { ContainerDetailsUserComponent } from "@components/container/container-details/container-details-user/container-details-user.component";
 import { ContainerAddTokenComponent } from "@components/shared/container-add-token/container-add-token.component";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { infoDetailsKeyMap } from "@components/token/token-details/token-details.constants";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
@@ -120,7 +119,7 @@ interface TokenOption {
     ContainerDetailsStatesComponent,
     ContainerDetailsRealmsComponent,
     ContainerDetailsDescriptionComponent,
-    ContainerDetailsUserComponent,
+    DetailsUserCardComponent,
     ContainerAddTokenComponent,
     MatProgressSpinner
   ],
@@ -324,37 +323,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       !this.containerDetailResource.hasValue() || this.isUserEditing()
     );
   });
-  cancelContainerEdit(element: EditableElement) {
-    switch (element.keyMap.key) {
-      case "user_name":
-        this.isEditingUser.update((b) => !b);
-        break;
-    }
-    element.isEditing.set(!element.isEditing());
-  }
-
-  saveContainerEdit(element: EditableElement) {
-    switch (element.keyMap.key) {
-      case "user_name":
-        this.saveUser();
-        break;
-    }
-    element.isEditing.set(!element.isEditing());
-  }
-
-  toggleContainerEdit(element: EditableElement) {
-    switch (element.keyMap.key) {
-      case "user_name":
-        this.isEditingUser.update((b) => !b);
-        if (this.isEditingUser() && !this.userService.selectedUserRealm()) {
-          this.realmService.defaultRealmResource.reload();
-        }
-        return;
-      default:
-        element.isEditing.set(!element.isEditing());
-    }
-  }
-
   saveUser() {
     this.containerService
       .assignUser({
