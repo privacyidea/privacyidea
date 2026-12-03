@@ -51,8 +51,8 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 // to, so page-table-state-size's min-width (see table-width() in table.scss) can be sized from
 // the same numbers.
 const columnKeysMap = [
-  { key: "resolvername", label: $localize`:@@common.name:Name`, width: "xl" },
-  { key: "type", label: $localize`:@@common.type:Type`, width: "s" }
+  { key: "resolvername", label: $localize`:@@common.name:Name`, width: "xxl" },
+  { key: "type", label: $localize`:@@common.type:Type`, width: "m" }
 ];
 
 @Component({

@@ -41,7 +41,7 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { buildFilterParams, filterParamsEqual, toWildcardParam, withDefaultRealm } from "@utils/filter.utils";
 import { StringUtils } from "@utils/string.utils";
-import { CONTAINER_STATE_VALUES, containerStateLabel } from "@utils/value-label.utils";
+import { CONTAINER_STATE_VALUES, containerStateLabel, TokenRolloutState } from "@utils/value-label.utils";
 import { catchError, forkJoin, lastValueFrom, Observable, of, Subject, throwError } from "rxjs";
 
 // `realm` is the realm of the assigned user: the backend resolves `user` together with `realm` into
@@ -136,7 +136,7 @@ export interface ContainerDetailToken {
   realms?: string[];
   resolver?: string;
   revoked: boolean;
-  rollout_state?: string;
+  rollout_state?: TokenRolloutState;
   serial: string;
   sync_window: number;
   tokengroup: string[];

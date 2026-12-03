@@ -102,16 +102,19 @@
         </div>
       </app-details-card>
 
-      <app-details-user-card
-        class="details-card--user"
-        userKey="user_name"
-        [userData]="userData()"
-        [assignAllowed]="authService.actionAllowed('container_assign_user')"
-        [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
-        [blockEditing]="isAnyEditing()"
-        [(isEditing)]="isEditingUser"
-        (assign)="saveUser()"
-        (unassign)="unassignUser()" />
+      <!-- A user only sees their own containers, so the card would only repeat who they are. -->
+      @if (!authService.isSelfServiceUser()) {
+        <app-details-user-card
+          class="details-card--user"
+          userKey="user_name"
+          [userData]="userData()"
+          [assignAllowed]="authService.actionAllowed('container_assign_user')"
+          [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+          [blockEditing]="isAnyEditing()"
+          [(isEditing)]="isEditingUser"
+          (assign)="saveUser()"
+          (unassign)="unassignUser()" />
+      }
 
 
       <app-container-details-description

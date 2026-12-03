@@ -75,6 +75,7 @@ import { AuditService, AuditServiceInterface } from "@services/audit/audit.servi
 import { PolicyAction } from "@services/auth/policy-actions";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
@@ -129,6 +130,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly auditService: AuditServiceInterface = inject(AuditService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly router = inject(Router);
@@ -515,6 +517,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           if (result) {
             this.tokenService.unassignUser(this.tokenSerial()).subscribe({
               next: () => {
+                this.notificationService.success($localize`:@@token.tokenUnassigned:Token unassigned successfully.`);
                 this.router.navigateByUrl(ROUTE_PATHS.TOKENS).then();
                 this.tokenSerial.set("");
               }

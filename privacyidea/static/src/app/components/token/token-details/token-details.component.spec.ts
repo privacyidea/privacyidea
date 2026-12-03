@@ -24,15 +24,18 @@ import { of, throwError } from "rxjs";
 
 import { MatDialog } from "@angular/material/dialog";
 import { ActivatedRoute, Router } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { AuditService } from "@services/audit/audit.service";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { MachineService, TokenApplication } from "@services/machine/machine.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenInfo, TokenService, TokenTypeKey } from "@services/token/token.service";
+import { TokenRolloutState } from "@utils/value-label.utils";
 import { UserService } from "@services/user/user.service";
 import { ValidateService } from "@services/validate/validate.service";
 import {
@@ -98,6 +101,7 @@ describe("TokenDetailsComponent", () => {
         { provide: UserService, useClass: MockUserService },
         { provide: MatDialog, useValue: matDialogMock },
         { provide: Router, useValue: router },
+        { provide: NotificationService, useClass: MockNotificationService },
         MockLocalService,
         MockNotificationService
       ]
@@ -270,6 +274,19 @@ describe("TokenDetailsComponent", () => {
     expect(matDialogOpen).toHaveBeenCalledTimes(1);
     expect(tokenSvc.deleteToken).toHaveBeenCalledWith("Mock serial");
     expect(router.navigateByUrl).toHaveBeenCalled();
+    expect(component.tokenSerial()).toBe("");
+  });
+
+  it("unassignTokenFromSelf confirms, unassigns and returns to the token list with a success message", () => {
+    const notificationService = TestBed.inject(NotificationService);
+    jest.spyOn(notificationService, "success");
+
+    component.unassignTokenFromSelf();
+
+    expect(matDialogOpen).toHaveBeenCalledTimes(1);
+    expect(tokenSvc.unassignUser).toHaveBeenCalledWith("Mock serial");
+    expect(notificationService.success).toHaveBeenCalledWith("Token unassigned successfully.");
+    expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
     expect(component.tokenSerial()).toBe("");
   });
 
@@ -476,7 +493,7 @@ describe("TokenDetailsComponent", () => {
 
   describe("verify enrollment card", () => {
     const verifyCard = (): HTMLElement | null => fixture.nativeElement.querySelector("app-verify-enrollment");
-    const showToken = (tokentype: TokenTypeKey, rollout_state: string) => {
+    const showToken = (tokentype: TokenTypeKey, rollout_state: TokenRolloutState) => {
       component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state });
       fixture.detectChanges();
     };
@@ -506,7 +523,7 @@ describe("TokenDetailsComponent", () => {
   describe("certificate card", () => {
     const certificateCard = (): HTMLElement | null =>
       fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
-    const showToken = (tokentype: TokenTypeKey, rollout_state: string, info: Record<string, string>) => {
+    const showToken = (tokentype: TokenTypeKey, rollout_state: TokenRolloutState, info: Record<string, string>) => {
       component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state, info });
       fixture.detectChanges();
     };

@@ -30,6 +30,7 @@ import {
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { TokenDetailsComponent } from "@components/token/token-details/token-details.component";
+import { JwtData } from "@services/auth/auth.service";
 import { AuditService } from "@services/audit/audit.service";
 import {
   ContainerDetailData,
@@ -128,6 +129,16 @@ describe("ContainerDetailsComponent", () => {
 
   it("creates the component", () => {
     expect(component).toBeTruthy();
+  });
+
+  it.each([
+    ["admin", true],
+    ["user", false]
+  ])("shows the user card to a %s: %p", (role, shown) => {
+    component["authService"].jwtData.set({ role } as unknown as JwtData);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("app-details-user-card") !== null).toBe(shown);
   });
 
   it("addTokenToContainer calls service with correct params", () => {
