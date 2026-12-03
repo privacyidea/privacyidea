@@ -65,10 +65,11 @@ from privacyidea.lib.user import User  # noqa: E402
 from privacyidea.models import db, save_config_timestamp  # noqa: E402
 from privacyidea.models.db import build_restart_sequence_sql  # noqa: E402
 
+from .doubles.database import make_sqlite_strict  # noqa: E402
 from .helpers.otp import OTPKEY  # noqa: E402
 
-# The test doubles of the external systems and the strict SQLite, see doubles/
-pytest_plugins = ["tests_new.doubles.database", "tests_new.doubles.http", "tests_new.doubles.smtp"]
+# The test doubles of the external systems, see doubles/
+pytest_plugins = ["tests_new.doubles.http", "tests_new.doubles.smtp"]
 
 TESTS_NEW = Path(__file__).resolve().parent
 REPOSITORY = TESTS_NEW.parent
@@ -172,16 +173,18 @@ def _empty_all_tables() -> None:
             # In the syntax each database accepts, as the migrations do
             for sequence_name in _declared_sequences():
                 connection.execute(text(build_restart_sequence_sql(sequence_name, 1, dialect)))
-        elif is_mysql:
-            # MySQL has no sequences: the ids come from AUTO_INCREMENT, which a DELETE does not reset. MySQL 8 caches
-            # the AUTO_INCREMENT values of information_schema, so the cache is turned off for this session.
-            connection.execute(text("SET SESSION information_schema_stats_expiry = 0"))
+        if is_mysql:
+            # MySQL has no sequences, and MariaDB turns an Identity column into AUTO_INCREMENT as well. A DELETE does
+            # not reset AUTO_INCREMENT. MySQL 8 caches the values of information_schema, so the cache is turned off
+            # for this session; MariaDB has no such cache.
+            if not db.engine.dialect.is_mariadb:
+                connection.execute(text("SET SESSION information_schema_stats_expiry = 0"))
             used = connection.execute(text(
                 "SELECT table_name FROM information_schema.tables "
                 "WHERE table_schema = DATABASE() AND auto_increment > 1")).scalars().all()
             for table_name in used:
                 connection.execute(text(f"ALTER TABLE `{table_name}` AUTO_INCREMENT = 1"))
-        # SQLite has no sequences either, an empty table starts at rowid 1 again by itself
+        # SQLite has neither, an empty table starts at rowid 1 again by itself
     finally:
         if is_mysql:
             connection.execute(text("SET FOREIGN_KEY_CHECKS=1"))
@@ -202,6 +205,7 @@ def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
     # First in the list, so it runs before the handlers of the app put their values on g
     application.before_request_funcs.setdefault(None, []).insert(0, _start_request_with_empty_g)
     with application.app_context():
+        make_sqlite_strict(db.engine)
         db.drop_all()
         db.create_all()
     yield application

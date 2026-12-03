@@ -40,7 +40,7 @@ tests_new/
     keys/                      # fixed key pairs for push and certificates
     directories.py             # LDAP directories
     smartphone.py              # push and passkey client
-  doubles/                     # fixtures for external systems, loaded as pytest plugins in conftest.py
+  doubles/                     # fixtures for external systems (pytest plugins), the strict SQLite
     smtp.py  http.py           # more follow: redis.py  ldap.py  radius.py  hsm.py  msca.py
 
   lib/                         # mirrors privacyidea/lib
@@ -176,8 +176,9 @@ name, as CI expects. The log file of the app goes to a temporary folder.
 SQLite is made as strict as the other databases (`doubles/database.py`), so a test does not need to think of them:
 
 - A SELECT without ORDER BY returns the rows in reverse. Compare sets, or let the code sort.
-- An empty string is stored and compared as NULL, as on Oracle. Columns made with `keep_empty_string_on_oracle` keep
-  it, as on Oracle.
+- An empty string passed as a parameter is stored and compared as NULL, as on Oracle. An empty string written into
+  the SQL text is not converted. Columns made with `keep_empty_string_on_oracle` keep it, as on Oracle.
+- Only the engine of the test app is changed, not other SQLite engines in the process.
 
 The clock is set with the `time_machine` fixture of `time-machine`: `time_machine.move_to(moment, tick=False)`. OTP
 values come from `helpers/otp.py`, which computes them without privacyIDEA code.

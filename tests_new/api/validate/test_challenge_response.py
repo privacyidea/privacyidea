@@ -208,8 +208,9 @@ def test_sms_challenge_sends_the_otp_to_the_phone(api, sms_token, sms_gateway):
 
     assert assert_challenge(response)["serial"] == "SMS1"
     # The gateway options come from the database without order, so the order of the form fields is not fixed
-    assert [(call.request.params, parse_qs(call.request.body)) for call in sms_gateway.calls] == [
-        ({}, {"phone": [PHONE], "text": [FIRST_SENT_OTP]})]
+    requests = [(call.request.params, parse_qs(call.request.body, keep_blank_values=True))
+                for call in sms_gateway.calls]
+    assert requests == [({}, {"phone": [PHONE], "text": [FIRST_SENT_OTP]})]
 
 
 @pytest.fixture
