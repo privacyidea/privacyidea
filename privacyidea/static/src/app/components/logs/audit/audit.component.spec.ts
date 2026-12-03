@@ -18,6 +18,8 @@
  **/
 
 import { provideHttpClient } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { ApplicationRef } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatPaginator } from "@angular/material/paginator";
 import { MatTableDataSource } from "@angular/material/table";
@@ -26,13 +28,18 @@ import { ActivatedRoute } from "@angular/router";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditData, AuditService } from "@services/audit/audit.service";
 import { AuthService } from "@services/auth/auth.service";
+import { ContainerService } from "@services/container/container.service";
+import { TokenService } from "@services/token/token.service";
 import { ContentService } from "@services/content/content.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
   MockAuditService,
+  MockContainerService,
   MockContentService,
   MockLocalService,
-  MockNotificationService
+  MockNotificationService,
+  MockPiResponse,
+  MockTokenService
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { expectsTableStateGating } from "@testing/table-state-gating";
@@ -69,6 +76,9 @@ describe("AuditComponent (unit)", () => {
       imports: [AuditComponent],
       providers: [
         provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ContainerService, useClass: MockContainerService },
+        { provide: TokenService, useClass: MockTokenService },
         { provide: ActivatedRoute, useValue: { params: of({ id: "123" }) } },
         { provide: MockAuditService, useClass: MockAuditService },
         { provide: MockTableUtilsService, useClass: MockTableUtilsService },
@@ -235,6 +245,9 @@ describe("AuditComponent (template rendering)", () => {
       imports: [AuditComponent],
       providers: [
         provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ContainerService, useClass: MockContainerService },
+        { provide: TokenService, useClass: MockTokenService },
         { provide: ActivatedRoute, useValue: { params: of({ id: "123" }) } },
         { provide: MockAuditService, useClass: MockAuditService },
         { provide: MockTableUtilsService, useClass: MockTableUtilsService },
@@ -332,15 +345,70 @@ describe("AuditComponent (template rendering)", () => {
 
     beforeEach(() => showRows([{ serial: "S-1", container_serial: "C-1", user: "alice", realm: "r1" } as AuditData]));
 
-    it.each([
-      ["admin", AuditComponent],
-      ["self-service", AuditSelfServiceComponent]
-    ])("links the %s token and container serials to their details pages", (_, componentType) => {
-      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+    it("links the admin token and container serials to their details pages", () => {
+      const linkFixture = TestBed.createComponent(AuditComponent);
       linkFixture.detectChanges();
 
       expect(hrefOf(linkFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
       expect(hrefOf(linkFixture.nativeElement, "C-1")).toBe("/containers/details/C-1");
+    });
+
+    describe("self-service ownership", () => {
+      const own = async (tokenSerials: string[], containerOwned: boolean | undefined) => {
+        const containerService = TestBed.inject(ContainerService) as unknown as MockContainerService;
+        containerService.containerBelongsToUser.mockReturnValue(containerOwned);
+        const selfFixture = TestBed.createComponent(AuditSelfServiceComponent);
+        selfFixture.detectChanges();
+        const request = TestBed.inject(HttpTestingController).expectOne(
+          (r) => r.url === TestBed.inject(TokenService).tokenBaseUrl
+        );
+        request.flush(
+          MockPiResponse.fromValue({
+            count: tokenSerials.length,
+            current: 1,
+            tokens: tokenSerials.map((serial) => ({ serial }))
+          })
+        );
+        await TestBed.inject(ApplicationRef).whenStable();
+        selfFixture.detectChanges();
+        return { selfFixture, request };
+      };
+
+      it("links the serials the user owns", async () => {
+        const { selfFixture } = await own(["S-1"], true);
+
+        expect(hrefOf(selfFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
+        expect(hrefOf(selfFixture.nativeElement, "C-1")).toBe("/containers/details/C-1");
+      });
+
+      it.each([false, undefined])(
+        "shows serials the user does not own as plain text (container: %s)",
+        async (owned) => {
+          const { selfFixture } = await own([], owned);
+          const element: HTMLElement = selfFixture.nativeElement;
+
+          expect(hrefOf(element, "S-1")).toBeUndefined();
+          expect(hrefOf(element, "C-1")).toBeUndefined();
+          expect(element.querySelector("tbody")!.textContent).toContain("S-1");
+          expect(element.querySelector("tbody")!.textContent).toContain("C-1");
+        }
+      );
+
+      it("asks for the distinct visible serials in one request and skips wildcard and list serials", async () => {
+        showRows([
+          { serial: "B" },
+          { serial: "A" },
+          { serial: "B" },
+          { serial: "X*" },
+          { serial: "P,Q" },
+          { serial: "" }
+        ] as AuditData[]);
+        const { request } = await own(["A"], false);
+
+        expect(request.request.params.get("serial")).toBe("A,B");
+        expect(request.request.params.get("pagesize")).toBe("2");
+        expect(request.request.params.get("page")).toBe("1");
+      });
     });
 
     it.each([
