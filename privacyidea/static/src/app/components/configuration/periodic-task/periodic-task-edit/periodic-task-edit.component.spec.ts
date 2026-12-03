@@ -116,6 +116,30 @@ describe("PeriodicTaskEditComponent", () => {
     });
   });
 
+  describe("revealing the invalid fields", () => {
+    it("keeps Save enabled on a new task and focuses the name on click", async () => {
+      const { fixture } = await createComponent({}, [], true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Save")
+      )!;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const nameInput = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("mat-form-field"))
+        .find((field) => field.querySelector("mat-label")?.textContent?.trim() === "Name")!
+        .querySelector("input");
+      expect(periodicTaskService.savePeriodicTask).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(nameInput);
+    });
+  });
+
   describe("Options handling", () => {
     const seedTask = (component: PeriodicTaskEditComponent) => {
       component.editTask.set({

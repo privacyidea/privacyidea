@@ -132,7 +132,7 @@ describe("ContainerTemplateCopyDialogComponent", () => {
 
   it("starts without a copy that can be saved and without an error", () => {
     expect(component.canSave()).toBe(false);
-    expect(component.actions()[0].disabled).toBe(true);
+    expect(component.actions()[0].disabled).toBeFalsy();
     expect(errors()).toEqual([]);
   });
 
@@ -141,7 +141,7 @@ describe("ContainerTemplateCopyDialogComponent", () => {
 
     expect(hasError(component.form.name, ERR.nameTaken)).toBe(true);
     expect(component.canSave()).toBeFalsy();
-    expect(component.actions()[0].disabled).toBeTruthy();
+    expect(component.actions()[0].disabled).toBeFalsy();
     expect(errors()).toEqual(["A template with this name already exists."]);
   });
 
@@ -150,7 +150,7 @@ describe("ContainerTemplateCopyDialogComponent", () => {
 
     expect(component.isDirty()).toBeTruthy();
     expect(component.canSave()).toBeTruthy();
-    expect(component.actions()[0].disabled).toBe(false);
+    expect(component.actions()[0].disabled).toBeFalsy();
     expect(errors()).toEqual([]);
   });
 
@@ -181,16 +181,41 @@ describe("ContainerTemplateCopyDialogComponent", () => {
     expect(errors()[0]).toContain("invalid characters");
   });
 
-  it("copies on Enter only while the name is valid", () => {
-    const copySpy = jest.spyOn(component, "onAction").mockResolvedValue();
-    const pressEnter = () => nameInput().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  it("keeps Copy enabled for the unchanged name and shows the error on click", async () => {
+    const post = jest.spyOn(containerTemplateServiceMock, "postTemplateEdits").mockResolvedValue(true);
+    const copyButton = Array.from(
+      fixture.nativeElement.querySelectorAll(".pi-dialog-footer button") as NodeListOf<HTMLButtonElement>
+    ).find((b) => b.textContent?.trim() === "Copy Template")!;
 
-    pressEnter();
-    expect(copySpy).not.toHaveBeenCalled();
+    expect(copyButton.disabled).toBe(false);
+    expect(errors()).toEqual([]);
+
+    copyButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+    expect(errors()).toEqual(["Template name must be different from the original."]);
+    expect(document.activeElement).toBe(nameInput());
+  });
+
+  it("copies on Enter only while the name is valid", async () => {
+    const post = jest.spyOn(containerTemplateServiceMock, "postTemplateEdits").mockResolvedValue(true);
+    const pressEnter = async () => {
+      nameInput().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    await pressEnter();
+    expect(post).not.toHaveBeenCalled();
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
 
     type("UniqueName");
-    pressEnter();
-    expect(copySpy).toHaveBeenCalledWith("copy");
+    await pressEnter();
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ name: "UniqueName" }));
   });
 
   it("should close the dialog with the new name on successful copy", async () => {

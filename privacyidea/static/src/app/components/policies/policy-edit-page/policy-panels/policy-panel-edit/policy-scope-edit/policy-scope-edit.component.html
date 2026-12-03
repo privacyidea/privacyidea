@@ -24,6 +24,7 @@
   <mat-form-field>
     <mat-label i18n="@@common.scope">Scope</mat-label>
     <mat-select
+      [appErrorState]="touched() && !scope()"
       [value]="scope()"
       [disabled]="disabled()"
       [panelClass]="'single-column-panel'"
@@ -43,7 +44,11 @@
       }
     </mat-select>
     @if (!scope()) {
-      <mat-hint i18n="@@policy.scopeRequiredHint">Choose a scope to save.</mat-hint>
+      @if (touched()) {
+        <mat-error i18n="@@policy.scopeRequiredHint">Choose a scope to save.</mat-error>
+      } @else {
+        <mat-hint i18n="@@policy.scopeRequiredHint">Choose a scope to save.</mat-hint>
+      }
     }
   </mat-form-field>
 </div>

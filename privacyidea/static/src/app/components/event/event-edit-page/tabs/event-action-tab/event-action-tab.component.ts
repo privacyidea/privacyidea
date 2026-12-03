@@ -41,7 +41,7 @@ import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
 import { ActionOptionDetails, CONFIG_ADMIN_ERROR_CODE, EventService } from "@services/event/event.service";
 import { ERR } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, touchAll } from "@utils/form-state.utils";
 import { valueDisplayLabel } from "@utils/value-label.utils";
 
 /**
@@ -207,7 +207,16 @@ export class EventActionTabComponent {
     return !!field && field().touched() && field().invalid();
   }
 
-  onActionSelectionChange(value: string): void {
+  /** Touches the action and its options, so their errors show. Resolves to whether both are valid. */
+  async touchAll(): Promise<boolean> {
+    const [actionValid, optionsValid] = await Promise.all([
+      touchAll(this.selectedActionForm),
+      touchAll(this.optionsForm)
+    ]);
+    return actionValid && optionsValid;
+  }
+
+    onActionSelectionChange(value: string): void {
     this.newAction.emit(value);
   }
 
@@ -238,7 +247,9 @@ export class EventActionTabComponent {
   }
 
   private isOptionRequired(name: string): boolean {
-    return !!this.actionOptions()[name]?.required && this.checkOptionVisibility(name);
+    const definition = this.actionOptions()[name];
+    // A checkbox always has a value, so a required bool option never blocks saving.
+    return !!definition?.required && definition.type !== "bool" && this.checkOptionVisibility(name);
   }
 
   private isEmpty(value: EventActionOptionValue | undefined): boolean {

@@ -176,6 +176,29 @@ describe("ApiClientEditComponent", () => {
     expect(apiClientServiceMock.dismissIssuedKey).toHaveBeenCalled();
   });
 
+  it("keeps Save enabled on a new client and shows the required errors on click", async () => {
+    await setup();
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["api_client_add"]
+    });
+    fixture.detectChanges();
+    const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Save")
+    )!;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector("mat-form-field input");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("Display name is required.");
+    expect(document.activeElement).toBe(input);
+    expect(apiClientServiceMock.createClient).not.toHaveBeenCalled();
+  });
+
   it("should call createClient when saving a new client", async () => {
     await setup();
     component.apiClientModel.update((m) => ({ ...m, display_name: "My Client", client_type: "keycloak" }));

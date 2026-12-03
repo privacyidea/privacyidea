@@ -149,7 +149,7 @@ describe("TokenDetailsDescriptionComponent", () => {
   });
 
   it.each([false, true])(
-    "blocks a text over the limit, shows the error and disables Save (selfService=%s)",
+    "blocks a text over the limit, shows the error and saves nothing on Save (selfService=%s)",
     (selfService) => {
       create(selfService);
       clickButton("Edit");
@@ -168,9 +168,15 @@ describe("TokenDetailsDescriptionComponent", () => {
         `${tokenService.maxDescriptionLength} characters`
       );
       expect((fixture.nativeElement.querySelector('button[aria-label="Save"]') as HTMLButtonElement).disabled).toBe(
-        true
+        false
       );
       expect(registry.anyInvalid()).toBe(true);
+
+      clickButton("Save");
+      fixture.detectChanges();
+
+      expect(tokenService.saveTokenDetail).not.toHaveBeenCalled();
+      expect(component["field"].isEditing()).toBe(true);
     }
   );
 

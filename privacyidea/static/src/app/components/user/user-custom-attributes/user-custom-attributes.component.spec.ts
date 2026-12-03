@@ -109,6 +109,69 @@ describe("UserCustomAttributesComponent", () => {
       expect(draft.editingKey()).toBeNull();
     });
 
+    describe("required value", () => {
+      const startEditing = (mode: "input" | "select") => {
+        if (mode === "input") {
+          (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
+          (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
+        } else {
+          (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({
+            department: ["sales", "finance"]
+          });
+          (userServiceMock.keyOptions as WritableSignal<string[]>).set(["department"]);
+        }
+        fixture.detectChanges();
+        editButtons()[0].click();
+        fixture.detectChanges();
+      };
+      const editControl = (mode: "input" | "select"): HTMLElement =>
+        fixture.nativeElement.querySelector(`app-detail-field-row ${mode === "input" ? "input" : "mat-select"}`);
+
+      it.each(["input", "select"] as const)(
+        "tells screen readers that the edited value is required in %s mode",
+        (mode) => {
+          startEditing(mode);
+
+          expect(editControl(mode).getAttribute("aria-required")).toBe("true");
+        }
+      );
+
+      it.each(["input", "select"] as const)("marks the edited value as required with a star in %s mode", (mode) => {
+        startEditing(mode);
+
+        const marker = fixture.nativeElement.querySelector("app-detail-field-row .required-marker");
+        expect(marker).not.toBeNull();
+        expect(marker.getAttribute("aria-hidden")).toBe("true");
+      });
+    });
+
+    it("keeps Save of an edited attribute enabled with an empty value and focuses it on click", async () => {
+      (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
+      (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
+      fixture.detectChanges();
+      editButtons()[0].click();
+      fixture.detectChanges();
+
+      const rowInput = fixture.nativeElement.querySelector("app-detail-field-row input") as HTMLInputElement;
+      rowInput.value = "";
+      rowInput.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      const rowSave = fixture.nativeElement.querySelector(
+        "app-detail-field-row button[aria-label='Save']"
+      ) as HTMLButtonElement;
+      expect(rowSave.disabled).toBe(false);
+      rowSave.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(userServiceMock.setUserAttribute).not.toHaveBeenCalled();
+      expect(draft.editingKey()).toBe("department");
+      expect(rowInput.closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(rowInput);
+    });
+
     it("cancelling the row edit keeps the stored value", () => {
       (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
       (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
@@ -213,5 +276,88 @@ describe("UserCustomAttributesComponent", () => {
     expect(userServiceMock.setUserAttribute).toHaveBeenCalledWith("city", "Berlin");
     expect(draft.addKeyInput()).toBe("");
     expect(draft.isAdding()).toBe(false);
+  });
+
+  describe("required key and value of a new attribute", () => {
+    const openRow = (mode: "input" | "select") => {
+      if (mode === "input") {
+        (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
+        (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
+      } else {
+        (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({
+          department: ["sales", "finance"]
+        });
+        (userServiceMock.keyOptions as WritableSignal<string[]>).set(["department"]);
+      }
+      fixture.detectChanges();
+      addButton()!.click();
+      fixture.detectChanges();
+      if (mode === "select") {
+        draft.selectedKey.set("department");
+        fixture.detectChanges();
+      }
+    };
+
+    it.each(["input", "select"] as const)(
+      "marks the typed key and value of a new attribute as required in %s mode",
+      (mode) => {
+        openRow(mode);
+
+        expect(fixture.nativeElement.querySelectorAll(".new-attribute-row .required-marker").length).toBe(2);
+      }
+    );
+
+    it("keeps Save of a new attribute enabled with an empty value and marks the value red on click", async () => {
+      openRow("input");
+      const inputs = fixture.nativeElement.querySelectorAll(".new-attribute-row input") as NodeListOf<HTMLInputElement>;
+      inputs[0].value = "city";
+      inputs[0].dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      const saveButton = fixture.nativeElement.querySelector(
+        ".new-attribute-row button[aria-label='Save']"
+      ) as HTMLButtonElement;
+      expect(saveButton.disabled).toBe(false);
+      saveButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(userServiceMock.setUserAttribute).not.toHaveBeenCalled();
+      expect(inputs[0].closest("mat-form-field")!.classList).not.toContain("mat-form-field-invalid");
+      expect(inputs[1].closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(inputs[1]);
+    });
+
+    it("marks both empty fields of a new attribute red on click and focuses the key", async () => {
+      openRow("input");
+      const inputs = fixture.nativeElement.querySelectorAll(".new-attribute-row input") as NodeListOf<HTMLInputElement>;
+      const saveButton = fixture.nativeElement.querySelector(
+        ".new-attribute-row button[aria-label='Save']"
+      ) as HTMLButtonElement;
+
+      saveButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(userServiceMock.setUserAttribute).not.toHaveBeenCalled();
+      expect(inputs[0].closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(inputs[1].closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(inputs[0]);
+    });
+
+    it.each(["input", "select"] as const)(
+      "tells screen readers that the key and value of a new attribute are required in %s mode",
+      (mode) => {
+        openRow(mode);
+
+        const controls = fixture.nativeElement.querySelectorAll(
+          mode === "input" ? ".new-attribute-row input" : ".new-attribute-row mat-select"
+        ) as NodeListOf<HTMLElement>;
+        expect(controls.length).toBe(2);
+        controls.forEach((control) => expect(control.getAttribute("aria-required")).toBe("true"));
+      }
+    );
   });
 });

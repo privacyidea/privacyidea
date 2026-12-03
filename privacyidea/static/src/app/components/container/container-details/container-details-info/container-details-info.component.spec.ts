@@ -245,6 +245,34 @@ describe("ContainerDetailsInfoComponent", () => {
       expect(component.canSave()).toBe(false);
     });
 
+    it("tells screen readers the key is required once a value is typed", () => {
+      startEditing();
+      expect(field("input").getAttribute("aria-required")).toBe("false");
+      expect(field("textarea").getAttribute("aria-required")).toBe("false");
+
+      type("textarea", "2");
+      expect(field("input").getAttribute("aria-required")).toBe("true");
+      expect(field("textarea").getAttribute("aria-required")).toBe("false");
+    });
+
+    it("tells screen readers the value is required once a key is typed", () => {
+      startEditing();
+
+      type("input", "b");
+      expect(field("textarea").getAttribute("aria-required")).toBe("true");
+      expect(field("input").getAttribute("aria-required")).toBe("false");
+    });
+
+    it("shows a star on the key once a value is typed", () => {
+      startEditing();
+      const stars = () => fixture.nativeElement.querySelectorAll(".info-add-row .required-marker");
+      expect(stars().length).toBe(0);
+
+      type("textarea", "2");
+      expect(stars().length).toBe(1);
+      expect(stars()[0].getAttribute("aria-hidden")).toBe("true");
+    });
+
     it("rejects a key the info already holds", () => {
       startEditing();
 
@@ -277,19 +305,41 @@ describe("ContainerDetailsInfoComponent", () => {
       expect(fixture.nativeElement.querySelector(".info-add-row mat-error").textContent).toContain("Key is required.");
     });
 
-    it("disables Save while the row is incomplete", () => {
+    it("sends nothing on Save while the row is incomplete and sends once it is complete", () => {
       setRights();
       fixture.componentRef.setInput("isAnyEditingOrRevoked", true);
       startEditing();
+      (containerService.setContainerInfos as jest.Mock).mockReturnValue(of({}));
       const save = (): HTMLButtonElement => fixture.nativeElement.querySelector('button[aria-label="Save"]');
 
       expect(save().disabled).toBe(false);
 
       type("input", "b");
-      expect(save().disabled).toBe(true);
+      expect(save().disabled).toBe(false);
+      save().click();
+      expect(containerService.setContainerInfos).not.toHaveBeenCalled();
 
       type("textarea", "2");
       expect(save().disabled).toBe(false);
+      save().click();
+      expect(containerService.setContainerInfos).toHaveBeenCalledWith("CONT-7", { a: "1", b: "2" });
+    });
+
+    it("keeps Save enabled while the row is incomplete and focuses the missing key on click", async () => {
+      setRights();
+      fixture.componentRef.setInput("isAnyEditingOrRevoked", true);
+      startEditing();
+      const save = (): HTMLButtonElement => fixture.nativeElement.querySelector('button[aria-label="Save"]');
+      type("textarea", "2");
+
+      expect(save().disabled).toBe(false);
+      save().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(containerService.setContainerInfos).not.toHaveBeenCalled();
+      expect(field("input").closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(field("input"));
     });
 
     it("saveInfo sends nothing and touches both inputs while the row is invalid", () => {

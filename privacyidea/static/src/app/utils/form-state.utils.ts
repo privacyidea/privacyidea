@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { afterNextRender, ElementRef, inject, Injector } from "@angular/core";
 import { FieldState, FieldTree, submit } from "@angular/forms/signals";
 import { ErrorStateMatcher } from "@angular/material/core";
 
@@ -61,4 +62,58 @@ export function touchAll(form: FieldTree<unknown>): Promise<boolean> {
  */
 export function blurErrorStateMatcher(focused: () => boolean): ErrorStateMatcher {
   return { isErrorState: (control) => !!control && control.invalid && control.touched && !focused() };
+}
+
+const INVALID_CONTROLS = [
+  ".mat-form-field-invalid input:not([type=hidden])",
+  ".mat-form-field-invalid textarea",
+  ".mat-form-field-invalid mat-select",
+  '[aria-invalid="true"]'
+].join(", ");
+
+/**
+ * Focuses the first invalid control inside `host` in DOM order and tells whether there was one. The marker is the
+ * class `mat-form-field-invalid`, because `matInput` sets no `aria-invalid` on an empty required field. Disabled and
+ * hidden controls are skipped. `options` goes to `focus()`, for example `preventScroll` next to a scroll of its own.
+ * A control in an expansion panel that is still opening cannot take the focus yet, because the panel content is
+ * hidden until its transition has started. The focus is then tried again when the first transition in the panel ends.
+ */
+export function focusFirstInvalid(host: HTMLElement, options?: FocusOptions): boolean {
+  const target = Array.from(host.querySelectorAll<HTMLElement>(INVALID_CONTROLS)).find(
+    (element) => !(element as HTMLInputElement).disabled && !element.closest("[hidden], [aria-hidden=true]")
+  );
+  target?.focus(options);
+  const focused = target?.ownerDocument.activeElement;
+  if (target && focused !== target) {
+    // The retry does not take the focus from a control the user has moved to in the meantime.
+    const retry = () => target.ownerDocument.activeElement === focused && target.focus(options);
+    target.closest(".mat-expansion-panel")?.addEventListener("transitionend", retry, { once: true });
+  }
+  return !!target;
+}
+
+/** A target `injectRevealInvalid` touches: a form tree, a callback for hand-bound fields, or nothing. */
+export type RevealTarget = FieldTree<unknown> | (() => void) | null | undefined;
+
+/**
+ * Returns a function that touches every target and then focuses the first invalid field of the calling component.
+ * A form tree is touched with `touchAll`, a callback is called for fields that are bound by hand. Whether the form
+ * may go on stays the caller's decision, so blockers that are no fields stay with the form.
+ */
+export function injectRevealInvalid(): (...targets: RevealTarget[]) => void {
+  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  const injector = inject(Injector);
+  return (...targets) => {
+    for (const target of targets) {
+      if (!target) {
+        continue;
+      }
+      // A form tree is a function as well. Calling it only reads its state, a callback runs once here.
+      const result: unknown = target();
+      if (typeof (result as FieldState<unknown> | undefined)?.markAsTouched === "function") {
+        void touchAll(target as FieldTree<unknown>);
+      }
+    }
+    afterNextRender({ read: () => focusFirstInvalid(host) }, { injector });
+  };
 }

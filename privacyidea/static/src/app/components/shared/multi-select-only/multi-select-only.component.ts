@@ -38,6 +38,7 @@ import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSelect, MatSelectChange, MatSelectModule } from "@angular/material/select";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 
 /** Keys that carry nothing but a modifier: they never move the highlight, so the marker stays put. */
 const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
@@ -45,7 +46,7 @@ const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 @Component({
   selector: "app-multi-select-only",
   standalone: true,
-  imports: [MatFormFieldModule, MatSelectModule, MatButtonModule, MatTooltipModule, MatIconModule],
+  imports: [MatFormFieldModule, MatSelectModule, MatButtonModule, MatTooltipModule, MatIconModule, ErrorStateDirective],
   templateUrl: "./multi-select-only.component.html",
   styleUrls: ["./multi-select-only.component.scss"]
 })
@@ -64,6 +65,12 @@ export class MultiSelectOnlyComponent<T = string | number> {
   readonly itemLabel = input<(item: T) => string>((item: T) => String(item));
 
   readonly subscriptSizing = input<"dynamic" | "fixed">("fixed");
+
+  /** Tells screen readers that a selection is required. */
+  readonly required = input(false);
+
+  /** Shows the field in the error state, e.g. after an attempt to add without a selection. */
+  readonly invalid = input(false);
 
   /** Error shown below the field; empty while the selection is acceptable. */
   readonly errorText = input<string>("");

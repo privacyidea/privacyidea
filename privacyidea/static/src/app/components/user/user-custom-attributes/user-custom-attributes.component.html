@@ -42,6 +42,8 @@
               @if (draft().keyMode() === "select") {
                 <mat-select
                   [value]="draft().selectedKey()"
+                  [appErrorState]="draft().addAttempted() && !draft().key()"
+                  required
                   (selectionChange)="draft().selectedKey.set($event.value)"
                   aria-label="Attribute Key"
                   i18n-aria-label="@@user.attributeKey"
@@ -61,14 +63,19 @@
               } @else {
                 <input
                   [value]="draft().addKeyInput()"
+                  [appErrorState]="draft().addAttempted() && !draft().key()"
                   (input)="draft().addKeyInput.set($event.target['value'])"
                   aria-label="Attribute Key"
                   i18n-aria-label="@@user.attributeKey"
                   i18n-placeholder="@@user.enterKey"
                   matInput
-                  placeholder="Enter key" />
+                  placeholder="Enter key"
+                  required />
               }
             </mat-form-field>
+            <span
+              class="required-marker"
+              aria-hidden="true">*</span>
             @if (draft().keyMode() === "input" && draft().keyOptions().length > 0) {
               <button
                 (click)="draft().switchToSelectKey()"
@@ -91,31 +98,37 @@
                   @if (draft().isValueInput()) {
                     <input
                       [value]="draft().addValueInput()"
+                      [appErrorState]="draft().addAttempted() && !draft().value()"
                       (input)="draft().addValueInput.set($event.target['value'])"
                       aria-label="Attribute Value"
                       i18n-aria-label="@@user.attributeValue"
                       i18n-placeholder="@@user.enterValue"
                       matInput
-                      placeholder="Enter value" />
+                      placeholder="Enter value"
+                      required />
                   } @else {
                     <mat-select
                       [value]="draft().selectedValue()"
+                      [appErrorState]="draft().addAttempted() && !draft().value()"
                       (selectionChange)="draft().selectedValue.set($event.value)"
                       aria-label="Attribute Value"
                       i18n-aria-label="@@user.attributeValue"
                       i18n-placeholder="@@user.attributeValue"
-                      placeholder="Attribute Value">
+                      placeholder="Attribute Value"
+                      required>
                       @for (v of draft().valueOptions(); track v) {
                         <mat-option [value]="v">{{ v }}</mat-option>
                       }
                     </mat-select>
                   }
                 </mat-form-field>
+                <span
+                  class="required-marker"
+                  aria-hidden="true">*</span>
               </div>
               <div class="value-edit row-actions">
                 <button
-                  (click)="draft().add()"
-                  [disabled]="!draft().canAddAttribute()"
+                  (click)="addAttribute()"
                   aria-label="Save"
                   color="primary"
                   i18n-aria-label="@@common.save"
@@ -142,28 +155,36 @@
           [label]="attr.key"
           [isEditing]="isEditing">
           @if (isEditing) {
-            <mat-form-field
-              appearance="fill"
-              class="input-width-m details-field-height"
-              fieldValue
-              subscriptSizing="dynamic">
-              @if (draft().isEditValueInput()) {
-                <input
-                  [formField]="draft().editValueForm"
-                  aria-label="Attribute Value"
-                  i18n-aria-label="@@user.attributeValue"
-                  matInput />
-              } @else {
-                <mat-select
-                  [formField]="draft().editValueForm"
-                  aria-label="Attribute Value"
-                  i18n-aria-label="@@user.attributeValue">
-                  @for (v of draft().editValueOptions(); track v) {
-                    <mat-option [value]="v">{{ v }}</mat-option>
-                  }
-                </mat-select>
+            <div
+              class="edit-value-field"
+              fieldValue>
+              <mat-form-field
+                appearance="fill"
+                class="input-width-m details-field-height"
+                subscriptSizing="dynamic">
+                @if (draft().isEditValueInput()) {
+                  <input
+                    [formField]="draft().editValueForm"
+                    aria-label="Attribute Value"
+                    i18n-aria-label="@@user.attributeValue"
+                    matInput />
+                } @else {
+                  <mat-select
+                    [formField]="draft().editValueForm"
+                    aria-label="Attribute Value"
+                    i18n-aria-label="@@user.attributeValue">
+                    @for (v of draft().editValueOptions(); track v) {
+                      <mat-option [value]="v">{{ v }}</mat-option>
+                    }
+                  </mat-select>
+                }
+              </mat-form-field>
+              @if (draft().editValueForm().required()) {
+                <span
+                  class="required-marker"
+                  aria-hidden="true">*</span>
               }
-            </mat-form-field>
+            </div>
           } @else {
             <span fieldValue>{{ attr.value || "-" }}</span>
           }
@@ -172,8 +193,7 @@
             fieldEdit>
             @if (isEditing) {
               <button
-                (click)="draft().saveEdit()"
-                [disabled]="!draft().canSaveEdit()"
+                (click)="saveEdit()"
                 aria-label="Save"
                 color="primary"
                 i18n-aria-label="@@common.save"

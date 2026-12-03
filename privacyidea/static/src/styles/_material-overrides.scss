@@ -335,12 +335,14 @@ $labelled-field-wrapper: ".mat-mdc-text-field-wrapper:not(.mdc-text-field--no-la
   height: 0;
 }
 
-.mat-mdc-form-field-required .mdc-floating-label {
+.mat-mdc-form-field-required-marker,
+.required-marker {
   font-weight: bold;
 }
 
-.mat-mdc-form-field-required-marker {
-  font-weight: bold;
+.mat-mdc-form-field:not(.mat-form-field-disabled):not(.mat-form-field-invalid) .mat-mdc-form-field-required-marker,
+.required-marker {
+  color: var(--mat-sys-error);
 }
 
 .info-container {
@@ -564,6 +566,11 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
 
   .mat-button-toggle-checked .mat-button-toggle-label-content {
     font-weight: 600;
+  }
+
+  // A group the user tried to leave without a choice gets the outline of an invalid form field.
+  .app-toggle-group-invalid.mat-button-toggle-group {
+    border-color: var(--mat-sys-error);
   }
 }
 

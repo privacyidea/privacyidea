@@ -175,6 +175,17 @@ describe("NewSmsGatewayComponent", () => {
       expect(component).toBeTruthy();
     });
 
+    it("keeps Save enabled on a new gateway and focuses the first required field on click", async () => {
+      expect(saveButton(fixture).disabled).toBe(false);
+
+      saveButton(fixture).click();
+      await flush(fixture);
+      await fixture.whenStable();
+
+      expect(smsGatewayServiceMock.postSmsGateway).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(controlOf(fixture, "Name"));
+    });
+
     it("should initialize form for create mode", () => {
       expect(component.isEditMode()).toBe(false);
       expect(component.smsModel().name).toBe("");
@@ -438,7 +449,7 @@ describe("NewSmsGatewayComponent", () => {
       ).toContain("required");
       expect(component.smsForm.parameters["optional_p"]().errors()).toEqual([]);
       expect(component.canSave).toBe(false);
-      expect(saveButton(fixture).disabled).toBe(true);
+      expect(saveButton(fixture).disabled).toBe(false);
 
       await component.save();
 
@@ -612,19 +623,43 @@ describe("NewSmsGatewayComponent", () => {
       expect(component.hasChanges).toBe(true);
     });
 
-    it("keeps the Add buttons disabled until the draft key is typed", async () => {
-      expect(addButtonOf(fixture, 0).disabled).toBe(true);
-      expect(addButtonOf(fixture, 1).disabled).toBe(true);
+    it("keeps the draft forms invalid until the draft key is typed and adds nothing while they are", async () => {
+      expect(addButtonOf(fixture, 0).disabled).toBe(false);
+      expect(addButtonOf(fixture, 1).disabled).toBe(false);
       expect(component.optionDraftForm().valid()).toBe(false);
       expect(component.headerDraftForm().valid()).toBe(false);
 
+      addButtonOf(fixture, 0).click();
+      addButtonOf(fixture, 1).click();
+      await flush(fixture);
+      expect(component.customOptions).toEqual({});
+      expect(component.customHeaders).toEqual({});
+
       await typeInto(fixture, "Option Name", "k1");
-      expect(addButtonOf(fixture, 0).disabled).toBe(false);
-      expect(addButtonOf(fixture, 1).disabled).toBe(true);
+      expect(component.optionDraftForm().valid()).toBe(true);
+      expect(component.headerDraftForm().valid()).toBe(false);
 
       await typeInto(fixture, "Header Name", "h1");
-      expect(addButtonOf(fixture, 1).disabled).toBe(false);
+      expect(component.headerDraftForm().valid()).toBe(true);
     });
+
+    it.each([
+      { index: 0, label: "Option Name", message: "Option name is required" },
+      { index: 1, label: "Header Name", message: "Header name is required" }
+    ])(
+      "keeps the Add buttons enabled and shows the missing name on click ($label)",
+      async ({ index, label, message }) => {
+        const button = addButtonOf(fixture, index);
+        expect(button.disabled).toBe(false);
+
+        button.click();
+        await flush(fixture);
+
+        expect(formFieldOf(fixture, label).textContent).toContain(message);
+        expect(document.activeElement).toBe(controlOf(fixture, label));
+        expect(footerRow(fixture, index).closest("table")!.querySelectorAll("tr.mat-mdc-row").length).toBe(0);
+      }
+    );
 
     it("shows the required error of a draft key once touched", async () => {
       controlOf(fixture, "Option Name").dispatchEvent(new Event("blur"));
@@ -1054,7 +1089,7 @@ describe("NewSmsGatewayComponent", () => {
       expect(component.smsModel().parameters["required_p"]).toBe("");
       expect(component.hasChanges).toBe(true);
       expect(component.canSave).toBe(false);
-      expect(saveButton(fixture).disabled).toBe(true);
+      expect(saveButton(fixture).disabled).toBe(false);
       expect(formFieldOf(fixture, "required_p").textContent).toContain("required_p is required");
     });
 

@@ -44,7 +44,7 @@ import {
   SectionOptionKey
 } from "@services/policies/policies.service";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 /** The fields of the condition form. `""` stands for an option that is not chosen yet. */
 interface ConditionModel {
@@ -122,6 +122,7 @@ export class EditAdditionalConditionsComponent {
 
   readonly policyService = inject(PolicyService);
   readonly dialogService: DialogServiceInterface = inject(DialogService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   // Inputs/Outputs
   readonly policy = input.required<PolicyDetail>();
@@ -178,7 +179,10 @@ export class EditAdditionalConditionsComponent {
   }
 
   saveCondition() {
-    if (!this.canSaveCondition()) return;
+    if (!this.canSaveCondition()) {
+      this.revealInvalid(this.conditionForm);
+      return;
+    }
 
     const { section, key, comparator, value, active, handleMissingData } = this.condition();
     const condition: AdditionalCondition = [

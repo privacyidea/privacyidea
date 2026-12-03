@@ -132,14 +132,29 @@ describe("SetPinActionComponent", () => {
     expect(setPinButton().disabled).toBe(false);
   });
 
-  it("a differing repeat reports pinMismatch, shows the error and disables the button", () => {
+  it("a differing repeat reports pinMismatch, shows the error and still allows the click", () => {
     const [, repeat] = pinInputs();
     typeInto(repeat, "4321");
     repeat.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
     expect(hasError(component.repeatPinForm, "pinMismatch")).toBe(true);
-    expect(setPinButton().disabled).toBe(true);
+    expect(setPinButton().disabled).toBe(false);
     expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("PINs do not match.");
+  });
+
+  it("keeps Set PIN enabled on a mismatch and focuses the repeat field on click", async () => {
+    const [, repeat] = pinInputs();
+    typeInto(repeat, "4321");
+    expect(setPinButton().disabled).toBe(false);
+
+    setPinButton().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(repeat);
   });
 
   it("changing the PIN re-evaluates the repeat", () => {

@@ -74,7 +74,7 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { SmsGatewayService, SmsGatewayServiceInterface } from "@services/sms-gateway/sms-gateway.service";
 import { SmtpService, SmtpServiceInterface } from "@services/smtp/smtp.service";
 import { SystemService, SystemServiceInterface } from "@services/system/system.service";
-import { touchAll } from "@utils/form-state.utils";
+import { injectRevealInvalid, touchAll } from "@utils/form-state.utils";
 import { forkJoin, lastValueFrom } from "rxjs";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { recordsEqual } from "@utils/record.utils";
@@ -113,6 +113,7 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
   readonly authService: AuthServiceInterface = inject(AuthService);
   readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
@@ -122,6 +123,8 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
   @ViewChild(MatAccordion) accordion!: MatAccordion;
 
   allPanelsOpen = signal(false);
+  /** Counts the saves refused for an invalid form. Each one reopens the incomplete panels the user has closed. */
+  protected readonly refusedSaves = signal(0);
 
   toggleAllPanels(): void {
     if (this.allPanelsOpen()) {
@@ -148,13 +151,6 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
     effect(() => {
       const values = this.formData().values;
       untracked(() => this.syncQuestionSlots(values));
-    });
-    // A stored invalid entry disables Save, so its error is shown right away.
-    effect(() => {
-      this.systemService.systemConfig();
-      untracked(() => {
-        if (!this.configForm().valid()) void touchAll(this.configForm);
-      });
     });
   }
 
@@ -343,8 +339,11 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   async savePromise(): Promise<boolean> {
-    // The unsaved-changes guard saves without the disabled button, so the form is checked here as well.
+    // The unsaved-changes guard saves without the button, so the form is checked here as well. The panels with an
+    // invalid entry open themselves, the focus goes to the first invalid field.
     if (!(await touchAll(this.configForm))) {
+      this.refusedSaves.update((count) => count + 1);
+      this.revealInvalid();
       return false;
     }
 

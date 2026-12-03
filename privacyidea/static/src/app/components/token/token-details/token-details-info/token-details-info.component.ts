@@ -37,7 +37,7 @@ import {
   TokenServiceInterface
 } from "@services/token/token.service";
 import { ERR } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { Observable, switchMap } from "rxjs";
 import { BLOB_INFO_KEYS, TIMESTAMP_INFO_KEYS } from "../token-details.constants";
 
@@ -102,6 +102,7 @@ export class TokenDetailsInfoComponent {
     return element ? { ...element, valid: this.canSave } : undefined;
   });
   protected authService: AuthServiceInterface = inject(AuthService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   visibleInfoKeys(value: Record<string, string>): string[] {
     return Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
@@ -137,8 +138,7 @@ export class TokenDetailsInfoComponent {
 
   saveInfo(element: EditableElement<Record<string, string>>): void {
     if (!this.canSave()) {
-      this.newInfoForm.key().markAsTouched();
-      this.newInfoForm.value().markAsTouched();
+      this.revealInvalid(this.newInfoForm);
       return;
     }
     const entries = { ...this.infoDraft() };

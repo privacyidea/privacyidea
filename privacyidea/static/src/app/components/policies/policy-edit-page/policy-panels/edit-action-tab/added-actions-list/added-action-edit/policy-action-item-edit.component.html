@@ -20,9 +20,16 @@
   class="policy-action-item"
   [class.invalid]="!valid()">
   <div class="detail-text">
-    <span
-      class="detail-label"
-      [innerHTML]="action().name | highlight: highlight()"></span>
+    <div class="detail-title">
+      <span
+        class="detail-label"
+        [innerHTML]="action().name | highlight: highlight()"></span>
+      @if (valueForm().required()) {
+        <span
+          class="required-marker"
+          aria-hidden="true">*</span>
+      }
+    </div>
     @if (actionDetail()?.desc; as description) {
       <span
         class="detail-description"
@@ -41,6 +48,7 @@
               subscriptSizing="dynamic"
               i18n-placeholder="@@policy.selectOptions"
               placeholder="Select options..."
+              [required]="valueForm().required()"
               [items]="actionValues"
               [itemLabel]="valueLabelOf"
               [selectedItems]="selectedItems()"
@@ -56,6 +64,7 @@
               [values]="actionValues"
               [labels]="valueLabels()"
               [groupLabel]="valueLabel()"
+              [required]="valueForm().required()"
               [hideSelectionIndicator]="true"
               [value]="selectedValue()"
               (valueChange)="updateValue($event)" />
@@ -65,6 +74,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 [aria-label]="valueLabel()"
+                [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateValue($event.value)">
                 @for (option of valueOptions(); track option.value) {

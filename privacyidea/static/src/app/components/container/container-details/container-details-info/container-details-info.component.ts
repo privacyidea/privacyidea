@@ -32,7 +32,7 @@ import { EditButtonsComponent } from "@components/shared/edit-buttons/edit-butto
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
 import { ERR } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { forkJoin, Observable, switchMap } from "rxjs";
 
 export interface ContainerInfoDetail<T = unknown> {
@@ -51,6 +51,7 @@ export interface ContainerInfoDetail<T = unknown> {
 export class ContainerDetailsInfoComponent {
   private readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   protected readonly Object = Object;
   protected readonly hasError = hasError;
@@ -104,8 +105,7 @@ export class ContainerDetailsInfoComponent {
 
   saveInfo(): void {
     if (!this.canSave()) {
-      this.newInfoForm.key().markAsTouched();
-      this.newInfoForm.value().markAsTouched();
+      this.revealInvalid(this.newInfoForm);
       return;
     }
     const { key, value } = this.newInfo();

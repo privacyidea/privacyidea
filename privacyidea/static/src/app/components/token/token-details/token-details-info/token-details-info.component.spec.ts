@@ -268,7 +268,7 @@ describe("TokenDetailsInfoComponent", () => {
       expect(component.canSave()).toBe(true);
     });
 
-    it("blocks Save and shows an error while a value is given without a key", () => {
+    it("does not save and shows an error while a value is given without a key", () => {
       startEditing();
       const [valueInput] = Array.from(addRow().querySelectorAll("textarea"));
       type(valueInput, "x");
@@ -278,8 +278,30 @@ describe("TokenDetailsInfoComponent", () => {
       fixture.detectChanges();
 
       expect(component.canSave()).toBe(false);
-      expect(saveButton().disabled).toBe(true);
+      expect(saveButton().disabled).toBe(false);
+      saveButton().click();
+      expect(tokenService.setTokenInfos).not.toHaveBeenCalled();
       expect(addRow().textContent).toContain("Key is required.");
+    });
+
+    it("keeps Save enabled while a value has no key and focuses the key on click", async () => {
+      // The card body is collapsed (aria-hidden and inert) until the user expands it, and the toggle is locked while
+      // editing.
+      (fixture.nativeElement.querySelector(".details-card-toggle") as HTMLButtonElement).click();
+      fixture.detectChanges();
+      startEditing();
+      const valueInput = addRow().querySelector("textarea") as HTMLTextAreaElement;
+      type(valueInput, "x");
+      const keyInput = addRow().querySelector("input") as HTMLInputElement;
+
+      expect(saveButton().disabled).toBe(false);
+      saveButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(tokenService.setTokenInfos).not.toHaveBeenCalled();
+      expect(keyInput.closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(keyInput);
     });
 
     it("blocks Save and shows an error while a key is given without a value", () => {
@@ -293,6 +315,34 @@ describe("TokenDetailsInfoComponent", () => {
 
       expect(component.canSave()).toBe(false);
       expect(addRow().textContent).toContain("Value is required.");
+    });
+
+    it("tells screen readers the key is required once a value is typed", () => {
+      startEditing();
+      const keyInput = addRow().querySelector("input") as HTMLInputElement;
+      const valueInput = addRow().querySelector("textarea") as HTMLTextAreaElement;
+      expect(keyInput.getAttribute("aria-required")).toBe("false");
+
+      type(valueInput, "x");
+      expect(keyInput.getAttribute("aria-required")).toBe("true");
+      expect(valueInput.getAttribute("aria-required")).toBe("false");
+    });
+
+    it("shows a star on the key once a value is typed", () => {
+      startEditing();
+      const stars = () => addRow().querySelectorAll(".required-marker");
+      expect(stars().length).toBe(0);
+
+      type(addRow().querySelector("textarea") as HTMLTextAreaElement, "x");
+      expect(stars().length).toBe(1);
+      expect(stars()[0].getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("shows a star on the value once a key is typed", () => {
+      startEditing();
+
+      type(addRow().querySelector("input") as HTMLInputElement, "c");
+      expect(addRow().querySelectorAll(".required-marker").length).toBe(1);
     });
 
     it("rejects a key that already exists", () => {

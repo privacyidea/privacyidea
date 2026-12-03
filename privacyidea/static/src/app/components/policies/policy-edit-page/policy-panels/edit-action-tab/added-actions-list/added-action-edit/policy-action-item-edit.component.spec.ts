@@ -104,6 +104,49 @@ describe("PolicyActionItemEditComponent", () => {
     });
   });
 
+  it("marks the value input of a str action as required for screen readers", () => {
+    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "" });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".detail-value input").getAttribute("aria-required")).toBe("true");
+  });
+
+  describe("required star", () => {
+    const star = (): Element | null => fixture.nativeElement.querySelector(".detail-text .required-marker");
+
+    it("shows a required star next to the name of an added action with a required value", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "" });
+      fixture.detectChanges();
+      expect(star()).not.toBeNull();
+      expect(star()!.textContent?.trim()).toBe("*");
+      expect(star()!.getAttribute("aria-hidden")).toBe("true");
+
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "", value: ["1", "2", "3"] });
+      fixture.detectChanges();
+      expect(star()).not.toBeNull();
+    });
+
+    it("shows no required star for a bool action", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "bool", desc: "" });
+      fixture.detectChanges();
+      expect(star()).toBeNull();
+    });
+  });
+
+  it("tells screen readers that a choice from the options is required", () => {
+    expect(fixture.nativeElement.querySelector(".detail-value mat-select").getAttribute("aria-required")).toBe("true");
+
+    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "switch", value: ["val1", "val2"] });
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(MockToggleGroupComponent)).componentInstance.required()).toBe(true);
+
+    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select").getAttribute("aria-required")
+    ).toBe("true");
+  });
+
   it("should identify boolean actions correctly", () => {
     fixture.componentRef.setInput("actionDetail", { type: "bool", desc: "" });
     fixture.detectChanges();
@@ -454,7 +497,8 @@ describe("PolicyActionItemEditComponent", () => {
       expect(row().classList).toContain("invalid");
       expect(hint()?.textContent?.trim()).toBe("Value is required.");
       expect(hint()?.getAttribute("role")).toBe("alert");
-      expect(input().getAttribute("aria-invalid")).toBe("true");
+      expect(input().getAttribute("aria-required")).toBe("true");
+      expect(input().hasAttribute("aria-invalid")).toBe(false);
       expect(input().getAttribute("aria-describedby")).toBe(hint()?.id);
     });
 
