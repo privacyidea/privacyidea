@@ -645,6 +645,8 @@ class PrePolicyAdminTestCase(PrePolicyHelperMixin, MyApiTestCase):
         set_policy(name="a_age", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", priority=2)
         set_policy(name="a_age_short", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=24h", priority=2)
         g.policy_object = PolicyClass()
+        # The class shares one app context, so the later tests must not see the fake audit object
+        self.addCleanup(setattr, g, "audit_object", g.get("audit_object"))
         g.audit_object = FakeAudit()
         req.all_data = {"user": "Unknown"}
         auditlog_age(req)
