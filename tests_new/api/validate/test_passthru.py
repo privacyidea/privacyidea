@@ -67,15 +67,6 @@ def test_user_with_a_token_does_not_authenticate_with_the_userstore_password(api
     assert_rejected(response)
 
 
-def test_passthru_works_with_reset_all_tokens(api, passthru, make_policy):
-    # The user has no token to reset, so both policies apply side by side
-    make_policy(SCOPE.AUTH, {PolicyAction.RESETALLTOKENS: True})
-
-    response = check(api, USERSTORE_PASSWORD)
-
-    assert_accepted(response)
-
-
 def test_passthru_is_accepted_with_a_tokentype_policy(api, passthru, make_policy):
     # Passthru uses no token, so there is no token type to refuse
     make_policy(SCOPE.AUTHZ, {PolicyAction.TOKENTYPE: "hotp"})

@@ -63,6 +63,7 @@ from privacyidea.lib.token import init_token  # noqa: E402
 from privacyidea.lib.tokenclass import TokenClass  # noqa: E402
 from privacyidea.lib.user import User  # noqa: E402
 from privacyidea.models import db, save_config_timestamp  # noqa: E402
+from privacyidea.models.db import build_restart_sequence_sql  # noqa: E402
 
 from .helpers.otp import OTPKEY  # noqa: E402
 
@@ -167,10 +168,20 @@ def _empty_all_tables() -> None:
         else:
             for table in reversed(db.metadata.sorted_tables):
                 connection.execute(table.delete())
-        if dialect != "sqlite":
-            # SQLite has no sequences, an empty table starts at rowid 1 again by itself
+        if db.engine.dialect.supports_sequences:
+            # In the syntax each database accepts, as the migrations do
             for sequence_name in _declared_sequences():
-                connection.execute(text(f"ALTER SEQUENCE {sequence_name} RESTART"))
+                connection.execute(text(build_restart_sequence_sql(sequence_name, 1, dialect)))
+        elif is_mysql:
+            # MySQL has no sequences: the ids come from AUTO_INCREMENT, which a DELETE does not reset. MySQL 8 caches
+            # the AUTO_INCREMENT values of information_schema, so the cache is turned off for this session.
+            connection.execute(text("SET SESSION information_schema_stats_expiry = 0"))
+            used = connection.execute(text(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = DATABASE() AND auto_increment > 1")).scalars().all()
+            for table_name in used:
+                connection.execute(text(f"ALTER TABLE `{table_name}` AUTO_INCREMENT = 1"))
+        # SQLite has no sequences either, an empty table starts at rowid 1 again by itself
     finally:
         if is_mysql:
             connection.execute(text("SET FOREIGN_KEY_CHECKS=1"))
