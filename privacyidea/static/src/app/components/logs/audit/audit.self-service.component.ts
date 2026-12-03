@@ -96,7 +96,7 @@ const OWN_IDENTITY_COLUMNS = new Set(["user", "realm", "resolver"]);
     TruncationTooltipDirective
   ],
   templateUrl: "./audit.self-service.component.html",
-  styleUrl: "./audit.component.scss"
+  styleUrls: ["./audit.component.scss", "./audit.self-service.component.scss"]
 })
 export class AuditSelfServiceComponent extends AuditComponent {
   override readonly columnKeysMap = columnKeysMap.filter((column) => !OWN_IDENTITY_COLUMNS.has(column.key));
