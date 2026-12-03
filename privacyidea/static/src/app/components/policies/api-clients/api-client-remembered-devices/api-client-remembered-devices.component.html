@@ -182,21 +182,26 @@
             class="col-width-s"
             mat-cell>
             @if (authService.actionAllowed("remembered_device_revoke")) {
-              <button
-                (click)="revokeDevice(device)"
-                matTooltip="Revoke this device"
-                i18n-matTooltip="@@apiClient.revokeThisDevice"
-                mat-icon-button>
-                <mat-icon>delete</mat-icon>
-              </button>
-              @if (device.user) {
+              <div class="actions-buttons">
                 <button
-                  (click)="revokeAllForUser(device)"
-                  [matTooltip]="userDevicesTooltip()"
+                  (click)="revokeDevice(device)"
+                  matTooltip="Revoke this device"
+                  i18n-matTooltip="@@apiClient.revokeThisDevice"
                   mat-icon-button>
-                  <mat-icon>delete_sweep</mat-icon>
+                  <mat-icon>delete</mat-icon>
                 </button>
-              }
+                @if (device.user) {
+                  <button
+                    (click)="revokeAllForUser(device)"
+                    [matTooltip]="userDevicesTooltip()"
+                    mat-icon-button>
+                    <span class="icon-badge">
+                      <mat-icon>delete</mat-icon>
+                      <mat-icon class="icon-badge-overlay icon-badge-corner">person</mat-icon>
+                    </span>
+                  </button>
+                }
+              </div>
             }
           </td>
         </ng-container>
