@@ -270,7 +270,7 @@ class FourEyesTokenClass(TokenClass):
 
         :param realm: The realm where to authenticate
         :param password: The PIN + OTP
-        :return: token_id or None
+        :return: The serial of the matching token or None
         """
         serial = None
         res, reply = check_realm_pass(realm, password,
