@@ -41,12 +41,24 @@ export class SimpleConfirmationDialogComponent extends AbstractDialogComponent<S
   onAction(value: boolean): void {
     this.close(value);
   }
+
+  protected asLeadItem(item: ConfirmationItem): LeadConfirmationItem | null {
+    return typeof item === "string" ? null : item;
+  }
 }
+
+// An item that starts with a bold lead, e.g. the unique ID of an item that is otherwise described by its values.
+export interface LeadConfirmationItem {
+  lead: string;
+  text: string;
+}
+
+export type ConfirmationItem = string | LeadConfirmationItem;
 
 export interface SimpleConfirmationDialogData {
   title: string;
   confirmAction: DialogAction<true>;
-  items: string[];
+  items: ConfirmationItem[];
   itemType: string;
   // Optional explicit confirmation text; when set, it replaces the auto-generated "...all selected (N) <itemType>s?"
   // sentence and item list, for bulk/condition-based actions where listing individual items would be misleading (e.g.

@@ -120,7 +120,12 @@ export class ApiClientRememberedDevicesComponent {
         component: SimpleConfirmationDialogComponent,
         data: {
           title: $localize`:@@apiClient.revokeRememberedDevice:Revoke Remembered Device`,
-          items: [device.device_id],
+          items: [
+            {
+              lead: device.device_id,
+              text: this.deviceSummary(device)
+            }
+          ],
           itemType: "remembered-device",
           confirmAction: { label: $localize`:@@token.revoke:Revoke`, value: true, type: "destruct" }
         }
@@ -135,6 +140,12 @@ export class ApiClientRememberedDevicesComponent {
       });
   }
 
+  // The device as its table row shows it, so it can be recognised in the confirmation; the ID leads in bold.
+  private deviceSummary(device: RememberedDevice): string {
+    const account = `${device.user ?? device.user_id}@${device.realm}`;
+    return [account, device.ip_address, device.user_agent].filter(Boolean).join(" · ");
+  }
+
   // One user can hold several remembered devices on the same client (one per
   // browser/device they logged in from), so this revokes every one of them -
   // still only on the client being viewed.
@@ -146,12 +157,15 @@ export class ApiClientRememberedDevicesComponent {
         component: SimpleConfirmationDialogComponent,
         data: {
           title: $localize`:@@apiClient.revokeAllDevicesForUser:Revoke All Devices for User`,
-          items: [`${user}@${device.realm}`],
+          // The generated question would read "...revoke all for this user this remembered-device?".
+          message: $localize`:@@apiClient.confirmRevokeAllUserDevices:Are you sure you want to revoke all remembered devices of ${user}:USER:@${device.realm}:REALM: on this client?`,
+          items: [],
           itemType: "remembered-device",
           confirmAction: {
-            label: $localize`:@@apiClient.revokeAllForThisClient:Revoke All for This Client`,
+            label: $localize`:@@apiClient.revokeAllForThisUser:Revoke All for This User`,
             value: true,
-            type: "destruct"
+            type: "destruct",
+            className: "button-width-l"
           }
         }
       })
@@ -187,7 +201,13 @@ export class ApiClientRememberedDevicesComponent {
               : $localize`:@@apiClient.allDevicesForClient:All remembered devices for this client`
           ],
           itemType: "remembered-device",
-          confirmAction: { label: this.revokeAllLabel(), value: true, type: "destruct" }
+          // The realm variant of the label does not fit the default button width.
+          confirmAction: {
+            label: this.revokeAllLabel(),
+            value: true,
+            type: "destruct",
+            className: realm ? "button-width-l" : undefined
+          }
         }
       })
       .afterClosed()

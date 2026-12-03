@@ -205,6 +205,24 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(component.pageIndex()).toBe(0);
   });
 
+  it("names the device in the confirmation by its row values and its ID", () => {
+    component.revokeDevice(device1);
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ items: [{ lead: "dev1", text: "alice@realm1 · 10.0.0.1 · ua" }] })
+      })
+    );
+  });
+
+  it("names a device without a resolved account, IP and user agent by its user ID", () => {
+    component.revokeDevice({ ...device1, user: null, ip_address: null, user_agent: null });
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ items: [{ lead: "dev1", text: "u1@realm1" }] })
+      })
+    );
+  });
+
   it("should not revoke a device when the confirmation is cancelled", () => {
     component.revokeDevice(device1);
     confirmClosed.next(false);
