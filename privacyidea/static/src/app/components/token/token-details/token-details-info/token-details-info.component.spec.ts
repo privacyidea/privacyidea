@@ -214,6 +214,15 @@ describe("TokenDetailsInfoComponent", () => {
       expect(shown["key_algorithm:"]).toBe("RSA 4096");
     });
 
+    it("shows no key_algorithm entry for a push token in rollout state clientwait without the field", () => {
+      component.detailData.set([makeDetailEl("tokentype", "push"), makeDetailEl("rollout_state", "clientwait")]);
+      component.infoData.set([makeInfoEl({ firebase_token: "fb" })] as unknown as EditableElement[]);
+      fixture.detectChanges();
+      const grid: HTMLElement = fixture.nativeElement.querySelector("dl.info-grid");
+      const keys = Array.from(grid.querySelectorAll("dt")).map((e) => (e.textContent ?? "").trim());
+      expect(keys).not.toContain("key_algorithm:");
+    });
+
     it("shows no key_algorithm entry for a hotp token without the field", () => {
       const shown = render("hotp", { hashlib: "sha1" });
       expect(Object.keys(shown)).not.toContain("key_algorithm:");

@@ -126,7 +126,12 @@ export class TokenDetailsInfoComponent {
 
   visibleInfoKeys(value: Record<string, string>): string[] {
     const keys = Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
-    if (this.isPushToken() && !keys.includes(TokenDetailsInfoComponent.KEY_ALGORITHM_KEY)) {
+    const rolloutState = this.detailData?.().find((d) => d.keyMap.key === "rollout_state")?.value;
+    if (
+      this.isPushToken() &&
+      rolloutState !== "clientwait" &&
+      !keys.includes(TokenDetailsInfoComponent.KEY_ALGORITHM_KEY)
+    ) {
       keys.push(TokenDetailsInfoComponent.KEY_ALGORITHM_KEY);
     }
     return keys;
