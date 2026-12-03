@@ -4240,7 +4240,16 @@ class SerialTokenOwnerPoliciesTestCase(MyApiTestCase):
             self.skipTest("the token lookup matches the serial case-sensitively on this database")
         self._assert_auth_max_fail_on_the_answer(self.serial.lower())
 
-    def _assert_auth_max_fail_on_the_answer(self, request_serial: str) -> None:
+    def test_06c_auth_max_fail_on_the_answer_by_user_and_serial_in_other_letter_case(self):
+        """
+        The answer names the owner and the serial in other letter case. The log entry names the serial as the token
+        stores it.
+        """
+        if get_one_token(serial=self.serial.lower(), silent_fail=True) is None:
+            self.skipTest("the token lookup matches the serial case-sensitively on this database")
+        self._assert_auth_max_fail_on_the_answer(self.serial.lower(), user="cornelius", realm=self.realm1)
+
+    def _assert_auth_max_fail_on_the_answer(self, request_serial: str, **request_user: str) -> None:
         self._set_policy("challenge_response_hotp", scope=SCOPE.AUTH, action=f"{PolicyAction.CHALLENGERESPONSE}=hotp")
         self._set_policy("max_fail", scope=SCOPE.AUTHZ, action=f"{PolicyAction.AUTHMAXFAIL}=1/1m")
         self.addCleanup(delete_challenges, serial=self.serial)
@@ -4251,9 +4260,10 @@ class SerialTokenOwnerPoliciesTestCase(MyApiTestCase):
         self.assertEqual(AUTH_RESPONSE.CHALLENGE, response.json["result"]["authentication"], response.json)
         transaction_id = response.json["detail"]["transaction_id"]
 
-        response = self._check_serial("000000", transaction_id=transaction_id, serial=request_serial)
+        response = self._check_serial("000000", transaction_id=transaction_id, serial=request_serial, **request_user)
         self.assertFalse(response.json["result"]["value"], response.json)
-        response = self._check_serial(self.otps[0], transaction_id=transaction_id, serial=request_serial)
+        response = self._check_serial(self.otps[0], transaction_id=transaction_id, serial=request_serial,
+                                      **request_user)
         self.assertEqual(200, response.status_code, response.json)
         self.assertEqual(AUTH_RESPONSE.REJECT, response.json["result"]["authentication"], response.json)
         self.assertEqual("Only 1 failed authentications per 0:01:00 allowed.", response.json["detail"]["message"],
@@ -4366,6 +4376,64 @@ class SerialTokenOwnerPoliciesTestCase(MyApiTestCase):
                 self.assertEqual((self.resolvername1, None, self.realm1),
                                  (entries[expected_event_type].resolver, entries[expected_event_type].uid,
                                   entries[expected_event_type].realm))
+
+    def test_11_one_token_lookup_before_the_check(self):
+        """
+        Before the check of the password, the view loads the token of a request by serial one time, also if the
+        request names a user or a realm.
+        """
+        cases = [("user and serial", {"user": "cornelius", "realm": self.realm1}),
+                 ("realm and serial", {"realm": self.realm1}),
+                 ("serial only", {})]
+        for (case, request_user), otp in zip(cases, self.otps):
+            with (self.subTest(case=case),
+                  mock.patch("privacyidea.api.validate.get_tokens", wraps=get_tokens) as get_tokens_mock,
+                  mock.patch("privacyidea.api.validate.get_one_token", wraps=get_one_token) as get_one_token_mock):
+                response = self._check_serial(f"pin{otp}", **request_user)
+                self.assertTrue(response.json["result"]["value"], response.json)
+                lookups = [lookup for lookup in get_tokens_mock.call_args_list + get_one_token_mock.call_args_list
+                           if lookup.kwargs.get("serial") == self.serial]
+                self.assertEqual(1, len(lookups), lookups)
+
+    def test_12_serial_list_does_not_resolve_the_owner_of_one_token(self):
+        """
+        A serial with commas names a list of tokens. The request does not take the owner of one listed token, also if
+        only this token is in the realm of the request. The check refuses the list.
+        """
+        unowned_serial = "UNOWNED1"
+        init_token({"type": "hotp", "serial": unowned_serial, "otpkey": self.otp_key})
+        self.addCleanup(remove_token, unowned_serial)
+        self._set_policy("max_success", scope=SCOPE.AUTHZ, action=f"{PolicyAction.AUTHMAXSUCCESS}=1/1m")
+        self.app_context.g.audit_object.clear()
+        response = self._check_serial(f"pin{self.otps[0]}")
+        self.assertTrue(response.json["result"]["value"], response.json)
+
+        # The limit of the owner of OWNER1 does not apply, because the request does not name one token
+        response = self._check_serial(f"pin{self.otps[1]}", realm=self.realm1, serial=f"{self.serial},{unowned_serial}")
+        self.assertEqual(400, response.status_code, response.json)
+        self.assertEqual("ERR905: More than one matching token was found.",
+                         response.json["result"]["error"]["message"], response.json)
+
+    def _set_token_type(self, token_type: str) -> None:
+        db_token = db.session.query(Token).filter_by(serial=self.serial).one()
+        db_token.tokentype = token_type
+        db.session.commit()
+
+    def test_13_token_type_without_token_class(self):
+        """
+        A token whose type has no token class belongs to its owner, but can not be found for the check.
+        """
+        self._set_token_type("nosuchtype")
+        self.addCleanup(self._set_token_type, "hotp")
+        cases = [("user and serial", {"user": "cornelius", "realm": self.realm1}),
+                 ("realm and serial", {"realm": self.realm1}),
+                 ("serial only", {})]
+        for case, request_user in cases:
+            with self.subTest(case=case):
+                response = self._check_serial(f"pin{self.otps[0]}", **request_user)
+                self.assertEqual(404, response.status_code, response.json)
+                self.assertEqual("The requested token could not be found.",
+                                 response.json["result"]["error"]["message"], response.json)
 
 
 

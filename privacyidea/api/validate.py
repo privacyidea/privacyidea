@@ -1167,17 +1167,24 @@ def _handle_serial_auth(context: dict, serial: str):
         _require_otponly_session(serial)
 
     # Validate ownership if user is present
+    owned_tokens = []
     if user:
         try:
-            tokens = get_tokens(user=user, serial=serial, count=True)
-            if not tokens:
+            owned_tokens = get_tokens(user=user, serial=serial)
+            # The count also finds a token of the user whose type has no token class, which the list leaves out
+            if not owned_tokens and not get_tokens(user=user, serial=serial, count=True):
                 raise ParameterError(_("Given serial does not belong to given user!"))
         except ResourceNotFoundError:
             raise ParameterError(_("Given serial does not belong to given user!"))
 
     # The attempt is matched with the serial as the token stores it, and the log entries and the audit entry name
     # this serial. A database can find the token for a serial in other letter case.
-    token = get_one_token(serial=serial, silent_fail=True)
+    # One serial names at most one token, so the token of the ownership query is the token of the serial. A serial
+    # with commas names a list of tokens, and the token of the user is not always the only one in the list.
+    if owned_tokens and "," not in serial:
+        token = owned_tokens[0]
+    else:
+        token = get_one_token(serial=serial, silent_fail=True)
     token_serial = token.get_serial() if token else serial
 
     # Resolve the token owner so the auth log, audit log and per-user policies see the authenticating user even
