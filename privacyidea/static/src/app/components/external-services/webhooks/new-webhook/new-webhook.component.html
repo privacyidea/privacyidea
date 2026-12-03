@@ -78,13 +78,13 @@
               >The name event handlers and conditional access policies use.
             </mat-hint>
             @if (hasError(webhookForm.identifier, ERR.required)) {
-              <mat-error i18n="@@common.identifierRequired">Identifier is <strong>required</strong></mat-error>
+              <mat-error i18n="@@common.identifierRequired">Identifier is <strong>required</strong>.</mat-error>
             }
             @if (hasError(webhookForm.identifier, ERR.pattern)) {
               <mat-error i18n="@@common.identifierContains"
                 >Identifier contains <strong>invalid characters</strong>. Only alphanumeric characters, dots,
-                underscores and hyphens are allowed.
-              </mat-error>
+                underscores and hyphens are allowed.</mat-error
+              >
             }
             @if (hasError(webhookForm.identifier, ERR.reservedName)) {
               <mat-error i18n="@@common.cannotBeNamed"
