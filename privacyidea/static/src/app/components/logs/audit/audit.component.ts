@@ -189,11 +189,12 @@ export class AuditComponent {
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   readonly apiFilterKeyMap = this.auditService.apiFilterKeyMap;
+  readonly filterKeys: string[] = this.auditService.apiFilterKeys;
   readonly filterHint = inlineFilterHint();
   readonly filterMatchInfo = computed(() =>
     filterMatchTooltip(
       $localize`:@@nav.audit:Audit`,
-      [...this.auditService.apiFilterKeys, ...this.auditService.advancedApiFilterKeys],
+      [...this.filterKeys, ...this.auditService.advancedApiFilterKeys],
       (key) => this.auditService.exactMatchKeys.has(key)
     )
   );

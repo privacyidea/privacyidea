@@ -31,7 +31,7 @@
             [showClearButton]="auditService.filterDraft().isNotEmpty">
             <input
               #filterHTMLInputElement
-              [appFilterAutocomplete]="auditService.apiFilterKeys"
+              [appFilterAutocomplete]="filterKeys"
               (input)="auditService.handleFilterInput($event)"
               [value]="auditService.filterDraft().value"
               i18n-placeholder="@@audit.exampleQueryAction"

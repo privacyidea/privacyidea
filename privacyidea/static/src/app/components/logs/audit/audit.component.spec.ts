@@ -375,4 +375,17 @@ describe("AuditComponent (template rendering)", () => {
       expect(element.querySelector(`td.mat-column-${column}`) !== null).toBe(shown);
     }
   });
+
+  it.each([
+    ["admin", AuditComponent, ["user", "success"]],
+    ["self-service", AuditSelfServiceComponent, ["success"]]
+  ])("offers the %s audit log filter keywords %p", (_, componentType, keys) => {
+    // As in AuditService, which has no advanced filter keys.
+    mockAuditService.advancedApiFilterKeys = [];
+    const keywordFixture = TestBed.createComponent<AuditComponent>(componentType);
+    const component = keywordFixture.componentInstance;
+
+    expect(component.filterKeys).toEqual(keys);
+    expect(component.filterMatchInfo()).toBe(`Audit partial match: ${keys.join(", ")}`);
+  });
 });
