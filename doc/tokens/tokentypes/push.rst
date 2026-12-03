@@ -251,6 +251,13 @@ window, the token is still enrolled, but the login that started the enrollment
 fails and has to be repeated. Both windows behave identically whether or not
 the Redis challenge cache is enabled.
 
+If :ref:`passonnotoken` is set and :ref:`policy_enroll_via_multichallenge` is ``push``, an older smartphone app that
+sends an RSA key is refused in the second enrollment step when :ref:`policy_push_key_algorithms` allows only
+``secp256r1``. The token stays in the rollout state ``clientwait``. At the next login it counts as a token of the user,
+so ``passOnNoToken`` no longer applies, no new enrollment is offered and the user cannot log in until an administrator
+deletes the token. To avoid this, keep ``rsa_4096`` in :ref:`policy_push_key_algorithms` or set
+:ref:`policy_passonnotoken_ignore_rollout_state` to ``clientwait``.
+
 
 More information
 ~~~~~~~~~~~~~~~~
