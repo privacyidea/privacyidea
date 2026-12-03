@@ -910,7 +910,7 @@ describe("AuthenticationLog", () => {
       expect(service.timestampTo()).not.toBeNull();
     });
 
-    it("dateRangeLabel is the neutral default, a matched preset name, or the custom fallback", () => {
+    it("dateRangeLabel is a matched preset name, otherwise the neutral default", () => {
       expect(component.dateRangeLabel()).toBe("Date Range");
 
       // A start ~1 year ago with an open end reads as the "Last year" preset.
@@ -919,10 +919,10 @@ describe("AuthenticationLog", () => {
       component.onRangeStartDateChange(yearAgo);
       expect(component.dateRangeLabel()).toBe("Last year");
 
-      // A bounded historical range that does not end near now is a plain custom range.
+      // A bounded historical range that does not end near now keeps the neutral default.
       component.onRangeStartDateChange(new Date(2020, 0, 1));
       component.onRangeEndDateChange(new Date(2020, 0, 15));
-      expect(component.dateRangeLabel()).toBe("Custom range");
+      expect(component.dateRangeLabel()).toBe("Date Range");
     });
 
     it("narrowing the slider keeps the picker range at the window min/max", () => {
