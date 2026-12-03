@@ -213,6 +213,20 @@ describe("TokenDetailsInfoComponent", () => {
       expect(textareas().map((t) => t.value)).toEqual(["1"]);
     });
 
+    it("labels the editor with its key, without the colon", () => {
+      startEditing();
+
+      const labelId = textareas()[0].getAttribute("aria-labelledby")!;
+      expect(fixture.nativeElement.querySelector(`dt [id="${labelId}"]`)?.textContent).toBe("a");
+    });
+
+    it("labels the add inputs", () => {
+      startEditing();
+
+      const labels = Array.from(addRow().querySelectorAll("mat-label")).map((l) => (l.textContent ?? "").trim());
+      expect(labels).toEqual(["Add new key", "Add new info"]);
+    });
+
     it("writes typed values to the draft and leaves the value of the token untouched", () => {
       startEditing();
       type(textareas()[0], "changed");

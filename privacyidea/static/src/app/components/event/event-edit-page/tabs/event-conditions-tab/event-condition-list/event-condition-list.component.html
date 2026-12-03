@@ -23,7 +23,10 @@
     <div class="action-card-row-grid gap-16">
       <div>
         <div class="condition-name-container">
-          <span class="action-label">{{ conditionName }}</span>
+          <span
+            [id]="conditionLabelId(conditionName)"
+            class="action-label"
+            >{{ conditionName }}</span>
           @if (showDescription[conditionName]) {
             <button
               (click)="disableShowDescription(conditionName)"
@@ -61,6 +64,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectedConditionInput
+                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [multiple]="true"
                 [required]="inputRequired()"
@@ -80,6 +84,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectedConditionInput
+                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [required]="inputRequired()"
                 [value]="editConditions()[conditionName]"
@@ -100,6 +105,7 @@
               @case ("int") {
                 <input
                   #selectedConditionInput
+                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
@@ -114,6 +120,7 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
+                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"

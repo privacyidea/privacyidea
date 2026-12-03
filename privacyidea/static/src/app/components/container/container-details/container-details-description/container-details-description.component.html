@@ -27,11 +27,10 @@
         <mat-form-field
           class="input-width-xl"
           subscriptSizing="dynamic">
+          <mat-label i18n="@@container.descriptionLabel">Container description</mat-label>
           <textarea
             [formField]="descriptionForm"
-            i18n-placeholder="@@common.enterDescription"
             matInput
-            placeholder="Enter description"
             rows="3"></textarea>
         </mat-form-field>
       } @else {

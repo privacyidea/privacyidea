@@ -34,4 +34,6 @@ export class DetailsDefaultValueCellComponent {
   divClass = input("");
   spanClass = input("");
   displayText = input("");
+  /** Id of the visible label element that names the edit control. */
+  labelledBy = input<string | null>(null);
 }

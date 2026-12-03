@@ -28,11 +28,10 @@
           <mat-form-field
             class="input-width-xl description"
             subscriptSizing="dynamic">
+            <mat-label i18n="@@token.descriptionLabel">Token description</mat-label>
             <textarea
               [formField]="descriptionForm"
-              i18n-placeholder="@@common.enterDescription"
               matInput
-              placeholder="Enter description"
               rows="3"></textarea>
             <mat-hint align="end">{{ draft().length }} / {{ tokenService.maxDescriptionLength }} </mat-hint>
             @if (hasError(descriptionForm, ERR.maxLength)) {
@@ -45,6 +44,7 @@
           <mat-form-field
             class="input-width-xl description"
             subscriptSizing="dynamic">
+            <mat-label i18n="@@token.descriptionLabel">Token description</mat-label>
             <textarea
               [formField]="descriptionForm"
               appAutofocus
