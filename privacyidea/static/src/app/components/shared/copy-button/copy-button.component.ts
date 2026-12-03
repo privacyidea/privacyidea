@@ -31,10 +31,12 @@ export class CopyButtonComponent {
   copyText = input.required<string>();
   copyClicked = output<void>();
   copied = signal(false);
+  private resetTimer?: ReturnType<typeof setTimeout>;
 
   onCopy(): void {
     this.copyClicked.emit();
+    clearTimeout(this.resetTimer);
     this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1600);
+    this.resetTimer = setTimeout(() => this.copied.set(false), 1600);
   }
 }

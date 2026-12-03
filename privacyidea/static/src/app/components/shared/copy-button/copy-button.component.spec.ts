@@ -79,6 +79,24 @@ describe("CopyButtonComponent", () => {
     expect(component.copied()).toBe(false);
   });
 
+  it("announces Copied in a polite live region only while copied", () => {
+    jest.useFakeTimers();
+    const status: HTMLElement = fixture.nativeElement.querySelector("[role=status]");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.classList).toContain("copy-status");
+    expect(status.textContent?.trim()).toBe("");
+
+    component.onCopy();
+    fixture.detectChanges();
+    expect(status.textContent?.trim()).toBe("Copied");
+    expect(fixture.nativeElement.querySelector("mat-icon").textContent.trim()).toBe("check");
+
+    jest.advanceTimersByTime(1600);
+    fixture.detectChanges();
+    expect(status.textContent?.trim()).toBe("");
+    expect(fixture.nativeElement.querySelector("mat-icon").textContent.trim()).toBe("content_copy");
+  });
+
   it("passes the axe accessibility checks", async () => {
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });

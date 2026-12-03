@@ -75,6 +75,8 @@
         <div class="center">
           <button
             mat-icon-button
+            aria-label="Delete"
+            i18n-aria-label="@@common.delete"
             (click)="removeCondition($index); $event.stopPropagation()">
             <mat-icon>delete</mat-icon>
           </button>

@@ -167,6 +167,46 @@ describe("EditAdditionalConditionsComponent", () => {
     expect(component.availableKeys()).toEqual([]);
   });
 
+  describe("removing a condition while another one is edited", () => {
+    const first: AdditionalCondition = ["token", "serial", "equals", "A", true, "condition_is_false"];
+    const second: AdditionalCondition = ["token", "serial", "equals", "B", true, "condition_is_false"];
+    const third: AdditionalCondition = ["token", "serial", "equals", "C", true, "condition_is_false"];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [first, second, third] });
+      fixture.detectChanges();
+    });
+
+    it("keeps editing the same condition when a row above it is removed", () => {
+      const spy = jest.spyOn(component.policyEdit, "emit");
+      component.startEditCondition(second, 1);
+      component.removeCondition(0);
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [second, third] });
+      fixture.detectChanges();
+      expect(component.editIndex()).toBe(0);
+
+      setCondition({ value: "B-edited" });
+      component.saveCondition();
+
+      expect(spy).toHaveBeenLastCalledWith({
+        conditions: [["token", "serial", "equals", "B-edited", true, "condition_is_false"], third]
+      });
+    });
+
+    it("leaves the edit alone when a row below it is removed", () => {
+      component.startEditCondition(first, 0);
+      component.removeCondition(2);
+      expect(component.editIndex()).toBe(0);
+    });
+
+    it("closes the form when the condition being edited is removed", () => {
+      component.startEditCondition(second, 1);
+      component.removeCondition(1);
+      expect(component.editIndex()).toBeNull();
+      expect(component.showAddConditionForm()).toBe(false);
+    });
+  });
+
   it("should remove a condition and emit the updated list", () => {
     const spy = jest.spyOn(component.policyEdit, "emit");
 
