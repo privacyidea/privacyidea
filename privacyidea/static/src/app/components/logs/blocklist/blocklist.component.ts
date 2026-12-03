@@ -56,6 +56,7 @@ import { BlocklistBlockDialogComponent } from "./blocklist-block-dialog/blocklis
 import { from } from "rxjs";
 import { concatMap, reduce } from "rxjs/operators";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
+import { AriaSort } from "@services/table-utils/table-utils.service";
 
 @Component({
   selector: "app-blocklist",
@@ -253,6 +254,14 @@ export class BlocklistComponent {
     const ds = this.dataSource();
     ds.data = this.sortRows([...ds.data]);
     ds.filter = this.normalizedFilter();
+  }
+
+  ariaSort(columnKey: string): AriaSort {
+    const current = this.sort();
+    if (current.active !== columnKey || !current.direction) {
+      return "none";
+    }
+    return current.direction === "asc" ? "ascending" : "descending";
   }
 
   getSortIcon(columnKey: string): string {

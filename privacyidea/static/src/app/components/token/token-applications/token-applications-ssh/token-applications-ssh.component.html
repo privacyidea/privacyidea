@@ -82,6 +82,7 @@
         @for (column of columnsKeyMap; track column) {
           <ng-container [matColumnDef]="column.key">
             <th
+              [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
               *matHeaderCellDef
               class="col-width-m"
               mat-header-cell>

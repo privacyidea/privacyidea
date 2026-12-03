@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
   Component,
@@ -104,6 +105,7 @@ export class UserDetailsContainerTableComponent {
   readonly createAction = input<TemplateRef<unknown> | undefined>(undefined);
 
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
@@ -230,7 +232,10 @@ export class UserDetailsContainerTableComponent {
 
   handleStateClick(element: ContainerDetailData) {
     this.containerService.toggleActive(element.serial, element.states).subscribe({
-      next: () => this.containerService.userContainersResource.reload()
+      next: () => {
+        this.stateAnnouncer.containerActiveChanged(element.serial, !element.states.includes("active"));
+        this.containerService.userContainersResource.reload();
+      }
     });
   }
 

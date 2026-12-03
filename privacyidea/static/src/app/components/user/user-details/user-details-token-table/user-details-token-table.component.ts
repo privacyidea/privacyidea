@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
   Component,
@@ -135,6 +136,7 @@ export class UserDetailsTokenTableComponent {
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly userService: UserServiceInterface = inject(UserService);
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   readonly columnsKeyMap = this.tableUtilsService.pickColumns(
@@ -301,7 +303,10 @@ export class UserDetailsTokenTableComponent {
   resetFailCount(tokenDetails: TokenDetails): void {
     if (!tokenDetails.revoked && !tokenDetails.locked && this.authService.actionAllowed("reset")) {
       this.tokenService.resetFailCount(tokenDetails.serial).subscribe({
-        next: () => this.tokenService.userTokenResource.reload()
+        next: () => {
+          this.stateAnnouncer.failCountReset(tokenDetails.serial);
+          this.tokenService.userTokenResource.reload();
+        }
       });
     }
   }

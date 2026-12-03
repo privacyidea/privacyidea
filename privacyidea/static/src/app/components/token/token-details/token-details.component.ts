@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import {
   AfterViewInit,
   Component,
@@ -122,6 +123,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -286,8 +288,9 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     computation: () => this.tokenDetails()?.tokentype ?? ""
   });
 
-  protected readonly assignmentDate = computed(() => formatTokenTimestamp(
-    this.tokenDetails()?.info?.["assignment_date"]) ?? "");
+  protected readonly assignmentDate = computed(
+    () => formatTokenTimestamp(this.tokenDetails()?.info?.["assignment_date"]) ?? ""
+  );
   protected readonly certificateInfo = computed(() => (this.tokenDetails()?.info?.["certificate"] as string) ?? "");
   protected readonly pkcs12Info = computed(() => (this.tokenDetails()?.info?.["pkcs12"] as string) ?? "");
   // Only when the card has something to show: the files, or the hint of a request the CA has not issued.
@@ -433,6 +436,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   resetFailCount(): void {
     this.tokenService.resetFailCount(this.tokenSerial()).subscribe({
       next: () => {
+        this.stateAnnouncer.failCountReset(this.tokenSerial());
         this.tokenDetailResource.reload();
       }
     });
@@ -464,8 +468,10 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   toggleActive(): void {
+    const nowActive = !this.tokenIsActive();
     this.tokenService.toggleActive(this.tokenSerial(), this.tokenIsActive()).subscribe({
       next: () => {
+        this.stateAnnouncer.tokenActiveChanged(this.tokenSerial(), nowActive);
         this.tokenDetailResource.reload();
       }
     });
