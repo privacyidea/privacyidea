@@ -692,11 +692,14 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self.authenticate_selfservice_user()
         return self.at_user
 
-    def _set_random_pin_policies(self, admin_actions: str = "", pin_contents: str = "") -> None:
+    def _set_random_pin_policies(self, admin_actions: str = "", pin_contents: str = "",
+                                 realm: str | None = None) -> None:
         """Random PIN of length 8, a pin handler and the admin rights to enroll with a PIN."""
+        policy_arguments = {"realm": realm} if realm else {}
         set_policy("random_pin", scope=SCOPE.ENROLL,
                    action=f"{PolicyAction.OTPPINRANDOM}=8, "
-                          f"{PolicyAction.PINHANDLING}=privacyidea.lib.pinhandling.base.PinHandler")
+                          f"{PolicyAction.PINHANDLING}=privacyidea.lib.pinhandling.base.PinHandler",
+                   **policy_arguments)
         actions = "enrollHOTP, enrollTOTP, enrollpin, token_rollover, delete"
         if admin_actions:
             actions += f", {admin_actions}"
@@ -901,6 +904,50 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
         self._assert_pin(serial, sent_by_restart[0])
         self._assert_pin(serial, sent[0], works=False)
+
+    def _assert_verify_keeps_pin(self, **extra) -> None:
+        """The verify request, with a typed PIN, neither replaces the random PIN nor sends a new one."""
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+        token = get_one_token(serial=serial)
+        self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
+        status, result, sent_by_verify = self._post_recording_pins(
+            "/token/init", {"serial": serial, "verify": token.get_otp()[2], "pin": "Typed7391", **extra})
+        self.assertEqual(200, status, result)
+        self.assertEqual([], sent_by_verify)
+        self._assert_pin(serial, "Typed7391", works=False)
+        self._assert_pin(serial, sent[0])
+
+    def _assert_second_step_keeps_pin(self, **extra) -> None:
+        """The second step of a two-step enrollment, with a typed PIN, keeps the random PIN."""
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
+        self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
+        status, result, sent_by_step2 = self._second_step(serial, pin="Typed7391", **extra)
+        self.assertEqual(200, status, result)
+        self.assertEqual([], sent_by_step2)
+        self._assert_pin(serial, "Typed7391", works=False)
+        self._assert_pin(serial, sent[0])
+
+    def test_10c_requests_without_user_keep_the_random_pin_under_a_realm_scoped_policy(self):
+        self._set_random_pin_policies("hotp_2step=allow", realm=self.realm1)
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+
+        for with_type in (True, False):
+            with self.subTest(verify_request_with_type=with_type):
+                self._assert_verify_keeps_pin(**({"type": "hotp"} if with_type else {}))
+
+        with self.subTest("second step of a two-step enrollment"):
+            self._assert_second_step_keeps_pin()
+
+    def test_10d_requests_with_a_foreign_realm_keep_the_random_pin_under_a_realm_scoped_policy(self):
+        self.setUp_user_realm2()
+        self._set_random_pin_policies("hotp_2step=allow", realm=self.realm1)
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+
+        with self.subTest("verify request"):
+            self._assert_verify_keeps_pin(realm=self.realm2)
+
+        with self.subTest("second step of a two-step enrollment"):
+            self._assert_second_step_keeps_pin(realm=self.realm2)
 
     def test_11_rollover_of_an_enrolled_token_gets_a_new_random_pin(self):
         self._set_random_pin_policies()

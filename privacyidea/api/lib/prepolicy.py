@@ -82,7 +82,7 @@ from privacyidea.api.lib.policyhelper import (get_init_tokenlabel_parameters,
                                               get_container_user_attributes,
                                               get_request_identity)
 from privacyidea.api.lib.utils import (attestation_certificate_allowed, is_fqdn, get_optional,
-                                      log_authentication)
+                                      log_authentication, resolve_token_owner)
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
 from privacyidea.lib.conditional_access.request_context import confirm_attempt_for_serials
 from privacyidea.lib.auth import ROLE
@@ -275,7 +275,7 @@ def _continues_enrollment(token: TokenClass | None, params: dict) -> bool:
     return not restart
 
 
-def init_random_pin(request=None, action=None):
+def init_random_pin(request: Request = None, action: str = None) -> bool:
     """
     This policy function is to be used as a decorator in the API init function
     If the policy is set accordingly it adds a random PIN to the
@@ -283,14 +283,19 @@ def init_random_pin(request=None, action=None):
 
     It uses the policy SCOPE.ENROLL, ACTION.OTPPINRANDOM and ACTION.OTPPINCONTENTS
     to set a random OTP PIN during Token enrollment
+
+    These policies and the pinhandling policy are matched for the owner of an existing token, otherwise for the
+    user of the request parameters. A request that continues an enrollment keeps the PIN of the first request.
     """
     params = request.all_data
-    user_object = get_user_from_param(params)
+    token = _get_single_token(get_optional(params, "serial"))
+    owner = resolve_token_owner(token.get_serial()) if token is not None else None
+    user_object = owner or get_user_from_param(params)
     # get the length of the random PIN from the policies
     pin_pols = Match.user(g, scope=SCOPE.ENROLL, action=PolicyAction.OTPPINRANDOM,
                           user_object=user_object).action_values(unique=True)
     if len(pin_pols) == 1:
-        if _continues_enrollment(_get_single_token(get_optional(request.all_data, "serial")), request.all_data):
+        if _continues_enrollment(token, params):
             # The random PIN was created and handled with the first request of the enrollment. A PIN in this
             # request must not replace it.
             log.debug("The request continues the enrollment, keeping the random PIN of the first request.")
@@ -298,9 +303,8 @@ def init_random_pin(request=None, action=None):
             return True
         # check pin contents policy per token type, otherwise fall back.
         # Use the same user_object the OTPPINRANDOM/PINHANDLING lookups use
-        # (derived from the request params), so all of this enrollment's PIN
-        # policies resolve the user consistently and pick up a realm injected
-        # by a preceding decorator (e.g. realmadmin).
+        # (the owner of an existing token, else the user of the request params),
+        # so all of this enrollment's PIN policies resolve the same user.
         # Token types are stored in lower case, and so are the names of the type-specific PIN policy actions
         tokentype = (request.all_data.get("type") or "hotp").lower()
         pol_contents = Match.admin_or_user(g, action=f"{tokentype!s}_{PolicyAction.OTPPINCONTENTS!s}",
