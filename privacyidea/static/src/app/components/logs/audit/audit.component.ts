@@ -106,7 +106,7 @@ const PARTIAL_MATCH_CELL_FILTER_KEYS = new Set(["startdate", "date", "policies"]
 // to. Columns left without a "width" stay flexible (long free text or a list that can overflow);
 // the ones that do have a tier and their combined sizes (see table-width() in table.scss) drive
 // the table's min-width in audit.component.scss.
-const columnKeysMap: { key: string; label: string; width?: "s" | "m" | "l" | "xl" }[] = [
+export const columnKeysMap: { key: string; label: string; width?: "s" | "m" | "l" | "xl" }[] = [
   { key: "number", label: $localize`:@@audit.number:Number`, width: "s" },
   { key: "action", label: $localize`:@@common.action:Action`, width: "l" },
   { key: "success", label: $localize`:@@common.successLabel:Success`, width: "s" },

@@ -168,22 +168,6 @@
                       </app-copyable>
                     }
                   }
-                  @case ("user-link") {
-                    @if (element[column.key]) {
-                      <app-copyable [copyText]="element[column.key]">
-                        <a
-                          [appTruncationTooltip]="element[column.key]"
-                          [routerLink]="ROUTE_PATHS.USERS_DETAILS"
-                          class="cell-truncate">
-                          {{ element[column.key] }}
-                        </a>
-                        <app-filter-value-button
-                          column="user"
-                          [value]="element[column.key]"
-                          (filterValue)="addFilterValue('user', $event)" />
-                      </app-copyable>
-                    }
-                  }
                   @case ("copy-filter-text") {
                     <app-copyable [copyText]="element[column.key]">
                       <span

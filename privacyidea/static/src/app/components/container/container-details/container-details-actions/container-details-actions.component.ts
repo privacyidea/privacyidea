@@ -89,10 +89,15 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   unregisterAllowed = computed(
     () => this.registrationState() !== "" && this.authService.actionAllowed("container_unregister")
   );
+  // In self-service the user card is hidden, so a user removes themselves from the container here.
+  unassignSelfAllowed = computed(
+    () => this.authService.isSelfServiceUser() && this.authService.actionAllowed("container_unassign_user")
+  );
   anyActionsAllowed = computed(() => {
     const container_delete_allowed = this.authService.actionAllowed("container_delete");
     return (
       container_delete_allowed ||
+      this.unassignSelfAllowed() ||
       (this.containerType() === "smartphone" &&
         (this.registrationAllowed() || this.rolloverAllowed() || this.unregisterAllowed()))
     );
@@ -142,6 +147,28 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
               this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS);
             }
           });
+        }
+      });
+  }
+
+  unassignContainerFromSelf() {
+    this.dialogService
+      .openDialog({
+        component: SimpleConfirmationDialogComponent,
+        data: {
+          title: $localize`:@@container.unassignContainer:Unassign Container`,
+          confirmAction: { label: $localize`:@@common.unassign:Unassign`, value: true, type: "destruct" },
+          itemType: "container",
+          items: [this.containerSerial()]
+        }
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result) {
+          // The server takes the logged-in user, whatever user and realm are sent.
+          this.containerService
+            .unassignUser(this.containerSerial(), this.authService.username(), this.authService.realm())
+            .subscribe(() => this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS));
         }
       });
   }
