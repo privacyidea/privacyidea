@@ -89,31 +89,6 @@ describe("ConfirmationDialogComponent", () => {
     expect(singleFixture.nativeElement.querySelector("ul").classList).not.toContain("item-columns");
   });
 
-  it("shows the lead of an item in bold before its text", async () => {
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [SimpleConfirmationDialogComponent],
-      providers: [
-        {
-          provide: MAT_DIALOG_DATA,
-          useValue: {
-            title: "Revoke Remembered Device",
-            confirmAction: { type: "destruct", label: "Revoke", value: true },
-            items: [{ lead: "dev1", text: "alice@realm1 · 10.0.0.1" }],
-            itemType: "remembered device"
-          } satisfies SimpleConfirmationDialogData
-        },
-        { provide: MatDialogRef, useClass: MockMatDialogRef }
-      ]
-    }).compileComponents();
-    const leadFixture = TestBed.createComponent(SimpleConfirmationDialogComponent);
-    leadFixture.detectChanges();
-    const item: HTMLElement = leadFixture.nativeElement.querySelector("li");
-
-    expect(item.querySelector("strong")?.textContent).toBe("dev1");
-    expect(item.textContent?.replace(/\s+/g, " ").trim()).toBe("dev1: alice@realm1 · 10.0.0.1");
-  });
-
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

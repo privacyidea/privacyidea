@@ -120,12 +120,7 @@ export class ApiClientRememberedDevicesComponent {
         component: SimpleConfirmationDialogComponent,
         data: {
           title: $localize`:@@apiClient.revokeRememberedDevice:Revoke Remembered Device`,
-          items: [
-            {
-              lead: device.device_id,
-              text: this.deviceSummary(device)
-            }
-          ],
+          items: [this.deviceSummary(device)],
           itemType: "remembered-device",
           confirmAction: { label: $localize`:@@token.revoke:Revoke`, value: true, type: "destruct" }
         }
@@ -140,7 +135,7 @@ export class ApiClientRememberedDevicesComponent {
       });
   }
 
-  // The device as its table row shows it, so it can be recognised in the confirmation; the ID leads in bold.
+  // The device as its table row shows it, so it can be recognised in the confirmation.
   private deviceSummary(device: RememberedDevice): string {
     const account = `${device.user ?? device.user_id}@${device.realm}`;
     return [account, device.ip_address, device.user_agent].filter(Boolean).join(" · ");

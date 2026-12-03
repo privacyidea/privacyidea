@@ -209,7 +209,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     component.revokeDevice(device1);
     expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ items: [{ lead: "dev1", text: "alice@realm1 · 10.0.0.1 · ua" }] })
+        data: expect.objectContaining({ items: ["alice@realm1 · 10.0.0.1 · ua"] })
       })
     );
   });
@@ -218,7 +218,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     component.revokeDevice({ ...device1, user: null, ip_address: null, user_agent: null });
     expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ items: [{ lead: "dev1", text: "u1@realm1" }] })
+        data: expect.objectContaining({ items: ["u1@realm1"] })
       })
     );
   });
