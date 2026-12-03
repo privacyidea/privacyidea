@@ -254,6 +254,15 @@ $button-low-contrast-variant: linear-gradient(
   @extend %action-button-base;
   background-color: $bg;
 
+  // Keyboard focus gets a ring; Material's focus state layer alone is too faint to see. It is drawn inside the button
+  // so a clipping ancestor cannot cut it off: a band of the background, then a ring of the label colour, which the
+  // button already sets apart from its background.
+  &:focus-visible {
+    box-shadow:
+      inset 0 0 0 2px $bg,
+      inset 0 0 0 4px $color;
+  }
+
   // Material's outlined-button rule (.mat-mdc-outlined-button:not(:disabled) / [disabled]) reads the
   // label and outline colours from these tokens. It has the same specificity as a plain
   // color / border-color declaration here and is injected at runtime, so the tokens (not the
@@ -355,7 +364,7 @@ $button-low-contrast-variant: linear-gradient(
     var(--red-base),
     $ripple: var(--rose-ripple),
     $ripple-mdc: var(--rose-bg),
-    $layer: var(--rose-bg)
+    $layer: var(--red-base)
   );
 }
 
@@ -366,7 +375,7 @@ $button-low-contrast-variant: linear-gradient(
     var(--warn-base),
     $ripple: color-mix(in srgb, var(--warn-base) 20%, transparent),
     $ripple-mdc: color-mix(in srgb, var(--warn-base) 12%, transparent),
-    $layer: color-mix(in srgb, var(--warn-base) 12%, transparent)
+    $layer: var(--warn-base)
   );
 }
 
