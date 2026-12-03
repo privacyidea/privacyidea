@@ -19,7 +19,7 @@
 
 import { HttpClient, HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal, WritableSignal } from "@angular/core";
+import { ApplicationRef, signal, WritableSignal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -1415,6 +1415,79 @@ describe("ContainerService", () => {
     });
   });
 
+  describe("ownContainersResource", () => {
+    const flushPending = () =>
+      httpMock
+        .match((request) => request.url === "/container/")
+        .forEach((pendingRequest) => pendingRequest.flush(MockPiResponse.fromValue({ containers: [], count: 0 })));
+
+    const asUser = (rights: string[] = ["container_list"]) =>
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, role: "user", rights });
+
+    beforeEach(() => asUser());
+
+    it.each([ROUTE_PATHS.TOKENS, ROUTE_PATHS.TOKENS_DETAILS + "T1", ROUTE_PATHS.AUDIT])(
+      "loads all own containers unpaginated and without tokens on %s",
+      (route) => {
+        contentServiceMock.routeUrl.set(route);
+        TestBed.tick();
+        const httpRequest = httpMock.expectOne((r) => r.url === "/container/");
+        expect(httpRequest.request.params.get("no_token")).toBe("1");
+        expect(httpRequest.request.params.has("page")).toBe(false);
+        expect(httpRequest.request.params.has("pagesize")).toBe(false);
+        httpRequest.flush(MockPiResponse.fromValue({ containers: [], count: 0 }));
+      }
+    );
+
+    it("does not load on /containers", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/" && !r.params.has("page"));
+      flushPending();
+    });
+
+    it("does not load on other routes", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.USERS);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/");
+    });
+
+    it("does not load for admins", () => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, role: "admin", rights: ["container_list"] });
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/" && r.params.get("no_token") === "1");
+      flushPending();
+    });
+
+    it("does not load without container_list", () => {
+      asUser([]);
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/");
+    });
+
+    it("containerBelongsToUser is undefined until loaded, then true or false", async () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      expect(containerService.containerBelongsToUser("CONT1")).toBeUndefined();
+      httpMock
+        .expectOne((r) => r.url === "/container/")
+        .flush(MockPiResponse.fromValue({ containers: [{ serial: "CONT1" }], count: 1 }));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(containerService.containerBelongsToUser("CONT1")).toBe(true);
+      expect(containerService.containerBelongsToUser("OTHER")).toBe(false);
+    });
+
+    it("containerBelongsToUser is false for everything when the load failed", async () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectOne((r) => r.url === "/container/").flush("err", { status: 500, statusText: "Server Error" });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(containerService.containerBelongsToUser("CONT1")).toBe(false);
+    });
+  });
+
   it("addTokensToContainer sends every serial in a single addall request", async () => {
     jest
       .spyOn(http, "post")
@@ -1626,11 +1699,13 @@ describe("ContainerService", () => {
             { result: { status: false, error: { message: "live-check-server-error" } } },
             { status: 500, statusText: "Internal Server Error" }
           );
-        httpMock.expectOne((r) => r.url === compareUrl("live-check-b")).flush(
-          MockPiResponse.fromValue({
-            "CONT-LC-2": { tokens: { additional: [], equal: true, missing: [] } }
-          } as TemplateComparisonResult)
-        );
+        httpMock
+          .expectOne((r) => r.url === compareUrl("live-check-b"))
+          .flush(
+            MockPiResponse.fromValue({
+              "CONT-LC-2": { tokens: { additional: [], equal: true, missing: [] } }
+            } as TemplateComparisonResult)
+          );
 
         const comparisons = await pending;
 

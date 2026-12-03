@@ -230,6 +230,8 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
   containerResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   userContainersResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   userContainerSerials: Signal<string[]>;
+  ownContainersResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
+  ownContainerSerials: Signal<Set<string> | undefined>;
   containersForTokenTypeResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   containersForTokenType: Signal<string[]>;
   containerPickerFilter: WritableSignal<string | null>;
@@ -541,6 +543,33 @@ export class ContainerService extends FilterableTableService implements Containe
       ? (this.userContainersResource.value()?.result?.value?.containers.map((container) => container.serial) ?? [])
       : []
   );
+
+  /**
+   * All containers of the logged-in self-service user, unpaginated and without their tokens. Only loaded on the
+   * routes that link to a container, as `containerResource` is paginated and only loads on the container list.
+   */
+  readonly ownContainersResource = httpResource<PiResponse<ContainerDetails>>(() => {
+    if (
+      !this.authService.isSelfServiceUser() ||
+      !this.authService.actionAllowed("container_list") ||
+      !(this.contentService.onTokens() || this.contentService.onTokenDetails() || this.contentService.onAudit())
+    ) {
+      return undefined;
+    }
+    // No page and no pagesize: the backend then returns all containers of the user.
+    return this.containerRequest({ no_token: 1 });
+  });
+
+  /** undefined while loading, an empty set when the load failed. */
+  readonly ownContainerSerials = computed<Set<string> | undefined>(() => {
+    if (this.ownContainersResource.error()) {
+      return new Set<string>();
+    }
+    if (!this.ownContainersResource.hasValue()) {
+      return undefined;
+    }
+    return new Set((this.ownContainersResource.value()?.result?.value?.containers ?? []).map((c) => c.serial));
+  });
 
   containersForTokenTypeResource = httpResource<PiResponse<ContainerDetails>>(() => {
     // Do not load containers if the action is not allowed, or we are not on the container details page
@@ -1200,12 +1229,11 @@ export class ContainerService extends FilterableTableService implements Containe
   }
 
   containerBelongsToUser(containerSerial: string): false | true | undefined {
-    if (!this.containerResource.hasValue()) {
+    const serials = this.ownContainerSerials();
+    if (!serials) {
       return undefined;
     }
-    return this.containerResource
-      .value()
-      ?.result?.value?.containers?.some((container) => container.serial === containerSerial);
+    return serials.has(containerSerial);
   }
 
   stopPolling(): void {
