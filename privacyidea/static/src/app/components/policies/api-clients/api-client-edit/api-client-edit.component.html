@@ -19,10 +19,9 @@
 <div class="api-client-page-layout">
   <div class="api-client-page-container">
     @if (isEditMode()) {
-      <h3
-        class="margin-8"
-        i18n="@@apiClient.apiClientNamed">
-        API Client "{{ apiClientModel().display_name }}"
+      <h3 class="margin-8">
+        <span i18n="@@apiClient.editApiClient">Edit API Client</span>:
+        <span class="h3-color">{{ apiClientModel().display_name }}</span>
       </h3>
     } @else {
       <h3
