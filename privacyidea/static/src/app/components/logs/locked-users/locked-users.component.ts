@@ -204,7 +204,7 @@ export class LockedUsersComponent {
         id: "delete-expired",
         label: $localize`:@@token.deleteExpired:Delete Expired`,
         tone: "delete-secondary",
-        width: "m",
+        width: "l",
         icon: "delete_sweep",
         visible: canReset,
         run: () => this.deleteExpired()
