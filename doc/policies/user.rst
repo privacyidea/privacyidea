@@ -267,6 +267,10 @@ view older entries.
 
 Can be something like 10m (10 minutes), 10h (10 hours) or 10d (ten days).
 
+If several policies apply, only the policies with the highest priority count.
+Among them, the shortest time applies, for the whole audit query. A time of 0
+sets no limit, so among several policies it counts as the longest time.
+
 .. versionadded:: 2.17
 
 authentication_log_read

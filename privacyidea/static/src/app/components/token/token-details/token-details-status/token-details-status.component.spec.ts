@@ -56,14 +56,30 @@ describe("TokenDetailsStatusComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("renders the inline status row by default and an extra detail field in self-service mode", () => {
-    // admin: Type + Rollout State are detail fields; Status is the inline toggle row
-    expect(fixture.nativeElement.querySelectorAll("app-detail-field").length).toBe(2);
-
-    fixture.componentRef.setInput("selfService", true);
+  it("shows the status as text without the enable and disable rights", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: []
+    });
     fixture.detectChanges();
-    // self-service: Status becomes a detail field as well
-    expect(fixture.nativeElement.querySelectorAll("app-detail-field").length).toBe(3);
+
+    const statusRow = Array.from(fixture.nativeElement.querySelectorAll("app-detail-field-row") as HTMLElement[]).find(
+      (row) => row.querySelector(".detail-field-label")?.textContent?.trim() === "Status"
+    );
+    expect(fixture.nativeElement.querySelector("button.status-toggle")).toBeNull();
+    expect(statusRow?.querySelector(".detail-field-value")?.textContent?.trim()).toBe("Active");
+  });
+
+  it("shows the status toggle to a user with the disable right", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: ["disable"]
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("button.status-toggle")?.textContent?.trim()).toBe("Active");
   });
 
   describe("status toggle", () => {

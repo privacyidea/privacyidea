@@ -63,10 +63,10 @@ export interface EnrollmentFlowOptions {
 }
 
 /**
- * Runs the steps of a token enrollment that follow the first response in one dialog: the first step
- * of the token type (push, WebAuthn, passkey), the two-step completion (rollout state "clientwait"),
- * the verification (a "verify" challenge in the response) and the success step. The server response decides the next step, so the number of steps is not
- * known in advance.
+ * Runs the steps of a token enrollment that follow the first response in one dialog: the first step of the token
+ * type (push, WebAuthn, passkey), the two-step completion (rollout state "clientwait"), the verification (a
+ * "verify" challenge in the response) and the success step. The server response decides the next step, so the number
+ * of steps is not known in advance.
  *
  * Holds the state of the running enrollment, so a closed dialog can be resumed at the same step.
  */

@@ -34,6 +34,7 @@ type PostAssignArgs = Parameters<MachineServiceInterface["postAssignMachineToTok
 class MockMachineService {
   subscribed = false;
   lastArgs: PostAssignArgs | null = null;
+  tokenApplicationResource = { reload: jest.fn() };
 
   postAssignMachineToToken = jest.fn().mockImplementation((args: PostAssignArgs) => {
     this.lastArgs = args;
@@ -128,7 +129,7 @@ describe("TokenHotpMachineAssignDialogComponent", () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
-  it("onAssign: posts payload, subscribes to request, and closes dialog with the same Observable", () => {
+  it("onAssign: posts payload, reloads the token applications and closes with true", () => {
     component.countValue.set("123");
     component.roundsValue.set("4567");
 
@@ -145,10 +146,8 @@ describe("TokenHotpMachineAssignDialogComponent", () => {
     });
 
     expect(machineService.subscribed).toBe(true);
-
-    const returned$ = (machineService.postAssignMachineToToken as jest.Mock).mock.results[0]
-      .value as Observable<PiResponse<number>>;
-    expect(dialogRef.close).toHaveBeenCalledWith(returned$);
+    expect(machineService.tokenApplicationResource.reload).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).toHaveBeenCalledWith(true);
   });
 
   it("close: closes with undefined", () => {

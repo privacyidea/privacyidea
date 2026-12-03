@@ -20,11 +20,10 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
-import { Observable, of } from "rxjs";
+import { of } from "rxjs";
 
 import { TokenSshMachineAssignDialogComponent } from "./token-ssh-machine-attach-dialog";
 
-import { PiResponse } from "@app/app.component";
 import { Applications, ApplicationService } from "@services/application/application.service";
 import { Machine, MachineService } from "@services/machine/machine.service";
 import { UserData, UserService } from "@services/user/user.service";
@@ -159,7 +158,7 @@ describe("TokenSshMachineAssignDialogComponent", () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
-  it("onAssign: posts payload, reloads resources (via subscription), and closes with the same Observable", () => {
+  it("onAssign: posts payload, reloads resources and closes with true", () => {
     const machine: Machine = { id: 2, hostname: ["host-2"], ip: "10.0.0.2", resolver_name: "resB" };
 
     component.selectedMachineValue.set(machine);
@@ -185,8 +184,7 @@ describe("TokenSshMachineAssignDialogComponent", () => {
     expect(machineService.machinesResource.reload).toHaveBeenCalled();
     expect(machineService.tokenApplicationResource.reload).toHaveBeenCalled();
 
-    const returned$ = postSpy.mock.results[0].value as Observable<PiResponse<number>>;
-    expect(dialogRef.close).toHaveBeenCalledWith(returned$);
+    expect(dialogRef.close).toHaveBeenCalledWith(true);
   });
 
   it("onCancel closes with null", () => {

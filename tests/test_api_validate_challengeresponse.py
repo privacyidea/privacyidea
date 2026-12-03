@@ -1,13 +1,15 @@
 # SPDX-FileCopyrightText: 2024 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import binascii
 import datetime
 import json
 import logging
 import re
 import time
 from base64 import b32encode
+from collections.abc import Callable
 from datetime import timezone
-from urllib.parse import quote
+from urllib.parse import parse_qs
 
 import mock
 import responses
@@ -33,8 +35,10 @@ from privacyidea.lib.event import set_event
 from privacyidea.lib.machine import attach_token, detach_token
 from privacyidea.lib.machineresolver import save_resolver as save_machine_resolver
 from privacyidea.lib.policies.actions import PolicyAction
-from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, AUTHORIZED
-from privacyidea.lib.radiusserver import add_radius
+from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, get_policies
+from privacyidea.lib.privacyideaserver import add_privacyideaserver, delete_privacyideaserver
+from privacyidea.lib.serviceid import delete_serviceid, set_serviceid
+from privacyidea.lib.radiusserver import add_radius, delete_radius
 from privacyidea.lib.realm import set_realm, set_default_realm, delete_realm
 from privacyidea.lib.resolver import save_resolver, get_resolver_list, delete_resolver
 from privacyidea.lib.smsprovider.SMSProvider import set_smsgateway
@@ -44,8 +48,13 @@ from privacyidea.lib.token import (get_tokens, init_token, remove_token,
 from privacyidea.lib.tokenclass import (ChallengeSession, ClientMode, FAILCOUNTER_EXCEEDED,
                                         FAILCOUNTER_CLEAR_TIMEOUT, DATE_FORMAT,
                                         AUTH_DATE_FORMAT)
+from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.tokens.passwordtoken import DEFAULT_LENGTH as DEFAULT_LENGTH_PW
-from privacyidea.lib.tokens.pushtoken import PushAction, POLL_ONLY, strip_pem_headers
+from privacyidea.lib.tokenrolloutstate import RolloutState
+from privacyidea.lib.tokens.HMAC import HmacOtp
+from privacyidea.lib.tokens.emailtoken import EmailTokenClass
+from privacyidea.lib.tokens.pushtoken import (PRIVATE_KEY_SERVER, PUBLIC_KEY_SERVER, PUBLIC_KEY_SMARTPHONE,
+                                             PushAction, POLL_ONLY, strip_pem_headers)
 from privacyidea.lib.tokens.registrationtoken import DEFAULT_LENGTH as DEFAULT_LENGTH_REG
 from privacyidea.lib.tokens.registrationtoken import RegistrationTokenClass
 from privacyidea.lib.tokens.smstoken import SmsTokenClass
@@ -1768,3 +1777,331 @@ class AChallengeResponse(MyApiTestCase):
 
         remove_token(self.serial_email)
         delete_policy("inc_fc_nopin")
+
+
+class FourEyesTokenHelperCheckTestCase(MyApiTestCase):
+    """
+    A four-eyes token checks the credentials of other users, the helpers, against the tokens of its realms. The check
+    accepts the same helper credentials for every caller and every authentication policy of the helpers. A helper PIN
+    alone starts a challenge for each helper token that has a challenge mode, also without a challenge_response
+    policy. Push, WebAuthn and passkey tokens of the helpers are left out.
+    """
+
+    otp_key = "3132333435363738393031323334353637383930"
+    # The first HOTP value of the RFC 4226 test key
+    first_otp = "755224"
+    server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+    smartphone_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+
+    def _create_foureyes_token(self, count: int) -> None:
+        token = init_token({"type": "4eyes", "4eyes": {self.realm1: {"selected": True, "count": count}},
+                            "serial": "FOUREYES_HELPER"}, user=User("hans", self.realm1))
+        self.addCleanup(lambda serial=token.get_serial(): get_tokens(serial=serial) and remove_token(serial))
+
+    def _create_helper_token(self, params: dict, user: str = "cornelius", pin: str = "helperpin") -> TokenClass:
+        token = init_token(params, user=User(user, self.realm1))
+        self.addCleanup(lambda serial=token.get_serial(): get_tokens(serial=serial) and remove_token(serial))
+        token.set_pin(pin)
+        token.token.rollout_state = RolloutState.ENROLLED
+        token.token.active = True
+        token.token.save()
+        return token
+
+    def _foureyes_check(self, password: str, transaction_id: str | None = None) -> tuple[dict | None, str | None]:
+        """Send /validate/check for the owner of the four-eyes token. Returns the answer or the internal error."""
+        # The failed checks of the table must not lock the four-eyes token, or later rows would not reach the helpers
+        reset_token("FOUREYES_HELPER")
+        data = {"user": "hans", "realm": self.realm1, "pass": password}
+        if transaction_id:
+            data["transaction_id"] = transaction_id
+        try:
+            with self.app.test_request_context("/validate/check", method="POST", data=data):
+                res = self.app.full_dispatch_request()
+        except Exception as error:
+            return None, f"{type(error).__name__}: {error}"
+        if res.status_code != 200:
+            return res.json, f"HTTP {res.status_code}: {res.json['result'].get('error')}"
+        return res.json, None
+
+    def _create_push_token(self, user: str, pin: str) -> TokenClass:
+        """A rolled-out, poll-only push token, so no Firebase call is involved"""
+        server_private_pem = to_unicode(self.server_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.TraditionalOpenSSL,
+            encryption_algorithm=serialization.NoEncryption()))
+        server_public_pem = to_unicode(self.server_key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo))
+        smartphone_public_pem = to_unicode(self.smartphone_key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo))
+        token = init_token({"type": "push", "genkey": 1})
+        # The push token maintains these itself, so the enrollment they stand for is simulated with the writer the
+        # server uses and not through the path a request takes, which refuses them
+        token.write_tokeninfo(PushAction.FIREBASE_CONFIG, POLL_ONLY)
+        token.write_tokeninfo(PUBLIC_KEY_SMARTPHONE,
+                              strip_pem_headers(smartphone_public_pem).replace("+", "-").replace("/", "_"))
+        token.write_tokeninfo(PUBLIC_KEY_SERVER, server_public_pem)
+        token.write_tokeninfo(PRIVATE_KEY_SERVER, server_private_pem, "password")
+        token.remove_tokeninfo("enrollment_credential")
+        token.token.rollout_state = "enrolled"
+        token.token.active = True
+        token.set_pin(pin)
+        token.add_user(User(user, self.realm1))
+        self.addCleanup(lambda serial=token.get_serial(): get_tokens(serial=serial) and remove_token(serial))
+        return token
+
+    # No return annotation: radiusmock.activate builds its wrapper from the text of the signature
+    @radiusmock.activate
+    def test_01_helper_challenges_and_messages_for_every_token_type(self):
+        # The RADIUS server rejects the OTP value that a RADIUS token with a local PIN sends to it
+        add_radius(identifier="helper_radius", server="1.2.3.4", secret="testing123", dictionary=DICT_FILE)
+        self.addCleanup(delete_radius, "helper_radius")
+        radiusmock.setdata(timeout=False, response=radiusmock.AccessReject)
+        set_serviceid("helper_service")
+        self.addCleanup(delete_serviceid, "helper_service")
+        remote_server_id = add_privacyideaserver("helper_remote", url="https://remote.example.com")
+        self.addCleanup(delete_privacyideaserver, "helper_remote")
+        sshkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDmAcNHm+fmZ1pmw5Ylsm2ZSsCAIVLOFCDFyykm1OCT0 helper@example"
+        token_parameters = {
+            "hotp": {"type": "hotp", "otpkey": self.otp_key},
+            "totp": {"type": "totp", "otpkey": self.otp_key},
+            "motp": {"type": "motp", "otpkey": "1234567890123456", "motppin": "1234"},
+            "daypassword": {"type": "daypassword", "otpkey": self.otp_key},
+            "email": {"type": "email", "otpkey": self.otp_key, "email": "helper@example.com"},
+            "sms": {"type": "sms", "otpkey": self.otp_key, "phone": "+4912345678"},
+            "tiqr": {"type": "tiqr", "genkey": 1},
+            "webauthn": {"type": "webauthn"},
+            "passkey": {"type": "passkey"},
+            "question": {"type": "question",
+                         "questions": json.dumps({f"Question {number}": f"Answer {number}" for number in range(5)})},
+            "indexedsecret": {"type": "indexedsecret", "otpkey": "abcdefghijklmnop"},
+            "radius": {"type": "radius", "radius.identifier": "helper_radius", "radius.user": "helper",
+                       "radius.local_checkpin": 1},
+            "remote": {"type": "remote", "remote.server_id": remote_server_id, "remote.serial": "REMOTE1",
+                       "remote.local_checkpin": 1},
+            # The remote server checks the PIN, so every helper credential goes to it
+            "remote, PIN on the server": {"type": "remote", "remote.server_id": remote_server_id,
+                                          "remote.serial": "REMOTE1", "remote.local_checkpin": 0},
+            "spass": {"type": "spass"},
+            "paper": {"type": "paper", "otpkey": self.otp_key},
+            "tan": {"type": "tan", "otpkey": self.otp_key},
+            "pw": {"type": "pw", "otpkey": "helperpassword"},
+            "registration": {"type": "registration"},
+            "applspec": {"type": "applspec", "service_id": "helper_service", "otpkey": "helperpassword"},
+            "yubikey": {"type": "yubikey", "otpkey": self.otp_key[:32], "otplen": 44},
+            "ocra": {"type": "ocra", "otpkey": self.otp_key, "ocrasuite": "OCRA-1:HOTP-SHA1-6:QA10"},
+            "sshkey": {"type": "sshkey", "sshkey": sshkey},
+        }
+        self._create_foureyes_token(count=1)
+        self.maxDiff = None
+        outcomes = {}
+        for token_type in sorted(token_parameters) + ["push"]:
+            try:
+                if token_type == "push":
+                    helper = self._create_push_token("cornelius", "helperpin")
+                else:
+                    helper = self._create_helper_token(token_parameters[token_type])
+            except Exception as error:
+                self.fail(f"The helper token of type {token_type} can not be created: {error}")
+            challenges_before = len(get_challenges(serial=helper.get_serial()))
+            errors = []
+            # The PIN alone and the PIN with a wrong OTP value
+            passwords = ("helperpin", "helperpin000000")
+            with (mock.patch.object(EmailTokenClass, "_compose_email", return_value=(True, "sent")) as email_sent,
+                  mock.patch.object(SmsTokenClass, "_send_sms", return_value=(True, "sent")) as sms_sent,
+                  mock.patch("privacyidea.lib.tokens.pushtoken._submit_push_message") as push_sent,
+                  responses.RequestsMock(assert_all_requests_are_fired=False) as remote_server):
+                # The remote privacyIDEA server rejects every credential that a remote token sends to it
+                remote_server.add(responses.POST, "https://remote.example.com/validate/check",
+                                  json={"result": {"status": True, "value": False}, "detail": {}})
+                login_results = []
+                for password in passwords:
+                    answer, error = self._foureyes_check(password)
+                    login_results.append(answer["result"].get("value") if answer else None)
+                    if error:
+                        errors.append(f"{password}: {error.split(':')[0]}")
+                forwarded = sorted({parse_qs(call.request.body)["pass"][0] for call in remote_server.calls})
+            outcomes[token_type] = {"internal errors": errors,
+                                    "login results": login_results,
+                                    "challenges created": (len(get_challenges(serial=helper.get_serial()))
+                                                           - challenges_before),
+                                    "messages sent (email, SMS, push)": [email_sent.call_count, sms_sent.call_count,
+                                                                         push_sent.call_count],
+                                    "credentials sent to the remote server": forwarded,
+                                    "fail counter": get_one_token(serial=helper.get_serial()).token.failcount,
+                                    "auth counter": get_one_token(serial=helper.get_serial()).get_count_auth()}
+            remove_token(helper.get_serial())
+
+        def outcome(challenges: int, fail_counter: int, auth_counter: int, messages: tuple[int, int, int] = (0, 0, 0),
+                    forwarded: tuple[str, ...] = ()) -> dict:
+            return {"internal errors": [], "login results": [False, False], "challenges created": challenges,
+                    "messages sent (email, SMS, push)": list(messages),
+                    "credentials sent to the remote server": list(forwarded), "fail counter": fail_counter,
+                    "auth counter": auth_counter}
+
+        # The four-eyes token checks a helper credential twice in one request: as a challenge request and as an
+        # authentication. The check has no request context, so no challenge_response policy limits the tokens. The PIN
+        # alone starts a challenge for each helper token that has a challenge mode, and an email or SMS token sends its
+        # message. The PIN with a wrong value raises the fail counter. OCRA and TiQR tokens get no challenge with the
+        # value, so they refuse it like a wrong value.
+        expected = {token_type: outcome(challenges=2, fail_counter=2, auth_counter=2)
+                    for token_type in ("daypassword", "hotp", "indexedsecret", "motp", "ocra", "paper", "pw",
+                                       "question", "radius", "registration", "sshkey", "tan", "tiqr", "totp",
+                                       "yubikey")}
+        expected.update({
+            "applspec": outcome(challenges=0, fail_counter=0, auth_counter=0),
+            "email": outcome(challenges=2, fail_counter=2, auth_counter=2, messages=(2, 0, 0)),
+            "sms": outcome(challenges=2, fail_counter=2, auth_counter=2, messages=(0, 2, 0)),
+            "spass": outcome(challenges=0, fail_counter=2, auth_counter=3),
+            # Push, WebAuthn and passkey tokens are left out, so the check does not touch them. A push token needs the
+            # request also to check a credential. A WebAuthn token or a passkey can not answer within the four-eyes
+            # login, because its answer and its challenge need the request.
+            "push": outcome(challenges=0, fail_counter=0, auth_counter=0),
+            "webauthn": outcome(challenges=0, fail_counter=0, auth_counter=0),
+            "passkey": outcome(challenges=0, fail_counter=0, auth_counter=0),
+            # The token checks the PIN itself and sends only the OTP value to the remote server
+            "remote": outcome(challenges=2, fail_counter=2, auth_counter=2, forwarded=("000000",)),
+            # The remote server checks the PIN, so each helper credential goes to it, and that server can start its
+            # own challenge
+            "remote, PIN on the server": outcome(challenges=0, fail_counter=4, auth_counter=4,
+                                                 forwarded=("helperpin", "helperpin000000")),
+        })
+        self.assertDictEqual(expected, outcomes)
+
+    def test_02_helper_credential_accepted_for_every_policy_and_caller(self) -> None:
+        def no_policy() -> None:
+            pass
+
+        def otppin(value: str) -> Callable[[], None]:
+            def set_otppin() -> None:
+                set_policy("helper_policy", scope=SCOPE.AUTH, action=f"{PolicyAction.OTPPIN}={value}",
+                           realm=self.realm1)
+            return set_otppin
+
+        def challenge_response() -> None:
+            set_policy("helper_policy", scope=SCOPE.AUTH, action=f"{PolicyAction.CHALLENGERESPONSE}=hotp",
+                       realm=self.realm1)
+
+        def due_pin_change() -> None:
+            set_policy("helper_policy", scope=SCOPE.AUTH, action=PolicyAction.CHANGE_PIN_VIA_VALIDATE,
+                       realm=self.realm1)
+            for token in get_tokens(user=User("cornelius", self.realm1)):
+                token.set_next_pin_change(diff="-1d")
+
+        def resync_via_multichallenge() -> None:
+            set_policy("helper_policy", scope=SCOPE.AUTH, action=PolicyAction.RESYNC_VIA_MULTICHALLENGE,
+                       realm=self.realm1)
+            set_privacyidea_config("AutoResync", True)
+
+        # Each row: the policy, the HOTP counter of the helper value and whether the value is accepted. The value at
+        # counter 20 is outside the window: it is not accepted, and with resync_via_multichallenge it must not start
+        # a resync challenge for the helper token.
+        policies = {"no policy": (no_policy, 0, True),
+                    "otppin userstore": (otppin("userstore"), 0, True),
+                    "otppin none": (otppin("none"), 0, True),
+                    "challenge_response": (challenge_response, 0, True),
+                    "due PIN change": (due_pin_change, 0, True),
+                    "resync_via_multichallenge": (resync_via_multichallenge, 20, False)}
+        self.addCleanup(lambda: get_policies(name="helper_policy") and delete_policy("helper_policy"))
+        self.addCleanup(delete_privacyidea_config, "AutoResync")
+        # is_challenge_request of the four-eyes token checks one helper credential, authenticate checks a list of
+        # them, split by the separator
+        for caller, count in (("is_challenge_request", 1), ("authenticate", 2)):
+            for policy_name, (set_up_policy, otp_counter, accepted) in policies.items():
+                with self.subTest(caller=caller, policy=policy_name):
+                    self._create_foureyes_token(count=count)
+                    helper = self._create_helper_token({"type": "hotp", "otpkey": self.otp_key})
+                    # The same key with another PIN, so that each credential matches one token
+                    other_helper = self._create_helper_token({"type": "hotp", "otpkey": self.otp_key},
+                                                             user="selfservice", pin="otherpin")
+                    set_up_policy()
+                    password = "helperpin" + HmacOtp(digits=6).generate(counter=otp_counter,
+                                                                         key=binascii.unhexlify(self.otp_key))
+                    if count == 2:
+                        password += " otherpin" + self.first_otp
+                    answer, error = self._foureyes_check(password)
+                    # An accepted helper value moves the HOTP counter of the helper token past the value
+                    counters = [get_one_token(serial=serial).token.count
+                                for serial in (helper.get_serial(), other_helper.get_serial())]
+                    helper_challenges = len(get_challenges(serial=helper.get_serial()))
+                    for serial in (helper.get_serial(), other_helper.get_serial(), "FOUREYES_HELPER"):
+                        remove_token(serial)
+                    if get_policies(name="helper_policy"):
+                        delete_policy("helper_policy")
+                    delete_privacyidea_config("AutoResync")
+                    self.assertIsNone(error, error)
+                    self.assertEqual([otp_counter + 1 if accepted else 0, count - 1], counters, answer)
+                    if count == 2:
+                        self.assertEqual(accepted, answer["result"]["value"], answer)
+                    self.assertEqual(0, helper_challenges, answer)
+
+    def test_03_email_helper_after_the_foureyes_pin(self) -> None:
+        # The PIN of the four-eyes token starts a challenge. With this challenge, the PIN of an email helper sends the
+        # helper an OTP value, and the PIN with this value completes the login.
+        token = init_token({"type": "4eyes", "4eyes": {self.realm1: {"selected": True, "count": 1}},
+                            "serial": "FOUREYES_HELPER", "pin": "foureyespin"}, user=User("hans", self.realm1))
+        self.addCleanup(lambda serial=token.get_serial(): get_tokens(serial=serial) and remove_token(serial))
+        self._create_helper_token({"type": "email", "otpkey": self.otp_key, "email": "helper@example.com"})
+        with mock.patch.object(EmailTokenClass, "_compose_email", return_value=(True, "sent")) as email_sent:
+            answer, error = self._foureyes_check("foureyespin")
+            self.assertIsNone(error, error)
+            self.assertFalse(answer["result"]["value"], answer)
+            transaction_id = answer["detail"]["transaction_id"]
+
+            answer, error = self._foureyes_check("helperpin", transaction_id)
+            self.assertIsNone(error, error)
+            self.assertFalse(answer["result"]["value"], answer)
+            self.assertEqual(1, email_sent.call_count, answer)
+
+            answer, error = self._foureyes_check("helperpin" + email_sent.call_args.kwargs["otp"], transaction_id)
+            self.assertIsNone(error, error)
+            self.assertTrue(answer["result"]["value"], answer)
+
+    def test_04_ocra_or_tiqr_without_pin_and_an_hotp_helper_value(self) -> None:
+        # An OCRA or TiQR token without PIN takes every credential of its OTP length as its value, for example the
+        # value of an HOTP helper token without PIN. It refuses the value without a challenge, and the HOTP token
+        # accepts it: its counter moves past the value.
+        for token_type, params in (("ocra", {"otpkey": self.otp_key, "ocrasuite": "OCRA-1:HOTP-SHA1-6:QA10"}),
+                                   ("tiqr", {"genkey": 1})):
+            with self.subTest(token_type=token_type):
+                self._create_foureyes_token(count=1)
+                hotp_helper = self._create_helper_token({"type": "hotp", "otpkey": self.otp_key}, pin="")
+                other_helper = self._create_helper_token({"type": token_type, **params}, user="selfservice", pin="")
+                answer, error = self._foureyes_check(self.first_otp)
+                hotp_counter = get_one_token(serial=hotp_helper.get_serial()).token.count
+                for serial in (hotp_helper.get_serial(), other_helper.get_serial(), "FOUREYES_HELPER"):
+                    remove_token(serial)
+                self.assertIsNone(error, error)
+                self.assertEqual(1, hotp_counter, answer)
+
+
+class OcraValueWithoutChallengeTestCase(MyApiTestCase):
+    """An OCRA or TiQR token refuses its PIN with a value and without a transaction ID like a wrong value"""
+
+    def test_01_pin_and_value_without_transaction_id(self) -> None:
+        self.setUp_user_realms()
+        user = User("cornelius", self.realm1)
+        for token_type, params in (("ocra", {"otpkey": "3132333435363738393031323334353637383930",
+                                             "ocrasuite": "OCRA-1:HOTP-SHA1-6:QA10"}),
+                                   ("tiqr", {"genkey": 1})):
+            with self.subTest(token_type=token_type):
+                token = init_token({"type": token_type, **params}, user=user)
+                self.addCleanup(lambda serial=token.get_serial(): get_tokens(serial=serial) and remove_token(serial))
+                token.set_pin("ocrapin")
+                token.token.rollout_state = RolloutState.ENROLLED
+                token.token.active = True
+                token.token.save()
+                with self.app.test_request_context("/validate/check", method="POST",
+                                                   data={"user": "cornelius", "realm": self.realm1,
+                                                         "pass": "ocrapin123456"}):
+                    res = self.app.full_dispatch_request()
+                fail_counter = get_one_token(serial=token.get_serial()).token.failcount
+                remove_token(token.get_serial())
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertFalse(res.json["result"]["value"], res.json)
+                self.assertEqual("wrong otp value", res.json["detail"]["message"], res.json)
+                self.assertEqual(1, fail_counter, res.json)
