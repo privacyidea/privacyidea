@@ -6,7 +6,9 @@ The base fixtures isolate the tests from each other.
 Each pair has one test that leaves something behind and one that expects nothing. Both pass in any order only if the
 fixtures reset that state.
 """
+import os
 import socket
+from datetime import datetime
 
 import pytest
 from flask import current_app, g, has_app_context
@@ -16,7 +18,7 @@ from sqlalchemy import func, select
 from privacyidea.lib import health
 from privacyidea.lib.resolvers import LDAPIdResolver
 from privacyidea.lib.token import get_tokens, init_token
-from privacyidea.models import Config, db
+from privacyidea.models import Config, MetricAggregate, Token, db
 
 TIMESTAMP_KEY = "__timestamp__"
 
@@ -116,3 +118,46 @@ def test_integration_test_may_connect_to_another_host():
         # unreachable depends on the network, so any OSError counts; the guard would raise a RuntimeError.
         with pytest.raises(OSError):  # noqa: PT011
             client.connect(OTHER_HOST)
+
+
+# --- the strict SQLite of doubles/database.py -------------------------------------------------------------------------
+
+only_on_sqlite = pytest.mark.skipif(not os.environ["TEST_DATABASE_URL"].startswith("sqlite"),
+                                    reason="the emulation only changes SQLite")
+
+
+@only_on_sqlite
+def test_sqlite_returns_rows_without_order_by_in_reverse(clean_db):
+    init_token({"type": "spass", "serial": "WRITTEN-FIRST"})
+    init_token({"type": "spass", "serial": "WRITTEN-SECOND"})
+
+    rows = db.session.execute(select(Token)).unique().scalars().all()
+
+    assert [token.serial for token in rows] == ["WRITTEN-SECOND", "WRITTEN-FIRST"]
+
+
+@only_on_sqlite
+def test_sqlite_stores_an_empty_string_as_null(clean_db):
+    db.session.add(Config(Key="empty", Value=""))
+    db.session.commit()
+    db.session.expire_all()
+
+    assert db.session.get(Config, "empty").Value is None
+
+
+@only_on_sqlite
+def test_sqlite_finds_no_row_by_an_empty_string(clean_db):
+    db.session.add(Config(Key="empty", Value=""))
+    db.session.commit()
+
+    assert db.session.execute(select(Config.Key).where(Config.Value == "")).scalars().all() == []
+
+
+def test_column_that_keeps_the_empty_string_on_oracle_keeps_it(clean_db):
+    db.session.add(MetricAggregate(metric_name="metric", labels_key="", labels_hash="hash", node="",
+                                   window_start=datetime(2026, 1, 1)))
+    db.session.commit()
+    db.session.expire_all()
+
+    found = db.session.execute(select(MetricAggregate).where(MetricAggregate.node == "")).scalars().all()
+    assert [(row.labels_key, row.node) for row in found] == [("", "")]

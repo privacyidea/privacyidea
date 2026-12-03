@@ -9,6 +9,7 @@ The fail counter during challenge response is tested in ``test_failcounter.py``,
 """
 import json
 from datetime import timedelta
+from urllib.parse import parse_qs
 
 import pytest
 
@@ -206,8 +207,9 @@ def test_sms_challenge_sends_the_otp_to_the_phone(api, sms_token, sms_gateway):
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN})
 
     assert assert_challenge(response)["serial"] == "SMS1"
-    assert [(call.request.params, call.request.body) for call in sms_gateway.calls] == [
-        ({}, f"phone=%2B49+123+456&text={FIRST_SENT_OTP}")]
+    # The gateway options come from the database without order, so the order of the form fields is not fixed
+    assert [(call.request.params, parse_qs(call.request.body)) for call in sms_gateway.calls] == [
+        ({}, {"phone": [PHONE], "text": [FIRST_SENT_OTP]})]
 
 
 @pytest.fixture

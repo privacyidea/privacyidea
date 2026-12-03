@@ -173,6 +173,12 @@ disturb the tests that use it.
 Without `TEST_DATABASE_URL`, every process gets its own temporary SQLite file. With it, every xdist worker appends its
 name, as CI expects. The log file of the app goes to a temporary folder.
 
+SQLite is made as strict as the other databases (`doubles/database.py`), so a test does not need to think of them:
+
+- A SELECT without ORDER BY returns the rows in reverse. Compare sets, or let the code sort.
+- An empty string is stored and compared as NULL, as on Oracle. Columns made with `keep_empty_string_on_oracle` keep
+  it, as on Oracle.
+
 The clock is set with the `time_machine` fixture of `time-machine`: `time_machine.move_to(moment, tick=False)`. OTP
 values come from `helpers/otp.py`, which computes them without privacyIDEA code.
 

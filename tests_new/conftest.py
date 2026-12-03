@@ -67,8 +67,8 @@ from privacyidea.models.db import build_restart_sequence_sql  # noqa: E402
 
 from .helpers.otp import OTPKEY  # noqa: E402
 
-# The test doubles of the external systems, see doubles/
-pytest_plugins = ["tests_new.doubles.http", "tests_new.doubles.smtp"]
+# The test doubles of the external systems and the strict SQLite, see doubles/
+pytest_plugins = ["tests_new.doubles.database", "tests_new.doubles.http", "tests_new.doubles.smtp"]
 
 TESTS_NEW = Path(__file__).resolve().parent
 REPOSITORY = TESTS_NEW.parent
