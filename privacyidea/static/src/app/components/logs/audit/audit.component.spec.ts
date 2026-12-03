@@ -345,56 +345,85 @@ describe("AuditComponent (template rendering)", () => {
 
     beforeEach(() => showRows([{ serial: "S-1", container_serial: "C-1", user: "alice", realm: "r1" } as AuditData]));
 
-    it("links the admin token and container serials to their details pages", () => {
-      const linkFixture = TestBed.createComponent(AuditComponent);
-      linkFixture.detectChanges();
+    describe.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
+    ])("%s link checks", (_, componentType) => {
+      let httpMock: HttpTestingController;
 
-      expect(hrefOf(linkFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
-      expect(hrefOf(linkFixture.nativeElement, "C-1")).toBe("/containers/details/C-1");
-    });
-
-    describe("self-service ownership", () => {
-      const own = async (tokenSerials: string[], containerOwned: boolean | undefined) => {
-        const containerService = TestBed.inject(ContainerService) as unknown as MockContainerService;
-        containerService.containerBelongsToUser.mockReturnValue(containerOwned);
-        const selfFixture = TestBed.createComponent(AuditSelfServiceComponent);
-        selfFixture.detectChanges();
-        const request = TestBed.inject(HttpTestingController).expectOne(
-          (r) => r.url === TestBed.inject(TokenService).tokenBaseUrl
+      const render = async (
+        options: {
+          ownedTokens?: string[];
+          ownedContainers?: string[];
+          tokenFails?: boolean;
+          containerFails?: boolean;
+        } = {}
+      ) => {
+        httpMock = TestBed.inject(HttpTestingController);
+        // The shared outer fixture would issue the same requests a second time.
+        fixture.destroy();
+        const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+        linkFixture.detectChanges();
+        const tokenRequests = httpMock.match((r) => r.url === TestBed.inject(TokenService).tokenBaseUrl);
+        tokenRequests.forEach((request) =>
+          options.tokenFails
+            ? request.flush("err", { status: 500, statusText: "Server Error" })
+            : request.flush(
+                MockPiResponse.fromValue({
+                  count: 0,
+                  current: 1,
+                  tokens: (options.ownedTokens ?? []).map((serial) => ({ serial }))
+                })
+              )
         );
-        request.flush(
-          MockPiResponse.fromValue({
-            count: tokenSerials.length,
-            current: 1,
-            tokens: tokenSerials.map((serial) => ({ serial }))
-          })
-        );
+        const containerRequests = httpMock.match((r) => r.url === TestBed.inject(ContainerService).containerBaseUrl);
+        containerRequests.forEach((request) => {
+          const serial = request.request.params.get("container_serial") ?? "";
+          if (options.containerFails) {
+            request.flush("err", { status: 500, statusText: "Server Error" });
+            return;
+          }
+          const owned = (options.ownedContainers ?? []).includes(serial);
+          request.flush(MockPiResponse.fromValue({ containers: owned ? [{ serial }] : [], count: owned ? 1 : 0 }));
+        });
         await TestBed.inject(ApplicationRef).whenStable();
-        selfFixture.detectChanges();
-        return { selfFixture, request };
+        linkFixture.detectChanges();
+        return { element: linkFixture.nativeElement as HTMLElement, tokenRequests, containerRequests };
       };
 
-      it("links the serials the user owns", async () => {
-        const { selfFixture } = await own(["S-1"], true);
-
-        expect(hrefOf(selfFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
-        expect(hrefOf(selfFixture.nativeElement, "C-1")).toBe("/containers/details/C-1");
+      beforeEach(() => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["auditlog", "container_list"]
+        });
       });
 
-      it.each([false, undefined])(
-        "shows serials the user does not own as plain text (container: %s)",
-        async (owned) => {
-          const { selfFixture } = await own([], owned);
-          const element: HTMLElement = selfFixture.nativeElement;
+      afterEach(() => httpMock.verify());
 
-          expect(hrefOf(element, "S-1")).toBeUndefined();
-          expect(hrefOf(element, "C-1")).toBeUndefined();
-          expect(element.querySelector("tbody")!.textContent).toContain("S-1");
-          expect(element.querySelector("tbody")!.textContent).toContain("C-1");
-        }
-      );
+      it("links the serials that are linkable", async () => {
+        const { element } = await render({ ownedTokens: ["S-1"], ownedContainers: ["C-1"] });
 
-      it("asks for the distinct visible serials in one request and skips wildcard and list serials", async () => {
+        expect(hrefOf(element, "S-1")).toBe("/tokens/details/S-1");
+        expect(hrefOf(element, "C-1")).toBe("/containers/details/C-1");
+      });
+
+      it("shows serials that are not linkable as plain text", async () => {
+        const { element } = await render();
+
+        expect(hrefOf(element, "S-1")).toBeUndefined();
+        expect(hrefOf(element, "C-1")).toBeUndefined();
+        expect(element.querySelector("tbody")!.textContent).toContain("S-1");
+        expect(element.querySelector("tbody")!.textContent).toContain("C-1");
+      });
+
+      it("treats a failed token and container check as not linkable", async () => {
+        const { element } = await render({ tokenFails: true, containerFails: true });
+
+        expect(hrefOf(element, "S-1")).toBeUndefined();
+        expect(hrefOf(element, "C-1")).toBeUndefined();
+      });
+
+      it("asks for the distinct visible token serials in one request and skips wildcard, list and empty serials", async () => {
         showRows([
           { serial: "B" },
           { serial: "A" },
@@ -403,11 +432,40 @@ describe("AuditComponent (template rendering)", () => {
           { serial: "P,Q" },
           { serial: "" }
         ] as AuditData[]);
-        const { request } = await own(["A"], false);
+        const { tokenRequests } = await render({ ownedTokens: ["A"] });
 
-        expect(request.request.params.get("serial")).toBe("A,B");
-        expect(request.request.params.get("pagesize")).toBe("2");
-        expect(request.request.params.get("page")).toBe("1");
+        expect(tokenRequests).toHaveLength(1);
+        expect(tokenRequests[0].request.params.get("serial")).toBe("A,B");
+        expect(tokenRequests[0].request.params.get("pagesize")).toBe("2");
+        expect(tokenRequests[0].request.params.get("page")).toBe("1");
+      });
+
+      it("sends one container request per distinct container serial", async () => {
+        showRows([
+          ...Array.from({ length: 5 }, () => ({ container_serial: "C-1" })),
+          { container_serial: "C-2" },
+          { container_serial: "X*" },
+          { container_serial: "" }
+        ] as AuditData[]);
+        const { containerRequests } = await render({ ownedContainers: ["C-1"] });
+
+        expect(containerRequests.map((r) => r.request.params.get("container_serial"))).toEqual(["C-1", "C-2"]);
+        containerRequests.forEach((r) => {
+          expect(r.request.params.get("no_token")).toBe("1");
+          expect(r.request.params.get("pagesize")).toBe("1");
+          expect(r.request.params.get("page")).toBe("1");
+        });
+      });
+
+      it("sends no container request and shows plain text without container_list", async () => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["auditlog"]
+        });
+        const { element, containerRequests } = await render({ ownedContainers: ["C-1"] });
+
+        expect(containerRequests).toHaveLength(0);
+        expect(hrefOf(element, "C-1")).toBeUndefined();
       });
     });
 

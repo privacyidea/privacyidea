@@ -19,8 +19,7 @@
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { DatePipe, NgClass } from "@angular/common";
-import { httpResource } from "@angular/common/http";
-import { Component, computed, inject } from "@angular/core";
+import { Component } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCardModule } from "@angular/material/card";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
@@ -51,9 +50,6 @@ import { PaginatorPageSizeTooltipDirective } from "@components/shared/directives
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { PiResponse } from "@app/app.component";
-import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
-import { Tokens, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { AuditComponent } from "./audit.component";
 import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 
@@ -99,49 +95,4 @@ import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
   templateUrl: "./audit.self-service.component.html",
   styleUrl: "./audit.component.scss"
 })
-export class AuditSelfServiceComponent extends AuditComponent {
-  protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
-  protected readonly tokenService: TokenServiceInterface = inject(TokenService);
-
-  // The audit log of a user can name tokens that do not (or no longer) belong to the user. Only the owned ones have a
-  // details page, so the visible serials are looked up in the token list. A string key keeps a reload with the same
-  // serials from firing the request again.
-  private readonly visibleTokenSerialsKey = computed(() => {
-    const serials = new Set<string>();
-    for (const row of this.auditDataSource().data) {
-      if (row.serial && !row.serial.includes("*") && !row.serial.includes(",")) {
-        serials.add(row.serial);
-      }
-    }
-    return [...serials].sort().join(",");
-  });
-
-  protected readonly ownAuditTokensResource = httpResource<PiResponse<Tokens>>(() => {
-    const key = this.visibleTokenSerialsKey();
-    if (!key) {
-      return undefined;
-    }
-    return {
-      url: this.tokenService.tokenBaseUrl,
-      method: "GET" as const,
-      headers: this.authService.getHeaders(),
-      params: { serial: key, pagesize: key.split(",").length, page: 1 }
-    };
-  });
-
-  private readonly ownAuditTokenSerials = computed<Set<string> | undefined>(() => {
-    if (this.ownAuditTokensResource.error()) {
-      return new Set<string>();
-    }
-    if (!this.ownAuditTokensResource.hasValue()) {
-      return undefined;
-    }
-    return new Set((this.ownAuditTokensResource.value()?.result?.value?.tokens ?? []).map((token) => token.serial));
-  });
-
-  /** undefined while the ownership is not known yet. */
-  protected tokenBelongsToUser(serial: string): boolean | undefined {
-    const serials = this.ownAuditTokenSerials();
-    return serials ? serials.has(serial) : undefined;
-  }
-}
+export class AuditSelfServiceComponent extends AuditComponent {}

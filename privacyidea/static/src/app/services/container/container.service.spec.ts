@@ -1426,7 +1426,7 @@ describe("ContainerService", () => {
 
     beforeEach(() => asUser());
 
-    it.each([ROUTE_PATHS.TOKENS, ROUTE_PATHS.TOKENS_DETAILS + "T1", ROUTE_PATHS.AUDIT])(
+    it.each([ROUTE_PATHS.TOKENS, ROUTE_PATHS.TOKENS_DETAILS + "T1"])(
       "loads all own containers unpaginated and without tokens on %s",
       (route) => {
         contentServiceMock.routeUrl.set(route);
@@ -1446,8 +1446,8 @@ describe("ContainerService", () => {
       flushPending();
     });
 
-    it("does not load on other routes", () => {
-      contentServiceMock.routeUrl.set(ROUTE_PATHS.USERS);
+    it.each([ROUTE_PATHS.USERS, ROUTE_PATHS.AUDIT])("does not load on %s", (route) => {
+      contentServiceMock.routeUrl.set(route);
       TestBed.tick();
       httpMock.expectNone((r) => r.url === "/container/");
     });

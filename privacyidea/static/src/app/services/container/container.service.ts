@@ -546,13 +546,13 @@ export class ContainerService extends FilterableTableService implements Containe
 
   /**
    * All containers of the logged-in self-service user, unpaginated and without their tokens. Only loaded on the
-   * routes that link to a container, as `containerResource` is paginated and only loads on the container list.
+   * token routes that link to a container, as `containerResource` is paginated and only loads on the container list.
    */
   readonly ownContainersResource = httpResource<PiResponse<ContainerDetails>>(() => {
     if (
       !this.authService.isSelfServiceUser() ||
       !this.authService.actionAllowed("container_list") ||
-      !(this.contentService.onTokens() || this.contentService.onTokenDetails() || this.contentService.onAudit())
+      !(this.contentService.onTokens() || this.contentService.onTokenDetails())
     ) {
       return undefined;
     }

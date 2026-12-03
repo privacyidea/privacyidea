@@ -18,7 +18,13 @@
  **/
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
+import { HttpClient, httpResource } from "@angular/common/http";
 import { Component, computed, ElementRef, inject, linkedSignal, ViewChild, WritableSignal } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
+import { PiResponse } from "@app/app.component";
+import { ContainerDetails, ContainerService, ContainerServiceInterface } from "@services/container/container.service";
+import { Tokens, TokenService, TokenServiceInterface } from "@services/token/token.service";
+import { forkJoin, map } from "rxjs";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatPaginator, PageEvent } from "@angular/material/paginator";
 import {
@@ -188,6 +194,9 @@ export class AuditComponent {
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly containerService: ContainerServiceInterface = inject(ContainerService);
   readonly apiFilterKeyMap = this.auditService.apiFilterKeyMap;
   readonly filterHint = inlineFilterHint();
   readonly filterMatchInfo = computed(() =>
@@ -220,6 +229,88 @@ export class AuditComponent {
       return previous?.value ?? new MatTableDataSource<AuditData>([]);
     }
   });
+
+  // A serial in the audit log can name a token or container that was deleted or that the viewer may not see. Only
+  // the existing ones have a details page, so the visible serials are looked up first. The string keys keep a reload
+  // with the same serials from firing the requests again.
+  private readonly visibleTokenSerialsKey = computed(() => this.distinctSerials((row) => row.serial, true).join(","));
+  private readonly visibleContainerSerialsKey = computed(() =>
+    this.authService.actionAllowed("container_list")
+      ? this.distinctSerials((row) => row.container_serial, false).join(",")
+      : ""
+  );
+
+  private readonly linkableTokensResource = httpResource<PiResponse<Tokens>>(() => {
+    const key = this.visibleTokenSerialsKey();
+    if (!key) {
+      return undefined;
+    }
+    return {
+      url: this.tokenService.tokenBaseUrl,
+      method: "GET" as const,
+      headers: this.authService.getHeaders(),
+      params: { serial: key, pagesize: key.split(",").length, page: 1 }
+    };
+  });
+
+  private readonly linkableContainersResource = rxResource({
+    params: () => this.visibleContainerSerialsKey() || undefined,
+    stream: ({ params: key }) =>
+      forkJoin(
+        key.split(",").map((serial) =>
+          this.http
+            .get<PiResponse<ContainerDetails>>(this.containerService.containerBaseUrl, {
+              headers: this.authService.getHeaders(),
+              params: { container_serial: serial, no_token: 1, pagesize: 1, page: 1 }
+            })
+            .pipe(map((response) => ((response.result?.value?.containers?.length ?? 0) > 0 ? serial : "")))
+        )
+      ).pipe(map((serials) => serials.filter((serial) => serial !== "")))
+  });
+
+  private readonly linkableTokenSerials = computed<Set<string> | undefined>(() => {
+    if (this.linkableTokensResource.error()) {
+      return new Set<string>();
+    }
+    if (!this.linkableTokensResource.hasValue()) {
+      return undefined;
+    }
+    return new Set((this.linkableTokensResource.value()?.result?.value?.tokens ?? []).map((token) => token.serial));
+  });
+
+  private readonly linkableContainerSerials = computed<Set<string> | undefined>(() => {
+    if (this.linkableContainersResource.error()) {
+      return new Set<string>();
+    }
+    if (!this.linkableContainersResource.hasValue()) {
+      return undefined;
+    }
+    return new Set(this.linkableContainersResource.value());
+  });
+
+  /** undefined while the check runs, false when the token is missing, not visible or the check failed. */
+  protected tokenLinkable(serial: string): boolean | undefined {
+    const serials = this.linkableTokenSerials();
+    return serials ? serials.has(serial) : undefined;
+  }
+
+  /** undefined while the check runs, false when the container is missing, not visible or the check failed. */
+  protected containerLinkable(serial: string): boolean | undefined {
+    const serials = this.linkableContainerSerials();
+    return serials ? serials.has(serial) : undefined;
+  }
+
+  private distinctSerials(pick: (row: AuditData) => string | undefined, skipLists: boolean): string[] {
+    const serials = new Set<string>();
+    for (const row of this.auditDataSource().data) {
+      const serial = pick(row);
+      if (serial && !serial.includes("*") && !(skipLists && serial.includes(","))) {
+        serials.add(serial);
+      }
+    }
+    return [...serials].sort();
+  }
+
   readonly tableState = new TableState({
     resource: this.auditService.auditResource,
     count: () => this.totalLength(),
