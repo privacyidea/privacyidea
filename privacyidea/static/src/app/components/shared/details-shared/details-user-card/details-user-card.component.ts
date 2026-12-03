@@ -17,9 +17,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass } from "@angular/common";
-import { Component, computed, inject, input, model, output } from "@angular/core";
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, model, output, viewChild } from "@angular/core";
 import { MatAutocomplete, MatAutocompleteTrigger } from "@angular/material/autocomplete";
-import { MatIconButton } from "@angular/material/button";
+import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
@@ -30,14 +30,14 @@ import { CopyableComponent } from "@components/shared/copyable/copyable.componen
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
-import { EditableElement, EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
+import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 
-// The User card of the token and container details. It shows the owner and the fields to choose one; the page sends
-// the assign and unassign requests, so the card works for any object a user can own.
+// The User card of the token and container details. It shows the owner, or that there is none with the action to
+// choose one; the page sends the assign and unassign requests, so the card works for any object a user can own.
 @Component({
   selector: "app-details-user-card",
   standalone: true,
@@ -46,11 +46,11 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
     ClearableInputComponent,
     CopyableComponent,
     DetailsCardComponent,
-    EditButtonsComponent,
     MatAutocomplete,
     MatAutocompleteTrigger,
     MatFormFieldModule,
     MatIcon,
+    MatButton,
     MatIconButton,
     MatInput,
     MatSelectModule,
@@ -66,6 +66,13 @@ export class DetailsUserCardComponent {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
+  private readonly injector = inject(Injector);
+  private readonly userTrigger = viewChild(MatAutocompleteTrigger);
+  private readonly assignButton = viewChild("assignButton", { read: ElementRef });
+  // Whether the user list was open, and whether an option in it was highlighted, when the current key went down; read
+  // before the list's trigger handles the key.
+  private userListOpenAtKeydown = false;
+  private optionActiveAtKeydown = false;
 
   readonly userData = input.required<EditableElement[]>();
   // The key of the row holding the user name; the realm row is "user_realm" on every page.
@@ -83,7 +90,14 @@ export class DetailsUserCardComponent {
   protected readonly userRealm = computed(
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
-  protected readonly showActions = computed(() => !this.blockEditing() || this.isEditing());
+  protected readonly userRow = computed(() => this.userData().find((detail) => detail.keyMap.key === this.userKey()));
+  // Saving needs both: the realm and the user to search in it. Without an open form there is nothing to save.
+  readonly canSave = computed(
+    () =>
+      !this.isEditing() ||
+      (this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== "")
+  );
+  protected readonly assigned = computed(() => !!this.userRow()?.value);
 
   protected startEdit(): void {
     this.isEditing.set(true);
@@ -93,9 +107,46 @@ export class DetailsUserCardComponent {
   protected cancelEdit(): void {
     this.isEditing.set(false);
     this.userService.selectionFilter.set("");
+    // The form took the focus with it; it goes back to the button that opened it.
+    afterNextRender(() => (this.assignButton()?.nativeElement as HTMLElement | undefined)?.focus(), {
+      injector: this.injector
+    });
   }
 
   protected saveEdit(): void {
     this.assign.emit();
+  }
+
+  constructor() {
+    // A capture listener on the card runs before the trigger on the input, which closes the list on Escape or Enter
+    // and prevents the default of every Escape, so only here the state before the key is still known.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      "keydown",
+      () => {
+        const trigger = this.userTrigger();
+        this.userListOpenAtKeydown = trigger?.panelOpen ?? false;
+        this.optionActiveAtKeydown = this.userListOpenAtKeydown && !!trigger?.activeOption;
+      },
+      { capture: true }
+    );
+  }
+
+  // The user field also saves on Enter and cancels on Escape. While the user list is open, Escape belongs to the list,
+  // which closes; Enter belongs to it only while an option is highlighted, which it picks.
+  protected saveOnEnter(event: Event): void {
+    if (this.optionActiveAtKeydown) {
+      return;
+    }
+    event.preventDefault();
+    if (this.canSave()) {
+      this.saveEdit();
+    }
+  }
+
+  protected cancelOnEscape(): void {
+    if (this.userListOpenAtKeydown) {
+      return;
+    }
+    this.cancelEdit();
   }
 }

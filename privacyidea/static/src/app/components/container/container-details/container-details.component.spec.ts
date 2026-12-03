@@ -22,13 +22,13 @@ import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import {
   ContainerDetailsComponent,
   formatContainerTimestamp
 } from "@components/container/container-details/container-details.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
-import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { TokenDetailsComponent } from "@components/token/token-details/token-details.component";
 import { AuditService } from "@services/audit/audit.service";
 import {
@@ -141,6 +141,68 @@ describe("ContainerDetailsComponent", () => {
     });
 
     expect(containerService.addTokenToContainer).toHaveBeenCalledWith("container1", "Mock Serial");
+  });
+
+  it("saveInfo sends one request per entry and reloads the container", () => {
+    const saveSpy = jest.spyOn(containerService, "setContainerInfos").mockReturnValue([of({}), of({})] as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.saveInfo({ a: "1", b: "2" });
+
+    expect(saveSpy).toHaveBeenCalledWith("Mock serial", { a: "1", b: "2" });
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("saveInfo sends nothing without changed entries", () => {
+    jest.spyOn(containerService, "setContainerInfos").mockReturnValue([]);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.saveInfo({});
+
+    expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
+  it("deleteInfo deletes the entry and reloads the container", () => {
+    const deleteSpy = jest.spyOn(containerService, "deleteInfo").mockReturnValue(of({}) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.deleteInfo("a");
+
+    expect(deleteSpy).toHaveBeenCalledWith("Mock serial", "a");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("offers no field and no delete button for an internal info entry while editing", () => {
+    component.containerDetails.set({ ...component.containerDetails(), internal_info_keys: ["creation_date"] });
+    component.infoData.set([
+      {
+        keyMap: { key: "info", label: "Info" },
+        value: { creation_date: "2026-12-01", custom: "mine" },
+        isEditing: signal(false)
+      }
+    ]);
+    component.isEditingInfo.set(true);
+    fixture.detectChanges();
+
+    const valueOf = (key: string): HTMLElement =>
+      Array.from(fixture.nativeElement.querySelectorAll("app-details-info-card dt") as HTMLElement[]).find(
+        (dt) => dt.textContent?.trim() === `${key}:`
+      )!.nextElementSibling as HTMLElement;
+    expect(valueOf("creation_date").querySelector("textarea")).toBeNull();
+    expect(valueOf("creation_date").querySelector("button[aria-label='Delete Information']")).toBeNull();
+    expect(valueOf("creation_date").textContent).toContain("2026-12-01");
+    expect(valueOf("custom").querySelector("textarea")).not.toBeNull();
+    expect(valueOf("custom").querySelector("button[aria-label='Delete Information']")).not.toBeNull();
+  });
+
+  it("saveDescription saves the description and reloads the container", () => {
+    const saveSpy = jest.spyOn(containerService, "setContainerDescription").mockReturnValue(of({}) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.saveDescription("new text");
+
+    expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
+    expect(reloadSpy).toHaveBeenCalled();
   });
 
   it("enters user edit mode, saves, and exits", () => {
@@ -420,18 +482,12 @@ describe("ContainerDetailsComponent", () => {
     });
 
     it("saveAllInlineEdits delegates info save to infoChild when isEditingInfo and info exists", async () => {
-      const infoEl: EditableElement<Record<string, string>> = {
-        keyMap: { key: "info", label: "Info" } as { key: string },
-        value: { foo: "bar" },
-        isEditing: signal(true)
-      };
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [infoEl];
       component.isEditingInfo.set(true);
       const infoSaveSpy = jest.fn();
       component.infoChild = {
         canSave: signal(true),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
 
       await component.saveAllInlineEdits();
 
@@ -457,7 +513,7 @@ describe("ContainerDetailsComponent", () => {
 
     it("validChanges reports false while the info 'add' row is incomplete", () => {
       const fn = (pendingChangesService.registerValidChanges as jest.Mock).mock.calls[0][0] as () => boolean;
-      component.infoChild = { canSave: signal(false) } as unknown as ContainerDetailsInfoComponent;
+      component.infoChild = { canSave: signal(false) } as unknown as DetailsInfoCardComponent;
 
       expect(fn()).toBe(false);
     });
@@ -480,7 +536,7 @@ describe("ContainerDetailsComponent", () => {
       component.infoChild = {
         canSave: signal(false),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
       component.isEditingInfo.set(true);
 
       const result = await component.saveAllInlineEdits();
@@ -489,12 +545,23 @@ describe("ContainerDetailsComponent", () => {
       expect(infoSaveSpy).not.toHaveBeenCalled();
     });
 
+    it("saveAllInlineEdits saves nothing while the user assignment is incomplete", async () => {
+      const userSaveSpy = jest.spyOn(component, "saveUser").mockReturnValue();
+      component.userChild = { canSave: signal(false) } as unknown as DetailsUserCardComponent;
+      component.isEditingUser.set(true);
+
+      const result = await component.saveAllInlineEdits();
+
+      expect(result).toBe(false);
+      expect(userSaveSpy).not.toHaveBeenCalled();
+    });
+
     it("saveAllInlineEdits is a no-op when nothing is in edit mode", async () => {
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [];
+      component.infoData.set([]);
       component.isEditingUser.set(false);
       component.isEditingInfo.set(false);
       const userSpy = jest.spyOn(component, "saveUser").mockReturnValue();
-      component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as ContainerDetailsInfoComponent;
+      component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as DetailsInfoCardComponent;
 
       const result = await component.saveAllInlineEdits();
 
@@ -504,13 +571,13 @@ describe("ContainerDetailsComponent", () => {
     });
 
     it("saveAllInlineEdits clears isEditingInfo when info element is missing", async () => {
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [];
+      component.infoData.set([]);
       component.isEditingInfo.set(true);
       const infoSaveSpy = jest.fn();
       component.infoChild = {
         canSave: signal(true),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
 
       await component.saveAllInlineEdits();
 

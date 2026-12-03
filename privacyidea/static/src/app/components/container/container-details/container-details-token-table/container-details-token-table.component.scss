@@ -1,5 +1,9 @@
 @use "table";
 
+:host {
+  display: block;
+}
+
 .container-details-token-table-layout {
   @include table.base-table-structure(
     ".container-details-token-table",

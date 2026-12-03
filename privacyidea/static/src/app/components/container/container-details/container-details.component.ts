@@ -35,8 +35,6 @@ import { MatTableDataSource } from "@angular/material/table";
 import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
-import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
-import { ContainerDetailsDescriptionComponent } from "@components/container/container-details/container-details-description/container-details-description.component";
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
@@ -46,6 +44,8 @@ import { DetailsCardComponent } from "@components/shared/details-shared/details-
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { infoDetailsKeyMap } from "@components/token/token-details/token-details.constants";
 import { FilterValue } from "@core/models/filter_value/filter_value";
@@ -65,6 +65,7 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
+import { forkJoin } from "rxjs";
 
 type ContainerDetailGroup = "status" | "container";
 
@@ -91,8 +92,8 @@ export function formatContainerTimestamp(value: string | undefined): string | un
 }
 
 const containerUserDetailsKeyMap = [
-  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_name", label: $localize`:@@common.user:User` },
+  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_resolver", label: $localize`:@@common.resolver:Resolver` },
   { key: "user_id", label: $localize`:@@common.userId:User ID` }
 ];
@@ -109,7 +110,7 @@ interface TokenOption {
   standalone: true,
   imports: [
     StickyHeaderDirective,
-    ContainerDetailsInfoComponent,
+    DetailsInfoCardComponent,
     ContainerDetailsTokenTableComponent,
     ContainerDetailsActionsComponent,
     ScrollToTopDirective,
@@ -118,7 +119,7 @@ interface TokenOption {
     DetailFieldComponent,
     ContainerDetailsStatesComponent,
     ContainerDetailsRealmsComponent,
-    ContainerDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
     ContainerAddTokenComponent,
     MatProgressSpinner
@@ -147,6 +148,7 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
   containerDetailResource = this.containerService.containerDetailsResource;
+  protected readonly descriptionMaxLength = this.containerService.maxDescriptionLength;
   containerDetails: WritableSignal<ContainerDetailData> = linkedSignal({
     source: this.containerDetailResource.value,
     computation: (containerDetailResourceValue, previous) => {
@@ -264,6 +266,14 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
         .filter((detail) => detail.value !== undefined);
     }
   });
+  // The container info, for the Information card; empty until the container has loaded.
+  protected readonly containerInfo = computed(
+    () => (this.infoData()[0]?.value || undefined) as Record<string, string> | undefined
+  );
+  // Entries of type PI_INTERNAL: the server neither changes nor deletes them.
+  protected readonly internalInfoKeys = computed(() => this.containerDetails().internal_info_keys ?? []);
+  // The registration state is shown in the Status card.
+  protected readonly hiddenInfoKeys: readonly string[] = ["registration_state"];
   containerTokenData: WritableSignal<MatTableDataSource<ContainerDetailToken, MatPaginator>> = linkedSignal({
     source: this.containerDetails,
     computation: (containerDetails, previous) => {
@@ -340,6 +350,35 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       });
   }
 
+  saveInfo(entries: Record<string, string>): void {
+    // One request per entry; without changed entries there is nothing to send.
+    const requests = this.containerService.setContainerInfos(this.containerSerial(), entries);
+    if (requests.length === 0) {
+      return;
+    }
+    forkJoin(requests).subscribe({
+      next: () => {
+        this.containerDetailResource.reload();
+      }
+    });
+  }
+
+  deleteInfo(key: string): void {
+    this.containerService.deleteInfo(this.containerSerial(), key).subscribe({
+      next: () => {
+        this.containerDetailResource.reload();
+      }
+    });
+  }
+
+  saveDescription(description: string): void {
+    this.containerService.setContainerDescription(this.containerSerial(), description).subscribe({
+      next: () => {
+        this.containerDetailResource.reload();
+      }
+    });
+  }
+
   unassignUser() {
     const userName = this.userData().find((d) => d.keyMap.key === "user_name")?.value;
     const userRealm = this.userData().find((d) => d.keyMap.key === "user_realm")?.value;
@@ -359,7 +398,8 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  @ViewChild(ContainerDetailsInfoComponent) infoChild?: ContainerDetailsInfoComponent;
+  @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
+  @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
   ngOnInit(): void {
     this.pendingChangesService.registerHasChanges(() => this.isUserEditing());
@@ -369,7 +409,9 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
 
   /** False while an open inline edit holds a value that must not be saved. */
   protected canSaveInlineEdits(): boolean {
-    return !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true);
+    return (
+      !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true) && (this.userChild?.canSave() ?? true)
+    );
   }
 
   async saveAllInlineEdits(): Promise<boolean> {
@@ -381,7 +423,7 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       this.saveUser();
     }
     if (this.isEditingInfo()) {
-      if (this.infoData().some((d) => d.keyMap.key === "info")) {
+      if (this.containerInfo()) {
         this.infoChild?.saveInfo();
       } else {
         this.isEditingInfo.set(false);

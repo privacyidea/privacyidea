@@ -27,6 +27,9 @@ import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { UserService } from "@services/user/user.service";
 import { axe } from "@testing/axe";
 import { MockContentService, MockRealmService, MockTableUtilsService, MockUserService } from "@testing/mock-services";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
+import { MatOption } from "@angular/material/core";
+import { By } from "@angular/platform-browser";
 import { DetailsUserCardComponent } from "./details-user-card.component";
 
 function row(key: string, value: string): EditableElement {
@@ -43,11 +46,16 @@ describe("DetailsUserCardComponent", () => {
   let realmService: MockRealmService;
 
   const icons = (): (string | undefined)[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".value-edit button mat-icon")).map((icon) =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".details-card-actions button mat-icon")).map((icon) =>
       icon.textContent?.trim()
     );
+  // Finds a button by its accessible name: the aria-label of an icon button, or the visible label of the others.
   const button = (label: string): HTMLButtonElement | null =>
-    fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+    (Array.from(fixture.nativeElement.querySelectorAll("button")) as HTMLButtonElement[]).find(
+      (candidate) =>
+        candidate.getAttribute("aria-label") === label ||
+        candidate.textContent?.replace(candidate.querySelector("mat-icon")?.textContent ?? "", "").trim() === label
+    ) ?? null;
 
   function create<T extends DetailsUserCardComponent>(
     type: Type<T>,
@@ -92,6 +100,14 @@ describe("DetailsUserCardComponent", () => {
       expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("alice");
     });
 
+    it("shows its actions in the card header, not in the user row", () => {
+      render({ userData: assignedUser, unassignAllowed: true });
+
+      const unassign = button("Unassign User")!;
+      expect(unassign.closest(".details-card-actions")).not.toBeNull();
+      expect(unassign.closest("table")).toBeNull();
+    });
+
     it("finds the user row by the given key", () => {
       render({ userData: [row("user_name", "bob")], userKey: "user_name", unassignAllowed: true });
 
@@ -108,20 +124,29 @@ describe("DetailsUserCardComponent", () => {
       expect(icons()).toEqual([]);
     });
 
-    it("offers to assign a user with the assign right alone", () => {
+    it("shows an empty state instead of empty rows when no user is assigned", () => {
+      render({ userData: noUser, assignAllowed: true });
+
+      expect(fixture.nativeElement.querySelector("table")).toBeNull();
+      expect(fixture.nativeElement.querySelector(".user-empty-state")?.textContent).toContain("No user assigned");
+      expect(icons()).toEqual([]);
+    });
+
+    it("offers Assign User in the empty state with the assign right alone", () => {
       render({ userData: noUser, assignAllowed: true, unassignAllowed: false });
-      expect(icons()).toEqual(["person_add"]);
+      expect(button("Assign User")!.closest(".user-empty-state")).not.toBeNull();
 
       fixture.componentRef.setInput("assignAllowed", false);
       fixture.componentRef.setInput("unassignAllowed", true);
       fixture.detectChanges();
-      expect(icons()).toEqual([]);
+      expect(button("Assign User")).toBeNull();
+      expect(fixture.nativeElement.querySelector(".user-empty-state")).not.toBeNull();
     });
 
-    it("hides its actions while another field of the page is edited", () => {
+    it("disables Assign User while another field of the page is edited, so the card keeps its layout", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true });
 
-      expect(icons()).toEqual([]);
+      expect(button("Assign User")!.disabled).toBe(true);
     });
 
     it("starts editing with the realm and user fields, even before a realm is selected", () => {
@@ -147,15 +172,62 @@ describe("DetailsUserCardComponent", () => {
       expect(document.activeElement).toBe(fixture.nativeElement.querySelector("mat-select"));
     });
 
-    it("keeps save and cancel while it is the field being edited", () => {
+    it("shows the realm, then the user, then Save and Cancel in the assign form", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
 
-      expect(button("Save")).not.toBeNull();
-      expect(button("Cancel")).not.toBeNull();
+      const form: HTMLElement = fixture.nativeElement.querySelector(".user-assign-form");
+      const fields = Array.from(form.querySelectorAll("mat-select, input[matInput]")).map((field) => field.tagName);
+      expect(fields).toEqual(["MAT-SELECT", "INPUT"]);
+      expect(button("Save")!.closest(".user-assign-form")).toBe(form);
+      expect(button("Cancel")!.closest(".user-assign-form")).toBe(form);
+      expect(icons()).toEqual([]);
+    });
+
+    it("moves the focus back to Assign User after cancelling", async () => {
+      render({ userData: noUser, assignAllowed: true });
+      button("Assign User")!.click();
+      fixture.detectChanges();
+
+      button("Cancel")!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button("Assign User"));
+    });
+
+    const chooseUser = (realm: string, user: string): void => {
+      userService.selectedUserRealm.set(realm);
+      userService.selectionFilter.set(user);
+      fixture.detectChanges();
+    };
+
+    it("disables Save until both the realm and the user are chosen", () => {
+      render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+
+      chooseUser("", "");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("realm1", "");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("", "alice");
+      expect(button("Save")!.disabled).toBe(true);
+      chooseUser("realm1", "alice");
+      expect(button("Save")!.disabled).toBe(false);
+    });
+
+    it("can save only an assign form with the realm and the user, and nothing blocks saving without an open form", () => {
+      render({ userData: noUser, assignAllowed: true, isEditing: false });
+      chooseUser("", "");
+      expect(component.canSave()).toBe(true);
+
+      component.isEditing.set(true);
+      expect(component.canSave()).toBe(false);
+      chooseUser("realm1", "alice");
+      expect(component.canSave()).toBe(true);
     });
 
     it("emits assign on save and leaves the request to the page", () => {
       render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+      chooseUser("realm1", "alice");
       const assign = jest.fn();
       component.assign.subscribe(assign);
 
@@ -163,6 +235,80 @@ describe("DetailsUserCardComponent", () => {
 
       expect(assign).toHaveBeenCalledTimes(1);
       expect(component.isEditing()).toBe(true);
+    });
+
+    describe("keys in the user field", () => {
+      const userInput = (): HTMLInputElement => fixture.nativeElement.querySelector("input[matInput]");
+      const press = (key: string): KeyboardEvent => {
+        const event = new KeyboardEvent("keydown", { key, cancelable: true });
+        userInput().dispatchEvent(event);
+        return event;
+      };
+      const userTrigger = (): MatAutocompleteTrigger =>
+        fixture.debugElement.query(By.directive(MatAutocompleteTrigger)).injector.get(MatAutocompleteTrigger);
+      const openUserList = (): void => {
+        jest.spyOn(userTrigger(), "panelOpen", "get").mockReturnValue(true);
+      };
+      const highlightOption = (): void => {
+        jest.spyOn(userTrigger(), "activeOption", "get").mockReturnValue({} as MatOption);
+      };
+
+      beforeEach(() => {
+        render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true });
+        chooseUser("realm1", "alice");
+      });
+
+      it("does not save on Enter while the user is missing", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        chooseUser("realm1", "");
+
+        press("Enter");
+
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it("saves on Enter", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+
+        expect(press("Enter").defaultPrevented).toBe(true);
+        expect(assign).toHaveBeenCalledTimes(1);
+      });
+
+      it("leaves Enter to the open user list while an option is highlighted", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        openUserList();
+        highlightOption();
+
+        press("Enter");
+
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it("saves on Enter while the user list is open without a highlighted option", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        openUserList();
+
+        expect(press("Enter").defaultPrevented).toBe(true);
+        expect(assign).toHaveBeenCalledTimes(1);
+      });
+
+      it("cancels on Escape", () => {
+        press("Escape");
+
+        expect(component.isEditing()).toBe(false);
+      });
+
+      it("leaves Escape to the open user list", () => {
+        openUserList();
+
+        press("Escape");
+
+        expect(component.isEditing()).toBe(true);
+      });
     });
 
     it("leaves edit mode on cancel and clears the user filter", () => {
