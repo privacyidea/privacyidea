@@ -39,6 +39,7 @@ from privacyidea.lib.fido2.policy_action import FIDO2PolicyAction, PasskeyAction
 from privacyidea.lib.fido2.token_info import FIDO2TokenInfo
 from privacyidea.lib.framework import get_app_config_value
 from privacyidea.lib.policies.actions import PolicyAction
+from privacyidea.lib.policies.helper import AuthTimeLimitResult
 from privacyidea.lib.policy import set_policy, SCOPE, delete_policy, LOGINMODE
 from privacyidea.lib.realm import set_realm, delete_realm, get_realms
 from privacyidea.lib.resolver import save_resolver, delete_resolver, get_resolver_list
@@ -925,6 +926,72 @@ class PasskeyAPITest(PasskeyAPITestBase):
         remove_token(spass_token.get_serial())
         remove_token(passkey_serial)
 
+    def test_09b_enroll_passkey_via_multichallenge_owner_not_in_user_store(self):
+        """
+        The registration of a passkey that an enrollment via multichallenge started completes the login only if the
+        token has an owner in a user store. With an owner that the user store does not know, the registration fails,
+        and the token stays in the rollout state. The owner is checked before the authentication limits, as for the
+        answer by serial, so a reached limit does not change the result.
+        """
+        spass_token = init_token({"type": "spass", "pin": "1"}, self.user)
+        self.addCleanup(remove_token, spass_token.get_serial())
+        self.set_policy_with_cleanup("enroll_passkey", scope=SCOPE.AUTH, action="enroll_via_multichallenge=PASSKEY")
+        time_limits = {"no authentication limit": AuthTimeLimitResult(True),
+                       "authentication limit reached": AuthTimeLimitResult(
+                           False, AuthEventReason.AUTH_MAX_FAIL,
+                           {"message": "Only 1 failed authentications per 1:00:00 allowed."})}
+        for limit_state, time_limit in time_limits.items():
+            with self.subTest(limit_state=limit_state):
+                with patch('privacyidea.lib.fido2.challenge.get_fido2_nonce') as get_nonce:
+                    get_nonce.return_value = self.registration_challenge
+                    with self.app.test_request_context('/validate/check', method='POST',
+                                                       data={"user": self.user.login, "pass": "1"}):
+                        res = self.app.full_dispatch_request()
+                        self.assertEqual(AUTH_RESPONSE.CHALLENGE, res.json["result"]["authentication"], res.json)
+                        passkey_serial = res.json["detail"]["serial"]
+                        transaction_id = res.json["detail"]["multi_challenge"][0]["transaction_id"]
+                self.addCleanup(lambda serial=passkey_serial: [remove_token(token.get_serial())
+                                                               for token in get_tokens(serial=serial)])
+
+                # The owner of the passkey token is a user id that the user store does not know
+                token_id = get_one_token(serial=passkey_serial).token.id
+                owner = db.session.query(TokenOwner).filter_by(token_id=token_id).one()
+                owner.user_id = "9999"
+                owner.save()
+
+                data = {
+                    "attestationObject": self.registration_attestation,
+                    "clientDataJSON": self.registration_client_data,
+                    "credential_id": self.credential_id,
+                    "rawId": self.credential_id,
+                    "authenticatorAttachment": self.authenticator_attachment,
+                    FIDO2PolicyAction.RELYING_PARTY_ID: self.rp_id,
+                    "transaction_id": transaction_id,
+                    "type": "passkey",
+                    "serial": passkey_serial
+                }
+                with patch("privacyidea.api.validate.check_auth_time_limit", return_value=time_limit):
+                    with self.app.test_request_context('/validate/check', method='POST', data=data,
+                                                       headers=self.pk_headers):
+                        res = self.app.full_dispatch_request()
+                        self.assertEqual(200, res.status_code, res.json)
+                        self.assertFalse(res.json["result"]["value"], res.json)
+                        self.assertEqual(AUTH_RESPONSE.REJECT, res.json["result"]["authentication"], res.json)
+                        self.assertEqual("No user found for the token with the given credential ID!",
+                                         res.json["detail"]["message"], res.json)
+                self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=passkey_serial).rollout_state)
+                # The refused registration is a step of the attempt of the enrollment. The entry keeps the resolver of
+                # the owner, but names no user id, because the user store does not know the owner.
+                auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED,
+                                                              AuthEventType.USER_UNKNOWN],
+                                                             transaction_id=transaction_id)
+                assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN],
+                                                user=User(resolver=self.resolvername1, realm=self.realm1),
+                                                serials={passkey_serial}, transaction_id=transaction_id,
+                                                endpoint='/validate/check')
+                # The next enrollment via multichallenge needs a user without a passkey token in the rollout state
+                remove_token(passkey_serial)
+
     def test_10_auth_success(self):
         """
         To use a passkey with /auth, the challenge is initiated via /validate/initialize and
@@ -1152,8 +1219,10 @@ class PasskeyAPITest(PasskeyAPITestBase):
         # Check the authentication log.
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.LOGIN_SUCCESS],
                                                      transaction_id=enroll_transaction_id)
+        # The entry names the token of the cancelled enrollment
         assert_authentication_log_entry(auth_log_entries[AuthEventType.LOGIN_SUCCESS], user=self.user,
-                                        transaction_id=enroll_transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=enroll_transaction_id,
+                                        endpoint='/validate/check')
         remove_token(serial)
 
     def test_16_cancel_enroll_via_multichallenge_smartphone(self):
@@ -1219,8 +1288,10 @@ class PasskeyAPITest(PasskeyAPITestBase):
         # Check auth log entries
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.LOGIN_SUCCESS],
                                                      transaction_id=transaction_id)
+        # The entry names the container of the cancelled enrollment
         assert_authentication_log_entry(auth_log_entries[AuthEventType.LOGIN_SUCCESS], user=self.user,
-                                        transaction_id=transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=transaction_id,
+                                        endpoint='/validate/check')
 
         remove_token(serial)
 
@@ -1284,7 +1355,8 @@ class PasskeyAPITest(PasskeyAPITestBase):
         auth_log_entries = assert_authentication_log(
             [AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.ENROLLMENT_CANCELED_FAIL], transaction_id=transaction_id)
         assert_authentication_log_entry(auth_log_entries[AuthEventType.ENROLLMENT_CANCELED_FAIL], user=self.user,
-                                        transaction_id=transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=transaction_id,
+                                        endpoint='/validate/check')
         remove_token(serial)
         remove_token(evm_serial)  # the token still exists because the enrollment was not cancelled
 

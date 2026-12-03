@@ -19,7 +19,9 @@
 import functools
 import logging
 
-from privacyidea.lib.params import get_optional_one_of, get_optional
+from flask import Request
+
+from privacyidea.lib.params import get_optional_one_of, get_optional, get_required
 from privacyidea.lib import _
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.error import TokenAdminError, Error
@@ -102,8 +104,14 @@ class check_user_serial_or_cred_id_in_request:
     (user) it will throw a ParameterError.
     # todo this is becoming pointless
     """
-    def __init__(self, request):
+    def __init__(self, request: Request, allow_cancel_enrollment: bool = False) -> None:
+        """
+        :param request: The request object
+        :param allow_cancel_enrollment: True for the endpoint that cancels an enrollment via multichallenge. Only
+            there a cancellation needs no user, serial or credential id.
+        """
         self.request = request
+        self.allow_cancel_enrollment = allow_cancel_enrollment
 
     def __call__(self, func):
         @functools.wraps(func)
@@ -112,13 +120,24 @@ class check_user_serial_or_cred_id_in_request:
             serial = self.request.all_data.get("serial", "").strip()
             credential_id = get_optional_one_of(self.request.all_data, ["credential_id", "credentialid"])
             # The same check as the view: only a true value makes the request a cancellation
-            cancel_enrollment = is_true(get_optional(self.request.all_data, "cancel_enrollment"))
+            cancel_enrollment = (self.allow_cancel_enrollment
+                                 and is_true(get_optional(self.request.all_data, "cancel_enrollment")))
             if not serial and not user and not credential_id and not cancel_enrollment:
                 raise ParameterError(_("You need to specify a serial, user or credential_id."))
             if "*" in serial:
                 raise ParameterError(_("Invalid serial number."))
             if "%" in user:
                 raise ParameterError(_("Invalid user."))
+            if cancel_enrollment and serial:
+                # A cancellation acts only on the token or container of its challenge. The check runs before the
+                # event handlers, which read the serial from the request. A cancellation without a transaction id
+                # gets the same error as from the view.
+                # Deferred import: lib.challenge pulls in the ORM models and the challenge cache.
+                from privacyidea.lib.challenge import get_challenges
+                transaction_id = get_required(self.request.all_data, "transaction_id")
+                challenge_serials = {challenge.serial for challenge in get_challenges(transaction_id=transaction_id)}
+                if serial not in challenge_serials:
+                    raise ParameterError(_("The serial does not match the enrollment."))
 
             f_result = func(*args, **kwds)
             return f_result
