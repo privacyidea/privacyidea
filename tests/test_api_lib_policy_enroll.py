@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for token-enrollment prepolicies (privacyidea.api.lib.prepolicy)."""
 import json
+from unittest import mock
 import logging
 from datetime import datetime, timedelta
 
@@ -77,6 +78,7 @@ from privacyidea.lib.token import (get_dynamic_policy_definitions, init_token, g
                                    set_realms, check_user_pass, unassign_token,
                                    enable_token)
 from privacyidea.lib.tokenclass import DATE_FORMAT
+from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.tokens.applicationspecificpasswordtoken import ApplicationSpecificPasswordTokenClass
 from privacyidea.lib.tokens.certificatetoken import ACTION as CERTIFICATE_ACTION
 from privacyidea.lib.tokens.indexedsecrettoken import PIIXACTION
@@ -758,6 +760,97 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         delete_policy("pinsize")
         delete_policy("pincontent")
         delete_policy("pinhandling")
+
+    def _random_pin_request(self, data: dict, path: str = "/token/init") -> Request:
+        self.addCleanup(self._delete_random_pin_policies)
+        g.logged_in_user = {"username": "admin1", "realm": "", "role": "admin"}
+        env = EnvironBuilder(method="POST", path=path, data={}, headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        req.User = User("cornelius", self.realm1)
+        req.all_data = data
+        set_policy(name="pinsize", scope=SCOPE.ENROLL, action=f"{PolicyAction.OTPPINRANDOM}=8")
+        set_policy(name="pinhandling", scope=SCOPE.ENROLL,
+                   action=f"{PolicyAction.PINHANDLING}=privacyidea.lib.pinhandling.base.PinHandler")
+        set_policy(name="pincontent", scope=SCOPE.ADMIN, action=f"{PolicyAction.OTPPINCONTENTS}=+cn")
+        g.policy_object = PolicyClass()
+        return req
+
+    @staticmethod
+    def _delete_random_pin_policies() -> None:
+        for name in ("pinsize", "pinhandling", "pincontent", "pinpol"):
+            if name in [policy["name"] for policy in PolicyClass().list_policies()]:
+                delete_policy(name)
+
+    def _token_in_state(self, serial: str, state: str) -> None:
+        tok = init_token({"serial": serial, "type": "hotp", "otpkey": "31323334353637383940"})
+        tok.token.rollout_state = state
+        tok.save()
+        self.addCleanup(remove_token, serial)
+
+    def test_07a3_init_random_pin_keeps_the_pin_of_a_continued_enrollment(self):
+        for state in (RolloutState.VERIFY_PENDING, RolloutState.CLIENTWAIT, RolloutState.PENDING):
+            with self.subTest(state=state):
+                serial = f"RNDPIN_{state}"
+                self._token_in_state(serial, state)
+                req = self._random_pin_request({"serial": serial, "type": "hotp", "pin": "Typed1234"})
+                with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send") as send:
+                    self.assertTrue(init_random_pin(req))
+                send.assert_not_called()
+                self.assertNotIn("pin", req.all_data)
+
+    def test_07a4_init_random_pin_sets_a_new_pin_for_a_token_that_is_not_pending(self):
+        self._token_in_state("RNDPIN_ENROLLED", RolloutState.ENROLLED)
+        for rollover in (True, None):
+            with self.subTest(rollover=rollover):
+                data = {"serial": "RNDPIN_ENROLLED", "type": "hotp"}
+                if rollover:
+                    data["rollover"] = rollover
+                req = self._random_pin_request(data)
+                with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send") as send:
+                    init_random_pin(req)
+                send.assert_called_once()
+                self.assertEqual(8, len(req.all_data["pin"]))
+
+    def test_07a4b_init_random_pin_for_a_restart_of_a_two_step_enrollment(self):
+        self._token_in_state("RNDPIN_RESTART", RolloutState.CLIENTWAIT)
+        cases = [("2stepinit and rollover", {"2stepinit": 1, "rollover": 1}, True),
+                 ("old UI with a typed pin", {"2stepinit": 1, "rollover": 1, "pin": "Typed1234"}, True),
+                 ("rollover only", {"rollover": 1}, False),
+                 ("2stepinit only", {"2stepinit": 1}, False)]
+        for name, extra, new_pin in cases:
+            with self.subTest(name):
+                req = self._random_pin_request({"serial": "RNDPIN_RESTART", "type": "hotp", **extra})
+                with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send") as send:
+                    init_random_pin(req)
+                if new_pin:
+                    send.assert_called_once()
+                    self.assertEqual(8, len(req.all_data["pin"]))
+                    self.assertNotEqual("Typed1234", req.all_data["pin"])
+                else:
+                    send.assert_not_called()
+                    self.assertNotIn("pin", req.all_data)
+
+    def test_07a5_init_random_pin_for_an_unknown_serial_sets_a_pin(self):
+        req = self._random_pin_request({"serial": "RNDPIN_NEW", "type": "hotp"})
+        with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send") as send:
+            init_random_pin(req)
+        send.assert_called_once()
+        self.assertEqual(8, len(req.all_data["pin"]))
+
+    def test_07a6_check_otp_pin_skips_a_pending_token_without_pin_but_checks_a_given_pin(self):
+        set_policy(name="pinpol", scope=SCOPE.ADMIN,
+                   action=f"{PolicyAction.OTPPINCONTENTS}=+cn, {PolicyAction.OTPPINMINLEN}=8")
+        self.addCleanup(self._delete_random_pin_policies)
+        g.logged_in_user = {"username": "admin1", "realm": "", "role": "admin"}
+        g.policy_object = PolicyClass()
+        self._token_in_state("CHKPIN_CW", RolloutState.CLIENTWAIT)
+        req = self._random_pin_request({"serial": "CHKPIN_CW", "type": "hotp"})
+        self.assertTrue(check_otp_pin(req))
+        req.all_data = {"serial": "CHKPIN_CW", "type": "hotp", "pin": "ab1"}
+        with self.assertRaises(PolicyError):
+            check_otp_pin(req)
 
     def test_07a2_pinhandling_class_allowlist(self):
         # Writing an own pin handler is supported, so the class the policy names is allowed when

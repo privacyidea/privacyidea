@@ -75,6 +75,12 @@ Version 3.14.1
     faster authentication log (#5679, #6050, #6107, #6113, #6238)
 
   Fixes:
+  * With the enrollment policy `otp_pin_random`, the verify request and the second step of a two-step enrollment no
+    longer replace the random PIN, so the PIN that the PIN handler sent stays valid. The second step of a two-step
+    enrollment without a PIN no longer fails on the PIN policies. A rollover and the restart of a two-step enrollment
+    ("Regenerate QR Code") still get a new random PIN. For an existing token with an owner, `otp_pin_random`,
+    `otp_pin_contents` and `pinhandling` are matched for the owner, so the fix also applies to a policy restricted to a
+    realm or a user when the request names no realm or another realm (#6230)
   * If a user store answers the lookup of a login name with an error, an authentication request fails with ERR907. The
     realm does not ask its next resolver, and `passOnNoUser` does not apply. An HTTP resolver takes only a `404`, or a
     response that matches "Special error handling", as an unknown user (#6118)
