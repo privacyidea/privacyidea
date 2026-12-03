@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { COMMA, ENTER } from "@angular/cdk/keycodes";
-import { Component, effect, input, output, signal } from "@angular/core";
+import { Component, computed, effect, input, output, signal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatChipInputEvent, MatChipsModule } from "@angular/material/chips";
 import { MatFormFieldModule } from "@angular/material/form-field";
@@ -55,6 +55,8 @@ export class ChipListInputComponent {
   // fire `input`, so the field model is cleared instead.
   readonly draft = signal("");
   protected readonly draftField = form(this.draft);
+  /** Material gives the grid its role only while it holds chips or typed text; the input's row and cell follow it. */
+  protected readonly gridRole = computed(() => (this.values().length > 0 || this.draft() !== "" ? "grid" : null));
 
   // The list as last emitted, until the parent hands the updated `values` back. Entries added within one tick build on
   // it instead of on the stale input.

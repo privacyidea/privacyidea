@@ -18,6 +18,9 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatTooltip } from "@angular/material/tooltip";
+import { By } from "@angular/platform-browser";
+import { axe } from "@testing/axe";
 import { ClearButtonComponent } from "./clear-button.component";
 
 describe("ClearButtonComponent", () => {
@@ -49,5 +52,28 @@ describe("ClearButtonComponent", () => {
     jest.spyOn(component.clearButtonClick, "emit");
     component.clearInput(new MouseEvent("click"));
     expect(component.clearButtonClick.emit).not.toHaveBeenCalled();
+  });
+
+  it("names the button 'Clear Input' when no tooltip text is given", () => {
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");
+    expect(button.getAttribute("aria-label")).toBe("Clear Input");
+  });
+
+  it("shows no tooltip for the fallback name", async () => {
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");
+    const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
+    expect(tooltip.message).toBe("");
+    expect(button.getAttribute("aria-label")).toBe("Clear Input");
+  });
+
+  it("uses the given tooltip text as the name", () => {
+    fixture.componentRef.setInput("toolTipText", "Clear realm");
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");
+    expect(button.getAttribute("aria-label")).toBe("Clear realm");
+  });
+
+  it("passes the axe accessibility checks", async () => {
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });
 });

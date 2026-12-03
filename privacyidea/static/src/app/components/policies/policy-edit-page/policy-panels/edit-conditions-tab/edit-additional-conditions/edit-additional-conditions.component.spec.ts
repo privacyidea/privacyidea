@@ -22,6 +22,7 @@ import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { DialogService } from "@services/dialog/dialog.service";
 import { AdditionalCondition, PolicyService, SectionOptionKey } from "@services/policies/policies.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
@@ -166,6 +167,61 @@ describe("EditAdditionalConditionsComponent", () => {
 
     expect(component.availableKeys()).toEqual([]);
   });
+
+  it("renders named edit and delete buttons that are not nested in another control", () => {
+    const row: HTMLElement = fixture.nativeElement.querySelector(".additional-condition-row");
+    expect(row.getAttribute("role")).toBeNull();
+    expect(row.querySelector('button[aria-label="Edit condition Token serial Equals 12345"]')).toBeTruthy();
+    expect(row.querySelector('button[aria-label="Delete condition Token serial Equals 12345"]')).toBeTruthy();
+  });
+
+  it("gives conditions that share a key different button names", () => {
+    const other: AdditionalCondition = ["token", "serial", "equals", "ABC", true, "condition_is_false"];
+    fixture.componentRef.setInput("policy", { name: "test", conditions: [mockCondition, other] });
+    fixture.detectChanges();
+    const names = Array.from(
+      fixture.nativeElement.querySelectorAll(".additional-condition-row button[mat-icon-button]")
+    ).map((b) => (b as HTMLElement).getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Edit condition Token serial Equals 12345",
+      "Delete condition Token serial Equals 12345",
+      "Edit condition Token serial Equals ABC",
+      "Delete condition Token serial Equals ABC"
+    ]);
+  });
+
+  it("removes the condition with the delete button", () => {
+    const spy = jest.spyOn(component.policyEdit, "emit");
+    fixture.nativeElement.querySelector('button[aria-label="Delete condition Token serial Equals 12345"]').click();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ conditions: [] }));
+  });
+
+  it("does not start an edit when the row itself is clicked", () => {
+    fixture.nativeElement.querySelector(".additional-condition-row").click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBeNull();
+  });
+
+  it("toggles the edit form with the edit button", () => {
+    const edit: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label="Edit condition Token serial Equals 12345"]'
+    );
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBe(0);
+    expect(edit.getAttribute("aria-pressed")).toBe("true");
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBeNull();
+  });
+
+  it(
+    "passes the axe accessibility checks with a condition listed",
+    async () => {
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 
   it("should remove a condition and emit the updated list", () => {
     const spy = jest.spyOn(component.policyEdit, "emit");

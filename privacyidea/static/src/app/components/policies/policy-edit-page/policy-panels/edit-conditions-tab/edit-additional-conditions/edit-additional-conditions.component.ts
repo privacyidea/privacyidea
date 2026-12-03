@@ -262,6 +262,18 @@ export class EditAdditionalConditionsComponent {
     if (this.editIndex() === index) this.cancelEdit();
   }
 
+  conditionLabel(condition: AdditionalCondition): string {
+    return `${this.getSectionLabel(condition[0])} ${condition[1]} ${this.getComparatorLabel(condition[2])} ${condition[3]}`;
+  }
+
+  editLabel(condition: AdditionalCondition): string {
+    return $localize`:@@policy.editCondition:Edit condition ${this.conditionLabel(condition)}:condition:`;
+  }
+
+  deleteLabel(condition: AdditionalCondition): string {
+    return $localize`:@@policy.deleteCondition:Delete condition ${this.conditionLabel(condition)}:condition:`;
+  }
+
   getSectionLabel(key: SectionOptionKey): string {
     return SECTION_OPTIONS.find((o) => o.key === key)?.label ?? key;
   }

@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
@@ -411,4 +412,12 @@ describe("EditEnvironmentConditionsComponent", () => {
       expect(component.filteredKnownClients()).toHaveLength(3);
     });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // axe only sees the clear buttons while a value is set
+    expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(2);
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

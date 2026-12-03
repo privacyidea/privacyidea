@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { NO_REALM_SENTINEL, parseRealms, RealmSelectComponent, realmParam } from "./realm-select.component";
@@ -60,4 +61,12 @@ describe("RealmSelectComponent", () => {
     expect(stop).toHaveBeenCalled();
     expect(fixture.componentInstance.realm()).toBe("");
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // axe only sees the clear buttons while a value is set
+    expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(1);
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

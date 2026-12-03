@@ -48,20 +48,12 @@
     @for (condition of additionalConditions(); track $index) {
       <div
         class="additional-condition-row"
-        tabindex="0"
-        role="button"
-        [class.selected]="editIndex() === $index"
-        (click)="editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)"
-        (keydown.enter)="editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)"
-        (keydown.space)="
-          $event.preventDefault(); editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)
-        ">
+        [class.selected]="editIndex() === $index">
         <div class="center">
           <mat-slide-toggle
             #slideToggle
-            [aria-label]="getSectionLabel(condition[0])"
+            [aria-label]="conditionLabel(condition)"
             [checked]="condition[4]"
-            (click)="$event.stopPropagation()"
             (change)="updateActiveState($index, $event.checked); slideToggle._switchElement.nativeElement.blur()">
           </mat-slide-toggle>
         </div>
@@ -75,7 +67,17 @@
         <div class="center">
           <button
             mat-icon-button
-            (click)="removeCondition($index); $event.stopPropagation()">
+            type="button"
+            [attr.aria-label]="editLabel(condition)"
+            [attr.aria-pressed]="editIndex() === $index"
+            (click)="editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="deleteLabel(condition)"
+            (click)="removeCondition($index)">
             <mat-icon>delete</mat-icon>
           </button>
         </div>
