@@ -24,3 +24,9 @@ def last_authentication_log_entry(endpoint: str = "/validate/check") -> Authenti
 def authentication_log_reasons(entry: AuthenticationLog) -> set[str]:
     """The reasons of an entry, such as ``TOKEN_DISABLED``. The model does not load them with the entry."""
     return set(db.session.execute(select(AuthenticationLogReason.reason).filter_by(auth_log_id=entry.id)).scalars())
+
+
+def authentication_log_entries(**columns: str) -> list[AuthenticationLog]:
+    """The entries of the authentication log with these column values, oldest first: ``transaction_id="..."``."""
+    return list(db.session.execute(select(AuthenticationLog).filter_by(**columns)
+                                   .order_by(AuthenticationLog.id)).scalars())

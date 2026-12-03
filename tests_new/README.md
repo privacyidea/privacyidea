@@ -40,8 +40,8 @@ tests_new/
     keys/                      # fixed key pairs for push and certificates
     directories.py             # LDAP directories
     smartphone.py              # push and passkey client
-  doubles/                     # fixtures for external systems, loaded as a pytest plugin
-    redis.py  smtp.py  ldap.py  radius.py  hsm.py  msca.py  http.py
+  doubles/                     # fixtures for external systems, loaded as pytest plugins in conftest.py
+    smtp.py  http.py           # more follow: redis.py  ldap.py  radius.py  hsm.py  msca.py
 
   lib/                         # mirrors privacyidea/lib
     conftest.py                # fixtures only lib/ needs
@@ -161,6 +161,10 @@ Each fixture is listed here with what it provides, once it exists.
 | `cornelius`   | function | `api/conftest.py` | `User("cornelius", "realm1")`                                          |
 | `hotp_token`  | function | `api/validate/conftest.py` | HOTP token `HOTP1` of cornelius, counter 0, PIN `helpers.otp.PIN` |
 | `controlled_clock` | function | `api/validate/conftest.py` | The clock starts at `helpers.clock.NOW` and runs                  |
+| `mail_server` | function | `api/validate/conftest.py` | `smtp_server`, set up as the SMTP server of email tokens               |
+| `sms_gateway` | function | `api/validate/conftest.py` | `http_service` with an HTTP SMS gateway that accepts every text        |
+| `smtp_server` | function | `doubles/smtp.py` | An SMTP server on localhost; `smtp_server.mails` lists what it received      |
+| `http_service` | function | `doubles/http.py` | `responses` mock: register answers, read `calls`; other URLs fail      |
 
 A test that needs the database requests `clean_db`, directly or through another fixture. A test of pure logic requests
 none of them and runs without an app. The tables are emptied before each test, so a test without `clean_db` cannot
@@ -176,7 +180,9 @@ The local time zone is UTC in every test process. A file whose tests depend on t
 `pytestmark = pytest.mark.usefixtures("controlled_clock")`. The clock then starts at `helpers.clock.NOW` before any
 other fixture runs, and a test moves it forward, for example `time_machine.move_to(NOW + timedelta(minutes=31))`. The
 configuration cache needs both: it does not reload while the clock is before its last check, and a stopped clock gives
-every change the time of the last check.
+every change the time of the last check. In such a file, a test requests its fixtures as arguments, not with a
+`usefixtures` mark: pytest runs the marks of a test before those of the module, so they would run before the clock is
+set.
 
 pytest rewrites the assertions in `helpers/`, so a failing helper shows the compared values. Ruff checks `tests_new`
 with the pytest rules `PT` and `B011` on top of the project rules (`tests_new/ruff.toml`).

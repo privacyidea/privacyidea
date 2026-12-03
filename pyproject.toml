@@ -77,6 +77,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
+    "aiosmtpd",
     "mock",
     "pyparsing",
     "pytest",
