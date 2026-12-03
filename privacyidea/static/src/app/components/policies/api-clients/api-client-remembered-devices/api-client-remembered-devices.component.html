@@ -182,7 +182,8 @@
             class="col-width-s"
             mat-cell>
             @if (authService.actionAllowed("remembered_device_revoke")) {
-              <div class="actions-buttons">
+              <!-- Icon buttons are flex boxes (see _material-overrides.scss): without a flex row, they stack -->
+              <div class="flex-center">
                 <button
                   (click)="revokeDevice(device)"
                   matTooltip="Revoke this device"

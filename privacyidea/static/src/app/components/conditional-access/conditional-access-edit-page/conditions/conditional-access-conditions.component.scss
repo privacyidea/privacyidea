@@ -17,8 +17,7 @@
   gap: 16px;
 }
 
-// The value select is pinned to the right edge of the row: the toggle beside it changes its width with the selection
-// indicator, and the select must not move with it.
+// The value select is pinned to the right edge of the row.
 .ca-condition-row mat-form-field {
   margin-left: auto;
 }

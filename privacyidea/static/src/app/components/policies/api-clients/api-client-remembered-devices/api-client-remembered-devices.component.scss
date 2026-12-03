@@ -29,11 +29,6 @@
   }
 }
 
-.actions-buttons {
-  display: flex;
-  align-items: center;
-}
-
 // Outside a .filter-paginator-container it keeps Material's surface grey and reads as another table row.
 mat-paginator {
   background-color: table.$paginator-bg;
