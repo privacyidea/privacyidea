@@ -168,7 +168,12 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
           // The server takes the logged-in user, whatever user and realm are sent.
           this.containerService
             .unassignUser(this.containerSerial(), this.authService.username(), this.authService.realm())
-            .subscribe(() => this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS));
+            .subscribe(() => {
+              this.notificationService.success(
+                $localize`:@@container.containerUnassigned:Container unassigned successfully.`
+              );
+              this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS);
+            });
         }
       });
   }

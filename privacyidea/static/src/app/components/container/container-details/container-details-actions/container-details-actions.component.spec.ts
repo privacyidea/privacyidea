@@ -157,17 +157,19 @@ describe("ContainerDetailsActionsComponent", () => {
     expect(labels.some((label) => label?.endsWith("Unassign"))).toBe(shown);
   });
 
-  it("unassigns the logged-in user and returns to the container list", () => {
+  it("unassigns the logged-in user, confirms it and returns to the container list", () => {
     authServiceMock.role.set("user");
     authServiceMock.username.set("alice");
     authServiceMock.realm.set("r1");
     mockContainerService.unassignUser = jest.fn().mockReturnValue(of({}));
     jest.spyOn(component["router"], "navigateByUrl");
+    jest.spyOn(mockNotificationService, "success");
 
     component.unassignContainerFromSelf();
 
     expect(dialogOpen).toHaveBeenCalled();
     expect(mockContainerService.unassignUser).toHaveBeenCalledWith("SMPH-1", "alice", "r1");
+    expect(mockNotificationService.success).toHaveBeenCalledWith("Container unassigned successfully.");
     expect(component["router"].navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.CONTAINERS);
   });
 
