@@ -76,11 +76,12 @@ body {
   // Table column widths, applied via the col-width-* utility classes below (or table.column-width()
   // for a component-scoped rule): s fits a short code or badge (the checkbox column has its own
   // fixed 42px via .table-checkbox instead of a tier), m the existing 170px convention (e.g. a
-  // serial), l/xl the existing 240/300px conventions (e.g. a wrapped description).
+  // serial), l/xl the existing 240/300px conventions (e.g. a wrapped description), xxl a long name.
   --column-width-s: 140px;
   --column-width-m: 190px;
   --column-width-l: 240px;
   --column-width-xl: 290px;
+  --column-width-xxl: 340px;
 
   // Pre-baked Material elevation shadows (0..24) as CSS variables.
   // Generated at build time so that elevation can be re-skinned at runtime
@@ -742,6 +743,12 @@ $status-colors: (
   width: var(--column-width-xl);
   min-width: var(--column-width-xl);
   max-width: var(--column-width-xl);
+}
+
+.col-width-xxl {
+  width: var(--column-width-xxl);
+  min-width: var(--column-width-xxl);
+  max-width: var(--column-width-xxl);
 }
 
 .copy-button {
