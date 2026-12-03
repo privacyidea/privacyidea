@@ -33,6 +33,7 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { RealmService } from "@services/realm/realm.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenInfo, TokenService, TokenTypeKey } from "@services/token/token.service";
+import { TokenRolloutState } from "@utils/value-label.utils";
 import { UserService } from "@services/user/user.service";
 import { ValidateService } from "@services/validate/validate.service";
 import {
@@ -476,7 +477,7 @@ describe("TokenDetailsComponent", () => {
 
   describe("verify enrollment card", () => {
     const verifyCard = (): HTMLElement | null => fixture.nativeElement.querySelector("app-verify-enrollment");
-    const showToken = (tokentype: TokenTypeKey, rollout_state: string) => {
+    const showToken = (tokentype: TokenTypeKey, rollout_state: TokenRolloutState) => {
       component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state });
       fixture.detectChanges();
     };
@@ -506,7 +507,7 @@ describe("TokenDetailsComponent", () => {
   describe("certificate card", () => {
     const certificateCard = (): HTMLElement | null =>
       fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
-    const showToken = (tokentype: TokenTypeKey, rollout_state: string, info: Record<string, string>) => {
+    const showToken = (tokentype: TokenTypeKey, rollout_state: TokenRolloutState, info: Record<string, string>) => {
       component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state, info });
       fixture.detectChanges();
     };
