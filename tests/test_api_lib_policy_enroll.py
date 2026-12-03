@@ -1625,17 +1625,17 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
             set_policy(name="push_keys", scope=SCOPE.ENROLL, action=f"{PushAction.KEY_ALGORITHMS}={rsa} {ec} {rsa}")
             self.assertEqual([rsa, ec], key_algorithms())
 
-            # The values of policies with different priorities are merged, the higher priority first
+            # Only the policy with the highest priority counts
             set_policy(name="push_keys", scope=SCOPE.ENROLL, priority=1,
                        action=f"{PushAction.KEY_ALGORITHMS}={ec}")
             set_policy(name="push_keys2", scope=SCOPE.ENROLL, priority=2,
                        action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
-            self.assertEqual([ec, rsa], key_algorithms())
+            self.assertEqual([ec], key_algorithms())
             set_policy(name="push_keys", scope=SCOPE.ENROLL, priority=2,
                        action=f"{PushAction.KEY_ALGORITHMS}={ec}")
             set_policy(name="push_keys2", scope=SCOPE.ENROLL, priority=1,
                        action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
-            self.assertEqual([rsa, ec], key_algorithms())
+            self.assertEqual([rsa], key_algorithms())
 
             # Two policies of the same highest priority with the same list do not contradict each other
             set_policy(name="push_keys", scope=SCOPE.ENROLL, priority=1,
@@ -1653,6 +1653,112 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
             self.assertRaises(PolicyError, key_algorithms)
         finally:
             delete_policies(["push_keys", "push_keys2", "push_keys_base"])
+
+    def test_22d_push_key_algorithms_ignore_a_wildcard_enroll_policy(self) -> None:
+        from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
+        g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
+        env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        req.User = User()
+        ec = PushKeyAlgorithm.SECP256R1.value
+        try:
+            set_policy(name="push_keys_base", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.FIREBASE_CONFIG}=fb-config-star,"
+                              f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
+            # The wildcard matches every action but names no key algorithm
+            set_policy(name="push_keys_star", scope=SCOPE.ENROLL, priority=2, action="*")
+            set_policy(name="push_keys", scope=SCOPE.ENROLL, priority=2,
+                       action=f"{PushAction.KEY_ALGORITHMS}={ec}")
+            g.policy_object = PolicyClass()
+            g.policies = {}
+            req.all_data = {"type": "push"}
+            pushtoken_add_config(req, "init")
+            self.assertEqual([ec], list(g.policies.get(PushAction.KEY_ALGORITHMS)))
+        finally:
+            delete_policies(["push_keys", "push_keys_star", "push_keys_base"])
+
+    def test_22e_push_key_algorithms_wildcard_policy_of_higher_priority_does_not_hide_a_conflict(self) -> None:
+        from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
+        g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
+        env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        req.User = User()
+        rsa = PushKeyAlgorithm.RSA_4096.value
+        ec = PushKeyAlgorithm.SECP256R1.value
+        try:
+            set_policy(name="push_keys_base", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.FIREBASE_CONFIG}=fb-config-star,"
+                              f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
+            set_policy(name="push_keys_star", scope=SCOPE.ENROLL, priority=2, action="*")
+            set_policy(name="push_keys_a", scope=SCOPE.ENROLL, priority=3,
+                       action=f"{PushAction.KEY_ALGORITHMS}={ec}")
+            set_policy(name="push_keys_b", scope=SCOPE.ENROLL, priority=3,
+                       action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
+            g.policy_object = PolicyClass()
+            g.policies = {}
+            req.all_data = {"type": "push"}
+            with self.assertRaises(PolicyError) as context:
+                pushtoken_add_config(req, "init")
+            self.assertIn("conflicting actions for push_key_algorithms", str(context.exception))
+            self.assertIn("push_keys_a", str(context.exception))
+            self.assertIn("push_keys_b", str(context.exception))
+        finally:
+            delete_policies(["push_keys_a", "push_keys_b", "push_keys_star", "push_keys_base"])
+
+    def test_22f_push_key_algorithms_ignore_a_lower_priority(self) -> None:
+        from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
+        g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
+        env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        req.User = User()
+        rsa = PushKeyAlgorithm.RSA_4096.value
+        ec = PushKeyAlgorithm.SECP256R1.value
+        try:
+            set_policy(name="push_keys_base", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.FIREBASE_CONFIG}=fb-config-prio,"
+                              f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
+            set_policy(name="push_keys_high", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.KEY_ALGORITHMS}={ec}")
+            set_policy(name="push_keys_low", scope=SCOPE.ENROLL, priority=2,
+                       action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
+            g.policy_object = PolicyClass()
+            g.policies = {}
+            req.all_data = {"type": "push"}
+            pushtoken_add_config(req, "init")
+            self.assertEqual([ec], list(g.policies.get(PushAction.KEY_ALGORITHMS)))
+        finally:
+            delete_policies(["push_keys_high", "push_keys_low", "push_keys_base"])
+
+    def test_22g_push_key_algorithms_ignore_an_unknown_value_of_a_lower_priority(self) -> None:
+        from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
+        g.logged_in_user = {"username": "admin", "realm": "", "role": "admin"}
+        env = EnvironBuilder(method='POST', data={}, headers={}).get_environ()
+        env["REMOTE_ADDR"] = "10.0.0.1"
+        g.client_ip = env["REMOTE_ADDR"]
+        req = Request(env)
+        req.User = User()
+        rsa = PushKeyAlgorithm.RSA_4096.value
+        try:
+            set_policy(name="push_keys_base", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.FIREBASE_CONFIG}=fb-config-prio,"
+                              f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
+            set_policy(name="push_keys_high", scope=SCOPE.ENROLL, priority=1,
+                       action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
+            set_policy(name="push_keys_low", scope=SCOPE.ENROLL, priority=2,
+                       action=f"{PushAction.KEY_ALGORITHMS}=ed25519")
+            g.policy_object = PolicyClass()
+            g.policies = {}
+            req.all_data = {"type": "push"}
+            pushtoken_add_config(req, "init")
+            self.assertEqual([rsa], list(g.policies.get(PushAction.KEY_ALGORITHMS)))
+        finally:
+            delete_policies(["push_keys_high", "push_keys_low", "push_keys_base"])
 
     def test_24_push_wait_policy(self):
 

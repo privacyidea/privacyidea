@@ -610,12 +610,13 @@ allowed values: ``rsa_4096``, ``secp256r1``
 Defines which key algorithms a push token may use. Select one or both values. The order of the values is the
 preference: the smartphone app uses the first algorithm it supports. In the current WebUI the value checked first
 is preferred. To change the order, deselect a value and check it again. The previous WebUI saves the values in the
-order of the list. If the policy is not set, only ``rsa_4096`` is allowed.
+order of the list, also when you save the policy there for another reason, and so replaces an order set in the
+current WebUI. If the policy is not set, only ``rsa_4096`` is allowed.
 
-If matching policies have different priorities, their values are merged and the values of the policy with the
-higher priority come first. If two matching policies of the same highest priority define different lists, the
-enrollment fails with a policy error. A value other than ``rsa_4096`` or ``secp256r1`` also makes the enrollment fail
-with a policy error.
+Only the matching policies with the highest priority count. A policy that matches without a value for this action,
+for example with the action ``*``, is not taken into account. If two policies of the same highest priority define
+different lists, the enrollment fails with a policy error. A value other than ``rsa_4096`` or ``secp256r1`` in one of
+these policies also makes the enrollment fail with a policy error.
 
 ``secp256r1`` requires the privacyIDEA Authenticator 4.9.0 or higher. Older apps ignore this setting and use RSA. If the
 policy allows only ``secp256r1``, the enrollment with an older app fails and the user is asked to update the app. The
