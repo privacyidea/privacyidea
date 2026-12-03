@@ -82,6 +82,12 @@
   no longer rejected when you save a policy: `Mon-Fri: 18-8` is the night from 18:00 to 08:00, not the day from 08:00
   to 18:00.
 
+* **The second enrollment step of a push token now refuses an RSA public key with less than 4096 bits.** The server
+  answers with HTTP status 400 and the token stays in the rollout state `clientwait`. Before, any RSA key size was
+  accepted. The privacyIDEA Authenticator generates 4096-bit keys. A third-party or custom push client that sends a
+  smaller RSA key can no longer enroll, so change it to send 4096 bits. Existing push tokens with smaller keys keep
+  working for authentication.
+
 ## Update from 3.14 to 3.14.1
 
 If you update from 3.13 to 3.14.1, you can read [UPDATE_FROM_3.13_TO_3.14.1.md](UPDATE_FROM_3.13_TO_3.14.1.md)

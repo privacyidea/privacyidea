@@ -572,13 +572,16 @@ def _verify(public_key: rsa.RSAPublicKey | ec.EllipticCurvePublicKey, signature:
 def _get_key_algorithm(public_key: Any) -> PushKeyAlgorithm:
     """
     Determine the push key algorithm of a public key sent by the smartphone.
-    Any RSA key length is accepted as rsa_4096 like before.
+    RSA keys need at least 4096 bits and are stored as rsa_4096.
 
     :param public_key: The loaded public key
     :return: The key algorithm
     :raises ParameterError: If the key is neither RSA nor EC on the curve secp256r1
+        or an RSA key with less than 4096 bits
     """
     if isinstance(public_key, rsa.RSAPublicKey):
+        if public_key.key_size < 4096:
+            raise ParameterError("RSA keys need at least 4096 bits.")
         return PushKeyAlgorithm.RSA_4096
     if isinstance(public_key, ec.EllipticCurvePublicKey) and isinstance(public_key.curve, ec.SECP256R1):
         return PushKeyAlgorithm.SECP256R1

@@ -22,6 +22,7 @@ Version 3.15
     the update keep their local time (#6012)
   * The policy editor of the WebUI keeps the values of `push_key_algorithms` in the order in which they are checked
     (#2943)
+  * The second enrollment step of a push token refuses RSA keys with less than 4096 bits (#2943)
 
 Version 3.14.1
 

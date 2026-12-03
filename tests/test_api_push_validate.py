@@ -3679,6 +3679,17 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
                 self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
                 self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
 
+    def test_14_step2_rejects_an_rsa_pubkey_shorter_than_4096_bits(self) -> None:
+        self._set_push_policy()
+        detail = self._init_push_token()
+        enrollment_credential = detail["enrollment_credential"]
+        short_key = SmartphoneKey.rsa(key_size=2048)
+        res = self._finish_enrollment(enrollment_credential, short_key)
+        self.assertEqual(400, res.status_code, res.json)
+        token = get_one_token(serial=self.serial_push)
+        self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
+        self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
+
 
 class PushGateTestCase(PushTokenTestMixin, _GateContract, _UserGateContract, _PostResponseGateContract,
                        ConditionalAccessApiTestCase):
