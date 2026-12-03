@@ -197,6 +197,8 @@ body {
   --input-width-l: 300px;
   --input-width-xl: 616px;
   --input-width-xxl: 932px;
+  // Content column of the token enrollment forms: as wide as the largest enrollment form needs.
+  --enroll-content-width: 948px;
 
   // Width of a config form body: one input-width-xl field plus its leading inset.
   --config-form-width: calc(var(--input-width-xl) + 16px);
