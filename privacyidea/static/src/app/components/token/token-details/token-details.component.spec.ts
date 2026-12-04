@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ElementRef, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -43,12 +43,14 @@ import {
   MockMachineService,
   MockNotificationService,
   MockPendingChangesService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
   MockUserService,
   MockValidateService
 } from "@testing/mock-services";
+import { MockHttpResourceRef } from "@testing/mock-services/mock-utils";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { TokenDetailsComponent } from "./token-details.component";
 import { By } from "@angular/platform-browser";
@@ -154,6 +156,39 @@ describe("TokenDetailsComponent", () => {
     expect(textarea).toBeTruthy();
     expect(textarea.getAttribute("rows")).toBe("3");
     expect(component.isAnyEditingOrRevoked()).toBe(true);
+  });
+
+  describe("token that cannot be shown", () => {
+    const notFound = () => fixture.nativeElement.querySelector(".details-container--empty") as HTMLElement | null;
+    const detailResource = () => tokenSvc.tokenDetailResource as unknown as MockHttpResourceRef<unknown>;
+
+    it("shows the details of an existing token and no empty state", () => {
+      expect(notFound()).toBeNull();
+      expect(fixture.nativeElement.querySelector(".details-header")).toBeTruthy();
+    });
+
+    it("shows an empty state instead of an empty token when the answer holds no token", () => {
+      tokenSvc.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
+      fixture.detectChanges();
+
+      expect(notFound()!.getAttribute("role")).toBe("status");
+      expect(notFound()!.textContent).toContain("This token does not exist or you are not allowed to see it.");
+      expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+    });
+
+    it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
+      detailResource().error.set(new HttpErrorResponse({ status }));
+      fixture.detectChanges();
+
+      expect(notFound()!.textContent).toContain("This token does not exist or you are not allowed to see it.");
+    });
+
+    it("keeps the page when the request fails for another reason", () => {
+      detailResource().error.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
+    });
   });
 
   it("resetFailCount calls service and reloads", () => {

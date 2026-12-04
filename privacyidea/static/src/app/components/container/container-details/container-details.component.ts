@@ -24,15 +24,14 @@ import {
   ViewChild,
   WritableSignal,
   computed,
-  effect,
   inject,
   linkedSignal,
   signal
 } from "@angular/core";
 import { MatPaginator } from "@angular/material/paginator";
+import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableDataSource } from "@angular/material/table";
-import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
 import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
@@ -121,7 +120,8 @@ interface TokenOption {
     ContainerDetailsDescriptionComponent,
     DetailsUserCardComponent,
     ContainerAddTokenComponent,
-    MatProgressSpinner
+    MatProgressSpinner,
+    MatIcon
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./container-details.component.html",
@@ -140,7 +140,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   private previousPageSize = 10;
-  private router = inject(Router);
   states = this.containerService.states;
   isEditingUser = signal(false);
   isEditingInfo = signal(false);
@@ -184,6 +183,18 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.containerDetailResource.isLoading() && !this.containerDetailResource.hasValue()
   );
+  // The container does not exist or the user may not see it: the answer is empty or a refusal. A transient failure
+  // (network, server error) is reported by the service and keeps the page as it is.
+  protected readonly containerNotFound = computed(() => {
+    const error = this.containerDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    return (
+      this.containerDetailResource.hasValue() &&
+      (this.containerDetailResource.value()?.result?.value?.containers?.length ?? 0) === 0
+    );
+  });
   containerType = computed(() => {
     return this.containerDetails()?.type ?? "";
   });
@@ -199,16 +210,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   constructor() {
     this.previousPageSize = this.tokenService.pageSize();
     this.tokenService.pageSize.set(5);
-
-    effect(() => {
-      if (!this.containerDetailResource.hasValue()) return;
-      const res = this.containerDetailResource.value();
-      if (res && res?.result?.value?.containers.length === 0) {
-        setTimeout(() => {
-          this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS);
-        });
-      }
-    });
   }
 
   protected str(value: unknown): string {

@@ -116,3 +116,31 @@
 .details-grid > .details-certificate-area {
   @include table.card-width(m);
 }
+
+// The token is missing or not visible: a centered notice in the same box as the loaded page.
+.details-container--empty {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 15rem;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.details-empty-icon-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.details-empty-heading {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}
