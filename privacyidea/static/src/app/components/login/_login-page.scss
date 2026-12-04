@@ -5,9 +5,9 @@ $border-radius: var(--border-radius);
 .login-container {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   overflow: auto;
-  height: 100vh;
+  height: 100dvh;
   background: var(--mat-sys-surface-container-lowest);
 
   .login-scroll {
