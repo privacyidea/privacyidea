@@ -38,7 +38,7 @@ from privacyidea.lib.policydecorators import (libpolicy,
                                               auth_lastauth,
                                               auth_cache,
                                               reset_all_user_tokens, force_challenge_response)
-from privacyidea.lib.tokenclass import AuthenticationMode, TokenClass
+from privacyidea.lib.tokenclass import AuthenticationMode, TokenClass, ANSWERED_ENROLLMENT_CHALLENGE_KEY
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import (is_true, create_tag_dict,
                                    redacted_phone_number, redacted_email)
@@ -160,7 +160,7 @@ def check_otp(serial: str, otpval: str) -> tuple[bool, dict]:
         reply_dict[AUTH_EVENT_TYPE_KEY] = AuthEventType.NO_USABLE_TOKEN
         if reason:
             reply_dict[AUTH_EVENT_REASON_KEY] = [reason]
-            reply_dict[AUTH_EVENT_REASON_DETAIL_KEY] = build_reason_detail(reasons={serial: reason})
+            reply_dict[AUTH_EVENT_REASON_DETAIL_KEY] = build_reason_detail(reasons={token_object.get_serial(): reason})
         return False, reply_dict
     res = token_object.check_otp(otpval) >= 0
     if res:
@@ -171,7 +171,8 @@ def check_otp(serial: str, otpval: str) -> tuple[bool, dict]:
         if increase_auth_counters:
             token_object.inc_count_auth()
         reply_dict["message"] = _("OTP verification failed.")
-    _add_autoresync_info(reply_dict, [token_object], serial)
+    # The audit entry names the serial as the token stores it
+    _add_autoresync_info(reply_dict, [token_object], token_object.get_serial())
     return res, reply_dict
 
 
@@ -217,6 +218,26 @@ def check_user_pass(user: User, passw: str, options: dict | None = None) -> tupl
                                            allow_reset_all_tokens=True)
 
     return res, reply_dict
+
+
+def _mark_further_enrollment_challenge(token_object: TokenClass, options: dict, reply_dict: dict) -> None:
+    """
+    Mark the further challenge that follows a challenge of an enrollment via multichallenge as a challenge of the
+    same enrollment, for example the challenge with the OTP after the email address of an email token. The checks
+    for the answer to an enrollment challenge then also apply to the answer of the last step.
+
+    :param token_object: The token that answered the challenge and created the further challenge
+    :param options: The options of the request. TokenClass.check_challenge_response sets
+        ANSWERED_ENROLLMENT_CHALLENGE_KEY in them when it answers the challenge of an enrollment via multichallenge.
+    :param reply_dict: The reply with the transaction id of the further challenge
+    """
+    transaction_id = reply_dict.get("transaction_id")
+    if not options.get(ANSWERED_ENROLLMENT_CHALLENGE_KEY) or not transaction_id:
+        return
+    from privacyidea.lib.challenge import get_challenges
+    for challenge in get_challenges(serial=token_object.token.serial, transaction_id=transaction_id):
+        challenge.set_data({**challenge.get_data(), PolicyAction.ENROLL_VIA_MULTICHALLENGE: True})
+        challenge.save()
 
 
 def create_challenges_from_tokens(token_list: list[TokenClass], reply_dict: dict,
@@ -801,6 +822,9 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
         matching_challenge = False
         further_challenge = False
         for token_object in challenge_response_token_list:
+            # TokenClass.check_challenge_response sets the key again when this token answers the challenge of an
+            # enrollment via multichallenge
+            options.pop(ANSWERED_ENROLLMENT_CHALLENGE_KEY, None)
             if token_object.check_challenge_response(passw=passw, options=options) >= 0:
                 reply_dict["serial"] = token_object.token.serial
                 matching_challenge = True
@@ -860,6 +884,7 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
                         # The token creates further challenges, so create the new challenge
                         # and new transaction_id
                         create_challenges_from_tokens([token_object], reply_dict, options)
+                        _mark_further_enrollment_challenge(token_object, options, reply_dict)
                         further_challenge = True
                         res = False
                         request_events.append(AuthEventType.CHALLENGE_CONTINUED)

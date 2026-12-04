@@ -68,6 +68,7 @@ import importlib
 import logging
 import re
 from dataclasses import replace
+from datetime import timedelta
 
 import jwt
 from flask import g, current_app, Request
@@ -1322,6 +1323,11 @@ def check_max_token_realm(request=None, action=None):
         if limit_list:
             # we need to check how many tokens the realm already has assigned!
             tokenobject_list = get_tokens(realm=realm)
+            serial = params.get("serial")
+            if serial and serial in [token.token.serial for token in tokenobject_list]:
+                # The token of the request is already in the realm, so the request does not add a token to the
+                # realm: for example the second step or the verification of an enrollment, or an assignment
+                return True
             already_assigned_tokens = len(tokenobject_list)
             max_value = max([int(x) for x in limit_list])
             if already_assigned_tokens >= max_value:
@@ -1480,21 +1486,23 @@ def auditlog_age(request=None, action=None):
     user = request.User
     if g.logged_in_user.get("role") == ROLE.ADMIN:
         user = None
-    audit_age = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).action_values(unique=True)
-    timelimit = None
-    timelimit_s = None
-    for aa in audit_age:
-        if not timelimit:
-            timelimit_s = aa
-            timelimit = parse_timedelta(timelimit_s)
-        else:
-            # We will use the longest allowed timelimit
-            if parse_timedelta(aa) > timelimit:
-                timelimit_s = aa
-                timelimit = parse_timedelta(timelimit_s)
-
-        log.debug(f"auditlog_age: {timelimit_s!s}")
-        request.all_data["timelimit"] = timelimit_s
+    policies = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).policies(write_to_audit_log=False)
+    if policies:
+        # Only the policies with the highest priority apply
+        highest_priority = policies[0]["priority"]
+        policies = [policy for policy in policies if policy["priority"] == highest_priority]
+    audit_age = g.policy_object.extract_action_values(policies, PolicyAction.AUDIT_AGE)
+    if audit_age:
+        # Different values of these policies are no conflict. The time limit applies to the whole audit query and not
+        # per realm, so the shortest time applies: then no entry is older than the time that one of the policies allows.
+        # A time of 0 sets no limit, so it counts as the longest time.
+        times = {value: parse_timedelta(value) or timedelta.max for value in audit_age}
+        shortest_time = min(times.values())
+        shortest_values = [value for value, time in times.items() if time == shortest_time]
+        timelimit = shortest_values[0]
+        g.audit_object.add_policy({name for value in shortest_values for name in audit_age[value]})
+        log.debug(f"auditlog_age: {timelimit!s}")
+        request.all_data["timelimit"] = timelimit
 
     return True
 

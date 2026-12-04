@@ -49,6 +49,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { of } from "rxjs";
+import { ROUTE_PATHS } from "@app/route_paths";
 // NOTE: token-details.component must be loaded before the self-service component.
 // token-details-info.component imports TIMESTAMP_INFO_KEYS from token-details.component;
 // loading the info component first leaves the parent's @ViewChild(TokenDetailsInfoComponent)
@@ -112,8 +113,183 @@ describe("TokenDetailsSelfServiceComponent", () => {
     expect(fixture.nativeElement.textContent).toContain("Mock serial");
   });
 
+  it("shows a spinner instead of the page until the token details have loaded", () => {
+    const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+    tokenService.tokenDetailResource.value.set(undefined as never);
+    tokenService.tokenDetailResource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("mat-progress-spinner")).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+  });
+
   it("offers the scroll-to-top button on its scroll container", () => {
     expect(fixture.nativeElement.querySelector(".details-container .scroll-to-top-fab")).not.toBeNull();
+  });
+
+  const grantRights = (rights: string[]): void => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights
+    });
+    fixture.detectChanges();
+  };
+  const closeDialogWith = (result: boolean | undefined): void => {
+    (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({ afterClosed: () => of(result) });
+  };
+  const headerButton = (label: string): HTMLButtonElement | undefined =>
+    Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+      (button) =>
+        button.textContent?.replace(button.querySelector("mat-icon")?.textContent ?? "", "").trim() === label
+    );
+
+  describe("activating, deactivating and revoking the token", () => {
+    it("offers no header action without the rights", () => {
+      grantRights([]);
+
+      expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+    });
+
+    it("offers Deactivate for an active token with the disable right and toggles it", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["disable"]);
+
+      headerButton("Deactivate")!.click();
+
+      expect(tokenService.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+    });
+
+    it("offers Activate for an inactive token only with the enable right", () => {
+      component.tokenIsActive.set(false);
+      grantRights(["disable"]);
+      expect(headerButton("Activate")).toBeUndefined();
+
+      grantRights(["enable"]);
+      expect(headerButton("Activate")).toBeDefined();
+    });
+
+    it("revokes after the confirmation", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["revoke"]);
+      closeDialogWith(true);
+
+      headerButton("Revoke")!.click();
+
+      expect(tokenService.revokeToken).toHaveBeenCalledWith("Mock serial");
+    });
+
+    it("disables Deactivate and Revoke on a revoked token", () => {
+      component.tokenIsRevoked.set(true);
+      grantRights(["disable", "revoke"]);
+
+      expect(headerButton("Deactivate")?.disabled).toBe(true);
+      expect(headerButton("Revoke")?.disabled).toBe(true);
+    });
+  });
+
+  it("offers Rollover with token_rollover and the right to enroll the token type", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: ["token_rollover", "enrollTOTP"],
+      token_rollover: { totp: [""] }
+    });
+    component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+    fixture.detectChanges();
+    expect(headerButton("Rollover")).toBeDefined();
+
+    grantRights(["token_rollover"]);
+    expect(headerButton("Rollover")).toBeUndefined();
+  });
+
+  it("disables Rollover on a revoked token", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role: "user",
+      rights: ["token_rollover", "enrollTOTP"],
+      token_rollover: { totp: [""] }
+    });
+    component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+    fixture.detectChanges();
+    expect(headerButton("Rollover")?.disabled).toBe(false);
+
+    component.tokenIsRevoked.set(true);
+    fixture.detectChanges();
+
+    expect(headerButton("Rollover")?.disabled).toBe(true);
+  });
+
+  describe("unassigning the token", () => {
+
+    it("offers the Unassign button only with the unassign right", () => {
+      grantRights([]);
+      expect(headerButton("Unassign")).toBeUndefined();
+
+      grantRights(["unassign"]);
+      expect(headerButton("Unassign")).toBeDefined();
+    });
+
+    it("disables Unassign on a revoked token", () => {
+      grantRights(["unassign"]);
+      expect(headerButton("Unassign")?.disabled).toBe(false);
+
+      component.tokenIsRevoked.set(true);
+      fixture.detectChanges();
+
+      expect(headerButton("Unassign")?.disabled).toBe(true);
+    });
+
+    it("unassigns after the confirmation and goes to the token list", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      const router = TestBed.inject(Router) as unknown as { navigateByUrl: jest.Mock };
+      grantRights(["unassign"]);
+      closeDialogWith(true);
+
+      headerButton("Unassign")!.click();
+
+      expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
+      expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
+      expect(component.tokenSerial()).toBe("");
+    });
+
+    it("does nothing when the confirmation is dismissed", () => {
+      const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      grantRights(["unassign"]);
+      closeDialogWith(undefined);
+
+      headerButton("Unassign")!.click();
+
+      expect(tokenService.unassignUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("certificate card", () => {
+    const certificateCard = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
+
+    it("shows the certificate data of the user's certificate token", () => {
+      component.tokenDetails.set({
+        ...component.tokenDetails(),
+        tokentype: "certificate",
+        rollout_state: "enrolled",
+        info: { certificate: "-----BEGIN CERTIFICATE-----", pkcs12: "MIIK" }
+      });
+      fixture.detectChanges();
+
+      const cardText = certificateCard()?.textContent ?? "";
+      expect(cardText).toContain("Download Certificate");
+      expect(cardText).toContain("Download PKCS#12 File");
+      expect(cardText).toContain("Certificate (PEM)");
+    });
+
+    it("shows no card when hide_tokeninfo removed the certificate and the PKCS#12 file", () => {
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "certificate", rollout_state: "enrolled", info: {} });
+      fixture.detectChanges();
+
+      expect(certificateCard()).toBeNull();
+    });
   });
 
   it("renders the passkey test for a passkey token", () => {

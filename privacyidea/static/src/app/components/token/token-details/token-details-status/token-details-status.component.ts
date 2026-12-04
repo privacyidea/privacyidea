@@ -53,7 +53,6 @@ export class TokenDetailsStatusComponent {
 
   readonly tokenDetails = input.required<TokenDetails>();
   readonly isAnyEditingOrRevoked = input(false);
-  readonly selfService = input(false);
 
   protected readonly tokenIsActive = this.tokenService.tokenIsActive;
   protected readonly tokenIsRevoked = this.tokenService.tokenIsRevoked;

@@ -16,6 +16,19 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+@if (showInitialLoading()) {
+  <div
+    aria-label="Details"
+    class="details-container details-container--loading"
+    i18n-aria-label="@@common.details"
+    role="status">
+    <mat-progress-spinner
+      [diameter]="40"
+      aria-label="Loading"
+      i18n-aria-label="@@common.loading"
+      mode="indeterminate" />
+  </div>
+} @else {
 <div
   appScrollToTop
   class="details-container">
@@ -23,26 +36,74 @@
     <app-details-header
       [serial]="tokenSerial()"
       entityLabel="Token"
+      i18n-entityLabel="@@common.token"
       [showAuditButton]="authService.actionAllowed('auditlog')"
       [auditRoute]="ROUTE_PATHS.AUDIT"
-      auditTooltip="Show token in audit log"
       (auditClick)="showTokenAuditLog()">
       <ng-container headerExtra>
         @if ((tokenType() === "passkey" || tokenType() === "hotp") && isAttachedToMachine()) {
-          <h3 i18n="@@token.offline">(Offline)</h3>
+          <span i18n="@@token.offline">(Offline)</span>
         }
       </ng-container>
     </app-details-header>
 
-    @if (authService.actionAllowed("delete")) {
+    @if (hasHeaderActions()) {
       <div class="header-status-actions">
-        <button
-          (click)="deleteToken()"
-          class="action-button-delete-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>delete</mat-icon>
-          <span i18n="@@common.delete">Delete</span>
-        </button>
+        @if (toggleActiveAllowed()) {
+          <button
+            (click)="toggleActive()"
+            [disabled]="tokenIsRevoked()"
+            [ngClass]="[
+              tokenIsActive() ? 'action-button-warn-secondary button-width-l' : 'action-button-primary button-width-l'
+            ]"
+            mat-stroked-button>
+            <mat-icon>{{ tokenIsActive() ? "lock" : "play_circle" }}</mat-icon>
+            @if (tokenIsActive()) {
+              <span i18n="@@token.deactivate">Deactivate</span>
+            } @else {
+              <span i18n="@@token.activate">Activate</span>
+            }
+          </button>
+        }
+        @if (authService.actionAllowed("revoke")) {
+          <button
+            (click)="revokeToken()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>undo</mat-icon>
+            <span i18n="@@token.revoke">Revoke</span>
+          </button>
+        }
+        @if (rolloverAllowed()) {
+          <button
+            (click)="rolloverToken()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>sync</mat-icon>
+            <span i18n="@@common.rollover">Rollover</span>
+          </button>
+        }
+        @if (authService.actionAllowed("unassign")) {
+          <button
+            (click)="unassignTokenFromSelf()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>person_remove</mat-icon>
+            <span i18n="@@common.unassign">Unassign</span>
+          </button>
+        }
+        @if (authService.actionAllowed("delete")) {
+          <button
+            (click)="deleteToken()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>delete</mat-icon>
+            <span i18n="@@common.delete">Delete</span>
+          </button>
+        }
       </div>
     }
 
@@ -53,8 +114,7 @@
     <div class="details-grid">
       <app-token-details-status
         [tokenDetails]="tokenDetails()"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-        [selfService]="true" />
+        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
       @if (showCounters()) {
         <app-token-details-counters
@@ -62,18 +122,11 @@
           [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
       }
 
-      <app-token-details-user-self-service
-        class="details-card--user"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-        [isEditingInfo]="isEditingInfo"
-        [isEditingUser]="isEditingUser"
-        [tokenSerial]="tokenSerial"
-        [userData]="userData"></app-token-details-user-self-service>
-
       <app-token-details-assignments
         [tokenDetails]="tokenDetails()"
         [userRealm]="userRealm"
         [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
+        [assignmentDate]="assignmentDate()"
         [selfService]="true" />
 
       @if (tokenType() === "sshkey" || tokenType() === "hotp") {
@@ -93,6 +146,19 @@
           [selfService]="true" />
       }
 
+      @if (showCertificateData()) {
+        <app-details-card
+          class="details-certificate-area"
+          title="Certificate"
+          i18n-title="@@token.certificate">
+          <app-certificate-data
+            [certificate]="certificateInfo()"
+            [pkcs12]="pkcs12Info()"
+            [rolloutState]="tokenDetails().rollout_state"
+            [serial]="tokenDetails().serial" />
+        </app-details-card>
+      }
+
       <app-token-details-info
         class="details-info-area"
         [detailData]="tokenDetailData"
@@ -103,3 +169,4 @@
     </div>
   </div>
 </div>
+}

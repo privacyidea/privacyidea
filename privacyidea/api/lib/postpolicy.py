@@ -58,7 +58,8 @@ from urllib.parse import quote
 from flask import g, current_app, Request, Response
 from flask_babel import _, lazy_gettext
 
-from privacyidea.api.lib.utils import get_all_params, get_optional, log_authentication, hardening_action_active
+from privacyidea.api.lib.utils import (get_all_params, get_optional, get_optional_one_of, log_authentication,
+                                      hardening_action_active)
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                           build_reason_detail)
 from privacyidea.lib.conditional_access.request_context import get_ca_context, claimed_ca_message
@@ -66,7 +67,7 @@ from privacyidea.config import ConfigKey
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.config import (get_multichallenge_enrollable_types, get_token_class, get_privacyidea_node)
 from privacyidea.lib.crypto import get_sign_object
-from privacyidea.lib.error import PolicyError, PrivacyIDEAError, ValidateError
+from privacyidea.lib.error import PolicyError, PrivacyIDEAError, ValidateError, UserError, TokenAdminError
 from privacyidea.lib.info.rss import FETCH_DAYS
 from privacyidea.lib.machine import get_auth_items
 from privacyidea.lib.policy import (DEFAULT_ANDROID_APP_URL, DEFAULT_IOS_APP_URL, DEFAULT_PREFERRED_CLIENT_MODE_LIST,
@@ -349,7 +350,7 @@ def hide_version(request, response):
 
 
 def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: list[str],
-                           error: PrivacyIDEAError) -> NoReturn:
+                           error: PrivacyIDEAError, serial: str | None = None) -> NoReturn:
     """
     Refuse the request with *error*, classified as ``NOT_AUTHORIZED`` for *reason* by the authorization *policies*
     that refused it.
@@ -373,6 +374,7 @@ def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: 
     :param reason: why the policies refused the request
     :param policies: the names of the policies that refused the request
     :param error: the error the request is refused with
+    :param serial: the serial for the event that is logged when nothing is staged
     :raises PrivacyIDEAError: *error*, always
     """
     context = get_ca_context()
@@ -386,8 +388,11 @@ def _reject_not_authorized(request: Request, reason: AuthEventReason, policies: 
             # layer's reasons rather than joining them: it is the one thing to act on now.
             context.reclassify(AuthEventType.NOT_AUTHORIZED, reasons=[reason], reason_detail=reason_detail)
         else:
+            # The transaction of the request, so that a filter by transaction also finds the refusal
             log_authentication(AuthEventType.NOT_AUTHORIZED, request, user=request.User, reasons=[reason],
-                               reason_detail=reason_detail)
+                               reason_detail=reason_detail, serial=serial,
+                               transaction_id=get_optional_one_of(getattr(request, "all_data", None) or {},
+                                                                  ["transaction_id", "state"]))
         context.rejected_by_post_policy = True
     raise error
 
@@ -1118,11 +1123,19 @@ def container_create_via_multichallenge(request: Request, content: dict, contain
                                        user_object=user).action_values(unique=True, write_to_audit_log=False)
         template_name = list(template_policies)[0] if template_policies else None
 
-        init_result = init_container({"type": container_type, "user": user.login, "realm": user.realm,
-                                      "template_name": template_name})
+        init_result = init_container({"type": container_type, "template_name": template_name})
         template_tokens = init_result["template_tokens"]
         container_serial = init_result.get("container_serial")
         container = find_container_by_serial(container_serial)
+        # The container belongs to the user who passed the first step, with the same user id and resolver. Without
+        # this owner, the enrollment can not be completed or cancelled, so the container is not kept.
+        try:
+            container.add_user(user)
+        except (UserError, TokenAdminError) as error:
+            log.warning(f"Could not assign the container {container_serial} to the user {user}: {error}. The "
+                        f"container is not enrolled via multichallenge.")
+            container.delete()
+            return content
         # Template tokens are created later to be sure that the registration policies are set. Otherwise, we would
         # create and afterward delete the tokens if the registration fails.
     elif len(containers) == 1:
@@ -1221,6 +1234,10 @@ def multichallenge_enroll_via_validate(request, response):
 
     user = request.User
     if not user.login or not user.realm:
+        return response
+    # A token or container is enrolled only for a user of a user store, who becomes its owner. A user that the user
+    # store does not know, for example one accepted by passOnNoUser, gets no enrollment.
+    if not user.exist():
         return response
 
     # Check if we have a policy to enroll a token and which type
@@ -1401,6 +1418,22 @@ def is_authorized(request, response):
         # This can happen with the validate/radiuscheck endpoint
         return response
 
+    raise_if_not_authorized(request)
+    return response
+
+
+def raise_if_not_authorized(request: Request, serial: str | None = None) -> None:
+    """
+    Refuse the request if the AUTHZ policy authorized=deny_access applies to the user of the request.
+
+    :func:`is_authorized` calls it for the response of an authentication. A view calls it directly when it has to
+    decide before it changes anything, for example before the cancellation of an enrollment deletes the token.
+
+    :param request: The request object
+    :param serial: The serial of the token or container that the request acts on, for the log entry of a refusal
+        when the request staged no entry
+    :raises ValidateError: if the policy denies the authentication
+    """
     authorized_pol = Match.user(g, scope=SCOPE.AUTHZ, action=PolicyAction.AUTHORIZED,
                                 user_object=request.User).action_values(unique=True, allow_white_space_in_action=True)
 
@@ -1408,9 +1441,8 @@ def is_authorized(request, response):
         if list(authorized_pol)[0] == AUTHORIZED.DENY:
             # Raises the error
             _reject_not_authorized(request, AuthEventReason.AUTHORIZATION_DENIED, _policy_names(authorized_pol),
-                                   ValidateError("User is not authorized to authenticate under these conditions."))
-
-    return response
+                                   ValidateError("User is not authorized to authenticate under these conditions."),
+                                   serial=serial)
 
 
 def check_verify_enrollment(request, response):

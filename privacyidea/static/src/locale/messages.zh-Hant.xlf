@@ -3016,7 +3016,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeWindow" datatype="html">
         <source>Default Time Window</source>
-        <target>預設時間視窗</target>
+        <target>時間視窗</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">57</context>
@@ -3024,7 +3024,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeShift" datatype="html">
         <source>Default Time Shift</source>
-        <target>預設時間偏移</target>
+        <target>時間偏移</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">85</context>

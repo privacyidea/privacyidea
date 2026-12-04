@@ -39,13 +39,13 @@
   <app-details-header
     [serial]="tokenSerial()"
     entityLabel="Token"
+    i18n-entityLabel="@@common.token"
     [showAuditButton]="false"
     [auditRoute]="ROUTE_PATHS.AUDIT"
-    auditTooltip="Show token in audit log"
     (auditClick)="showTokenAuditLog()">
     <ng-container headerExtra>
       @if ((tokenType() === "passkey" || tokenType() === "hotp") && isAttachedToMachine()) {
-        <h3 i18n="@@token.offline">(Offline)</h3>
+        <span i18n="@@token.offline">(Offline)</span>
       }
     </ng-container>
   </app-details-header>
@@ -68,7 +68,11 @@
           ]"
           mat-stroked-button>
           <mat-icon>{{ tokenIsActive() ? "lock" : "play_circle" }}</mat-icon>
-          {{ tokenIsActive() ? "Deactivate" : "Activate" }}
+          @if (tokenIsActive()) {
+            <span i18n="@@token.deactivate">Deactivate</span>
+          } @else {
+            <span i18n="@@token.activate">Activate</span>
+          }
         </button>
       }
       @if (authService.actionAllowed("revoke")) {
@@ -99,13 +103,10 @@
           <span i18n="@@token.lostToken">Lost This Token?</span>
         </button>
       }
-      @if (
-        authService.actionAllowed("token_rollover") &&
-        authService.tokenRollover().indexOf(tokenType()) >= 0 &&
-        rolloverTokenTypes().indexOf(tokenTypeKey()) >= 0
-      ) {
+      @if (rolloverAllowed()) {
         <button
           (click)="rolloverToken()"
+          [disabled]="tokenIsRevoked()"
           class="action-button-secondary button-width-l"
           mat-stroked-button>
           <mat-icon>sync</mat-icon>
@@ -179,13 +180,16 @@
         [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
     }
 
-    <app-token-details-user
+    <app-details-user-card
       class="details-card--user"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-      [isEditingInfo]="isEditingInfo"
-      [isEditingUser]="isEditingUser"
-      [tokenSerial]="tokenSerial"
-      [userData]="userData"></app-token-details-user>
+      userKey="username"
+      [userData]="userData()"
+      [assignAllowed]="authService.actionAllowed('assign')"
+      [unassignAllowed]="authService.actionAllowed('unassign')"
+      [blockEditing]="isAnyEditingOrRevoked()"
+      [(isEditing)]="isEditingUser"
+      (assign)="saveUser()"
+      (unassign)="unassignUser()" />
 
     <app-token-details-assignments
       [tokenDetails]="tokenDetails()"
@@ -208,13 +212,17 @@
         [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
     }
 
-    @if (tokenType() === "certificate") {
-      <app-certificate-data
+    @if (showCertificateData()) {
+      <app-details-card
         class="details-certificate-area"
-        [certificate]="certificateInfo()"
-        [pkcs12]="pkcs12Info()"
-        [rolloutState]="tokenDetails().rollout_state"
-        [serial]="tokenDetails().serial" />
+        title="Certificate"
+        i18n-title="@@token.certificate">
+        <app-certificate-data
+          [certificate]="certificateInfo()"
+          [pkcs12]="pkcs12Info()"
+          [rolloutState]="tokenDetails().rollout_state"
+          [serial]="tokenDetails().serial" />
+      </app-details-card>
     }
 
     <app-token-details-info

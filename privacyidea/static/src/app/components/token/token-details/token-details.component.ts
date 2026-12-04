@@ -41,12 +41,13 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
+import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { TokenDetails, TokenService, TokenServiceInterface, TokenTypeKey } from "@services/token/token.service";
 import { tokenTypes } from "@utils/token.utils";
-import { lastValueFrom, switchMap } from "rxjs";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
+  CERTIFICATE_HINT_STATES,
   formatTokenTimestamp,
   infoDetailsKeyMap,
   TIMESTAMP_INFO_KEYS,
@@ -63,7 +64,9 @@ import {
 import { NgClass } from "@angular/common";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
+import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
@@ -81,7 +84,6 @@ import { TokenDetailsInfoComponent } from "./token-details-info/token-details-in
 import { TokenDetailsMachineComponent } from "./token-details-machine/token-details-machine.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
-import { TokenDetailsUserComponent } from "./token-details-user/token-details-user.component";
 import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment.component";
 import {
   SshMachineAssignDialogData,
@@ -93,7 +95,7 @@ import {
     StickyHeaderDirective,
     MatIcon,
     NgClass,
-    TokenDetailsUserComponent,
+    DetailsUserCardComponent,
     TokenDetailsInfoComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,
@@ -108,7 +110,8 @@ import {
     DetailsHeaderComponent,
     OverflowNavDirective,
     MatProgressSpinner,
-    CertificateDataComponent
+    CertificateDataComponent,
+    DetailsCardComponent
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./token-details.component.html",
@@ -123,6 +126,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
   private readonly auditService: AuditServiceInterface = inject(AuditService);
@@ -139,6 +143,14 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     () =>
       this.tokenDetails().rollout_state === "verify" &&
       this.authService.actionAllowed(`enroll${this.tokenType().toUpperCase()}` as PolicyAction)
+  );
+  // The server rolls a token over like a new enrollment, so it also needs the right to enroll the token type.
+  protected readonly rolloverAllowed = computed(
+    () =>
+      this.authService.actionAllowed("token_rollover") &&
+      this.authService.actionAllowed(`enroll${this.tokenType().toUpperCase()}` as PolicyAction) &&
+      this.authService.tokenRollover().includes(this.tokenType()) &&
+      this.rolloverTokenTypes().includes(this.tokenTypeKey())
   );
   tokenIsActive = this.tokenService.tokenIsActive;
   tokenIsRevoked = this.tokenService.tokenIsRevoked;
@@ -274,8 +286,18 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     computation: () => this.tokenDetails()?.tokentype ?? ""
   });
 
+  protected readonly assignmentDate = computed(() => formatTokenTimestamp(
+    this.tokenDetails()?.info?.["assignment_date"]) ?? "");
   protected readonly certificateInfo = computed(() => (this.tokenDetails()?.info?.["certificate"] as string) ?? "");
   protected readonly pkcs12Info = computed(() => (this.tokenDetails()?.info?.["pkcs12"] as string) ?? "");
+  // Only when the card has something to show: the files, or the hint of a request the CA has not issued.
+  protected readonly showCertificateData = computed(
+    () =>
+      this.tokenType() === "certificate" &&
+      (!!this.certificateInfo() ||
+        !!this.pkcs12Info() ||
+        CERTIFICATE_HINT_STATES.includes(this.tokenDetails()?.rollout_state ?? ""))
+  );
   userRealm = "";
   isAnyEditingOrRevoked = computed(() => {
     return (
@@ -308,7 +330,6 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  @ViewChild(TokenDetailsUserComponent) userChild?: TokenDetailsUserComponent;
   @ViewChild(TokenDetailsInfoComponent) infoChild?: TokenDetailsInfoComponent;
   @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
   @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
@@ -335,7 +356,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     await this.editRegistry.saveAll();
     if (this.isEditingUser()) {
-      this.userChild?.saveUser();
+      this.saveUser();
     }
     if (this.isEditingInfo()) {
       const infoElement = this.infoData().find((d) => d.keyMap.key === "info");
@@ -417,6 +438,31 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  saveUser(): void {
+    this.tokenService
+      .assignUser({
+        tokenSerial: this.tokenSerial(),
+        username: this.userService.selectionUsernameFilter(),
+        realm: this.userService.selectedUserRealm()
+      })
+      .subscribe({
+        next: () => {
+          this.userService.selectionFilter.set("");
+          this.userService.selectedUserRealm.set("");
+          this.isEditingUser.set(false);
+          this.tokenDetailResource.reload();
+        }
+      });
+  }
+
+  unassignUser(): void {
+    this.tokenService.unassignUser(this.tokenSerial()).subscribe({
+      next: () => {
+        this.tokenDetailResource.reload();
+      }
+    });
+  }
+
   toggleActive(): void {
     this.tokenService.toggleActive(this.tokenSerial(), this.tokenIsActive()).subscribe({
       next: () => {
@@ -451,6 +497,33 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
+  // A user can no longer list a token they unassigned, so the page leaves for the token list.
+  unassignTokenFromSelf(): void {
+    this.dialogService
+      .openDialog({
+        component: SimpleConfirmationDialogComponent,
+        data: {
+          title: $localize`:@@token.unassignToken:Unassign Token`,
+          items: [this.tokenSerial()],
+          itemType: "token",
+          confirmAction: { label: $localize`:@@common.unassign:Unassign`, value: true, type: "destruct" }
+        }
+      })
+      .afterClosed()
+      .subscribe({
+        next: (result) => {
+          if (result) {
+            this.tokenService.unassignUser(this.tokenSerial()).subscribe({
+              next: () => {
+                this.router.navigateByUrl(ROUTE_PATHS.TOKENS).then();
+                this.tokenSerial.set("");
+              }
+            });
+          }
+        }
+      });
+  }
+
   revokeToken(): void {
     this.dialogService
       .openDialog({
@@ -466,14 +539,11 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       .subscribe({
         next: (result) => {
           if (result) {
-            this.tokenService
-              .revokeToken(this.tokenSerial())
-              .pipe(switchMap(() => this.tokenService.getTokenDetails(this.tokenSerial())))
-              .subscribe({
-                next: () => {
-                  this.tokenDetailResource.reload();
-                }
-              });
+            this.tokenService.revokeToken(this.tokenSerial()).subscribe({
+              next: () => {
+                this.tokenDetailResource.reload();
+              }
+            });
           }
         }
       });
@@ -485,29 +555,12 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       tokenType: this.tokenType(),
       tokenDetails: this.tokenDetails()
     };
-    this.dialogService
-      .openDialog({ component: TokenSshMachineAssignDialogComponent, data: data })
-      .afterClosed()
-      .subscribe((request) => {
-        if (!request) return;
-        lastValueFrom(request).then(() => {
-          this.machineService.tokenApplicationResource.reload();
-        });
-      });
+    this.dialogService.openDialog({ component: TokenSshMachineAssignDialogComponent, data: data });
   }
 
   attachHotpToMachineDialog(): void {
     const data: HotpMachineAssignDialogData = { tokenSerial: this.tokenSerial() };
-    this.dialogService
-      .openDialog({ component: TokenHotpMachineAssignDialogComponent, data: data })
-      .afterClosed()
-      .subscribe((request) => {
-        if (request) {
-          lastValueFrom(request).then(() => {
-            this.machineService.tokenApplicationResource.reload();
-          });
-        }
-      });
+    this.dialogService.openDialog({ component: TokenHotpMachineAssignDialogComponent, data: data });
   }
 
   attachPasskeyToMachine(): void {
@@ -522,8 +575,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => {
           this.machineService.tokenApplicationResource.reload();
         },
-        error: (error) => {
-          console.error("Error during assignment request:", error);
+        error: () => {
+          // MachineService has already shown the error.
         }
       });
   }
@@ -540,8 +593,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => {
           this.machineService.tokenApplicationResource.reload();
         },
-        error: (error) => {
-          console.error("Error during unassignment request:", error);
+        error: () => {
+          // MachineService has already shown the error.
         }
       });
   }
@@ -565,16 +618,6 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   isEditableElement(key: string) {
     const rightEntry = tokenDetailsRightsMap.find((entry) => entry.key === key);
     return !!(rightEntry && this.authService.actionAllowed(rightEntry.right as PolicyAction));
-  }
-
-  openSshMachineAssignDialog() {
-    const data: SshMachineAssignDialogData = {
-      tokenSerial: this.tokenSerial(),
-      tokenDetails: this.tokenDetails(),
-      tokenType: this.tokenType()
-    };
-
-    this.dialogService.openDialog({ component: TokenSshMachineAssignDialogComponent, data: data });
   }
 
   protected showTokenAuditLog() {

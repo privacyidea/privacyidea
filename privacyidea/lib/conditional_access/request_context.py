@@ -62,9 +62,11 @@ class AuthPrincipal:
 
     *user* alone is not enough to describe every principal, which is why the other two fields exist. A resolved user
     carries ``(resolver, uid, realm, login)``; an **unresolved** one (an unknown login) still carries login and realm
-    with resolver empty and uid ``None``, which is exactly what the log stores. A **local database admin**, however,
-    has no user object at all - the login is not kept there - so it arrives as *username*, and *internal_admin* marks
-    it so the row's ``user_role`` says ``admin-internal`` rather than ``user``.
+    with resolver empty and uid ``None``, which is exactly what the log stores. The owner of a token whose user id the
+    user store no longer resolves carries realm and resolver, but no uid and no login, so it is not "resolved" either
+    and is never locked. A **local database admin**, however, has no user object at all - the login is not kept
+    there - so it arrives as *username*, and *internal_admin* marks it so the row's ``user_role`` says
+    ``admin-internal`` rather than ``user``.
 
     *user* defaults to an empty :class:`~privacyidea.lib.user.User` rather than ``None`` so the engine can always
     read ``.resolver`` / ``.uid`` off it; an empty one is simply never "resolved" and so never locked.

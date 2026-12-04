@@ -44,6 +44,7 @@ from privacyidea.lib.challenge import consume_challenge, get_challenges
 from privacyidea.lib import _
 from privacyidea.lib.tokenclass import ClientMode, TokenClass
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
+from privacyidea.lib.user import User
 
 
 log = logging.getLogger(__name__)
@@ -265,15 +266,22 @@ def generic_challenge_response_reset_pin(wrapped_function, *args, **kwds):
                 # Verify if the PIN adheres to the PIN policies. This is always in the normal user context
                 g = options.get("g")
                 request_logged_in_user = getattr(g, "logged_in_user", None)
-                g.logged_in_user = {"role": SCOPE.USER}
+                # check_pin below originally works for logged in users, since only logged in users
+                # are allowed to change the pin. So we need to construct a logged_in_user object, otherwise
+                # check_pin would fail.
+                g.logged_in_user = {"role": SCOPE.USER,
+                                    "username": user_obj.login if user_obj else "",
+                                    "realm": user_obj.realm if user_obj else ""}
                 if user_obj:
-                    # check_pin below originally works for logged in users, since only logged in users
-                    # are allowed to change the pin. So we need to construct a logged_in_user object, otherwise
-                    # check_pin would fail.
-                    g.logged_in_user["username"] = user_obj.login
-                    g.logged_in_user["realm"] = user_obj.realm
+                    pin_users = [user_obj]
+                else:
+                    # A token without owner: the PIN policies of every realm of the token apply. The otppin check of
+                    # the authentication uses only the first realm of such a token. A token in no realm gets the PIN
+                    # policies without user and realm.
+                    pin_users = [User("", realm=realm) for realm in token.get_realms()] or [User()]
                 try:
-                    check_pin(g, args[1], token.token.tokentype, user_obj)
+                    for pin_user in pin_users:
+                        check_pin(g, args[1], token.token.tokentype, pin_user)
                 finally:
                     # The logged in user is only for check_pin: the rest of the request, for example the policy
                     # hide_version, has to see the request as it is
