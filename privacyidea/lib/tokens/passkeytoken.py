@@ -209,6 +209,19 @@ class PasskeyTokenClass(TokenClass):
         return "PIPK"
 
     @staticmethod
+    def get_import_csv(row: list) -> dict:
+        """
+        Read the list from a line of a CSV file and return a dictionary, that can be used to do a token_init. A passkey
+        token does not use an OTP length, so the fourth column is not read.
+
+        :param row: The list of the line of a csv file
+        :return: A dictionary of init params
+        """
+        params = TokenClass.get_import_csv(row)
+        params.pop("otplen", None)
+        return params
+
+    @staticmethod
     @log_with(log)
     def get_class_info(key=None, ret='all'):
         """
