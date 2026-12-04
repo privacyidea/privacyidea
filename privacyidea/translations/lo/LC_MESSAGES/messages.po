@@ -3484,6 +3484,11 @@ msgstr ". otp ກ່ອນໜ້ານີ້ຖືກໃຊ້ງານອີກ
 msgid "wrong otp pin"
 msgstr "otp pin ບໍ່ຖືກຕ້ອງ"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " ກະລຸນາກົດ: {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "init token ລົ້ມເຫຼວ. ບໍ່ຮູ້ຈັກປະເພດໂທເຄັນ:"
@@ -4865,9 +4870,6 @@ msgstr "False ຖ້າຄ່າຂອງຄຸນລັກສະນະຊ້າ
 #~ msgstr ""
 #~ "ຊື່ແອັດທຣີບິວບໍ່ຖືກຕ້ອງ! ຊື່ບໍ່ຄວນຂຶ້ນຕົ້ນດ້ວຍ {prefix}."
 #~ " ນີ້ແມ່ນພຣີຟິກທີ່ໃຊ້ພາຍໃນ."
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " ກະລຸນາກົດ: {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "ຕັ້ງຄ່າສຳລັບຄີຂ້າງເທິງ."
