@@ -124,7 +124,7 @@ The two key types differ in the following places:
      - SubjectPublicKeyInfo (SPKI) in DER format, base64 encoded, without PEM header
      - The same, containing an EC key on the curve secp256r1
    * - ``detail.public_key`` (server to smartphone)
-     - PKCS#1 in DER format, base64 encoded, without header and whitespace
+     - PKCS#1 in DER format, base64 encoded, without header, with a line break after every 64 characters
      - SPKI in DER format, base64 encoded, without header and whitespace
    * - Signatures (both directions)
      - RSA PKCS#1 v1.5 with SHA-256
