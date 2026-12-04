@@ -1088,7 +1088,9 @@ def _handle_fido2_auth(context: dict, credential_id: str):
     elif not attestation_object:
         context[AUTH_EVENT_TYPE_KEY] = AuthEventType.CHALLENGE_ANSWERED_FAIL
         context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
-        _record_context_reason(context, AuthEventReason.CHALLENGE_WRONG_RESPONSE, token.get_serial())
+        # The token names a more exact reason, for example a missing user verification
+        reason = token.auth_details.get(AUTH_EVENT_REASON_KEY) or AuthEventReason.CHALLENGE_WRONG_RESPONSE
+        _record_context_reason(context, reason, token.get_serial())
 
 
 def _check_time_limit(context: dict, user: User, serial: str) -> bool:
