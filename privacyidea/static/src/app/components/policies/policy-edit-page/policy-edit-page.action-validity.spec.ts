@@ -24,21 +24,31 @@ import { ROUTE_PATHS } from "@app/route_paths";
 import { PolicyEditPageComponent } from "@components/policies/policy-edit-page/policy-edit-page.component";
 import { PolicyActionItemEditComponent } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/added-actions-list/added-action-edit/policy-action-item-edit.component";
 import { AuthService } from "@services/auth/auth.service";
+import { ClientsService } from "@services/clients/clients.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
+import { IntegrationsService } from "@services/integrations/integrations.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { PolicyActionDetail, PolicyDetail, PolicyService } from "@services/policies/policies.service";
+import { RealmService } from "@services/realm/realm.service";
+import { ResolverService } from "@services/resolver/resolver.service";
+import { SystemService } from "@services/system/system.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import {
+  MockClientsService,
   MockContentService,
+  MockIntegrationsService,
   MockNotificationService,
   MockPendingChangesService,
-  MockPolicyService
+  MockPolicyService,
+  MockRealmService,
+  MockSystemService
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
+import { MockResolverService } from "@testing/mock-services/mock-resolver-service";
 import { of } from "rxjs";
-import { AXE_TIMEOUT, axe } from "@testing/axe";
 
 /**
  * The page with its real panel, action tab, added-actions list and action rows: an added action whose value does not
@@ -86,7 +96,12 @@ describe("PolicyEditPageComponent – added action validity", () => {
         { provide: DialogService, useClass: MockDialogService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: NotificationService, useClass: MockNotificationService },
-        { provide: AuthService, useClass: MockAuthService }
+        { provide: AuthService, useClass: MockAuthService },
+        { provide: RealmService, useClass: MockRealmService },
+        { provide: ResolverService, useClass: MockResolverService },
+        { provide: SystemService, useClass: MockSystemService },
+        { provide: ClientsService, useClass: MockClientsService },
+        { provide: IntegrationsService, useClass: MockIntegrationsService }
       ]
     }).compileComponents();
 
