@@ -196,11 +196,19 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       );
       return;
     }
+    // Cleared first, so that the alert announces a repeated failure again.
+    this.errorMessage.set("");
     const params = { username: this.remoteUser() };
     this.authService.authenticate(params).subscribe({
       next: (response) => this.evaluateResponse(response, "password"),
       error: (err) => this.handleError(err, "password")
     });
+  }
+
+  switchToCredentialsLogin(): void {
+    // An error of the remote login does not belong to the credentials form.
+    this.errorMessage.set("");
+    this.useRemoteLogin.set(false);
   }
 
   webAuthnLogin(): void {

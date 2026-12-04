@@ -35,6 +35,14 @@
           credentials.
         </p>
 
+        <div
+          class="error-message remote-login-error"
+          role="alert">
+          @if (errorMessage()) {
+            <p>{{ errorMessage() }}</p>
+          }
+        </div>
+
         <button
           (click)="remoteLogin()"
           class="login-btn margin-bottom-8"
@@ -46,7 +54,7 @@
 
         @if (!forceRemoteUser()) {
           <button
-            (click)="useRemoteLogin.set(false)"
+            (click)="switchToCredentialsLogin()"
             class="passkey-btn"
             extended
             mat-fab>
@@ -74,13 +82,13 @@
               <p class="login-message-header">{{ msg }}</p>
             }
           </div>
-          @if (errorMessage()) {
-            <div
-              class="error-message"
-              role="alert">
+          <div
+            class="error-message"
+            role="alert">
+            @if (errorMessage()) {
               <p>{{ errorMessage() }}</p>
-            </div>
-          }
+            }
+          </div>
         </div>
 
         @if (realms().length > 0) {

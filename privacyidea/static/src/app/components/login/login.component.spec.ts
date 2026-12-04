@@ -757,13 +757,17 @@ describe("LoginComponent", () => {
       expect(status.textContent).toContain("Please enter OTP");
     });
 
-    it("shows a login error as an alert", () => {
+    it("shows a login error in an alert that is present before the error arrives", () => {
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+      expect(alert).not.toBeNull();
+      expect(alert.textContent?.trim()).toBe("");
+
       component.errorMessage.set("Invalid credentials");
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector(".error-message[role=alert]")?.textContent).toContain(
-        "Invalid credentials"
-      );
+      expect(fixture.nativeElement.querySelector(".error-message[role=alert]")).toBe(alert);
+      expect(alert.textContent).toContain("Invalid credentials");
     });
   });
 
@@ -820,6 +824,50 @@ describe("LoginComponent", () => {
       fixture.detectChanges();
       expect(remoteLoginSpy).toHaveBeenCalled();
       expect(authSpy).toHaveBeenCalledWith({ username: "testuser" });
+    });
+
+    it("shows a failed remote login in an alert that is present before the error arrives", () => {
+      configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+      expect(alert).not.toBeNull();
+      expect(alert.textContent?.trim()).toBe("");
+      jest
+        .spyOn(authService, "authenticate")
+        .mockReturnValue(throwError(() => ({ error: { result: { error: { message: "Remote login failed" } } } })));
+
+      buttonWithText("Log In")?.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector(".error-message[role=alert]")).toBe(alert);
+      expect(alert.textContent).toContain("Remote login failed");
+    });
+
+    it("clears the previous error when the remote login is tried again", () => {
+      configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
+      fixture.detectChanges();
+      component.errorMessage.set("Remote login failed");
+      let errorDuringRequest: string | undefined;
+      jest.spyOn(authService, "authenticate").mockImplementation(() => {
+        errorDuringRequest = component.errorMessage();
+        return of({ result: { status: true } });
+      });
+
+      component.remoteLogin();
+
+      expect(errorDuringRequest).toBe("");
+    });
+
+    it("does not carry a remote login error over to the credentials form", () => {
+      configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
+      fixture.detectChanges();
+      component.errorMessage.set("Remote login failed");
+      fixture.detectChanges();
+
+      buttonWithText("Login with Credentials")?.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector(".error-message[role=alert]")?.textContent?.trim()).toBe("");
     });
 
     it("remoteLogin should show error if remote_user is not set", () => {
