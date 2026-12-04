@@ -139,20 +139,12 @@
                   @case ("serial-link") {
                     @if (element.serial) {
                       <app-copyable [copyText]="element.serial">
-                        @if (tokenLinkable(element.serial)) {
-                          <a
-                            [appTruncationTooltip]="element.serial"
-                            [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]"
-                            class="cell-truncate">
-                            {{ element[column.key] }}
-                          </a>
-                        } @else {
-                          <span
-                            [appTruncationTooltip]="element.serial"
-                            class="cell-truncate">
-                            {{ element[column.key] }}
-                          </span>
-                        }
+                        <a
+                          [appTruncationTooltip]="element.serial"
+                          [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]"
+                          class="cell-truncate">
+                          {{ element[column.key] }}
+                        </a>
                         <app-filter-value-button
                           column="serial"
                           [value]="element.serial"
@@ -163,20 +155,12 @@
                   @case ("container-link") {
                     @if (element.container_serial) {
                       <app-copyable [copyText]="element.container_serial">
-                        @if (containerLinkable(element.container_serial)) {
-                          <a
-                            [appTruncationTooltip]="element.container_serial"
-                            [routerLink]="[ROUTE_PATHS.CONTAINERS_DETAILS, element.container_serial]"
-                            class="cell-truncate">
-                            {{ element[column.key] }}
-                          </a>
-                        } @else {
-                          <span
-                            [appTruncationTooltip]="element.container_serial"
-                            class="cell-truncate">
-                            {{ element[column.key] }}
-                          </span>
-                        }
+                        <a
+                          [appTruncationTooltip]="element.container_serial"
+                          [routerLink]="[ROUTE_PATHS.CONTAINERS_DETAILS, element.container_serial]"
+                          class="cell-truncate">
+                          {{ element[column.key] }}
+                        </a>
                         <app-filter-value-button
                           column="container_serial"
                           [value]="element.container_serial"

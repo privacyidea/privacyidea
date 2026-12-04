@@ -18,8 +18,6 @@
  **/
 
 import { provideHttpClient } from "@angular/common/http";
-import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { ApplicationRef } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatPaginator } from "@angular/material/paginator";
 import { MatTableDataSource } from "@angular/material/table";
@@ -28,18 +26,13 @@ import { ActivatedRoute } from "@angular/router";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditData, AuditService } from "@services/audit/audit.service";
 import { AuthService } from "@services/auth/auth.service";
-import { ContainerService } from "@services/container/container.service";
-import { TokenService } from "@services/token/token.service";
 import { ContentService } from "@services/content/content.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
   MockAuditService,
-  MockContainerService,
   MockContentService,
   MockLocalService,
-  MockNotificationService,
-  MockPiResponse,
-  MockTokenService
+  MockNotificationService
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { expectsTableStateGating } from "@testing/table-state-gating";
@@ -76,9 +69,6 @@ describe("AuditComponent (unit)", () => {
       imports: [AuditComponent],
       providers: [
         provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: ContainerService, useClass: MockContainerService },
-        { provide: TokenService, useClass: MockTokenService },
         { provide: ActivatedRoute, useValue: { params: of({ id: "123" }) } },
         { provide: MockAuditService, useClass: MockAuditService },
         { provide: MockTableUtilsService, useClass: MockTableUtilsService },
@@ -245,9 +235,6 @@ describe("AuditComponent (template rendering)", () => {
       imports: [AuditComponent],
       providers: [
         provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: ContainerService, useClass: MockContainerService },
-        { provide: TokenService, useClass: MockTokenService },
         { provide: ActivatedRoute, useValue: { params: of({ id: "123" }) } },
         { provide: MockAuditService, useClass: MockAuditService },
         { provide: MockTableUtilsService, useClass: MockTableUtilsService },
@@ -345,128 +332,15 @@ describe("AuditComponent (template rendering)", () => {
 
     beforeEach(() => showRows([{ serial: "S-1", container_serial: "C-1", user: "alice", realm: "r1" } as AuditData]));
 
-    describe.each([
+    it.each([
       ["admin", AuditComponent],
       ["self-service", AuditSelfServiceComponent]
-    ])("%s link checks", (_, componentType) => {
-      let httpMock: HttpTestingController;
+    ])("links the %s token and container serials to their details pages", (_, componentType) => {
+      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+      linkFixture.detectChanges();
 
-      const render = async (
-        options: {
-          ownedTokens?: string[];
-          ownedContainers?: string[];
-          tokenFails?: boolean;
-          containerFails?: boolean;
-        } = {}
-      ) => {
-        httpMock = TestBed.inject(HttpTestingController);
-        // The shared outer fixture would issue the same requests a second time.
-        fixture.destroy();
-        const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
-        linkFixture.detectChanges();
-        const tokenRequests = httpMock.match((r) => r.url === TestBed.inject(TokenService).tokenBaseUrl);
-        tokenRequests.forEach((request) =>
-          options.tokenFails
-            ? request.flush("err", { status: 500, statusText: "Server Error" })
-            : request.flush(
-                MockPiResponse.fromValue({
-                  count: 0,
-                  current: 1,
-                  tokens: (options.ownedTokens ?? []).map((serial) => ({ serial }))
-                })
-              )
-        );
-        const containerRequests = httpMock.match((r) => r.url === TestBed.inject(ContainerService).containerBaseUrl);
-        containerRequests.forEach((request) => {
-          const serial = request.request.params.get("container_serial") ?? "";
-          if (options.containerFails) {
-            request.flush("err", { status: 500, statusText: "Server Error" });
-            return;
-          }
-          const owned = (options.ownedContainers ?? []).includes(serial);
-          request.flush(MockPiResponse.fromValue({ containers: owned ? [{ serial }] : [], count: owned ? 1 : 0 }));
-        });
-        await TestBed.inject(ApplicationRef).whenStable();
-        linkFixture.detectChanges();
-        return { element: linkFixture.nativeElement as HTMLElement, tokenRequests, containerRequests };
-      };
-
-      beforeEach(() => {
-        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
-          ...MockAuthService.MOCK_AUTH_DATA,
-          rights: ["auditlog", "container_list"]
-        });
-      });
-
-      afterEach(() => httpMock.verify());
-
-      it("links the serials that are linkable", async () => {
-        const { element } = await render({ ownedTokens: ["S-1"], ownedContainers: ["C-1"] });
-
-        expect(hrefOf(element, "S-1")).toBe("/tokens/details/S-1");
-        expect(hrefOf(element, "C-1")).toBe("/containers/details/C-1");
-      });
-
-      it("shows serials that are not linkable as plain text", async () => {
-        const { element } = await render();
-
-        expect(hrefOf(element, "S-1")).toBeUndefined();
-        expect(hrefOf(element, "C-1")).toBeUndefined();
-        expect(element.querySelector("tbody")!.textContent).toContain("S-1");
-        expect(element.querySelector("tbody")!.textContent).toContain("C-1");
-      });
-
-      it("treats a failed token and container check as not linkable", async () => {
-        const { element } = await render({ tokenFails: true, containerFails: true });
-
-        expect(hrefOf(element, "S-1")).toBeUndefined();
-        expect(hrefOf(element, "C-1")).toBeUndefined();
-      });
-
-      it("asks for the distinct visible token serials in one request and skips wildcard, list and empty serials", async () => {
-        showRows([
-          { serial: "B" },
-          { serial: "A" },
-          { serial: "B" },
-          { serial: "X*" },
-          { serial: "P,Q" },
-          { serial: "" }
-        ] as AuditData[]);
-        const { tokenRequests } = await render({ ownedTokens: ["A"] });
-
-        expect(tokenRequests).toHaveLength(1);
-        expect(tokenRequests[0].request.params.get("serial")).toBe("A,B");
-        expect(tokenRequests[0].request.params.get("pagesize")).toBe("2");
-        expect(tokenRequests[0].request.params.get("page")).toBe("1");
-      });
-
-      it("sends one container request per distinct container serial", async () => {
-        showRows([
-          ...Array.from({ length: 5 }, () => ({ container_serial: "C-1" })),
-          { container_serial: "C-2" },
-          { container_serial: "X*" },
-          { container_serial: "" }
-        ] as AuditData[]);
-        const { containerRequests } = await render({ ownedContainers: ["C-1"] });
-
-        expect(containerRequests.map((r) => r.request.params.get("container_serial"))).toEqual(["C-1", "C-2"]);
-        containerRequests.forEach((r) => {
-          expect(r.request.params.get("no_token")).toBe("1");
-          expect(r.request.params.get("pagesize")).toBe("1");
-          expect(r.request.params.get("page")).toBe("1");
-        });
-      });
-
-      it("sends no container request and shows plain text without container_list", async () => {
-        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
-          ...MockAuthService.MOCK_AUTH_DATA,
-          rights: ["auditlog"]
-        });
-        const { element, containerRequests } = await render({ ownedContainers: ["C-1"] });
-
-        expect(containerRequests).toHaveLength(0);
-        expect(hrefOf(element, "C-1")).toBeUndefined();
-      });
+      expect(hrefOf(linkFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
+      expect(hrefOf(linkFixture.nativeElement, "C-1")).toBe("/containers/details/C-1");
     });
 
     it.each([

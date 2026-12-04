@@ -30,6 +30,23 @@
       i18n-aria-label="@@common.loading"
       mode="indeterminate" />
   </div>
+} @else if (containerNotFound()) {
+  <div
+    class="details-container details-container--empty"
+    role="status">
+    <span class="details-empty-icon-frame">
+      <mat-icon
+        aria-hidden="true"
+        class="details-empty-icon">
+        search_off
+      </mat-icon>
+    </span>
+    <h2
+      class="details-empty-heading"
+      i18n="@@container.details.notFound">
+      This container does not exist or you are not allowed to see it.
+    </h2>
+  </div>
 } @else {
   <div
     #scrollContainer

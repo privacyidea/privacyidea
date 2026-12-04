@@ -167,6 +167,18 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
+  // The token does not exist or the user may not see it: the answer is empty or a refusal. A transient failure
+  // (network, server error) is reported by the service and keeps the page as it is.
+  protected readonly tokenNotFound = computed(() => {
+    const error = this.tokenDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    return (
+      this.tokenDetailResource.hasValue() &&
+      (this.tokenDetailResource.value()?.result?.value?.tokens?.length ?? 0) === 0
+    );
+  });
   tokenDetails: WritableSignal<TokenDetails> = linkedSignal({
     source: () => (this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : undefined),
     computation: (tokenDetailResource) => {

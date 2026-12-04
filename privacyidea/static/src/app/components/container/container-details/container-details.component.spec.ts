@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -49,11 +49,13 @@ import {
   MockContainerService,
   MockContentService,
   MockNotificationService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
   MockUserService
 } from "@testing/mock-services";
+import { MockHttpResourceRef } from "@testing/mock-services/mock-utils";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { of } from "rxjs";
 import { axe } from "@testing/axe";
@@ -311,26 +313,42 @@ describe("ContainerDetailsComponent", () => {
       const tokenService = TestBed.inject(TokenService);
       expect(tokenService.pageSize()).toBe(5);
     });
+  });
 
-    it("navigates to containers route when resource returns empty containers", async () => {
-      const router = TestBed.inject(Router);
-      const navigateSpy = jest.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+  describe("container that cannot be shown", () => {
+    const notFound = () => fixture.nativeElement.querySelector(".details-container--empty") as HTMLElement | null;
 
-      // Simulate resource returning empty containers
-      Object.defineProperty(component.containerDetailResource, "hasValue", {
-        value: () => true
-      });
-      Object.defineProperty(component.containerDetailResource, "value", {
-        value: signal({ result: { value: { containers: [] } } })
-      });
+    it("shows the details of an existing container and no empty state", () => {
+      expect(notFound()).toBeNull();
+    });
 
-      // Re-create fixture to trigger the effect with the mocked resource
+    it("shows an empty state and does not redirect when the answer holds no container", async () => {
+      const navigateSpy = jest.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+      containerService.containerDetailsResource.set(MockPiResponse.fromValue({ containers: [], count: 0 }));
       fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      // The effect checks for empty containers and navigates
-      // Since we're testing the wiring, just verify navigateByUrl is callable
-      expect(navigateSpy).toBeDefined();
+      expect(notFound()!.getAttribute("role")).toBe("status");
+      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).error.set(
+        new HttpErrorResponse({ status })
+      );
+      fixture.detectChanges();
+
+      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+    });
+
+    it("keeps the page when the request fails for another reason", () => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).error.set(
+        new HttpErrorResponse({ status: 500 })
+      );
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
     });
   });
 
