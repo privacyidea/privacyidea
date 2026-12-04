@@ -1197,8 +1197,9 @@ class WebAuthn(MyApiTestCase):
     def test_32b_auth_reason_of_a_missing_user_verification(self):
         """
         At /auth, a valid WebAuthn answer without the required user verification gets the reason
-        USER_VERIFICATION_MISSING. The current WebUI sends the answer with credential_id, the old WebUI with
-        credentialid and the username, which /auth checks like a password.
+        USER_VERIFICATION_MISSING. A forged answer without the user verification keeps CHALLENGE_WRONG_RESPONSE. The
+        current WebUI sends the answer with credential_id, the old WebUI with credentialid and the username, which
+        /auth checks like a password.
         """
         delete_policies(["wan1", "wan2", "wan3", "uv_req"])
         set_policy("wan1", scope=SCOPE.ENROLL, action="webauthn_relying_party_id=fritz.box")
@@ -1217,8 +1218,15 @@ class WebAuthn(MyApiTestCase):
         def old_webui_answer(answer: dict) -> dict:
             return {**answer, "password": ""}
 
-        for webui, build_answer in [("current", current_webui_answer), ("old", old_webui_answer)]:
-            with self.subTest(webui=webui):
+        # The WebUI, its answer format, a forged signature, the expected reason
+        cases = [
+            ("current", current_webui_answer, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("current", current_webui_answer, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+            ("old", old_webui_answer, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("old", old_webui_answer, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+        ]
+        for webui, build_answer, forged, expected_reason in cases:
+            with self.subTest(webui=webui, forged=forged):
                 with self.app.test_request_context('/validate/check', method='POST',
                                                    data={"user": "hans", "pass": "12"}, headers=headers), patch(
                         'privacyidea.lib.tokens.webauthntoken.WebAuthnTokenClass._get_nonce') as mock_nonce:
@@ -1227,14 +1235,15 @@ class WebAuthn(MyApiTestCase):
                     self.assertEqual("CHALLENGE", res.json["result"]["authentication"], res.json)
                     transaction_id = res.json["detail"]["transaction_id"]
 
-                data = build_answer(self._uv_answer(webauthn_serial, transaction_id))
-                with self.app.test_request_context('/auth', method='POST', data=data,
+                answer = self._uv_answer(webauthn_serial, transaction_id)
+                if forged:
+                    answer["signaturedata"] = "wrong_signature"
+                with self.app.test_request_context('/auth', method='POST', data=build_answer(answer),
                                                    headers={key: value for key, value in headers.items()
                                                             if key != "authorization"}):
                     res = self.app.full_dispatch_request()
                     self.assertEqual(401, res.status_code, res.json)
-                self._assert_failed_answer_reasons(transaction_id, webauthn_serial,
-                                                   [AuthEventReason.USER_VERIFICATION_MISSING])
+                self._assert_failed_answer_reasons(transaction_id, webauthn_serial, [expected_reason])
 
     def test_33_enroll_wrong_uv(self):
         """
