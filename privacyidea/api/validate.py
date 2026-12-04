@@ -554,7 +554,8 @@ def check():
     :jsonparam realm: realm of the user; defaults to the default
         realm if omitted.
     :jsonparam pass: PIN concatenated with OTP. For WebAuthn/Passkey
-        endpoints it may be empty.
+        endpoints it may be empty. A request without ``pass`` gets the
+        answer of a request with an empty ``pass``.
     :jsonparam type: restrict the authentication to tokens of this
         type. Requires the AUTHZ policy
         :ref:`application_tokentype_policy`. Ignored when a serial
@@ -584,10 +585,11 @@ def check():
         token or container.
 
     The request selects the method it is answered with, in this order:
-    ``credential_id`` (FIDO2), then ``serial``, then ``user`` with
-    ``pass``. A request that does not carry everything the selected
-    method needs is malformed and is answered with a 400, without
-    counting as an authentication attempt. A FIDO2 request always
+    ``credential_id`` (FIDO2), then ``serial``, then ``user``. A FIDO2
+    request that does not carry everything it needs is malformed and is
+    answered with a 400, without counting as an authentication attempt.
+    A ``serial`` or ``user`` request without ``pass`` counts as an
+    attempt with an empty ``pass``. A FIDO2 request always
     needs ``transaction_id`` and the ``Origin`` header, and beyond
     that either the assertion (``authenticatorData``,
     ``clientDataJSON`` and ``signature``, or their legacy spellings
@@ -675,6 +677,12 @@ def check():
 
 
     """
+    # A request without pass, or with null in JSON, gets the answer of an empty pass. The handlers, the token options,
+    # the policy decorators of the lib and the post-policies read pass from the request data. The post-policies also
+    # run after a cancellation.
+    if request.all_data.get("pass") is None:
+        request.all_data["pass"] = ""
+
     # Handle Enrollment Cancellation (Immediate Return)
     if is_true(request.all_data.get("cancel_enrollment")):
         response = _handle_enrollment_cancellation(request.all_data)
