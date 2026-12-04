@@ -98,7 +98,7 @@ class DayPasswordTokenClass(TotpTokenClass):
                        'otplen': {'type': 'int',
                                   'value': [6, 8],
                                   'desc': DayPasswordTokenClass.desc_otp_len},
-                       PolicyAction.FORCE_SERVER_GENERATE: {'type': 'bool',
+                       PolicyAction.FORCE_SERVER_GENERATE: {'permissive': False, 'type': 'bool',
                                                             'desc': DayPasswordTokenClass.desc_key_gen}
                    },
                    SCOPE.ADMIN: {
@@ -112,7 +112,7 @@ class DayPasswordTokenClass(TotpTokenClass):
                        'otplen': {'type': 'int',
                                   'value': [6, 8],
                                   'desc': DayPasswordTokenClass.desc_otp_len},
-                       PolicyAction.FORCE_SERVER_GENERATE: {'type': 'bool',
+                       PolicyAction.FORCE_SERVER_GENERATE: {'permissive': False, 'type': 'bool',
                                                             'desc': DayPasswordTokenClass.desc_key_gen}
                    },
                    SCOPE.ENROLL: {
