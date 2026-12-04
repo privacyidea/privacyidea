@@ -15,7 +15,7 @@ Version 3.15
     it supports. Only the matching policies of the highest priority count. The enrollment URL tells the app what the
     server supports, older apps ignore this and keep using RSA.
     ECDSA keys need the privacyIDEA Authenticator 4.9.0 or higher. The token details in the WebUI show the key
-    algorithm (#2943)
+    algorithm once the smartphone has sent its key, also after a rollover (#2943)
 
   Enhancements:
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before

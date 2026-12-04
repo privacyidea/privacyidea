@@ -126,15 +126,15 @@ export class TokenDetailsInfoComponent {
 
   visibleInfoKeys(value: Record<string, string>): string[] {
     const keys = Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
-    const rolloutState = this.detailData?.().find((d) => d.keyMap.key === "rollout_state")?.value;
-    if (
-      this.isPushToken() &&
-      rolloutState !== "clientwait" &&
-      !keys.includes(TokenDetailsInfoComponent.KEY_ALGORITHM_KEY)
-    ) {
-      keys.push(TokenDetailsInfoComponent.KEY_ALGORITHM_KEY);
+    if (!this.isPushToken()) {
+      return keys;
     }
-    return keys;
+    const algorithmKey = TokenDetailsInfoComponent.KEY_ALGORITHM_KEY;
+    const rolloutState = this.detailData?.().find((d) => d.keyMap.key === "rollout_state")?.value;
+    if (rolloutState === "clientwait") {
+      return keys.filter((k) => k !== algorithmKey);
+    }
+    return keys.includes(algorithmKey) ? keys : [...keys, algorithmKey];
   }
 
   /** The value of an info entry as shown, with a readable key algorithm and the default for old push tokens */
