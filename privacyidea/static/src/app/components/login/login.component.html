@@ -23,10 +23,10 @@
 
     @if (useRemoteLogin()) {
       <div class="login-form">
-        <h3
+        <h2
           class="margin-bottom-16 text-center"
           i18n="@@login.loginAs">Login as {{ remoteUser() }}
-        </h3>
+        </h2>
 
         <p
           class="margin-top-0 margin-bottom-32"
@@ -96,6 +96,7 @@
             <input
               #usernameInput
               [formField]="usernameField"
+              autocomplete="username"
               id="username"
               matInput
               type="text" />
@@ -109,6 +110,7 @@
             <input
               [formField]="passwordField"
               [type]="hidePassword() ? 'password' : 'text'"
+              autocomplete="current-password"
               id="password"
               matInput />
             <button
@@ -189,7 +191,7 @@
             class="passkey-btn margin-top-16"
             extended
             mat-fab
-            type="submit">
+            type="button">
             <span i18n="Passkey button text@@login.logPasskey">Log In With Passkey</span>
             <mat-icon iconPositionEnd>key</mat-icon>
           </button>
