@@ -45,7 +45,8 @@ from privacyidea.lib.realm import set_realm, delete_realm, get_realms
 from privacyidea.lib.resolver import save_resolver, delete_resolver, get_resolver_list
 from privacyidea.lib.token import (remove_token, init_token, get_tokens, get_one_token, enable_token,
                                    assign_token, unassign_token)
-from privacyidea.lib.config import set_privacyidea_config
+from privacyidea.lib.challenge import get_challenges
+from privacyidea.lib.config import delete_privacyidea_config, set_privacyidea_config
 from privacyidea.lib.tokenclass import (DATE_FORMAT, FAILCOUNTER_CLEAR_TIMEOUT,
                                         FAILCOUNTER_EXCEEDED)
 from privacyidea.lib.tokenrolloutstate import RolloutState
@@ -3064,6 +3065,32 @@ class PasskeyAPITest(PasskeyAPITestBase):
         self.addCleanup(remove_token, detail["serial"])
         self.assertEqual("passkey", detail["type"], res.json)
         self.assertNotIn("extensions", detail["multi_challenge"][0]["passkey_registration"])
+
+
+class PasskeyInitializeValidityTest(PasskeyAPITestBase):
+    """
+    The answer of /validate/initialize contains the validity of the passkey challenge. A client that keeps the
+    challenge open, as the login page does for the passkeys in the suggestions of the username field, requests a new
+    challenge before this time is over.
+    """
+
+    def test_01_validity_time_is_the_validity_of_the_stored_challenge(self):
+        self.addCleanup(delete_privacyidea_config, "WebauthnChallengeValidityTime")
+        self.addCleanup(delete_privacyidea_config, "DefaultChallengeValidityTime")
+        # WebauthnChallengeValidityTime, DefaultChallengeValidityTime, the validity of the challenge
+        cases = [(None, None, 120), (None, 60, 60), (300, 60, 300)]
+        for webauthn_validity, default_validity, expected_validity in cases:
+            with self.subTest(webauthn_validity=webauthn_validity, default_validity=default_validity):
+                for key, value in [("WebauthnChallengeValidityTime", webauthn_validity),
+                                   ("DefaultChallengeValidityTime", default_validity)]:
+                    if value is None:
+                        delete_privacyidea_config(key)
+                    else:
+                        set_privacyidea_config(key, value)
+                passkey = self._trigger_passkey_challenge(self.authentication_challenge_no_uv)
+                self.assertEqual(expected_validity, passkey["validity_time"])
+                challenge = get_challenges(transaction_id=passkey["transaction_id"])[0]
+                self.assertEqual(timedelta(seconds=expected_validity), challenge.expiration - challenge.timestamp)
 
 
 class PasskeyAuthAPITest(PasskeyAPITestBase, OverrideConfigTestCase):

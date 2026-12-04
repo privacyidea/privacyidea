@@ -103,8 +103,8 @@
             <mat-label i18n="Login username label@@common.username">Username</mat-label>
             <input
               #usernameInput
+              [attr.autocomplete]="passkeyAutofillEnabled() ? 'username webauthn' : 'username'"
               [formField]="usernameField"
-              autocomplete="username"
               id="username"
               matInput
               type="text" />

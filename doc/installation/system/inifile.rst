@@ -192,7 +192,8 @@ operate and the ``{url}`` notification tag is left blank. Always configure
 with a passkey without entering a username. Set it to ``False`` to refuse such
 logins. A passkey or WebAuthn token that answers a challenge triggered with the
 PIN or password is not affected. To hide the passkey login button on the login
-page, use the :ref:`policy_passkey_login` policy.
+page, use the :ref:`policy_passkey_login` policy. With ``False``, the login page
+also offers no passkeys in the username field (see :ref:`policy_passkey_autofill`).
 
 Translation
 -----------

@@ -2113,7 +2113,9 @@ def initialize():
         decision yet); ``detail.transaction_id`` carries the
         transaction id and ``detail.passkey`` carries the FIDO2
         challenge payload that the client must pass to the
-        authenticator.
+        authenticator. ``detail.passkey.validity_time`` is the
+        number of seconds that privacyIDEA accepts an answer to the
+        challenge.
     :status 400: the requested ``type`` is unsupported, the token
         type is disabled by policy, or the relying-party id policy
         is missing.

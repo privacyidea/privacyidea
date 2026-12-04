@@ -729,6 +729,33 @@ The default behavior is to show the passkey login option on the login page.
 
 .. versionadded:: 3.13
 
+.. _policy_passkey_autofill:
+
+passkey_autofill
+~~~~~~~~~~~~~~~~
+
+type: ``bool``
+
+The browser offers its passkeys for this site in the suggestions of the username
+field on the login page (conditional mediation of WebAuthn). The user selects a
+passkey there and logs in without a username and without the passkey login button.
+This applies to the current WebUI only. The default is off.
+
+The login page requests a passkey challenge with :http:post:`/validate/initialize`
+each time that it opens. The challenge is valid for the time that
+``WebauthnChallengeValidityTime`` sets (see :ref:`webauthn_challenge_validity_time`).
+Before this time is over, the login page requests a new challenge. A login page
+in a browser tab that is not visible requests the new challenge when the tab
+becomes visible again. Each challenge writes an entry in the audit log and in the
+authentication log.
+
+The policy is independent of :ref:`policy_passkey_login`. If ``WEBUI_PASSKEY_LOGIN_ENABLED``
+is ``False`` in ``pi.cfg``, the login page offers no passkeys in the username field.
+The browser must support conditional mediation. Other browsers show the login
+page without the passkey suggestions.
+
+.. versionadded:: 3.14.2
+
 .. _policy_jwt_validity:
 
 jwt_validity

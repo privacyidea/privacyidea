@@ -24,10 +24,12 @@ import {
   computed,
   effect,
   ElementRef,
+  HostListener,
   inject,
   linkedSignal,
   OnDestroy,
   signal,
+  untracked,
   ViewChild
 } from "@angular/core";
 import { form, FormField, required } from "@angular/forms/signals";
@@ -60,6 +62,28 @@ import { catchError, EMPTY, filter, Subscription, switchMap, take, timeout, time
 
 const PUSH_POLLING_INTERVAL_MS = 500;
 const PUSH_POLLING_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+// The autofill of passkeys gets a new challenge this number of seconds before the server refuses the old one, so that
+// the user has time for the user verification after selecting a passkey.
+const PASSKEY_AUTOFILL_REFRESH_MARGIN_S = 10;
+// The shortest time between two challenges, so that a short validity of the challenge does not flood the server.
+const PASSKEY_AUTOFILL_MIN_REFRESH_MS = 10 * 1000;
+// setTimeout runs a longer delay at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+// The autofill stops after this number of errors of the browser in a row. The browser can stop each request at once,
+// and then each new request only gets a new challenge from the server.
+const PASSKEY_AUTOFILL_MAX_BROWSER_ERRORS = 3;
+
+/**
+ * Returns the time in milliseconds after which the autofill of passkeys gets a new challenge, or null if the server
+ * gave no validity.
+ */
+export function passkeyAutofillRefreshDelay(validitySeconds: number): number | null {
+  if (!(validitySeconds > 0)) {
+    return null;
+  }
+  const refreshSeconds = Math.max(validitySeconds - PASSKEY_AUTOFILL_REFRESH_MARGIN_S, validitySeconds / 2);
+  return Math.min(Math.max(refreshSeconds * 1000, PASSKEY_AUTOFILL_MIN_REFRESH_MS), MAX_TIMEOUT_MS);
+}
 
 @Component({
   selector: "app-login",
@@ -141,6 +165,24 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     return loginMode !== "hide";
   });
 
+  // The browser offers its passkeys in the suggestions of the username field
+  passkeyAutofillEnabled = computed(() => !!this.configService.config()?.passkey_autofill);
+  // The browser runs one WebAuthn request at a time, so the autofill waits while the passkey login button runs its own.
+  private readonly passkeyButtonLoginRunning = signal(false);
+  // The autofill runs while the username field is on the page.
+  private readonly passkeyAutofillActive = computed(
+    () =>
+      this.passkeyAutofillEnabled() &&
+      !this.useRemoteLogin() &&
+      !this.showOtpField() &&
+      !this.passkeyButtonLoginRunning()
+  );
+  // A new value starts a new request of the autofill, with a new challenge.
+  private readonly passkeyAutofillRestart = signal(0);
+  private stopPasskeyAutofillRequest: (() => void) | null = null;
+  private passkeyAutofillBrowserErrors = 0;
+  private passkeyAutofillWaitsForVisiblePage = false;
+
   passwordResetEnabled = computed(() => !!this.configService.config()?.password_reset);
   protected readonly passwordRecoveryPath = ROUTE_PATHS.PASSWORD_RECOVERY;
 
@@ -160,6 +202,14 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         // Use a timeout to ensure the element is rendered before trying to focus it.
         setTimeout(() => this.otpInput?.nativeElement.focus(), 0);
       }
+    });
+    effect((onCleanup) => {
+      if (!this.passkeyAutofillActive()) {
+        return;
+      }
+      this.passkeyAutofillRestart();
+      untracked(() => this.startPasskeyAutofill());
+      onCleanup(() => this.stopPasskeyAutofill());
     });
   }
 
@@ -238,10 +288,30 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   passkeyLogin(): void {
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
+    // Stopped here and not only by the effect, which runs later than the request of the button starts.
+    this.stopPasskeyAutofill();
+    this.passkeyButtonLoginRunning.set(true);
     this.validateService.authenticatePasskey().subscribe({
-      next: (response) => this.evaluateResponse(response, "passkey"),
-      error: (err: HttpErrorResponse) => this.handleError(err, "passkey")
+      next: (response) => {
+        this.evaluateResponse(response, "passkey");
+        // After a login, the page changes and needs no autofill.
+        if (!isAuthenticationSuccessful(response)) {
+          this.passkeyButtonLoginRunning.set(false);
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.handleError(err, "passkey");
+        this.passkeyButtonLoginRunning.set(false);
+      }
     });
+  }
+
+  @HostListener("document:visibilitychange")
+  onVisibilityChange(): void {
+    if (this.passkeyAutofillWaitsForVisiblePage && document.visibilityState === "visible") {
+      this.passkeyAutofillWaitsForVisiblePage = false;
+      this.restartPasskeyAutofill();
+    }
   }
 
   logout(): void {
@@ -262,6 +332,86 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
   ngOnDestroy(): void {
     this.stopPushPolling();
+    this.stopPasskeyAutofill();
+  }
+
+  /**
+   * Starts the request that offers the passkeys of the browser in the suggestions of the username field. A new
+   * request, with a new challenge, starts after a failed login with a passkey, and before the server refuses the
+   * challenge. A page that is not visible gets the new challenge when it becomes visible again.
+   */
+  private startPasskeyAutofill(): void {
+    this.passkeyAutofillWaitsForVisiblePage = false;
+    const abortController = new AbortController();
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let challengeExpires = false;
+    const subscription = this.validateService
+      .authenticatePasskeyWithAutofill({
+        signal: abortController.signal,
+        onChallenge: (validitySeconds) => {
+          const refreshDelay = passkeyAutofillRefreshDelay(validitySeconds);
+          if (refreshDelay !== null) {
+            refreshTimer = setTimeout(() => {
+              challengeExpires = true;
+              abortController.abort();
+            }, refreshDelay);
+          }
+        }
+      })
+      .subscribe({
+        next: (response) => {
+          clearTimeout(refreshTimer);
+          this.passkeyAutofillBrowserErrors = 0;
+          this.evaluateResponse(response, "passkey");
+          // The server used up the challenge, so the next try needs a new one.
+          if (!isAuthenticationSuccessful(response)) {
+            this.restartPasskeyAutofill();
+          }
+        },
+        error: (error: unknown) => {
+          clearTimeout(refreshTimer);
+          if (error instanceof HttpErrorResponse) {
+            // The server refused the passkey. The user can select a passkey again.
+            this.passkeyAutofillBrowserErrors = 0;
+            this.handleError(error, "passkey");
+            this.restartPasskeyAutofill();
+          } else if (++this.passkeyAutofillBrowserErrors < PASSKEY_AUTOFILL_MAX_BROWSER_ERRORS) {
+            // The browser stopped the request, for example because the user cancelled the user verification.
+            this.restartPasskeyAutofill();
+          } else {
+            console.error("The browser stopped the autofill of passkeys too often. The autofill stays off.", error);
+          }
+        },
+        complete: () => {
+          clearTimeout(refreshTimer);
+          if (challengeExpires) {
+            this.passkeyAutofillBrowserErrors = 0;
+            this.restartPasskeyAutofillOnVisiblePage();
+          }
+        }
+      });
+    this.stopPasskeyAutofillRequest = () => {
+      clearTimeout(refreshTimer);
+      abortController.abort();
+      subscription.unsubscribe();
+    };
+  }
+
+  private stopPasskeyAutofill(): void {
+    this.stopPasskeyAutofillRequest?.();
+    this.stopPasskeyAutofillRequest = null;
+  }
+
+  private restartPasskeyAutofill(): void {
+    this.passkeyAutofillRestart.update((count) => count + 1);
+  }
+
+  private restartPasskeyAutofillOnVisiblePage(): void {
+    if (document.visibilityState === "visible") {
+      this.restartPasskeyAutofill();
+    } else {
+      this.passkeyAutofillWaitsForVisiblePage = true;
+    }
   }
 
   private selectedRealm(): string | undefined {
