@@ -1439,6 +1439,30 @@ describe("ContainerService", () => {
       }
     );
 
+    it("loads once while moving between the token list and token details", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectOne((r) => r.url === "/container/").flush(MockPiResponse.fromValue({ containers: [], count: 0 }));
+
+      for (const route of [ROUTE_PATHS.TOKENS_DETAILS + "T1", ROUTE_PATHS.TOKENS, ROUTE_PATHS.TOKENS_DETAILS + "T2"]) {
+        contentServiceMock.routeUrl.set(route);
+        TestBed.tick();
+        httpMock.expectNone((r) => r.url === "/container/");
+      }
+    });
+
+    it("loads again after the token routes were left", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      flushPending();
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.USERS);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/");
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectOne((r) => r.url === "/container/").flush(MockPiResponse.fromValue({ containers: [], count: 0 }));
+    });
+
     it("does not load on /containers", () => {
       contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS);
       TestBed.tick();

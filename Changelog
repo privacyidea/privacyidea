@@ -1,3 +1,11 @@
+Version 3.14.2
+
+  Fixes:
+  * WebUI: In the self-service, the token list and the token details link the containers of the user. They load the
+    containers once and no longer wait for the container list. The token and container details pages show a notice
+    if the token or container does not exist or the user may not see it, instead of an empty page or a redirect
+    (#6277)
+
 Version 3.14.1
 
   Features:
@@ -228,7 +236,7 @@ Version 3.14.1
   * WebUI: Many fixes for the new WebUI. For example, logout works from every page, and a browser clock that differs
     from the server clock no longer ends the session. The enrollment forms use the values of the enrollment policies,
     and the resolver forms offer the options of the old WebUI (#5781, #6038, #6042, #6096, #6108, #6112, #6113, #6117,
-    #6146, #6188, #6197, #6240, #6275, #6277)
+    #6146, #6188, #6197, #6240, #6275)
 
 Version 3.14, 2026-10-08
 

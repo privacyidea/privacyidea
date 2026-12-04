@@ -544,16 +544,21 @@ export class ContainerService extends FilterableTableService implements Containe
       : []
   );
 
+  // A boolean, so moving from the token list to a token's details and back does not change what the resource
+  // requests: it keeps its value and loads once. Leaving the token routes resets it, so it is fresh on return.
+  private readonly loadsOwnContainers = computed(
+    () =>
+      this.authService.isSelfServiceUser() &&
+      this.authService.actionAllowed("container_list") &&
+      (this.contentService.onTokens() || this.contentService.onTokenDetails())
+  );
+
   /**
    * All containers of the logged-in self-service user, unpaginated and without their tokens. Only loaded on the
    * token routes that link to a container, as `containerResource` is paginated and only loads on the container list.
    */
   readonly ownContainersResource = httpResource<PiResponse<ContainerDetails>>(() => {
-    if (
-      !this.authService.isSelfServiceUser() ||
-      !this.authService.actionAllowed("container_list") ||
-      !(this.contentService.onTokens() || this.contentService.onTokenDetails())
-    ) {
+    if (!this.loadsOwnContainers()) {
       return undefined;
     }
     // No page and no pagesize: the backend then returns all containers of the user.

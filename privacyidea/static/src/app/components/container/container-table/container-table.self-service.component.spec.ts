@@ -127,7 +127,6 @@ describe("ContainerTableSelfServiceComponent", () => {
   const stateToggle = (): HTMLElement | null => fixture.nativeElement.querySelector("td span[role=button]");
 
   it("links the container serial and its tokens to their details pages", () => {
-    containerService.containerBelongsToUser.mockReturnValue(true);
     showContainer({
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
     } as unknown as Partial<ContainerDetailData>);
@@ -143,7 +142,6 @@ describe("ContainerTableSelfServiceComponent", () => {
   });
 
   it("shows a token the backend returns as serial only as plain text and a full token as link", () => {
-    containerService.containerBelongsToUser.mockReturnValue(true);
     showContainer({
       tokens: [{ serial: "T-OWN", tokentype: "hotp", container_serial: "C-1" }, { serial: "T-FOREIGN" }]
     } as unknown as Partial<ContainerDetailData>);
@@ -162,7 +160,6 @@ describe("ContainerTableSelfServiceComponent", () => {
     (TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService).getDisplayTextForState.mockReturnValue(
       "Active"
     );
-    containerService.containerBelongsToUser.mockReturnValue(true);
     showContainer({
       states: ["active"],
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
