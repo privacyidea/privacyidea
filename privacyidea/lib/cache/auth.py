@@ -45,11 +45,13 @@ physically disappears the moment the policy stops honouring it.
 Data at rest
 ------------
 
-An entry holds a hash of the user's password, made with the algorithm and the
-parameters that ``PI_HASH_ALGO_LIST`` and ``PI_HASH_ALGO_PARAMS`` configure - a
-credential-derived secret that can be attacked offline if it leaks. Every entry
-is therefore encrypted with the server's encryption key before it reaches Redis,
-so a dump of the Redis database yields nothing usable on its own.
+An entry holds a hash, made with the algorithm and the parameters that
+``PI_HASH_ALGO_LIST`` and ``PI_HASH_ALGO_PARAMS`` configure, of an HMAC that is
+keyed with the ``PI_PEPPER`` of the pi.cfg and covers the user's password, login
+name, realm and resolver. It is a credential-derived secret that can be attacked
+offline if it leaks together with the pepper. Every entry is therefore
+encrypted with the server's encryption key before it reaches Redis, so a dump of
+the Redis database yields nothing usable on its own.
 
 Note that, exactly as with the database-backed cache, a password changed in the
 user store stays usable until the entry expires. Keep the ``auth_cache`` policy
@@ -64,7 +66,8 @@ from uuid import uuid4
 import redis as redis_lib
 
 from privacyidea.lib.cache.redis import _disable_redis, redis_client_for_feature, redis_feature_configured
-from privacyidea.lib.crypto import FAILED_TO_DECRYPT_PASSWORD, decryptPassword, encryptPassword, verify_pass_hash
+from privacyidea.lib.crypto import (FAILED_TO_DECRYPT_PASSWORD, decryptPassword, encryptPassword,
+                                   verify_auth_cache_entry)
 from privacyidea.lib.framework import get_app_config_value
 from privacyidea.models.utils import utc_now
 
@@ -216,7 +219,7 @@ def add_to_cache(username: str, realm: str, resolver: str, auth_hash: str,
     :param username: The login name of the user
     :param realm: The realm of the user
     :param resolver: The resolver of the user
-    :param auth_hash: The hash of the password that authenticated
+    :param auth_hash: The hash made by ``hash_auth_cache_entry()`` for this user
     :param max_age_seconds: How long the entry may be used, from the policy
     :return: True if the entry was cached, False if the database has to do it
     """
@@ -307,13 +310,12 @@ def verify_in_cache(username: str, realm: str, resolver: str, password: str,
         if last_auth and record["last_auth"] <= last_auth:
             continue
         try:
-            if not verify_pass_hash(password, record["authentication"]):
+            if not verify_auth_cache_entry(record["authentication"], username, realm, resolver, password):
                 continue
         except ValueError:
             # Not a hash any configured algorithm can read, either unrecognised or
             # malformed - the same case the database path treats as an old entry and
-            # discards. An over-long password does not arrive here, because
-            # verify_pass_hash() answers that with False.
+            # discards.
             log.debug(f"Discarding an unreadable authentication cache entry for {username!s}@{realm!s}.")
             _forget(client, key, [entry_id])
             continue
@@ -392,7 +394,7 @@ def delete_from_cache(username: str, realm: str, resolver: str, password: str,
             doomed.append(entry_id)
         else:
             try:
-                if verify_pass_hash(password, record["authentication"]):
+                if verify_auth_cache_entry(record["authentication"], username, realm, resolver, password):
                     doomed.append(entry_id)
             except ValueError:
                 # The stored value can not be read, so it can never verify again

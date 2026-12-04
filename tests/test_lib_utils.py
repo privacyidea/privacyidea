@@ -42,7 +42,7 @@ from privacyidea.lib.utils import (parse_timelimit,
                                    check_stored_secret_settings)
 from privacyidea.lib.params import require_in
 from privacyidea.lib import utils as privacyidea_utils
-from privacyidea.lib.utils import check_module_allowed
+from privacyidea.lib.utils import check_module_allowed, check_template, format_template, safe_format
 from privacyidea.lib.tokenclass import AUTH_DATE_FORMAT
 from privacyidea.models import Config
 from privacyidea.models.config import PRIVACYIDEA_TIMESTAMP
@@ -1750,3 +1750,70 @@ class ImportEntriesTestCase(MyTestCase):
         # The caller can choose the exception
         with self.assertRaises(PolicyError):
             import_entries([("bad", {})], import_entry, "policies", error_class=PolicyError)
+
+
+class SafeFormatTestCase(MyTestCase):
+
+    def test_an_unknown_placeholder_is_kept_as_written(self):
+        tags = {"username": "alice", "count": 3}
+        for template, expected in (("{username} {unknown}", "alice {unknown}"),
+                                   ("{unknown[0]}", "{unknown[0]}"),
+                                   ("{unknown.name}", "{unknown.name}"),
+                                   ("{unknown:>5}", "{unknown:>5}"),
+                                   ("{unknown!r}", "{unknown!r}"),
+                                   ("{unknown!a}", "{unknown!a}"),
+                                   ("{unknown!r:>14}|", "{unknown!r:>14}|"),
+                                   ("{count:03d}", "003"),
+                                   ("{{literal}}", "{literal}")):
+            with self.subTest(template=template):
+                self.assertEqual(expected, safe_format(template, tags))
+
+    def test_a_malformed_template_is_returned_as_it_is(self):
+        self.assertEqual("user={username}&x={", safe_format("user={username}&x={", {"username": "alice"}))
+
+    def test_a_field_that_is_no_placeholder_stays_as_written_in_safe_format(self):
+        # The text of an email: one field that is no name must not cost the other placeholders
+        tags = {"username": "alice"}
+        for template, expected in (("Hi {username}, typo {user-name}", "Hi alice, typo {user-name}"),
+                                   ("Hi { username } {username}", "Hi { username } alice"),
+                                   ("p { color: red } {username}", "p { color: red } alice"),
+                                   ("{username.__class__} {username}", "{username.__class__} alice")):
+            with self.subTest(template=template):
+                self.assertEqual(expected, safe_format(template, tags))
+        # A positional field fails the template, which then stays as it is
+        self.assertEqual("{} {username}", safe_format("{} {username}", tags))
+
+    def test_a_placeholder_in_a_format_specification_is_refused(self):
+        # A value must not become a format specification: "{count:{username}}" with the value ">999999999"
+        check_template("{count:03d} {now:%Y-%m-%d}")
+        for template in ("{count:{width}}", "count={count:{threshold:{stage_id}}}"):
+            with self.subTest(template=template):
+                self.assertRaisesRegex(ValueError, "placeholder in its format specification", check_template,
+                                       template)
+                self.assertRaisesRegex(ValueError, "placeholder in its format specification", format_template,
+                                       template, {"count": 1, "width": ">999999999", "threshold": 1, "stage_id": 1})
+        self.assertEqual("{count:{username}} {username}",
+                         safe_format("{count:{username}} {username}", {"count": 1, "username": "alice"}))
+
+    def test_a_field_that_is_no_placeholder_fails_the_strict_template(self):
+        # The braces of a JSON document read as a field: in a webhook payload, the value must not reach the text
+        # through the format spec of that field. The lenient safe_format() keeps such a field as written.
+        tags = {"client_ip": '192.0.2.1", "admin": "1'}
+        for template in ('{"ip": "{client_ip}", "n": 1}', "{}", "{0}", "{client_ip.__class__}"):
+            with self.subTest(template=template):
+                self.assertRaises(ValueError, format_template, template, tags)
+        self.assertEqual("{} {0} {client_ip.__class__}", safe_format("{} {0} {client_ip.__class__}", tags))
+
+    def test_the_encoding_applies_after_the_conversion(self):
+        def escape(value: str) -> str:
+            return value.replace('"', '\\"')
+
+        self.assertEqual('[3, "\'o\\"x\'"]',
+                         format_template('[{count}, "{username!r}"]', {"count": 3, "username": 'o"x'}, encode=escape))
+
+    def test_check_template_refuses_conversions_if_asked(self):
+        check_template("{username!r} {count:03d}")
+        for template in ("{username!r}", "{count!a:>3}"):
+            with self.subTest(template=template):
+                self.assertRaisesRegex(ValueError, "conversion", check_template, template, conversions=False)
+        self.assertRaises(ValueError, check_template, "a { b")

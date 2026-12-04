@@ -82,6 +82,21 @@
   no longer rejected when you save a policy: `Mon-Fri: 18-8` is the night from 18:00 to 08:00, not the day from 08:00
   to 18:00.
 
+* **The WebUI presets the enrollment form from the policies of the selected user.** Before, it could take the hash
+  algorithm, OTP length or time step from a policy of another realm, and tokens of realms without such a policy were
+  enrolled with that value. They now get the default. If all realms should use the value, set the policy for each
+  realm or without a realm.
+
+* **The authentication cache is now peppered.** The `auth_cache` policy hashes the cached credential with `PI_PEPPER`
+  from your `pi.cfg` and binds it to the user, realm and resolver, in the database and in the Redis storage. With a
+  secret `PI_PEPPER`, a database dump alone no longer allows an offline attack on the cached password hash, and a
+  cached hash can neither be used for another user nor as the password of a local administrator. All
+  existing cache entries become invalid. In the database, they stay until `pi-manage config authcache cleanup`
+  removes them, and a later login of the user can remove them earlier.
+  `pi-manage config authcache cleanup --minutes 0` removes all entries at once, so every user authenticates against
+  the user store once more. In Redis, they go away when the cache key of the user expires, at the latest. Changing
+  `PI_PEPPER` later also invalidates all cache entries.
+
 * **Without policies, own OTP keys can be enrolled in the WebUI again.** If no admin policy exists, administrators,
   and if no user policy exists, users, can enroll HOTP, TOTP, mOTP, daypassword and application specific password
   tokens with an own OTP key. Before, the WebUI forced server-side key generation in that case, because `/auth`
