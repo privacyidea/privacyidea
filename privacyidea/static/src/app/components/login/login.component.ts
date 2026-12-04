@@ -218,6 +218,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       return;
     }
 
+    // Cleared first, so that the alert announces a repeated failure again.
+    this.errorMessage.set("");
     // The server only accepts the answer for the user of the first step, so the realm has to be the same
     const realm = this.selectedRealm();
     this.validateService
@@ -234,6 +236,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   }
 
   passkeyLogin(): void {
+    // Cleared first, so that the alert announces a repeated failure again.
+    this.errorMessage.set("");
     this.validateService.authenticatePasskey().subscribe({
       next: (response) => this.evaluateResponse(response, "passkey"),
       error: (err: HttpErrorResponse) => this.handleError(err, "passkey")

@@ -23,7 +23,14 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { AuthData, AuthDetail, AuthService, MultiChallenge, WebAuthnSignRequest } from "@services/auth/auth.service";
+import {
+  AuthData,
+  AuthDetail,
+  AuthResponse,
+  AuthService,
+  MultiChallenge,
+  WebAuthnSignRequest
+} from "@services/auth/auth.service";
 import { ConfigService } from "@services/config/config.service";
 import { LocalService } from "@services/local/local.service";
 import { NotificationService } from "@services/notification/notification.service";
@@ -43,7 +50,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockConfigService } from "@testing/mock-services/mock-config-service";
 import { MockUserSettingsService } from "@testing/mock-services/mock-user-settings-service";
 import { mockWebAuthnChallenge, mockWebAuthnSignRequest } from "@testing/mock-webauthn-challenge";
-import { of, throwError } from "rxjs";
+import { of, Subject, throwError } from "rxjs";
 import { LoginComponent } from "./login.component";
 import { axe } from "@testing/axe";
 
@@ -533,6 +540,24 @@ describe("LoginComponent", () => {
 
       expect(component.errorMessage()).toBe("Error during Passkey login");
     });
+
+    it("empties the alert during a passkey retry, so that the same error is announced again", () => {
+      const passkeyResult = new Subject<AuthResponse>();
+      jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(passkeyResult);
+      component.errorMessage.set("Error during Passkey login");
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+
+      component.passkeyLogin();
+      fixture.detectChanges();
+
+      expect(alert.textContent?.trim()).toBe("");
+
+      passkeyResult.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+      fixture.detectChanges();
+
+      expect(alert.textContent).toContain("Error during Passkey login");
+    });
   });
 
   describe("webAuthnLogin", () => {
@@ -570,6 +595,25 @@ describe("LoginComponent", () => {
         username: "test-user",
         realm: "test-realm"
       });
+    });
+
+    it("empties the alert during a WebAuthn retry, so that the same error is announced again", () => {
+      const webAuthnResult = new Subject<AuthResponse>();
+      jest.spyOn(validateService, "authenticateWebAuthn").mockReturnValue(webAuthnResult);
+      component.webAuthnTriggered.set({ challenge: "abc" } as unknown as WebAuthnSignRequest);
+      component.errorMessage.set("Error during WebAuthn login");
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+
+      component.webAuthnLogin();
+      fixture.detectChanges();
+
+      expect(alert.textContent?.trim()).toBe("");
+
+      webAuthnResult.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+      fixture.detectChanges();
+
+      expect(alert.textContent).toContain("Error during WebAuthn login");
     });
 
     it("should do nothing if webAuthn is not triggered", () => {
