@@ -907,19 +907,23 @@ describe("LoginComponent", () => {
       expect(alert.textContent).toContain("Remote login failed");
     });
 
-    it("clears the previous error when the remote login is tried again", () => {
+    it("empties the alert during a remote login retry, so that the same error is announced again", () => {
       configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
-      fixture.detectChanges();
+      const remoteResult = new Subject<AuthResponse>();
+      jest.spyOn(authService, "authenticate").mockReturnValue(remoteResult);
       component.errorMessage.set("Remote login failed");
-      let errorDuringRequest: string | undefined;
-      jest.spyOn(authService, "authenticate").mockImplementation(() => {
-        errorDuringRequest = component.errorMessage();
-        return of({ result: { status: true } });
-      });
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
 
-      component.remoteLogin();
+      buttonWithText("Log In")?.click();
+      fixture.detectChanges();
 
-      expect(errorDuringRequest).toBe("");
+      expect(alert.textContent?.trim()).toBe("");
+
+      remoteResult.error({ error: { result: { error: { message: "Remote login failed" } } } });
+      fixture.detectChanges();
+
+      expect(alert.textContent).toContain("Remote login failed");
     });
 
     it("does not carry a remote login error over to the credentials form", () => {
