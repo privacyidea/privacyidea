@@ -42,7 +42,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
 import { SystemService } from "@services/system/system.service";
-import { EnrollTokenArguments, TokenService, TokenType } from "@services/token/token.service";
+import { EnrollTokenArguments, TokenService, TokenType, TokenTypeKey } from "@services/token/token.service";
 import { UserData, UserService } from "@services/user/user.service";
 import { VersioningService } from "@services/version/version.service";
 import {
@@ -321,6 +321,16 @@ describe("TokenEnrollmentComponent", () => {
       expect(component.isFormInvalid()).toBe(false);
       expect(enrollmentArgsGetterSpy).toHaveBeenCalledWith(expect.objectContaining({ pin: "" }));
     });
+
+    // The authenticator manages the PIN of a passkey, so the form offers no PIN for it.
+    it.each<TokenTypeKey>(["certificate", "sshkey", "passkey"])(
+      "Hides the PIN fields for the token type %s",
+      (tokenType) => {
+        tokenService.selectedTokenType.set({ key: tokenType, name: tokenType, info: "", text: "" });
+
+        expect(component["showPinFields"]()).toBe(false);
+      }
+    );
 
     it("Submits the PIN and enforces the repeat for a type that uses one", () => {
       const enrollmentArgsGetterSpy = jest.fn().mockReturnValue({ data: {}, mapper: {} });
