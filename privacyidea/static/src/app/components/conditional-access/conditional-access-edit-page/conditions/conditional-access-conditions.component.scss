@@ -1,5 +1,11 @@
 @use "styles-api" as styles;
 
+// The query below measures the conditions block itself, not the content area around the page.
+:host {
+  container-type: inline-size;
+  display: block;
+}
+
 .ca-conditions {
   display: flex;
   flex-direction: column;
@@ -42,9 +48,9 @@
 }
 
 // Where the rows fit on one line, a shared grid lines up the operator toggles and selects of all rows, however long
-// the translated labels are. The width leaves room for the longer translations; narrower containers keep the
-// wrapping rows above.
-@container (width >= 800px) {
+// the translated labels are. Rows cannot wrap in the grid: after the 8px margin, the two 16px gaps and the 300px
+// select, 428px remain for a label and its operator toggles. Narrower blocks keep the wrapping rows above.
+@container (width >= 768px) {
   .ca-conditions {
     display: grid;
     grid-template-columns: max-content max-content minmax(var(--input-width-l), 1fr);
