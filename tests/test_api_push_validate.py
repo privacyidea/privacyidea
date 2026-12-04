@@ -3690,6 +3690,30 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
         self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
         self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
 
+    def test_15_disallowed_key_from_an_app_that_reports_an_allowed_algorithm(self) -> None:
+        self._set_push_policy(PushKeyAlgorithm.SECP256R1)
+        detail = self._init_push_token()
+        res = self._finish_enrollment(detail["enrollment_credential"], SmartphoneKey.rsa(),
+                                      {"capabilities": '{"key_algorithm":{"values":["rsa_4096","secp256r1"]}}'})
+        self.assertEqual(400, res.status_code, res.json)
+        message = res.json["result"]["error"]["message"]
+        self.assertNotIn("supports only", message)
+        self.assertIn("sent a key of the algorithm rsa_4096", message)
+        token = get_one_token(serial=self.serial_push)
+        self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
+
+    def test_16_ec_key_without_ec_policy_is_rejected(self) -> None:
+        self._set_push_policy()
+        detail = self._init_push_token()
+        enrollment_credential = detail["enrollment_credential"]
+        res = self._finish_enrollment(enrollment_credential, self.ec_smartphone_key)
+        self.assertEqual(400, res.status_code, res.json)
+        self.assertEqual("ERR905: The key algorithm secp256r1 is not allowed for this enrollment.",
+                         res.json["result"]["error"]["message"])
+        token = get_one_token(serial=self.serial_push)
+        self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
+        self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
+
 
 class PushGateTestCase(PushTokenTestMixin, _GateContract, _UserGateContract, _PostResponseGateContract,
                        ConditionalAccessApiTestCase):

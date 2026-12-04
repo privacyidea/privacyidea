@@ -608,7 +608,7 @@ def _get_smartphone_key_algorithms(capabilities: Any) -> list[str] | None:
     form ``{"key_algorithm": {"values": [...]}}`` (sent by apps that found "capabilities"
     in the enrollment URL) carries them. The value is read defensively: anything else, like
     the name array of older apps, unreadable JSON or unexpected types, gives None and never
-    an error. Unknown algorithm names are returned as they are.
+    an error. Only known algorithm names are returned, each once, in the order of the app.
 
     :param capabilities: The parameter "capabilities" of enrollment step 2, a JSON string or already decoded
     :return: The key algorithms of the smartphone or None if it did not report any
@@ -626,7 +626,8 @@ def _get_smartphone_key_algorithms(capabilities: Any) -> list[str] | None:
     values = key_algorithm.get("values")
     if not isinstance(values, list) or not values or not all(isinstance(value, str) for value in values):
         return None
-    return values
+    known = {algorithm.value for algorithm in PushKeyAlgorithm}
+    return list(dict.fromkeys(value for value in values if value in known)) or None
 
 
 def _log_challenge_answer(g: Any, transaction_id: str, status: str, reason: str | None = None) -> None:
@@ -969,6 +970,10 @@ class PushTokenClass(TokenClass):
             if key_algorithm not in allowed_key_algorithms:
                 if key_algorithm == PushKeyAlgorithm.RSA_4096:
                     message = f"This enrollment requires one of the key algorithms {', '.join(allowed_key_algorithms)}"
+                    if smartphone_key_algorithms and any(algorithm in allowed_key_algorithms
+                                                         for algorithm in smartphone_key_algorithms):
+                        raise ParameterError(f"{message}, but the privacyIDEA Authenticator app sent a key of the "
+                                             f"algorithm {key_algorithm}. Please scan the QR code again.")
                     if smartphone_key_algorithms:
                         message += (", but the privacyIDEA Authenticator app supports only "
                                     f"{', '.join(smartphone_key_algorithms)}")

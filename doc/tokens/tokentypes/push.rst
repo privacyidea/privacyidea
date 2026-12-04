@@ -136,9 +136,14 @@ The two key types differ in the following places:
 The signed messages are the same for both key types.
 
 If the policy does not allow the key type that the smartphone sends, the server answers the second enrollment step
-with the HTTP status 400. The error message names the allowed key algorithms and, if the app reported them, the
-key algorithms of the app, and asks to update the app. The token keeps waiting for the enrollment (state
-``clientwait``).
+with the HTTP status 400. The token keeps waiting for the enrollment (state ``clientwait``). The error message
+depends on the key:
+
+* If the app reported an allowed key algorithm but sent an RSA key, the message names the allowed key algorithms and
+  the algorithm of the sent key and asks to scan the QR code again.
+* For any other RSA key it names the allowed key algorithms and asks to update the app and to scan the QR code again.
+  If the app reported key algorithms and none of them is allowed, the message names the reported ones as well.
+* For an ECDSA key it names only the algorithm of that key.
 
 .. warning:: A push token with an ECDSA key cannot be exported to an older privacyIDEA version.
 

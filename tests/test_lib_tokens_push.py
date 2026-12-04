@@ -2847,6 +2847,13 @@ class PushTokenTestCase(MyTestCase):
         # A string nested far beyond the parser's recursion limit must not raise but is ignored
         self.assertIsNone(_get_smartphone_key_algorithms("[" * 100000))
 
+    def test_30_smartphone_key_algorithms_keep_only_known_algorithms(self) -> None:
+        long_name = "a" * 50000
+        # Unknown names do not end up in the result, a known name is kept once
+        self.assertEqual(["rsa_4096"], _get_smartphone_key_algorithms(
+            json.dumps({"key_algorithm": {"values": ["rsa_4096", long_name, "rsa_4096"]}})))
+        self.assertIsNone(_get_smartphone_key_algorithms(json.dumps({"key_algorithm": {"values": [long_name]}})))
+
 
 class PushCapabilitiesTestCase(MyTestCase):
     """The capability advertisement and the canonical bytes it is signed over.

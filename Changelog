@@ -23,6 +23,9 @@ Version 3.15
   * The policy editor of the WebUI keeps the values of `push_key_algorithms` in the order in which they are checked
     (#2943)
   * The second enrollment step of a push token refuses RSA keys with less than 4096 bits (#2943)
+  * If the second enrollment step of a push token fails because of the key algorithm, the error message names only
+    the known key algorithms the app reports, and it asks to scan the QR code again instead of updating the app if
+    the app already supports an allowed one (#2943)
 
 Version 3.14.1
 
