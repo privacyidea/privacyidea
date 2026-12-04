@@ -21,7 +21,7 @@ import { HttpInterceptorFn } from "@angular/common/http";
 import { inject, LOCALE_ID } from "@angular/core";
 
 // Server-translated strings follow the language of the loaded bundle, not the browser's preference.
-export const acceptLanguageInterceptor: HttpInterceptorFn = (req, next) => {
+export const acceptLanguageInterceptor: HttpInterceptorFn = (request, next) => {
   const localeId = inject(LOCALE_ID);
-  return next(req.clone({ setHeaders: { "Accept-Language": localeId } }));
+  return next(request.clone({ setHeaders: { "Accept-Language": localeId } }));
 };
