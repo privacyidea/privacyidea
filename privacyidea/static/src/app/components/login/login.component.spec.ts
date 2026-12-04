@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
@@ -429,6 +429,16 @@ describe("LoginComponent", () => {
       expect(component.password()).toBe(""); // Password field should be cleared
     });
 
+    it("shows the translated fallback, not Angular's text, when the server sends no error message", () => {
+      authService.authenticate.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0, statusText: "Unknown Error", url: "/auth" }))
+      );
+
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe("Authentication failed.");
+    });
+
     it("should toggle password visibility", () => {
       // GIVEN: The password field is initially hidden
       expect(component.hidePassword()).toBe(true);
@@ -512,6 +522,16 @@ describe("LoginComponent", () => {
       component.passkeyLogin();
 
       expect(component.errorMessage()).toBe("Passkey auth failed");
+    });
+
+    it("shows the translated fallback, not the browser's text, when the passkey dialog fails", () => {
+      jest
+        .spyOn(validateService, "authenticatePasskey")
+        .mockReturnValue(throwError(() => new DOMException("The operation was aborted.", "NotAllowedError")));
+
+      component.passkeyLogin();
+
+      expect(component.errorMessage()).toBe("Error during Passkey login");
     });
   });
 

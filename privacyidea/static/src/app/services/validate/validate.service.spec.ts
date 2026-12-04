@@ -281,12 +281,13 @@ describe("ValidateService", () => {
 
       it("handles initialize error (POST /initialize fails)", (done) => {
         setupWebAuthn(async () => ({}));
-        postSpy.mockReturnValueOnce(throwError(() => ({ error: { result: { error: { message: "no init" } } } })));
+        const initError = { error: { result: { error: { message: "no init" } } } };
+        postSpy.mockReturnValueOnce(throwError(() => initError));
 
         validateService.authenticatePasskey().subscribe({
           next: () => done.fail("expected error"),
           error: (err) => {
-            expect(err.message).toBe("no init");
+            expect(err).toBe(initError);
             expect(notif.error).toHaveBeenCalledWith("no init");
             done();
           }
@@ -526,9 +527,10 @@ describe("ValidateService", () => {
       });
 
       it("handles navigator.credentials.get rejection (catchError path)", async () => {
-        setWebAuthn(() => Promise.reject({ error: { result: { error: { message: "nope" } } } }));
+        const rejection = { error: { result: { error: { message: "nope" } } } };
+        setWebAuthn(() => Promise.reject(rejection));
 
-        let caught: Error | undefined;
+        let caught: unknown;
         await new Promise<void>((resolve) => {
           validateService
             .authenticateWebAuthn({
@@ -546,7 +548,7 @@ describe("ValidateService", () => {
             });
         });
 
-        expect(caught?.message).toBe("nope");
+        expect(caught).toBe(rejection);
         expect(notif.error).toHaveBeenCalledWith("nope");
       });
 

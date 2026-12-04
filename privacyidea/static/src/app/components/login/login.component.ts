@@ -380,7 +380,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       passkey: $localize`:@@login.passkeyError:Error during Passkey login`,
       webauthn: $localize`:@@login.webauthnError:Error during WebAuthn login`
     };
-    const message = err.error?.result?.error?.message || err?.message || defaultMessages[context];
+    const message = err.error?.result?.error?.message || defaultMessages[context];
     this.errorMessage.set(message);
 
     if (context === "password") {

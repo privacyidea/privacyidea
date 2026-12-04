@@ -267,7 +267,7 @@ export class ValidateService implements ValidateServiceInterface {
         console.error("Error during passkey authentication", error);
         const errorMessage = error.error?.result?.error?.message || error.message || "Error during authentication";
         this.notificationService.error(errorMessage);
-        return throwError(() => new Error(errorMessage));
+        return throwError(() => error);
       })
     );
   }
@@ -327,7 +327,7 @@ export class ValidateService implements ValidateServiceInterface {
           const errorMessage =
             error.error?.result?.error?.message || error.message || "Error during WebAuthn authentication";
           this.notificationService.error(errorMessage);
-          return throwError(() => new Error(errorMessage));
+          return throwError(() => error);
         })
       );
     } catch (e) {
