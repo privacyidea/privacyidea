@@ -598,6 +598,41 @@ If this policy is not enabled, the ``otpauth`` scheme is used by default.
 
 .. versionadded:: 3.12
 
+.. _policy_push_key_algorithms:
+
+push_key_algorithms
+~~~~~~~~~~~~~~~~~~~
+
+type: ``string``
+
+allowed values: ``rsa_4096``, ``secp256r1``
+
+Defines which key algorithms a push token may use. Select one or both values. The order of the values is the
+preference: the smartphone app uses the first algorithm it supports. In the current WebUI the value checked first
+is preferred. To change the order, deselect a value and check it again. The previous WebUI saves the values in the
+order of the list, also when you save the policy there for another reason, and so replaces an order set in the
+current WebUI. If the policy is not set, only ``rsa_4096`` is allowed.
+
+Only the matching policies with the highest priority count. A policy that matches without a value for this action,
+for example with the action ``*``, is not taken into account. If two policies of the same highest priority define
+different lists, the enrollment fails with a policy error. A value other than ``rsa_4096`` or ``secp256r1`` in one of
+these policies also makes the enrollment fail with a policy error.
+
+``secp256r1`` requires the privacyIDEA Authenticator 4.9.0 or higher. Older apps ignore this setting and use RSA. If the
+policy allows only ``secp256r1``, the enrollment with an older app fails and the user is asked to update the app. The
+token keeps waiting for the enrollment: after the update, the user deletes the failed token in the app and scans the
+same QR code again.
+
+.. note:: If the policy does not allow ``rsa_4096``, versions of the privacyIDEA Authenticator before 4.8.0 may show
+   only "Status code: 400" and no hint to update the app. The same applies if the policy
+   ``hide_specific_error_message_for_ttype`` hides the error message.
+
+Existing push tokens keep their RSA keys.
+
+See :ref:`push_key_algorithms`.
+
+.. versionadded:: 3.15
+
 .. _policy_verify_enrollment:
 
 verify_enrollment

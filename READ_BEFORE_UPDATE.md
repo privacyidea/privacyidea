@@ -82,6 +82,23 @@
   no longer rejected when you save a policy: `Mon-Fri: 18-8` is the night from 18:00 to 08:00, not the day from 08:00
   to 18:00.
 
+* **A new enrollment policy action `push_key_algorithms` lets push tokens use ECDSA keys.** Push tokens can now use
+  keys on the curve P-256 (`secp256r1`) in addition to RSA 4096 (`rsa_4096`). The default stays `rsa_4096`, so without
+  the policy nothing changes and existing push tokens keep their RSA keys. If you allow `secp256r1`, be aware that a
+  node of an older version that handles the second enrollment step creates a broken token, so allow it only after all
+  privacyIDEA nodes run 3.15. A push token with an ECDSA key cannot be exported to an older privacyIDEA version. After
+  you allow `secp256r1`, do not downgrade to an older version, because its push tokens with ECDSA keys stop working.
+  `secp256r1` requires the privacyIDEA Authenticator 4.9.0 or higher. If the policy allows only `secp256r1`,
+  older apps cannot enroll. With `passOnNoToken` and `enroll_via_multichallenge` set to `push`, such an app leaves a
+  token in the rollout state `clientwait` that blocks the user until an administrator deletes it. Keep `rsa_4096` in the
+  policy or set `passonnotoken_ignore_rollout_state` to `clientwait`.
+
+* **The second enrollment step of a push token now refuses an RSA public key with less than 4096 bits.** The server
+  answers with HTTP status 400 and the token stays in the rollout state `clientwait`. Before, any RSA key size was
+  accepted. The privacyIDEA Authenticator generates 4096-bit keys. A third-party or custom push client that sends a
+  smaller RSA key can no longer enroll, so change it to send 4096 bits. Existing push tokens with smaller keys keep
+  working for authentication.
+
 * **The WebUI presets the enrollment form from the policies of the selected user.** Before, it could take the hash
   algorithm, OTP length or time step from a policy of another realm, and tokens of realms without such a policy were
   enrolled with that value. They now get the default. If all realms should use the value, set the policy for each

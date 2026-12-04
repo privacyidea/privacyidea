@@ -10,6 +10,12 @@ Version 3.15
     id of the exporting system, hence a repeated import no longer creates duplicates. Names are matched the way the
     system itself looks them up, so `-n` finds a realm or resolver regardless of case and, on MySQL and MariaDB, an
     entry whose name differs only in case is updated instead of being created and deleted (#4945)
+  * Push tokens can use ECDSA P-256 keys instead of RSA 4096. The new enrollment policy `push_key_algorithms` selects
+    the allowed algorithms (default `rsa_4096`), the selected order is the preference and the app takes the first one
+    it supports. Only the matching policies of the highest priority count. The enrollment URL tells the app what the
+    server supports, older apps ignore this and keep using RSA.
+    ECDSA keys need the privacyIDEA Authenticator 4.9.0 or higher. The token details in the WebUI show the key
+    algorithm once the smartphone has sent its key, also after a rollover (#2943)
   * Webhooks are first-class configuration objects. A webhook owns its endpoint - URL, HTTP method, authentication
     (basic, a static header or mTLS with an optionally encrypted client key), static headers, TLS verification and CA
     bundle, proxy and timeout - and is managed under External Services -> Webhooks or through the new `/webhook` API,
@@ -28,6 +34,12 @@ Version 3.15
   Enhancements:
   * privacyIDEA stores its timestamps in UTC and returns them with a time zone offset. Audit entries written before
     the update keep their local time (#6012)
+  * The policy editor of the WebUI keeps the values of `push_key_algorithms` in the order in which they are checked
+    (#2943)
+  * The second enrollment step of a push token refuses RSA keys with less than 4096 bits (#2943)
+  * If the second enrollment step of a push token fails because of the key algorithm, the error message names only
+    the known key algorithms the app reports, and it asks to scan the QR code again instead of updating the app if
+    the app already supports an allowed one (#2943)
 
   Hardening:
   * The `auth_cache` policy hashes the cached credential with the `PI_PEPPER` of the `pi.cfg` and binds it to the
