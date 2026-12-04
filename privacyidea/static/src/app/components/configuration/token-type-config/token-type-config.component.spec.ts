@@ -253,7 +253,7 @@ describe("TokenTypeConfigComponent", () => {
       expect(await component.save()).toBe(true);
 
       expect(systemService.deleteSystemConfig).toHaveBeenCalledWith("question.question.0");
-      expect(systemService.saveSystemConfig.mock.calls[0][0]).not.toHaveProperty("question.question.0");
+      expect(Object.keys(systemService.saveSystemConfig.mock.calls[0][0])).not.toContain("question.question.0");
     });
   });
 

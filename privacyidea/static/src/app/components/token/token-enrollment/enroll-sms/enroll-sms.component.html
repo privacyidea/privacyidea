@@ -39,7 +39,7 @@
     >Read number dynamically from user source on each request.</mat-checkbox
   >
   <div class="flex-row gap-16 margin-bottom-16">
-    @if (!wizard() || !defaultSMSGatewayIsSet()) {
+    @if (gatewayFieldShown() && (!wizard() || !defaultSMSGatewayIsSet())) {
       <mat-form-field class="input-width-xl">
         <mat-label i18n="@@token.tokenSpecific">A Token Specific SMS Gateway</mat-label>
         <mat-hint i18n="@@token.ifTokenShould"
@@ -51,6 +51,14 @@
             <mat-option [value]="option">{{ option }}</mat-option>
           }
         </mat-select>
+        @if (smsGateway() && defaultSMSGatewayIsSet()) {
+          <app-clear-button
+            (clearButtonClick)="clearGateway()"
+            [disabled]="smsGatewayForm().disabled()"
+            i18n-toolTipText="@@token.useSystemSmsGateway"
+            toolTipText="Use the system wide SMS gateway"
+            matSuffix></app-clear-button>
+        }
         @if (hasError(smsGatewayForm, ERR.required)) {
           <mat-error i18n="@@token.smsGatewayRequired">SMS Gateway is <strong>required</strong>.</mat-error>
         }
