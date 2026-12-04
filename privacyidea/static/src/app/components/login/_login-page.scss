@@ -45,13 +45,13 @@ $border-radius: var(--border-radius);
     display: flex;
     flex-direction: column;
     justify-content: safe center;
-    height: 73px;
-    overflow-y: auto;
+    min-height: 73px;
+    overflow-wrap: anywhere;
     width: 100%;
 
     // The password recovery pages show their instructions above the messages and need more room.
     &.login-message-container--tall {
-      height: 146px;
+      min-height: 146px;
     }
   }
 
