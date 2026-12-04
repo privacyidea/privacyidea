@@ -274,7 +274,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       timeout(PUSH_POLLING_TIMEOUT_MS),
       catchError((err) => {
         if (err.name === "TimeoutError") {
-          this.errorMessage.set("Polling for push notification timed out. Please try again.");
+          this.errorMessage.set(
+            $localize`:@@login.pushPollingTimedOut:Polling for push notification timed out. Please try again.`
+          );
         } else {
           // The error is already handled by the service, just log it here.
           console.error("Error during push polling:", err);
@@ -343,9 +345,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         this.showOtpField.set(true);
       }
       const defaultMessages = {
-        password: "Challenge response required.",
-        passkey: "Login with passkey failed.",
-        webauthn: "Login with WebAuthn failed."
+        password: $localize`:@@login.challengeResponseRequired:Challenge response required.`,
+        passkey: $localize`:@@login.passkeyFailed:Login with passkey failed.`,
+        webauthn: $localize`:@@login.webauthnFailed:Login with WebAuthn failed.`
       };
       if (response.detail.multi_challenge?.length) {
         this.authMessage.set([...new Set(response.detail.multi_challenge.map((c) => c.message))]);
@@ -356,9 +358,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     } else {
       // fail
       const defaultMessages = {
-        password: "Authentication failed.",
-        passkey: "Login with passkey failed.",
-        webauthn: "Login with WebAuthn failed."
+        password: $localize`:@@login.authenticationFailed:Authentication failed.`,
+        passkey: $localize`:@@login.passkeyFailed:Login with passkey failed.`,
+        webauthn: $localize`:@@login.webauthnFailed:Login with WebAuthn failed.`
       };
       const message =
         response.result?.error?.message ||
@@ -374,9 +376,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
   private handleError(err: HttpErrorResponse, context: "password" | "passkey" | "webauthn"): void {
     const defaultMessages = {
-      password: "Authentication failed.",
-      passkey: "Error during Passkey login",
-      webauthn: "Error during WebAuthn login"
+      password: $localize`:@@login.authenticationFailed:Authentication failed.`,
+      passkey: $localize`:@@login.passkeyError:Error during Passkey login`,
+      webauthn: $localize`:@@login.webauthnError:Error during WebAuthn login`
     };
     const message = err.error?.result?.error?.message || err?.message || defaultMessages[context];
     this.errorMessage.set(message);
