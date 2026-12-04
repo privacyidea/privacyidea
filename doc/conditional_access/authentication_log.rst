@@ -271,6 +271,14 @@ Challenge-response
      not allowed.
    ``CHALLENGE_WRONG_RESPONSE``
      the response did not match the challenge.
+   ``USER_VERIFICATION_MISSING``
+     a passkey or WebAuthn token gave a valid response, but it did not verify
+     the user, for example with a PIN or a fingerprint. The request requires
+     this user verification, see
+     :ref:`policy_webauthn_authn_user_verification_requirement`. A login
+     without a username at ``/auth`` always requires it. The event type is the
+     same as for ``CHALLENGE_WRONG_RESPONSE``, so conditional access counts
+     both in the same way.
    ``CHALLENGE_UNKNOWN_TRANSACTION``
      the transaction holds no challenge for this token: already consumed,
      belonging to another token, or never issued.

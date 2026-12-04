@@ -23,7 +23,7 @@ import {
   ValidateCheckResponse,
   ValidateServiceInterface
 } from "@services/validate/validate.service";
-import { of } from "rxjs";
+import { EMPTY, of } from "rxjs";
 import { MockPiResponse } from "./mock-utils";
 
 export class MockAuthData implements AuthData {
@@ -101,6 +101,9 @@ export class MockValidateService implements ValidateServiceInterface {
     .mockReturnValue(
       of(MockPiResponse.fromValue<AuthData, AuthDetail>(new MockAuthData(), new MockAuthDetail()) as AuthResponse)
     );
+
+  // Like a browser without the autofill of passkeys: the request ends without a login
+  authenticatePasskeyWithAutofill = jest.fn().mockReturnValue(EMPTY);
 
   authenticateWebAuthn = jest
     .fn()

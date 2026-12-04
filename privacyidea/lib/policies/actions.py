@@ -240,6 +240,7 @@ class PolicyAction:
     HIDE_AUTH_ERROR_STATUS = "hide_auth_error_status"
     REQUIRE_AUTH_FOR_RESOLVER_DETAILS = "require_auth_for_resolver_details"
     PASSKEY_LOGIN = "passkey_login"
+    PASSKEY_AUTOFILL = "passkey_autofill"
     HIDE_VERSION = "hide_version"
     AUTHENTICATION_LOG_READ = "authentication_log_read"
     CONDITIONAL_ACCESS_POLICY_READ = "conditional_access_policy_read"
