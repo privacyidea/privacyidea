@@ -86,7 +86,9 @@
   and if no user policy exists, users, can enroll HOTP, TOTP, mOTP, daypassword and application specific password
   tokens with an own OTP key. Before, the WebUI forced server-side key generation in that case, because `/auth`
   returned the rights `<type>_force_server_generate`. They are no longer part of the rights without policies. As soon
-  as one policy exists in the scope, they apply as before.
+  as one policy exists in the scope, they apply as before. In the same way, `otp_pin_set_random` is no longer part of
+  the rights without policies, so the WebUI no longer offers to set a random PIN, which the server refuses without
+  this policy anyway.
 
 ## Update from 3.14 to 3.14.1
 

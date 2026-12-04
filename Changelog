@@ -20,6 +20,9 @@ Version 3.15
     password tokens with an own OTP key. The same applies to users without user policies. The rights no longer
     contain the actions `<type>_force_server_generate` if a scope has no policies, as the server does not force the key
     generation in this case either (#2638)
+  * WebUI: Without admin or user policies, the WebUI no longer offers to set a random PIN, which the server refuses
+    without an `otp_pin_set_random` policy. The rights no longer contain `otp_pin_set_random` if a scope has no
+    policies (#2638)
 
 Version 3.14.1
 

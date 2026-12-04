@@ -1071,6 +1071,8 @@ class PolicyClass:
         Works for admins and normal users.
         It fetches all policies for this user and compiles a maximum list of
         allowed rights, that can be used to hide certain UI elements.
+        Without active policies in the scope, all actions of the scope are returned except the restrictive ones
+        ("permissive": False).
 
         :param scope: Can be SCOPE.ADMIN or SCOPE.USER
         :param realm: Is either user users realm or the adminrealm
@@ -1118,9 +1120,9 @@ class PolicyClass:
         # check if we have policies at all:
         pols = self.list_policies(scope=scope, active=True)
         if not pols:
-            # We do not have any policies in this scope, so we return all
-            # possible actions in this scope.
-            log.debug("No policies defined, so we set all rights.")
+            # We do not have any policies in this scope, so we return all actions of the scope except the
+            # restrictive ones ("permissive": False).
+            log.debug("No policies defined, so we set all rights except the restrictive actions.")
             rights = get_rights_without_policies(scope)
         rights = list(rights)
         log.debug(f"returning the admin rights: {rights!s}")
@@ -1939,8 +1941,8 @@ def get_static_policy_definitions(scope=None):
     # "group": ment to be used for grouping actions for better finding
     # "mainmenu": list of enabled Menus. If this action is set, this menu
     #                 is visible in the WebUI
-    # "permissive": False marks a bool action that restricts something. It is not a right when the scope has no
-    #               active policies. Default is True.
+    # "permissive": False marks an action that restricts something or always needs its policy. It is not a
+    #               right when the scope has no active policies. Default is True.
 
     pol = {
         SCOPE.REGISTER: {
@@ -2226,6 +2228,7 @@ def get_static_policy_definitions(scope=None):
                                                     "of allowed characters [1234567890]"),
                                           'group': GROUP.PIN},
             PolicyAction.OTPPINSETRANDOM: {
+                'permissive': False,
                 'type': 'int',
                 'value': list(range(1, 32)),
                 'desc': _("The length of a random PIN set by the administrator."),
@@ -2641,7 +2644,8 @@ def get_static_policy_definitions(scope=None):
                                         'desc': _('The user is allowed to set a random OTP PIN of his tokens.'),
                                         'mainmenu': [MAIN_MENU.TOKENS],
                                         'group': GROUP.PIN},
-            PolicyAction.OTPPINSETRANDOM: {'type': 'int',
+            PolicyAction.OTPPINSETRANDOM: {'permissive': False,
+                                           'type': 'int',
                                            'value': list(range(1, 32)),
                                            'desc': _('The length of a random PIN set by the user.'),
                                            'group': GROUP.PIN},

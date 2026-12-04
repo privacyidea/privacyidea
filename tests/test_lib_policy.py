@@ -1123,8 +1123,9 @@ class PolicyTestCase(MyTestCase):
                                                         logged_in_user["username"]))
             expected_menus = {menu for action in expected_rights for menu in definitions[action].get("mainmenu", [])}
             self.assertEqual(expected_menus, set(policy_class.ui_get_main_menus(logged_in_user)))
-            # The AUDIT menu still comes from the "auditlog" action, not from other actions
-            self.assertIn(MAIN_MENU.AUDIT, expected_menus)
+            # The "auditlog" action is still a right and gives the AUDIT menu
+            self.assertIn(PolicyAction.AUDIT, expected_rights)
+            self.assertIn(MAIN_MENU.AUDIT, definitions[PolicyAction.AUDIT]["mainmenu"])
 
     def test_19c_restrictive_actions(self):
         delete_all_policies()
@@ -1141,7 +1142,8 @@ class PolicyTestCase(MyTestCase):
             rights = policy_class.ui_get_rights(scope, logged_in_user.get("realm"), logged_in_user["username"])
             self.assertEqual([], [a for a in rights if a in restrictive], scope)
             self.assertIn("setrandompin", rights)
-            self.assertIn("otp_pin_set_random", rights)
+            # otp_pin_set_random always needs its policy, setrandompin refuses to work without it
+            self.assertNotIn("otp_pin_set_random", rights)
             # get_policy_action_menus still knows all actions
             self.assertTrue(restrictive <= set(get_policy_action_menus(scope)))
 

@@ -21,8 +21,8 @@ from privacyidea.lib.event import set_event, delete_event
 from privacyidea.lib.eventhandler.base import CONDITION
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policies.conditions import ConditionHandleMissingData, ConditionSection
-from privacyidea.lib.policy import (set_policy, SCOPE, REMOTE_USER, delete_policy, delete_policies, delete_all_policies,
-                                    export_policies, get_policies, import_policies)
+from privacyidea.lib.policy import (set_policy, SCOPE, REMOTE_USER, delete_policy, delete_policies,
+                                    delete_all_policies)
 from privacyidea.lib.realm import (set_realm, set_default_realm, delete_realm,
                                    get_default_realm)
 from privacyidea.lib.resolver import save_resolver, delete_resolver
@@ -388,13 +388,11 @@ class AuthApiTestCase(MyApiTestCase):
         set_privacyidea_config(SYSCONF.SPLITATSIGN, True)
 
     def test_03a_rights_without_policies_have_no_restrictive_actions(self):
-        # Without policies the rights hold all actions, but not the restrictive force_server_generate actions
+        # Without policies the rights hold all actions, but not the restrictive ones
         self.setUp_user_realms()
-        # Put the policies of the earlier tests back afterwards
-        self.addCleanup(import_policies, export_policies(get_policies()))
         delete_all_policies()
         restrictive = ("hotp_force_server_generate", "totp_force_server_generate", "motp_force_server_generate",
-                       "daypassword_force_server_generate", "applspec_force_server_generate")
+                       "daypassword_force_server_generate", "applspec_force_server_generate", "otp_pin_set_random")
         for data, expected_role in (({"username": "testadmin", "password": "testpw"}, "admin"),
                                     ({"username": "cornelius", "password": "test"}, "user")):
             with self.app.test_request_context('/auth', method='POST', data=data):
