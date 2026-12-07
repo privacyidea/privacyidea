@@ -105,6 +105,7 @@ export class NewSmsGatewayComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealDraft = injectRevealInvalid({ warning: false });
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   protected data: SmsGateway | null = null;
@@ -306,8 +307,13 @@ export class NewSmsGatewayComponent implements OnDestroy {
     return Object.entries(paramsObj).map(([key, value]) => ({ key, value }));
   }
 
+  /** A filled option or header row is saved with the gateway, so its key must be valid too. */
   get canSave(): boolean {
-    return this.smsForm().valid();
+    return (
+      this.smsForm().valid() &&
+      (!this.isDraftFilled(this.optionDraft()) || this.optionDraftForm().valid()) &&
+      (!this.isDraftFilled(this.headerDraft()) || this.headerDraftForm().valid())
+    );
   }
 
   onProviderChange(module: string): void {
@@ -374,7 +380,11 @@ export class NewSmsGatewayComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.canSave) {
-      this.revealInvalid(this.smsForm);
+      this.revealInvalid(
+        this.smsForm,
+        this.isDraftFilled(this.optionDraft()) ? this.optionDraftForm : null,
+        this.isDraftFilled(this.headerDraft()) ? this.headerDraftForm : null
+      );
       return false;
     }
 
@@ -481,7 +491,7 @@ export class NewSmsGatewayComponent implements OnDestroy {
   addOption(): void {
     const draft = this.optionDraft();
     if (!this.optionDraftForm().valid()) {
-      this.revealInvalid(this.optionDraftForm);
+      this.revealDraft(this.optionDraftForm);
       return;
     }
     this.customOptions = { ...this.customOptions, [draft.key]: draft.value };
@@ -502,7 +512,7 @@ export class NewSmsGatewayComponent implements OnDestroy {
   addHeader(): void {
     const draft = this.headerDraft();
     if (!this.headerDraftForm().valid()) {
-      this.revealInvalid(this.headerDraftForm);
+      this.revealDraft(this.headerDraftForm);
       return;
     }
     this.customHeaders = { ...this.customHeaders, [draft.key]: draft.value };

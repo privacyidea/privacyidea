@@ -226,7 +226,7 @@ describe("TokenEnrollmentComponent", () => {
       expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.");
     });
 
-    it("snacks when user is required but missing", async () => {
+    it("snacks once when user is required but missing", async () => {
       tokenService.selectedTokenType.set({ key: "webauthn", name: "Webauthn", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -237,12 +237,13 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
         "Please fill in all required fields or correct invalid entries."
       );
     });
 
-    it("snacks when form is invalid (e.g., PIN mismatch)", async () => {
+    it("snacks once when form is invalid (e.g., PIN mismatch)", async () => {
       tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -251,6 +252,7 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
         "Please fill in all required fields or correct invalid entries."
       );
@@ -642,12 +644,13 @@ describe("TokenEnrollmentComponent", () => {
         expect(pendingChangesService.clearAllRegistrations).not.toHaveBeenCalled();
       });
 
-      it("warns when the strategy cannot build the enrollment arguments", async () => {
+      it("warns once when the strategy cannot build the enrollment arguments", async () => {
         tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
         installStrategy(component, { buildEnrollmentArgs: jest.fn().mockReturnValue(null) });
 
         await expect(component.enrollToken()).resolves.toBe(false);
 
+        expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
         expect(notificationServiceMock.warning).toHaveBeenCalledWith(
           "Please fill in all required fields or correct invalid entries."
         );

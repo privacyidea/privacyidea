@@ -122,7 +122,7 @@ export class EditAdditionalConditionsComponent {
 
   readonly policyService = inject(PolicyService);
   readonly dialogService: DialogServiceInterface = inject(DialogService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   // Inputs/Outputs
   readonly policy = input.required<PolicyDetail>();

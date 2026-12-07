@@ -20,6 +20,7 @@
 import { afterNextRender, ElementRef, inject, Injector } from "@angular/core";
 import { FieldState, FieldTree, submit } from "@angular/forms/signals";
 import { ErrorStateMatcher } from "@angular/material/core";
+import { NotificationService } from "@services/notification/notification.service";
 
 /**
  * True when `field` currently has an error of the given kind. Works for every field type
@@ -71,17 +72,26 @@ const INVALID_CONTROLS = [
   '[aria-invalid="true"]'
 ].join(", ");
 
+const SKIPPED_ANCESTORS = "[hidden], [aria-hidden=true], [inert]:not(.mat-expansion-panel-content-wrapper)";
+
 /**
  * Focuses the first invalid control inside `host` in DOM order and tells whether there was one. The marker is the
  * class `mat-form-field-invalid`, because `matInput` sets no `aria-invalid` on an empty required field. Disabled and
- * hidden controls are skipped. `options` goes to `focus()`, for example `preventScroll` next to a scroll of its own.
+ * hidden controls are skipped, and so are inert ones, except in a closed expansion panel: Material makes its content
+ * inert only until the panel opens. A button toggle group is mapped to its tabbable button.
+ * `options` goes to `focus()`, for example `preventScroll` next to a scroll of its own.
  * A control in an expansion panel that is still opening cannot take the focus yet, because the panel content is
  * hidden until its transition has started. The focus is then tried again when the first transition in the panel ends.
  */
 export function focusFirstInvalid(host: HTMLElement, options?: FocusOptions): boolean {
-  const target = Array.from(host.querySelectorAll<HTMLElement>(INVALID_CONTROLS)).find(
-    (element) => !(element as HTMLInputElement).disabled && !element.closest("[hidden], [aria-hidden=true]")
+  const match = Array.from(host.querySelectorAll<HTMLElement>(INVALID_CONTROLS)).find(
+    (element) => !(element as HTMLInputElement).disabled && !element.closest(SKIPPED_ANCESTORS)
   );
+  // A button toggle group takes no focus itself, its tabbable button does.
+  const target = match?.matches("mat-button-toggle-group")
+    ? (match.querySelector<HTMLElement>('.mat-button-toggle-button[tabindex="0"]') ??
+      match.querySelector<HTMLElement>(".mat-button-toggle-button"))
+    : match;
   target?.focus(options);
   const focused = target?.ownerDocument.activeElement;
   if (target && focused !== target) {
@@ -99,10 +109,14 @@ export type RevealTarget = FieldTree<unknown> | (() => void) | null | undefined;
  * Returns a function that touches every target and then focuses the first invalid field of the calling component.
  * A form tree is touched with `touchAll`, a callback is called for fields that are bound by hand. Whether the form
  * may go on stays the caller's decision, so blockers that are no fields stay with the form.
+ * Unless `warning` is false, it also shows a warning, by default the common required-fields text.
  */
-export function injectRevealInvalid(): (...targets: RevealTarget[]) => void {
+export function injectRevealInvalid(
+  options: { warning?: string | false } = {}
+): (...targets: RevealTarget[]) => void {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const injector = inject(Injector);
+  const notification = inject(NotificationService);
   return (...targets) => {
     for (const target of targets) {
       if (!target) {
@@ -113,6 +127,9 @@ export function injectRevealInvalid(): (...targets: RevealTarget[]) => void {
       if (typeof (result as FieldState<unknown> | undefined)?.markAsTouched === "function") {
         void touchAll(target as FieldTree<unknown>);
       }
+    }
+    if (options.warning !== false) {
+      notification.warning(options.warning ?? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
     }
     afterNextRender({ read: () => focusFirstInvalid(host) }, { injector });
   };

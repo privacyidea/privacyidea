@@ -54,7 +54,7 @@ export interface ApiKeyData {
 export class YubikeyConfigComponent {
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   config = input.required<TokenTypeConfigForm>();
   yubikeyApiIds = input.required<string[]>();

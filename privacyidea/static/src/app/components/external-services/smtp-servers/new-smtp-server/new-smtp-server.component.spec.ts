@@ -24,9 +24,10 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from "@angul
 import { ROUTE_PATHS } from "@app/route_paths";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { DialogService } from "@services/dialog/dialog.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { SmtpService } from "@services/smtp/smtp.service";
-import { MockDialogService } from "@testing/mock-services";
+import { MockDialogService, MockNotificationService } from "@testing/mock-services";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockSmtpService } from "@testing/mock-services/mock-smtp-service";
 import { of } from "rxjs";
@@ -64,6 +65,7 @@ describe("NewSmtpServerComponent", () => {
   let router: Router;
   let pendingChangesService: MockPendingChangesService;
   let dialogService: MockDialogService;
+  let notificationService: MockNotificationService;
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -83,11 +85,13 @@ describe("NewSmtpServerComponent", () => {
           { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
           { provide: SmtpService, useClass: MockSmtpService },
           { provide: PendingChangesService, useClass: MockPendingChangesService },
-          { provide: DialogService, useClass: MockDialogService }
+          { provide: DialogService, useClass: MockDialogService },
+          { provide: NotificationService, useClass: MockNotificationService }
         ]
       }).compileComponents();
 
       smtpServiceMock = TestBed.inject(SmtpService) as unknown as MockSmtpService;
+      notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
       pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       dialogService = TestBed.inject(DialogService) as unknown as MockDialogService;
       router = TestBed.inject(Router);
@@ -132,6 +136,14 @@ describe("NewSmtpServerComponent", () => {
 
       expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(inputOf(fixture, "mySmtpServer"));
+    });
+
+    it("warns that required fields are missing when Save is refused", async () => {
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
     });
 
     it("should call save when form is valid", async () => {
