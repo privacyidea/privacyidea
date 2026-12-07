@@ -3279,29 +3279,29 @@ class ContainerEventTestCase(MyTestCase):
     def test_12_set_states_ignores_unticked_options(self):
         container_serial = init_container({"type": "generic"})["container_serial"]
         container = find_container_by_serial(container_serial)
-        options = self.setup_request(container_serial=container_serial)
-        # Stored option values are strings, an unticked checkbox is saved as "False"
-        options["handler_def"]["options"] = {"active": "False", "lost": "True"}
+        try:
+            options = self.setup_request(container_serial=container_serial)
+            # Stored option values are strings, an unticked checkbox is saved as "False"
+            options["handler_def"]["options"] = {"active": "False", "lost": "True"}
 
-        ContainerEventHandler().do(C_ACTION_TYPE.SET_STATES, options=options)
+            ContainerEventHandler().do(C_ACTION_TYPE.SET_STATES, options=options)
 
-        self.assertEqual(["lost"], sorted(container.get_states()))
-
-        # Clean up
-        container.delete()
+            self.assertEqual(["lost"], sorted(container.get_states()))
+        finally:
+            container.delete()
 
     def test_13_add_states_ignores_unticked_options(self):
         container_serial = init_container({"type": "generic"})["container_serial"]
         container = find_container_by_serial(container_serial)
-        options = self.setup_request(container_serial=container_serial)
-        options["handler_def"]["options"] = {"disabled": "False"}
+        try:
+            options = self.setup_request(container_serial=container_serial)
+            options["handler_def"]["options"] = {"disabled": "False"}
 
-        ContainerEventHandler().do(C_ACTION_TYPE.ADD_STATES, options=options)
+            ContainerEventHandler().do(C_ACTION_TYPE.ADD_STATES, options=options)
 
-        self.assertNotIn("disabled", container.get_states())
-
-        # Clean up
-        container.delete()
+            self.assertNotIn("disabled", container.get_states())
+        finally:
+            container.delete()
 
     def test_14_init_container_ignores_unticked_user(self):
         self.setUp_user_realms()
@@ -3313,27 +3313,28 @@ class ContainerEventTestCase(MyTestCase):
         ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
 
         container = get_all_containers(ctype="yubikey")["containers"][0]
-        self.assertEqual([], container.get_users())
-
-        # Clean up
-        container.delete()
+        try:
+            self.assertEqual([], container.get_users())
+        finally:
+            container.delete()
 
     def test_15_init_container_ignores_unticked_token(self):
         options = self.setup_request()
         token_serial = "SPASS15"
         token = init_token({"serial": token_serial, "type": "spass"})
-        options["request"].all_data["serial"] = token_serial
-        options["handler_def"]["options"] = {"type": "generic", "token": "False"}
+        container = None
+        try:
+            options["request"].all_data["serial"] = token_serial
+            options["handler_def"]["options"] = {"type": "generic", "token": "False"}
 
-        ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
+            ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
 
-        container = find_container_for_token(token_serial)
-        self.assertIsNone(container)
-
-        # Clean up
-        if container:
-            container.delete()
-        token.delete_token()
+            container = find_container_for_token(token_serial)
+            self.assertIsNone(container)
+        finally:
+            if container:
+                container.delete()
+            token.delete_token()
 
     def test_10_unregister(self):
         # create container
