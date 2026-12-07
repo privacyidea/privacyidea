@@ -1612,7 +1612,8 @@ describe("boolean values of a stored payload and of the token info", () => {
 
   describe("token info", () => {
     const fromInfo = (mapper: { fromTokenDetailsToEnrollmentData: (d: TokenDetails) => unknown }, key: string) => {
-      return (value: string) => mapper.fromTokenDetailsToEnrollmentData({ info: { [key]: value } } as unknown as TokenDetails);
+      return (value: string) =>
+        mapper.fromTokenDetailsToEnrollmentData({ info: { [key]: value } } as unknown as TokenDetails);
     };
     const infoCases: [string, (value: string) => unknown, string][] = [
       ["dynamic_phone", fromInfo(new SmsApiPayloadMapper(), "dynamic_phone"), "readNumberDynamically"],
@@ -1638,7 +1639,9 @@ describe("boolean values of a stored payload and of the token info", () => {
 
     it("reads an empty rollover as false without throwing", () => {
       const read = (value: string) =>
-        new BaseApiPayloadMapper().fromTokenDetailsToEnrollmentData({ info: { rollover: value } } as unknown as TokenDetails);
+        new BaseApiPayloadMapper().fromTokenDetailsToEnrollmentData({
+          info: { rollover: value }
+        } as unknown as TokenDetails);
       expect(() => read("")).not.toThrow();
       expect(read("").rollover).toBe(false);
       expect(read("True").rollover).toBe(true);

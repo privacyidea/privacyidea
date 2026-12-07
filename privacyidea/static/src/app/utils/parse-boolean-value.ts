@@ -46,7 +46,10 @@ export function parseBooleanValue(initialValue: string | number | boolean | null
   return false;
 }
 
-/** True for the values the server reads as true (privacyidea.lib.utils.is_true): 1, "1", true, "True", "true", "TRUE". */
+/**
+ * True for the values the server reads as true (privacyidea.lib.utils.is_true):
+ * 1, "1", true, "True", "true", "TRUE".
+ */
 export function isTrue(val: string | number | boolean | null | undefined): boolean {
   return val === true || val === 1 || val === "1" || val === "True" || val === "true" || val === "TRUE";
 }
