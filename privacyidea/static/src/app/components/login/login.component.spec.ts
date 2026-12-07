@@ -248,42 +248,6 @@ describe("LoginComponent", () => {
       });
     });
 
-    it("keeps the realm of a challenge that answers a request after Restart Login", () => {
-      const challengeResponse = (transactionId: string) =>
-        new MockPiResponse<AuthData, AuthDetail>({
-          detail: {
-            transaction_id: transactionId,
-            multi_challenge: [{ type: "hotp", message: "Enter the OTP" } as MultiChallenge]
-          },
-          result: { authentication: "CHALLENGE", status: true }
-        });
-      const otpAnswer = new Subject<AuthResponse>();
-      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
-      authService.authenticate.mockReturnValueOnce(of(challengeResponse("tx-first")));
-      authService.authenticate.mockReturnValueOnce(otpAnswer);
-      component.realm.set("realm2");
-      component.onSubmit();
-      component.otp.set("123456");
-      component.onSubmit();
-
-      // Restart Login before the answer to the OTP arrives, and the server asks for one more OTP
-      component.resetLogin();
-      otpAnswer.next(challengeResponse("tx-second"));
-
-      expect(component.showOtpField()).toBe(true);
-
-      component.realm.set("realm1");
-      component.otp.set("654321");
-      component.onSubmit();
-
-      expect(authService.authenticate).toHaveBeenLastCalledWith({
-        username: "test-user",
-        password: "654321",
-        realm: "realm2",
-        transaction_id: "tx-second"
-      });
-    });
-
     it("should call authService.authenticate not with empty realm", () => {
       component.realm.set("");
       component.onSubmit();
@@ -983,6 +947,101 @@ describe("LoginComponent", () => {
 
       expect(component.showOtpField()).toBe(false);
       expect(restartButton()).toBeNull();
+    });
+  });
+
+  describe("Requests of an ended login", () => {
+    const challengeResponse = (transactionId: string) =>
+      new MockPiResponse<AuthData, AuthDetail>({
+        detail: {
+          transaction_id: transactionId,
+          multi_challenge: [{ type: "hotp", message: "Enter the OTP" } as MultiChallenge]
+        },
+        result: { authentication: "CHALLENGE", status: true }
+      });
+    const internals = () => component as unknown as { transactionId: string; startPushPolling: () => void };
+
+    const startOtpAnswer = (answer: Subject<AuthResponse>) => {
+      authService.authenticate.mockReturnValueOnce(of(challengeResponse("tx-first"))).mockReturnValueOnce(answer);
+      component.username.set("test-user");
+      component.password.set("test-pass");
+      component.onSubmit();
+      component.otp.set("123456");
+      component.onSubmit();
+    };
+    const startWebAuthnAnswer = (answer: Subject<AuthResponse>) => {
+      component.showOtpField.set(true);
+      component.webAuthnTriggered.set({ challenge: "abc" } as unknown as WebAuthnSignRequest);
+      jest.spyOn(validateService, "authenticateWebAuthn").mockReturnValue(answer);
+      component.webAuthnLogin();
+    };
+    const startFinalPushRequest = (answer: Subject<AuthResponse>) => {
+      component.showOtpField.set(true);
+      jest.spyOn(validateService, "pollTransaction").mockReturnValue(of(true));
+      authService.authenticate.mockReturnValue(answer);
+      internals().transactionId = "tx-push";
+      internals().startPushPolling();
+      jest.advanceTimersByTime(0);
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ["the OTP answer", startOtpAnswer],
+      ["the WebAuthn answer", startWebAuthnAnswer],
+      ["the final push request", startFinalPushRequest]
+    ])("ignores the late answer to %s after Restart Login", (_, startRequest) => {
+      const answer = new Subject<AuthResponse>();
+      startRequest(answer);
+
+      expect(answer.observed).toBe(true);
+
+      component.resetLogin();
+
+      expect(answer.observed).toBe(false);
+
+      answer.next(challengeResponse("tx-late"));
+
+      expect(component.showOtpField()).toBe(false);
+      expect(internals().transactionId).toBe("");
+      expect(component.errorMessage()).toBe("");
+    });
+
+    it("ignores the late answer of the remote login after the switch to the credentials form", () => {
+      configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
+      const answer = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValue(answer);
+      component.remoteLogin();
+
+      expect(answer.observed).toBe(true);
+
+      component.switchToCredentialsLogin();
+
+      expect(answer.observed).toBe(false);
+
+      answer.error(new HttpErrorResponse({ status: 401 }));
+
+      expect(component.errorMessage()).toBe("");
+    });
+
+    it("ends an earlier first request that is still running when the user submits again", () => {
+      const firstAnswer = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValueOnce(firstAnswer).mockReturnValueOnce(new Subject<AuthResponse>());
+      component.username.set("test-user");
+      component.password.set("test-pass");
+      component.onSubmit();
+
+      expect(firstAnswer.observed).toBe(true);
+
+      component.onSubmit();
+
+      expect(firstAnswer.observed).toBe(false);
     });
   });
 

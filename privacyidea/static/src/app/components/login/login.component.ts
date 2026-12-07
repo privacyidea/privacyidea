@@ -121,6 +121,10 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   // that request, and the realm select stays on the page during the challenge.
   private challengeRealm: string | undefined;
   private pollingSubscription: Subscription | null = null;
+  // The requests of the current login: the remote login, the first request of the password form, the OTP answer,
+  // WebAuthn and the final push request. Restart Login, a new first request and the switch from the remote login to the
+  // password form end them, so that a late answer of an ended login does not change the page.
+  private loginRequests = new Subscription();
   @ViewChild("otpInput") otpInput!: ElementRef<HTMLInputElement>;
   @ViewChild("usernameInput") usernameInput?: ElementRef<HTMLInputElement>;
   username = signal<string>("");
@@ -244,10 +248,12 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       params.transaction_id = this.transactionId;
     }
 
-    this.authService.authenticate(params).subscribe({
-      next: (response) => this.evaluateResponse(response, "password", realm),
-      error: (err) => this.handleError(err, "password")
-    });
+    this.loginRequests.add(
+      this.authService.authenticate(params).subscribe({
+        next: (response) => this.evaluateResponse(response, "password", realm),
+        error: (err) => this.handleError(err, "password")
+      })
+    );
   }
 
   remoteLogin(): void {
@@ -260,14 +266,17 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
     const params = { username: this.remoteUser() };
-    this.authService.authenticate(params).subscribe({
-      next: (response) => this.evaluateResponse(response, "password"),
-      error: (err) => this.handleError(err, "password")
-    });
+    this.loginRequests.add(
+      this.authService.authenticate(params).subscribe({
+        next: (response) => this.evaluateResponse(response, "password"),
+        error: (err) => this.handleError(err, "password")
+      })
+    );
   }
 
   switchToCredentialsLogin(): void {
-    // An error of the remote login does not belong to the credentials form.
+    // An error or a late answer of the remote login does not belong to the credentials form.
+    this.endLoginRequests();
     this.errorMessage.set("");
     this.useRemoteLogin.set(false);
   }
@@ -282,17 +291,19 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
     const realm = this.challengeRealm;
-    this.validateService
-      .authenticateWebAuthn({
-        signRequest: signRequest,
-        transaction_id: this.transactionId,
-        username: this.username(),
-        ...(realm && { realm })
-      })
-      .subscribe({
-        next: (response: AuthResponse) => this.evaluateResponse(response, "webauthn", realm),
-        error: (err: HttpErrorResponse) => this.handleError(err, "webauthn")
-      });
+    this.loginRequests.add(
+      this.validateService
+        .authenticateWebAuthn({
+          signRequest: signRequest,
+          transaction_id: this.transactionId,
+          username: this.username(),
+          ...(realm && { realm })
+        })
+        .subscribe({
+          next: (response: AuthResponse) => this.evaluateResponse(response, "webauthn", realm),
+          error: (err: HttpErrorResponse) => this.handleError(err, "webauthn")
+        })
+    );
   }
 
   passkeyLogin(): void {
@@ -495,20 +506,27 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
           // Cleared first, so that the alert announces a repeated failure again.
           this.errorMessage.set("");
           const realm = this.challengeRealm;
-          this.authService
-            .authenticate({
-              username: this.username(),
-              password: "",
-              transaction_id: this.transactionId,
-              ...(realm && { realm })
-            })
-            .subscribe({
-              next: (response) => this.evaluateResponse(response, "password", realm),
-              error: (err) => this.handleError(err, "password")
-            });
+          this.loginRequests.add(
+            this.authService
+              .authenticate({
+                username: this.username(),
+                password: "",
+                transaction_id: this.transactionId,
+                ...(realm && { realm })
+              })
+              .subscribe({
+                next: (response) => this.evaluateResponse(response, "password", realm),
+                error: (err) => this.handleError(err, "password")
+              })
+          );
         }
       }
     });
+  }
+
+  private endLoginRequests(): void {
+    this.loginRequests.unsubscribe();
+    this.loginRequests = new Subscription();
   }
 
   private stopPushPolling(): void {
@@ -520,6 +538,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
   private resetChallengeState(): void {
     this.stopPushPolling();
+    this.endLoginRequests();
     this.authMessage.set([]);
     this.errorMessage.set("");
     this.pushTriggered.set(false);
@@ -530,7 +549,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
   /**
    * Handles the answer of a login request. `requestRealm` is the realm that the request sent. A challenge in the answer
-   * stores it for the later requests of the login, also if the answer arrives after Restart Login.
+   * stores it for the later requests of the login.
    */
   private evaluateResponse(
     response: AuthResponse,
