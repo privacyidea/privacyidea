@@ -24,6 +24,9 @@ pytestmark = pytest.mark.usefixtures("controlled_clock")
 
 LIMIT = 2
 WINDOW = timedelta(minutes=1)
+# The clock runs from NOW, so the attempts before a move happen a little after NOW. Far enough past the window that
+# even a slow run has them all before it.
+AFTER_THE_WINDOW = NOW + WINDOW + timedelta(minutes=5)
 SPASS_PIN = "spass"
 # Logins that look like the operators of a policy user condition: a negation, a prefix match and a wildcard
 OPERATOR_LOGINS = ["!cornelius", "corn*", "*"]
@@ -81,7 +84,7 @@ def test_success_beyond_the_limit_is_rejected(api, spass_token, max_success):
 def test_successes_before_the_window_do_not_count(api, spass_token, max_success, time_machine):
     for _attempt in range(LIMIT):
         check(api, "cornelius", SPASS_PIN)
-    time_machine.move_to(NOW + WINDOW + timedelta(seconds=5))
+    time_machine.move_to(AFTER_THE_WINDOW)
 
     response = check(api, "cornelius", SPASS_PIN)
 
@@ -112,7 +115,7 @@ def test_right_password_after_failures_up_to_the_limit_is_rejected(api, spass_to
 def test_failures_before_the_window_do_not_count(api, spass_token, max_fail, time_machine):
     for _attempt in range(LIMIT):
         check(api, "cornelius", "wrong")
-    time_machine.move_to(NOW + WINDOW + timedelta(seconds=5))
+    time_machine.move_to(AFTER_THE_WINDOW)
 
     response = check(api, "cornelius", SPASS_PIN)
 

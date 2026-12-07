@@ -102,7 +102,9 @@ def _read_committed_on_mysql(dbapi_connection, connection_record):
     the snapshot of its first read and misses rows committed later. In production every request has its own
     connection, so this only concerns the tests.
     """
-    if "mysql" in (type(dbapi_connection).__module__ or "").lower():
+    # The drivers pymysql, MySQLdb (mysqlclient) and mariadb (MariaDB Connector/Python)
+    driver = (type(dbapi_connection).__module__ or "").lower()
+    if "mysql" in driver or driver.startswith("mariadb"):
         cursor = dbapi_connection.cursor()
         try:
             cursor.execute("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
@@ -267,12 +269,14 @@ def no_error_logs(request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixtu
     Fail a test that logs an ERROR, unless it is marked ``allow_error_log``.
 
     An error log is often the only trace of a failure that the code catches. A test that expects one says so with the
-    marker and checks the record itself.
+    marker and checks the record itself. The fixtures count as well: setup, the test and the teardown of the fixtures
+    set up after this one.
     """
     yield
     if request.node.get_closest_marker("allow_error_log"):
         return
-    errors = [record for record in caplog.get_records("call") if record.levelno >= logging.ERROR]
+    errors = [record for phase in ("setup", "call", "teardown") for record in caplog.get_records(phase)
+              if record.levelno >= logging.ERROR]
     if errors:
         pytest.fail("Unexpected ERROR log: " + "; ".join(f"{record.name}: {record.getMessage()}" for record in errors),
                     pytrace=False)

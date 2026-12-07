@@ -72,6 +72,16 @@ def test_app_context_starts_with_empty_g(app_context):
     assert list(iter(g)) == []
 
 
+def test_request_starts_with_empty_g_within_one_app_context(app, app_context):
+    # A test keeps one app context for all its requests, so what a request leaves on g must not reach the next one
+    g.left_behind = True
+
+    with app.test_request_context("/"):
+        app.preprocess_request()
+
+        assert "left_behind" not in g
+
+
 def test_value_put_into_the_app_local_store_by_a_test(app_context):
     current_app.config.setdefault("_app_local_store", {})["left_behind"] = True
 

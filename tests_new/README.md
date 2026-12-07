@@ -17,6 +17,10 @@ python -m pytest -p randomly tests_new                     # random order, as CI
 python -m pytest -p randomly --randomly-seed=1234 tests_new  # repeat the order of a failed run
 ```
 
+Always run this folder on its own, never together with `tests/` (`pytest tests tests_new`). Both suites set up the
+database, the time zone and SQLAlchemy listeners for the whole process, and get in each other's way. A bare `pytest`
+runs only `tests/` (`testpaths` in `pyproject.toml`).
+
 `pytest-randomly` is off by default in `pyproject.toml`, because the old tests in `tests/` rely on their order. CI runs
 this folder with `-p randomly -n <workers>`. The seed is printed at the top of each run.
 

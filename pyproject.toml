@@ -197,6 +197,9 @@ select = ["E", "W", "F", "UP"]
 # default; the new suite turns it on with -p randomly (see tests_new/README.md). --allow-unix-socket only matters for
 # the network guard of tests_new, which blocks connections to other hosts.
 addopts = ["-p", "no:randomly", "--strict-markers", "--allow-unix-socket"]
+# A bare "pytest" runs the old tests only. tests_new is run on its own (see tests_new/README.md): both suites set up
+# the database, the time zone and SQLAlchemy listeners for the whole process, so they must not share one.
+testpaths = ["tests"]
 markers = [
     "migration: marks tests as database migration tests (run separately with -m migration)",
     "backup: marks backup/restore round-trip tests needing a live DB and client tools (run separately with -m backup)",

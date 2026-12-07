@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """/validate/check with a user name: which user is meant, and whether the PIN and OTP value of its token match."""
-from datetime import UTC, datetime
+from datetime import timedelta
 
 import pytest
 
@@ -13,8 +13,11 @@ from privacyidea.lib.token import get_one_token
 from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
+from ...helpers.clock import NOW
 from ...helpers.otp import PIN, hotp, totp
 from ...helpers.records import authentication_log_reasons, last_audit_entry, last_authentication_log_entry
+
+pytestmark = pytest.mark.usefixtures("controlled_clock")
 
 
 def test_correct_pin_and_otp_value_are_accepted(api, hotp_token):
@@ -113,12 +116,13 @@ def test_otp_value_used_before_is_rejected(api, hotp_token):
 
 
 def test_totp_value_of_the_current_time_step_is_accepted_once(api, make_token, cornelius, time_machine):
-    now = datetime(2026, 11, 26, 12, 0, 10, tzinfo=UTC)
-    time_machine.move_to(now, tick=False)
+    # Stopped inside one time step, so both requests fall into it
+    moment = NOW + timedelta(seconds=10)
+    time_machine.move_to(moment, tick=False)
     make_token("totp", serial="TOTP1", pin=PIN, user=cornelius)
 
-    first = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + totp(now)})
-    second = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + totp(now)})
+    first = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + totp(moment)})
+    second = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + totp(moment)})
 
     assert_accepted(first)
     assert_rejected(second)
