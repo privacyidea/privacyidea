@@ -62,27 +62,28 @@ import { catchError, EMPTY, filter, Subscription, switchMap, take, timeout, time
 
 const PUSH_POLLING_INTERVAL_MS = 500;
 const PUSH_POLLING_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
-// The autofill of passkeys gets a new challenge this number of seconds before the server refuses the old one, so that
+// The autofill of passkeys stops its request this number of seconds before the server refuses the challenge, so that
 // the user has time for the user verification after selecting a passkey.
-const PASSKEY_AUTOFILL_REFRESH_MARGIN_S = 10;
-// The shortest time between two challenges, so that a short validity of the challenge does not flood the server.
-const PASSKEY_AUTOFILL_MIN_REFRESH_MS = 10 * 1000;
+const PASSKEY_AUTOFILL_STOP_MARGIN_S = 10;
+// The shortest time between two challenges of the autofill when a challenge expires, so that a short validity of the
+// challenge does not flood the server.
+const PASSKEY_AUTOFILL_MIN_CHALLENGE_INTERVAL_MS = 10 * 1000;
 // setTimeout runs a longer delay at once.
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
-// The autofill stops after this number of errors of the browser in a row. The browser can stop each request at once,
-// and then each new request only gets a new challenge from the server.
+// After this number of errors of the browser in a row, the autofill stays off until the login page opens again. The
+// browser can stop each request at once, and then each new request only gets a new challenge from the server.
 const PASSKEY_AUTOFILL_MAX_BROWSER_ERRORS = 3;
 
 /**
- * Returns the time in milliseconds after which the autofill of passkeys gets a new challenge, or null if the server
- * gave no validity.
+ * Returns the time in milliseconds after which the autofill of passkeys stops its request, before the server refuses
+ * the challenge, or null if the server gave no validity.
  */
-export function passkeyAutofillRefreshDelay(validitySeconds: number): number | null {
+export function passkeyAutofillStopDelay(validitySeconds: number): number | null {
   if (!(validitySeconds > 0)) {
     return null;
   }
-  const refreshSeconds = Math.max(validitySeconds - PASSKEY_AUTOFILL_REFRESH_MARGIN_S, validitySeconds / 2);
-  return Math.min(Math.max(refreshSeconds * 1000, PASSKEY_AUTOFILL_MIN_REFRESH_MS), MAX_TIMEOUT_MS);
+  const stopSeconds = Math.max(validitySeconds - PASSKEY_AUTOFILL_STOP_MARGIN_S, validitySeconds / 2);
+  return Math.min(stopSeconds * 1000, MAX_TIMEOUT_MS);
 }
 
 @Component({
@@ -182,6 +183,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   private stopPasskeyAutofillRequest: (() => void) | null = null;
   private passkeyAutofillBrowserErrors = 0;
   private passkeyAutofillWaitsForVisiblePage = false;
+  // The time (as performance.now(), which a change of the system clock does not move) at which the next request of the
+  // autofill can get a new challenge
+  private passkeyAutofillNextChallengeAt = 0;
 
   passwordResetEnabled = computed(() => !!this.configService.config()?.password_reset);
   protected readonly passwordRecoveryPath = ROUTE_PATHS.PASSWORD_RECOVERY;
@@ -286,8 +290,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   }
 
   passkeyLogin(): void {
-    // Cleared first, so that the alert announces a repeated failure again.
-    this.errorMessage.set("");
+    // Cleared first, so that the alerts announce a repeated failure again.
+    this.clearPasskeyLoginMessages();
     // Stopped here and not only by the effect, which runs later than the request of the button starts.
     this.stopPasskeyAutofill();
     this.passkeyButtonLoginRunning.set(true);
@@ -336,31 +340,50 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   }
 
   /**
-   * Starts the request that offers the passkeys of the browser in the suggestions of the username field. A new
-   * request, with a new challenge, starts after a failed login with a passkey, and before the server refuses the
-   * challenge. A page that is not visible gets the new challenge when it becomes visible again.
+   * Starts the request that offers the passkeys of the browser in the suggestions of the username field.
+   * - The request stops before the server refuses the challenge. The next request gets its challenge at the earliest
+   *   10 seconds after the last one, and a page that is not visible gets it when it becomes visible again.
+   * - After a failed login with a passkey, a new request with a new challenge starts at once.
+   * - After three errors of the browser in a row, the autofill stays off until the login page opens again.
    */
   private startPasskeyAutofill(): void {
     this.passkeyAutofillWaitsForVisiblePage = false;
+    if (this.passkeyAutofillBrowserErrors >= PASSKEY_AUTOFILL_MAX_BROWSER_ERRORS) {
+      return;
+    }
+    const waitMs = this.passkeyAutofillNextChallengeAt - performance.now();
+    if (waitMs > 0) {
+      const waitTimer = setTimeout(() => this.restartPasskeyAutofillOnVisiblePage(), waitMs);
+      this.stopPasskeyAutofillRequest = () => clearTimeout(waitTimer);
+      return;
+    }
     const abortController = new AbortController();
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let stopTimer: ReturnType<typeof setTimeout> | undefined;
+    let challengeArrivedAt = 0;
     let challengeExpires = false;
     const subscription = this.validateService
       .authenticatePasskeyWithAutofill({
         signal: abortController.signal,
         onChallenge: (validitySeconds) => {
-          const refreshDelay = passkeyAutofillRefreshDelay(validitySeconds);
-          if (refreshDelay !== null) {
-            refreshTimer = setTimeout(() => {
+          challengeArrivedAt = performance.now();
+          const stopDelay = passkeyAutofillStopDelay(validitySeconds);
+          if (stopDelay !== null) {
+            stopTimer = setTimeout(() => {
               challengeExpires = true;
               abortController.abort();
-            }, refreshDelay);
+            }, stopDelay);
           }
+        },
+        onCredential: () => {
+          // The server checks the answer to the challenge now, so the request does not stop any more.
+          clearTimeout(stopTimer);
+          // Cleared first, so that the alerts announce a repeated failure again.
+          this.clearPasskeyLoginMessages();
         }
       })
       .subscribe({
         next: (response) => {
-          clearTimeout(refreshTimer);
+          clearTimeout(stopTimer);
           this.passkeyAutofillBrowserErrors = 0;
           this.evaluateResponse(response, "passkey");
           // The server used up the challenge, so the next try needs a new one.
@@ -369,7 +392,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
           }
         },
         error: (error: unknown) => {
-          clearTimeout(refreshTimer);
+          clearTimeout(stopTimer);
           if (error instanceof HttpErrorResponse) {
             // The server refused the passkey. The user can select a passkey again.
             this.passkeyAutofillBrowserErrors = 0;
@@ -383,18 +406,28 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
           }
         },
         complete: () => {
-          clearTimeout(refreshTimer);
+          clearTimeout(stopTimer);
           if (challengeExpires) {
             this.passkeyAutofillBrowserErrors = 0;
+            this.passkeyAutofillNextChallengeAt = challengeArrivedAt + PASSKEY_AUTOFILL_MIN_CHALLENGE_INTERVAL_MS;
             this.restartPasskeyAutofillOnVisiblePage();
           }
         }
       });
     this.stopPasskeyAutofillRequest = () => {
-      clearTimeout(refreshTimer);
+      clearTimeout(stopTimer);
       abortController.abort();
       subscription.unsubscribe();
     };
+  }
+
+  /**
+   * Empties the error alert and the status alert before a new login with a passkey. On the username form, where the
+   * passkey logins run, the status alert only shows an earlier failed login with a passkey.
+   */
+  private clearPasskeyLoginMessages(): void {
+    this.errorMessage.set("");
+    this.authMessage.set([]);
   }
 
   private stopPasskeyAutofill(): void {

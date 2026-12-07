@@ -145,7 +145,8 @@ export interface ValidateServiceInterface {
    * Offers the passkeys of the browser in the suggestions of the field with autocomplete="username webauthn"
    * (conditional mediation of WebAuthn), and logs in with the passkey that the user selects there.
    * `onChallenge` gets the validity of the challenge in seconds, so that the caller can abort the request with
-   * `signal` before the server refuses the challenge.
+   * `signal` before the server refuses the challenge. `onCredential` runs when the user selected a passkey, before the
+   * answer goes to the server.
    * The observable completes without a value if the browser does not support the autofill, if the server gives no
    * challenge, or if `signal` aborts the request. It fails with the error of the browser if the browser stops the
    * request, for example because the user cancels the user verification, and with the HttpErrorResponse of the
@@ -154,6 +155,7 @@ export interface ValidateServiceInterface {
   authenticatePasskeyWithAutofill(args: {
     signal: AbortSignal;
     onChallenge: (validitySeconds: number) => void;
+    onCredential: () => void;
   }): Observable<AuthResponse>;
 
   authenticateWebAuthn(args: {
@@ -284,6 +286,7 @@ export class ValidateService implements ValidateServiceInterface {
   authenticatePasskeyWithAutofill(args: {
     signal: AbortSignal;
     onChallenge: (validitySeconds: number) => void;
+    onCredential: () => void;
   }): Observable<AuthResponse> {
     if (typeof window.PublicKeyCredential?.isConditionalMediationAvailable !== "function") {
       return EMPTY;
@@ -319,11 +322,12 @@ export class ValidateService implements ValidateServiceInterface {
           catchError((error: unknown) =>
             error instanceof DOMException && error.name === "AbortError" ? EMPTY : throwError(() => error)
           ),
-          switchMap((credential) =>
-            this.authenticationService.authenticate(
+          switchMap((credential) => {
+            args.onCredential();
+            return this.authenticationService.authenticate(
               this.passkeyCheckParams(data.transaction_id, credential as PublicKeyCredential)
-            )
-          )
+            );
+          })
         );
       })
     );

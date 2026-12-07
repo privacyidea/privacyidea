@@ -744,10 +744,14 @@ This applies to the current WebUI only. The default is off.
 The login page requests a passkey challenge with :http:post:`/validate/initialize`
 each time that it opens. The challenge is valid for the time that
 ``WebauthnChallengeValidityTime`` sets (see :ref:`webauthn_challenge_validity_time`).
-Before this time is over, the login page requests a new challenge. A login page
-in a browser tab that is not visible requests the new challenge when the tab
-becomes visible again. Each challenge writes an entry in the audit log and in the
-authentication log.
+Before this time is over, the login page requests a new challenge. It stops
+offering a challenge 10 seconds before the end of its validity, or after half of a
+validity that is shorter than 20 seconds, so that the user has time to verify with
+the passkey. It requests at most one new challenge in 10 seconds. If the validity
+is shorter than 20 seconds, the login page offers no passkeys for a few seconds
+between two challenges. A login page in a browser tab that is not visible requests
+the new challenge when the tab becomes visible again. Each challenge writes an
+entry in the audit log and in the authentication log.
 
 The policy is independent of :ref:`policy_passkey_login`. If ``WEBUI_PASSKEY_LOGIN_ENABLED``
 is ``False`` in ``pi.cfg``, the login page offers no passkeys in the username field.

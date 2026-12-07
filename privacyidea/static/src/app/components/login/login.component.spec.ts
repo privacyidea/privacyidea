@@ -51,7 +51,7 @@ import { MockConfigService } from "@testing/mock-services/mock-config-service";
 import { MockUserSettingsService } from "@testing/mock-services/mock-user-settings-service";
 import { mockWebAuthnChallenge, mockWebAuthnSignRequest } from "@testing/mock-webauthn-challenge";
 import { of, Subject, throwError } from "rxjs";
-import { LoginComponent, passkeyAutofillRefreshDelay } from "./login.component";
+import { LoginComponent, passkeyAutofillStopDelay } from "./login.component";
 import { axe } from "@testing/axe";
 
 const visibleText = (button: HTMLElement): string =>
@@ -868,9 +868,13 @@ describe("LoginComponent", () => {
   });
 
   describe("Passkey autofill", () => {
-    interface AutofillRequest {
+    interface AutofillArguments {
       signal: AbortSignal;
       onChallenge: (validitySeconds: number) => void;
+      onCredential: () => void;
+    }
+
+    interface AutofillRequest extends AutofillArguments {
       result: Subject<AuthResponse>;
     }
 
@@ -886,14 +890,12 @@ describe("LoginComponent", () => {
     beforeEach(() => {
       autofillRequests = [];
       // As in the service, the request completes when the signal aborts it
-      validateService.authenticatePasskeyWithAutofill.mockImplementation(
-        (args: { signal: AbortSignal; onChallenge: (validitySeconds: number) => void }) => {
-          const result = new Subject<AuthResponse>();
-          args.signal.addEventListener("abort", () => result.complete());
-          autofillRequests.push({ ...args, result });
-          return result;
-        }
-      );
+      validateService.authenticatePasskeyWithAutofill.mockImplementation((args: AutofillArguments) => {
+        const result = new Subject<AuthResponse>();
+        args.signal.addEventListener("abort", () => result.complete());
+        autofillRequests.push({ ...args, result });
+        return result;
+      });
     });
 
     afterEach(() => {
@@ -939,6 +941,48 @@ describe("LoginComponent", () => {
       expect(autofillRequests).toHaveLength(2);
     });
 
+    it("empties the alerts when the user selects a passkey, so that a repeated failure is announced again", () => {
+      const serverError = () =>
+        new HttpErrorResponse({ error: { result: { error: { message: "Passkey auth failed" } } }, status: 401 });
+      enableAutofill();
+      lastRequest().result.error(serverError());
+      fixture.detectChanges();
+
+      // The new challenge keeps the error, so that the user can read it
+      lastRequest().onChallenge(120);
+      expect(component.errorMessage()).toBe("Passkey auth failed");
+
+      lastRequest().onCredential();
+      expect(component.errorMessage()).toBe("");
+
+      lastRequest().result.error(serverError());
+      fixture.detectChanges();
+      expect(component.errorMessage()).toBe("Passkey auth failed");
+
+      // The status alert shows a passkey that the server answered with a challenge
+      lastRequest().result.next(
+        new MockPiResponse<AuthData, AuthDetail>({ detail: {}, result: { authentication: "CHALLENGE", status: true } })
+      );
+      fixture.detectChanges();
+      expect(component.authMessage()).toEqual(["Login with passkey failed."]);
+
+      lastRequest().onCredential();
+      expect(component.authMessage()).toEqual([]);
+    });
+
+    it("does not stop the request while the server checks the passkey that the user selected", () => {
+      jest.useFakeTimers();
+      enableAutofill();
+      lastRequest().onChallenge(120);
+      lastRequest().onCredential();
+
+      jest.advanceTimersByTime(110_000);
+      fixture.detectChanges();
+
+      expect(autofillRequests[0].signal.aborted).toBe(false);
+      expect(autofillRequests).toHaveLength(1);
+    });
+
     it("starts a new request if the server answers the passkey with a challenge", () => {
       enableAutofill();
 
@@ -964,6 +1008,33 @@ describe("LoginComponent", () => {
       expect(autofillRequests).toHaveLength(3);
       expect(component.errorMessage()).toBe("");
       expect(consoleError).toHaveBeenCalledTimes(1);
+      consoleError.mockRestore();
+    });
+
+    it("stays off after three errors of the browser in a row, also after the passkey button and Restart Login", () => {
+      const consoleError = jest.spyOn(console, "error").mockImplementation();
+      enableAutofill();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        lastRequest().result.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+        fixture.detectChanges();
+      }
+      expect(autofillRequests).toHaveLength(3);
+
+      const buttonResult = new Subject<AuthResponse>();
+      validateService.authenticatePasskey.mockReturnValue(buttonResult);
+      component.passkeyLogin();
+      fixture.detectChanges();
+      buttonResult.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(3);
+
+      component.showOtpField.set(true);
+      fixture.detectChanges();
+      component.resetLogin();
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(3);
       consoleError.mockRestore();
     });
 
@@ -995,6 +1066,72 @@ describe("LoginComponent", () => {
       fixture.detectChanges();
 
       expect(autofillRequests[0].signal.aborted).toBe(true);
+      expect(autofillRequests).toHaveLength(2);
+    });
+
+    it("stops the request before a short challenge expires, and gets the next one 10 seconds after the last", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      lastRequest().onChallenge(5);
+
+      jest.advanceTimersByTime(2_499);
+      expect(autofillRequests[0].signal.aborted).toBe(false);
+
+      jest.advanceTimersByTime(1);
+      fixture.detectChanges();
+
+      expect(autofillRequests[0].signal.aborted).toBe(true);
+      expect(autofillRequests).toHaveLength(1);
+
+      jest.advanceTimersByTime(7_499);
+      fixture.detectChanges();
+      expect(autofillRequests).toHaveLength(1);
+
+      jest.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(autofillRequests).toHaveLength(2);
+    });
+
+    it("keeps the wait for the next challenge after Restart Login", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      lastRequest().onChallenge(5);
+      jest.advanceTimersByTime(2_500);
+      fixture.detectChanges();
+
+      component.showOtpField.set(true);
+      fixture.detectChanges();
+      component.resetLogin();
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(1);
+
+      jest.advanceTimersByTime(7_500);
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(2);
+    });
+
+    it("gets the next challenge of a page that is hidden at the end of the wait when the page becomes visible", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      lastRequest().onChallenge(5);
+      jest.advanceTimersByTime(2_500);
+      fixture.detectChanges();
+
+      visibilityState.mockReturnValue("hidden");
+      jest.advanceTimersByTime(7_500);
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(1);
+
+      visibilityState.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      fixture.detectChanges();
+
       expect(autofillRequests).toHaveLength(2);
     });
 
@@ -1283,20 +1420,20 @@ describe("LoginComponent password reset link", () => {
   });
 });
 
-describe("passkeyAutofillRefreshDelay", () => {
+describe("passkeyAutofillStopDelay", () => {
   it.each([
     [120, 110_000],
     [30, 20_000],
-    // Half the validity is 8 s, and the shortest time between two challenges is 10 s
-    [16, 10_000],
-    [5, 10_000],
+    // 10 seconds before the end of a short validity is less than half of it
+    [16, 8_000],
+    [5, 2_500],
     // setTimeout runs a longer delay at once
     [10_000_000, 2 ** 31 - 1]
-  ])("gets a new challenge for a validity of %d s after %d ms", (validitySeconds, delay) => {
-    expect(passkeyAutofillRefreshDelay(validitySeconds)).toBe(delay);
+  ])("stops the request for a validity of %d s after %d ms", (validitySeconds, delay) => {
+    expect(passkeyAutofillStopDelay(validitySeconds)).toBe(delay);
   });
 
-  it.each([0, -5, NaN])("gets no new challenge without a validity (%d)", (validitySeconds) => {
-    expect(passkeyAutofillRefreshDelay(validitySeconds)).toBeNull();
+  it.each([0, -5, NaN])("does not stop the request without a validity (%d)", (validitySeconds) => {
+    expect(passkeyAutofillStopDelay(validitySeconds)).toBeNull();
   });
 });

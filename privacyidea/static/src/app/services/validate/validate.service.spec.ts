@@ -403,10 +403,14 @@ describe("ValidateService", () => {
         Object.defineProperty(navigator, "credentials", { value: { get: credentialsGet }, configurable: true });
       };
 
-      const runAutofill = (signal: AbortSignal = new AbortController().signal, onChallenge = jest.fn()) =>
+      const runAutofill = (
+        signal: AbortSignal = new AbortController().signal,
+        onChallenge = jest.fn(),
+        onCredential = jest.fn()
+      ) =>
         new Promise<{ values: AuthResponse[]; error?: unknown }>((resolve) => {
           const values: AuthResponse[] = [];
-          validateService.authenticatePasskeyWithAutofill({ signal, onChallenge }).subscribe({
+          validateService.authenticatePasskeyWithAutofill({ signal, onChallenge, onCredential }).subscribe({
             next: (value) => values.push(value),
             error: (error) => resolve({ values, error }),
             complete: () => resolve({ values })
@@ -430,13 +434,19 @@ describe("ValidateService", () => {
         setupBrowser(true, async () => assertion);
         postSpy.mockReturnValueOnce(of(initResponse(120)));
         const loginResponse = { result: { status: true } } as unknown as AuthResponse;
-        const authSpy = jest.spyOn(auth, "authenticate").mockReturnValue(of(loginResponse));
+        const onCredential = jest.fn();
+        let credentialReportedBeforeLogin: boolean | undefined;
+        const authSpy = jest.spyOn(auth, "authenticate").mockImplementation(() => {
+          credentialReportedBeforeLogin = onCredential.mock.calls.length === 1;
+          return of(loginResponse);
+        });
         const abortController = new AbortController();
         const onChallenge = jest.fn();
 
-        const outcome = await runAutofill(abortController.signal, onChallenge);
+        const outcome = await runAutofill(abortController.signal, onChallenge, onCredential);
 
         expect(outcome).toEqual({ values: [loginResponse] });
+        expect(credentialReportedBeforeLogin).toBe(true);
         expect(postSpy).toHaveBeenCalledWith("/validate/initialize", { type: "passkey" });
         expect(onChallenge).toHaveBeenCalledWith(120);
         expect(credentialsGet).toHaveBeenCalledWith({
@@ -477,11 +487,13 @@ describe("ValidateService", () => {
         setupBrowser(true, () => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));
         postSpy.mockReturnValueOnce(of(initResponse(120)));
         const authSpy = jest.spyOn(auth, "authenticate");
+        const onCredential = jest.fn();
 
-        const outcome = await runAutofill();
+        const outcome = await runAutofill(undefined, undefined, onCredential);
 
         expect(outcome).toEqual({ values: [] });
         expect(authSpy).not.toHaveBeenCalled();
+        expect(onCredential).not.toHaveBeenCalled();
       });
 
       it("fails with the error of the browser, without a notification", async () => {
@@ -489,11 +501,13 @@ describe("ValidateService", () => {
         setupBrowser(true, () => Promise.reject(browserError));
         postSpy.mockReturnValueOnce(of(initResponse(120)));
         const authSpy = jest.spyOn(auth, "authenticate");
+        const onCredential = jest.fn();
 
-        const outcome = await runAutofill();
+        const outcome = await runAutofill(undefined, undefined, onCredential);
 
         expect(outcome).toEqual({ values: [], error: browserError });
         expect(authSpy).not.toHaveBeenCalled();
+        expect(onCredential).not.toHaveBeenCalled();
         expect(notif.error).not.toHaveBeenCalled();
       });
 
