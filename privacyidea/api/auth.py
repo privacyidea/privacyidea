@@ -345,6 +345,12 @@ def get_auth_token():
     ``log_level`` and ``menus`` from the response to render the right
     chrome.
 
+    ``rights`` lists the actions of the matching admin or user policies.
+    Without an active policy in the scope of the role, it lists the bool
+    actions of the scope except ``<type>_force_server_generate``. An
+    action with a value, like ``otp_pin_set_random`` or ``hotp_hashlib``,
+    takes effect only through a policy, so the list does not contain it.
+
     Several policy actions affect this endpoint, including
     :ref:`policy_login_mode` (whether token auth is required on top of
     password), :ref:`policy_remote_user` (whether REMOTE_USER is

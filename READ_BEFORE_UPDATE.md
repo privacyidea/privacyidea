@@ -97,6 +97,22 @@
   the user store once more. In Redis, they go away when the cache key of the user expires, at the latest. Changing
   `PI_PEPPER` later also invalidates all cache entries.
 
+* **Without policies, own OTP keys can be enrolled in the WebUI again.** If no admin policy exists, administrators,
+  and if no user policy exists, users, can enroll HOTP, TOTP, mOTP, daypassword and application specific password
+  tokens with an own OTP key. Before, the WebUI forced server-side key generation in that case, because `/auth`
+  returned the rights `<type>_force_server_generate`. They are no longer part of the rights without policies. As soon
+  as one policy exists in the scope, they apply as before.
+
+  To keep the server-side key generation, set `<type>_force_server_generate` in an admin or user policy. Then the
+  scope has an active policy, and administrators or users can do only what the policies of the scope allow. Add the
+  other actions that they need to the policies too.
+
+  Without policies, the rights also no longer contain the actions that take a value, like `otp_pin_set_random`,
+  `hotp_hashlib` or `sms_gateways`, because only a policy gives them a value. So the WebUI no longer offers to set a
+  random PIN, which the server refuses without an `otp_pin_set_random` policy anyway. The previous WebUI now shows the
+  OTP length, hash algorithm and time step in the enrollment of HOTP, TOTP and daypassword tokens. Scripts that read
+  `rights` from `/auth` see these changes too.
+
 ## Update from 3.14 to 3.14.1
 
 If you update from 3.13 to 3.14.1, you can read [UPDATE_FROM_3.13_TO_3.14.1.md](UPDATE_FROM_3.13_TO_3.14.1.md)

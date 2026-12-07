@@ -26,6 +26,11 @@ def get_dynamic_policy_definitions(scope: str | None = None) -> dict:
     This returns the dynamic policy definitions that come with the new loaded
     token classes.
 
+    A token class can mark a bool action of the admin or user scope with ``"permissive": False`` if it restricts
+    something. Such an action is not a right when the scope has no active policies. An action with a value is
+    never a right then, so it does not need this key (see
+    :func:`privacyidea.lib.policy.get_rights_without_policies`).
+
     :param scope: an optional scope parameter. Only return the policies of
         this scope. If the scope is not defined, an empty dictionary is returned.
     :return: The policy definition for the token or only for the scope.
