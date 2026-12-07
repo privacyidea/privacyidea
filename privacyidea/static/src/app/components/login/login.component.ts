@@ -68,8 +68,9 @@ const PASSKEY_AUTOFILL_STOP_MARGIN_S = 10;
 // The shortest time between two challenges of the autofill when a challenge expires, so that a short validity of the
 // challenge does not flood the server.
 const PASSKEY_AUTOFILL_MIN_CHALLENGE_INTERVAL_MS = 10 * 1000;
-// setTimeout runs a longer delay at once.
-const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+// The autofill compares the time with the end of the challenge this often. A system sleep pauses the timers of some
+// browsers, but the validity of the challenge on the server goes on.
+const PASSKEY_AUTOFILL_STOP_CHECK_INTERVAL_MS = 1000;
 // After this number of errors of the browser in a row, the autofill stays off until the login page opens again. The
 // browser can stop each request at once, and then each new request only gets a new challenge from the server.
 const PASSKEY_AUTOFILL_MAX_BROWSER_ERRORS = 3;
@@ -83,7 +84,7 @@ export function passkeyAutofillStopDelay(validitySeconds: number): number | null
     return null;
   }
   const stopSeconds = Math.max(validitySeconds - PASSKEY_AUTOFILL_STOP_MARGIN_S, validitySeconds / 2);
-  return Math.min(stopSeconds * 1000, MAX_TIMEOUT_MS);
+  return stopSeconds * 1000;
 }
 
 @Component({
@@ -367,12 +368,21 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         onChallenge: (validitySeconds) => {
           challengeArrivedAt = performance.now();
           const stopDelay = passkeyAutofillStopDelay(validitySeconds);
-          if (stopDelay !== null) {
-            stopTimer = setTimeout(() => {
+          if (stopDelay === null) {
+            return;
+          }
+          // The time of the system clock, because the clock of the server also goes on during a system sleep
+          const stopAt = Date.now() + stopDelay;
+          const checkStop = () => {
+            const remainingMs = stopAt - Date.now();
+            if (remainingMs > 0) {
+              stopTimer = setTimeout(checkStop, Math.min(remainingMs, PASSKEY_AUTOFILL_STOP_CHECK_INTERVAL_MS));
+            } else {
               challengeExpires = true;
               abortController.abort();
-            }, stopDelay);
-          }
+            }
+          };
+          checkStop();
         },
         onCredential: () => {
           // The server checks the answer to the challenge now, so the request does not stop any more.
@@ -475,11 +485,16 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     this.pollingSubscription = poll$.subscribe({
       next: (success) => {
         if (success) {
+          // Cleared first, so that the alert announces a repeated failure again.
+          this.errorMessage.set("");
+          // The server only accepts the answer for the user of the first step, so the realm has to be the same
+          const realm = this.selectedRealm();
           this.authService
             .authenticate({
               username: this.username(),
               password: "",
-              transaction_id: this.transactionId
+              transaction_id: this.transactionId,
+              ...(realm && { realm })
             })
             .subscribe({
               next: (response) => this.evaluateResponse(response, "password"),

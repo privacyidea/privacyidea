@@ -558,6 +558,15 @@ describe("LoginComponent", () => {
 
       expect(alert.textContent).toContain("Error during Passkey login");
     });
+
+    it("empties the status of an earlier passkey login that the server answered with a challenge", () => {
+      jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(new Subject<AuthResponse>());
+      component.authMessage.set(["Login with passkey failed."]);
+
+      component.passkeyLogin();
+
+      expect(component.authMessage()).toEqual([]);
+    });
   });
 
   describe("webAuthnLogin", () => {
@@ -674,6 +683,48 @@ describe("LoginComponent", () => {
         password: "",
         transaction_id: "tx-push-success"
       });
+    });
+
+    it("sends the realm of the first request in the request that ends the push login", async () => {
+      jest.spyOn(validateService, "pollTransaction").mockReturnValueOnce(of(true));
+      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
+      configService.config.set({ ...configService.config(), realms: "realm1,realm2" });
+      expect(component.realm()).toBe("realm1");
+      component.realm.set("realm2");
+      const internals = component as unknown as { transactionId: string; startPushPolling: () => void };
+      internals.transactionId = "tx-push-realm";
+      component.username.set("test-user");
+
+      internals.startPushPolling();
+      jest.advanceTimersByTime(0);
+      await Promise.resolve();
+
+      expect(authService.authenticate).toHaveBeenCalledWith({
+        username: "test-user",
+        password: "",
+        transaction_id: "tx-push-realm",
+        realm: "realm2"
+      });
+    });
+
+    it("empties the alert before the request that ends the push login, to announce a repeated failure", async () => {
+      jest.spyOn(validateService, "pollTransaction").mockReturnValueOnce(of(false)).mockReturnValueOnce(of(true));
+      const loginResult = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValue(loginResult);
+      const internals = component as unknown as { transactionId: string; startPushPolling: () => void };
+      internals.transactionId = "tx-push-retry";
+      component.errorMessage.set("Authentication failed.");
+
+      internals.startPushPolling();
+      jest.advanceTimersByTime(500);
+      await Promise.resolve();
+
+      expect(authService.authenticate).toHaveBeenCalled();
+      expect(component.errorMessage()).toBe("");
+
+      loginResult.error(new HttpErrorResponse({ status: 401 }));
+
+      expect(component.errorMessage()).toBe("Authentication failed.");
     });
   });
 
@@ -1093,6 +1144,24 @@ describe("LoginComponent", () => {
       expect(autofillRequests).toHaveLength(2);
     });
 
+    it("stops the request after a system sleep, which pauses the timers but not the clock of the server", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      lastRequest().onChallenge(120);
+      jest.advanceTimersByTime(50_000);
+
+      expect(autofillRequests[0].signal.aborted).toBe(false);
+
+      // The system sleeps for 100 seconds: the clock goes on, but the timers and performance.now() do not
+      jest.setSystemTime(Date.now() + 100_000);
+      jest.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+
+      expect(autofillRequests[0].signal.aborted).toBe(true);
+      expect(autofillRequests).toHaveLength(2);
+    });
+
     it("keeps the wait for the next challenge after Restart Login", () => {
       jest.useFakeTimers();
       visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
@@ -1427,8 +1496,7 @@ describe("passkeyAutofillStopDelay", () => {
     // 10 seconds before the end of a short validity is less than half of it
     [16, 8_000],
     [5, 2_500],
-    // setTimeout runs a longer delay at once
-    [10_000_000, 2 ** 31 - 1]
+    [86_400, 86_390_000]
   ])("stops the request for a validity of %d s after %d ms", (validitySeconds, delay) => {
     expect(passkeyAutofillStopDelay(validitySeconds)).toBe(delay);
   });
