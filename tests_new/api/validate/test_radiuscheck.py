@@ -9,11 +9,10 @@ import pytest
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.token import revoke_token
 
+from ...helpers.otp import SPASS_PIN
 from ...helpers.records import last_audit_entry, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
-
-SPASS_PIN = "spass"
 
 
 def radiuscheck(api, **data):
@@ -24,12 +23,6 @@ def assert_radius_response(response, status_code: int) -> None:
     """The status code alone tells the result. The response is empty and is not cached."""
     assert (response.status_code, response.data, response.headers.get("Cache-Control")) == (
         status_code, b"", "no-store")
-
-
-@pytest.fixture
-def spass_token(make_token, cornelius):
-    """cornelius has the simple pass token SPASS1: the PIN alone authenticates."""
-    return make_token("spass", serial="SPASS1", otpkey=None, pin=SPASS_PIN, user=cornelius)
 
 
 def test_right_password_is_http_204(api, spass_token):

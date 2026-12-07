@@ -23,16 +23,12 @@ from privacyidea.lib.token import revoke_token
 
 from ...helpers.asserts import assert_accepted, assert_challenge, assert_rejected
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN, hotp
+from ...helpers.otp import EMAIL, OTPKEY2, PHONE, PIN, hotp
 from ...helpers.records import (authentication_log_entries, authentication_log_reasons, last_audit_entry,
                                 last_authentication_log_entry)
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
 
-# A second key, so the OTP values of two tokens differ
-OTPKEY2 = "31323334353637383930313233343536373839AA"
-PHONE = "+49 123 456"
-EMAIL = "cornelius@example.com"
 # An SMS or email token moves its counter on before it sends a value, so the first value sent is the one of counter 1
 FIRST_SENT_OTP = hotp(1)
 
@@ -186,13 +182,13 @@ def test_answer_to_the_question_is_accepted(api, question_token):
 
 
 @pytest.fixture
-def sms_token(make_token, make_policy, cornelius):
+def sms_challenge_token(make_token, make_policy, cornelius):
     """SMS token SMS1 of cornelius with PIN, which answers the PIN with a challenge."""
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "sms"}, name="sms_challenge")
     make_token("sms", serial="SMS1", pin=PIN, user=cornelius, phone=PHONE)
 
 
-def test_sms_that_cannot_be_sent_gives_no_challenge(api, sms_token):
+def test_sms_that_cannot_be_sent_gives_no_challenge(api, sms_challenge_token):
     # No SMS gateway is configured
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN})
 
@@ -203,7 +199,7 @@ def test_sms_that_cannot_be_sent_gives_no_challenge(api, sms_token):
         AuthEventType.CHALLENGE_TRIGGER_FAIL, {AuthEventReason.CHALLENGE_NOT_DELIVERED})
 
 
-def test_sms_challenge_sends_the_otp_to_the_phone(api, sms_token, sms_gateway):
+def test_sms_challenge_sends_the_otp_to_the_phone(api, sms_challenge_token, sms_gateway):
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN})
 
     assert assert_challenge(response)["serial"] == "SMS1"
@@ -214,20 +210,20 @@ def test_sms_challenge_sends_the_otp_to_the_phone(api, sms_token, sms_gateway):
 
 
 @pytest.fixture
-def email_token(make_token, make_policy, cornelius):
+def email_challenge_token(make_token, make_policy, cornelius):
     """Email token EMAIL1 of cornelius with PIN, which answers the PIN with a challenge."""
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "email"}, name="email_challenge")
     make_token("email", serial="EMAIL1", pin=PIN, user=cornelius, email=EMAIL)
 
 
-def test_email_challenge_sends_the_otp_to_the_address(api, email_token, mail_server):
+def test_email_challenge_sends_the_otp_to_the_address(api, email_challenge_token, mail_server):
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN})
 
     assert assert_challenge(response)["serial"] == "EMAIL1"
     assert [(mail.recipients, mail.body) for mail in mail_server.mails] == [([EMAIL], FIRST_SENT_OTP)]
 
 
-def test_otp_from_the_email_answers_the_challenge(api, email_token, mail_server):
+def test_otp_from_the_email_answers_the_challenge(api, email_challenge_token, mail_server):
     transaction_id = trigger_challenge(api, {"user": "cornelius", "pass": PIN})
 
     response = answer(api, transaction_id, FIRST_SENT_OTP)
@@ -313,7 +309,7 @@ def test_revoked_token_is_not_challenged(api, two_tokens_with_the_same_pin):
 # --- challenge texts --------------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def sms_and_email_token(sms_token, email_token, sms_gateway, mail_server):
+def sms_and_email_token(sms_challenge_token, email_challenge_token, sms_gateway, mail_server):
     """SMS1 and EMAIL1 of cornelius with the same PIN. Their messages go out through the gateways."""
 
 
@@ -356,7 +352,7 @@ def test_tags_in_the_challenge_text_are_replaced(api, sms_and_email_token, make_
     assert assert_challenge(response)["message"] == message
 
 
-def test_unknown_tag_in_the_challenge_text_is_left_out(api, sms_token, sms_gateway, make_policy):
+def test_unknown_tag_in_the_challenge_text_is_left_out(api, sms_challenge_token, sms_gateway, make_policy):
     make_policy(SCOPE.AUTH, {f"sms_{PolicyAction.CHALLENGETEXT}": "Enter the {tag} code"})
 
     response = api.post("/validate/check", data={"serial": "SMS1", "pass": PIN})

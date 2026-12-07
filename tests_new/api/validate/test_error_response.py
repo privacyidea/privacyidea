@@ -21,11 +21,11 @@ from privacyidea.lib.token import revoke_token
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
 from ...helpers.clock import NOW
+from ...helpers.otp import SPASS_PIN
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
 
 GENERIC_MESSAGE = "Authentication failed."
-SPASS_PIN = "spass"
 
 
 def check(api, **data):
@@ -48,12 +48,6 @@ def assert_hidden_error(response, status_code: int) -> None:
 
 def error_message(response) -> str:
     return response.get_json()["result"]["error"]["message"]
-
-
-@pytest.fixture
-def spass_token(make_token, cornelius):
-    """cornelius has the simple pass token SPASS1: the PIN alone authenticates."""
-    return make_token("spass", serial="SPASS1", otpkey=None, pin=SPASS_PIN, user=cornelius)
 
 
 @pytest.fixture

@@ -19,12 +19,10 @@ from privacyidea.lib.user import User
 from privacyidea.models import Audit, db
 
 from ...helpers.asserts import assert_accepted, assert_rejected
-from ...helpers.otp import PIN
+from ...helpers.otp import OTPKEY2, PIN
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
 
-# A second key, so the OTP values of two tokens differ
-OTPKEY2 = "31323334353637383930313233343536373839AA"
 EVENT_LOGGER = "pi-eventlogger-validate"
 
 

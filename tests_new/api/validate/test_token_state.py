@@ -108,7 +108,7 @@ def test_disabled_token_triggers_no_challenge(api, hotp_token, make_policy):
 
 
 @pytest.fixture
-def spass_token(make_token) -> TokenClass:
+def spass_token_with_max_auth(make_token) -> TokenClass:
     """Simple pass token SPASS1 with the password "secret" and at most 3 authentications."""
     token = make_token("spass", serial="SPASS1", otpkey=None, pin="secret")
     token.set_count_auth_max(3)
@@ -116,18 +116,18 @@ def spass_token(make_token) -> TokenClass:
     return token
 
 
-def test_token_below_its_maximum_number_of_authentications_is_accepted(api, spass_token):
-    spass_token.set_count_auth(2)
-    spass_token.save()
+def test_token_below_its_maximum_number_of_authentications_is_accepted(api, spass_token_with_max_auth):
+    spass_token_with_max_auth.set_count_auth(2)
+    spass_token_with_max_auth.save()
 
     response = api.post("/validate/check", data={"serial": "SPASS1", "pass": "secret"})
 
     assert_accepted(response)
 
 
-def test_token_at_its_maximum_number_of_authentications_is_rejected(api, spass_token):
-    spass_token.set_count_auth(3)
-    spass_token.save()
+def test_token_at_its_maximum_number_of_authentications_is_rejected(api, spass_token_with_max_auth):
+    spass_token_with_max_auth.set_count_auth(3)
+    spass_token_with_max_auth.save()
 
     response = api.post("/validate/check", data={"serial": "SPASS1", "pass": "secret"})
 

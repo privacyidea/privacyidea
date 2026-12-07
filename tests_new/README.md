@@ -164,6 +164,7 @@ Each fixture is listed here with what it provides, once it exists.
 | `realm2`      | function | `api/conftest.py` | A second realm with `resolver1`, so its users exist in both realms     |
 | `cornelius`   | function | `api/conftest.py` | `User("cornelius", "realm1")`                                          |
 | `hotp_token`  | function | `api/validate/conftest.py` | HOTP token `HOTP1` of cornelius, counter 0, PIN `helpers.otp.PIN` |
+| `spass_token` | function | `api/validate/conftest.py` | Simple pass token `SPASS1` of cornelius, PIN `helpers.otp.SPASS_PIN` |
 | `controlled_clock` | function | `api/validate/conftest.py` | The clock starts at `helpers.clock.NOW` and runs                  |
 | `mail_server` | function | `api/validate/conftest.py` | `smtp_server`, set up as the SMTP server of email tokens               |
 | `sms_gateway` | function | `api/validate/conftest.py` | `http_service` with an HTTP SMS gateway that accepts every text        |

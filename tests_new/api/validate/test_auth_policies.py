@@ -30,12 +30,10 @@ from privacyidea.models import AuthCache, AuthenticationLog, NodeName, db
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN, hotp
+from ...helpers.otp import PIN, SPASS_PIN, hotp
 from ...helpers.records import authentication_log_reasons, last_audit_entry, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
-
-SPASS_PIN = "spass"
 
 
 def check(api, data: dict, **kwargs):
@@ -46,12 +44,6 @@ def cached_otp_values(otp_values: list[str]) -> list[str]:
     """The values of ``otp_values`` that the auth cache holds for cornelius. The cache stores salted hashes."""
     entries = db.session.execute(select(AuthCache).filter_by(username="cornelius", realm="realm1")).scalars().all()
     return [otp for otp in otp_values if any(verify_pass_hash(otp, entry.authentication) for entry in entries)]
-
-
-@pytest.fixture
-def spass_token(make_token, cornelius):
-    """cornelius has the simple pass token SPASS1: the PIN alone authenticates."""
-    return make_token("spass", serial="SPASS1", otpkey=None, pin=SPASS_PIN, user=cornelius)
 
 
 # --- passOnNoUser and passOnNoToken -----------------------------------------------------------------------------------

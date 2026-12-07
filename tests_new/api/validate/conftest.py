@@ -12,7 +12,7 @@ from privacyidea.lib.tokenclass import TokenClass
 
 from ...doubles.smtp import MailServer
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN
+from ...helpers.otp import PIN, SPASS_PIN
 
 SMS_GATEWAY_URL = "https://sms.example.com/send"
 
@@ -37,6 +37,12 @@ def controlled_clock(time_machine: TimeMachineFixture) -> None:
 def hotp_token(make_token, cornelius) -> TokenClass:
     """HOTP token HOTP1 of cornelius at counter 0, with PIN."""
     return make_token(serial="HOTP1", pin=PIN, user=cornelius)
+
+
+@pytest.fixture
+def spass_token(make_token, cornelius) -> TokenClass:
+    """Simple pass token SPASS1 of cornelius: the PIN ``SPASS_PIN`` alone authenticates."""
+    return make_token("spass", serial="SPASS1", otpkey=None, pin=SPASS_PIN, user=cornelius)
 
 
 @pytest.fixture

@@ -13,8 +13,15 @@ from datetime import datetime
 
 # The secret of the RFC 4226 test vectors: "12345678901234567890", hex encoded as privacyIDEA stores it
 OTPKEY = "3132333435363738393031323334353637383930"
+# A second key, so the OTP values of two tokens differ
+OTPKEY2 = "31323334353637383930313233343536373839AA"
+# Where SMS and email tokens send their OTP values
+PHONE = "+49 123 456"
+EMAIL = "cornelius@example.com"
 # PIN for tokens in tests that need one
 PIN = "pin"
+# PIN of a simple pass token, which authenticates alone
+SPASS_PIN = "spass"
 
 # RFC 4226 appendix D: HOTP values for counter 0 to 9 with OTPKEY, 6 digits
 RFC4226_HOTP = ["755224", "287082", "359152", "969429", "338314",

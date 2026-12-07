@@ -21,7 +21,7 @@ from privacyidea.lib.tokenclass import TokenClass
 
 from ...helpers.asserts import assert_accepted, assert_challenge, assert_rejected
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN, hotp, totp
+from ...helpers.otp import EMAIL, OTPKEY2, PIN, hotp, totp
 from ...helpers.records import authentication_log_entries, authentication_log_reasons, last_audit_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
@@ -32,7 +32,6 @@ RESYNC_MESSAGE = "To resync your token, please enter the next OTP value"
 OUT_OF_SYNC = 8
 # The default AutoResyncTimeout is 5 minutes
 AFTER_THE_TIMEOUT = timedelta(minutes=6)
-EMAIL = "cornelius@example.com"
 
 
 def check(api, password: str, **data):
@@ -288,7 +287,7 @@ def test_pin_challenge_after_the_timeout_does_not_ask_for_the_next_value(api, re
 
 @pytest.fixture
 def email_token_with_the_same_pin(make_token, cornelius, mail_server):
-    make_token("email", serial="EMAIL1", otpkey="31323334353637383930313233343536373839AA", pin=PIN,
+    make_token("email", serial="EMAIL1", otpkey=OTPKEY2, pin=PIN,
                user=cornelius, email=EMAIL)
     return mail_server
 

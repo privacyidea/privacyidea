@@ -17,7 +17,7 @@ from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_rejected
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN, hotp
+from ...helpers.otp import PIN, SPASS_PIN, hotp
 from ...helpers.records import authentication_log_entries, authentication_log_reasons, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
@@ -27,7 +27,6 @@ WINDOW = timedelta(minutes=1)
 # The clock runs from NOW, so the attempts before a move happen a little after NOW. Far enough past the window that
 # even a slow run has them all before it.
 AFTER_THE_WINDOW = NOW + WINDOW + timedelta(minutes=5)
-SPASS_PIN = "spass"
 # Logins that look like the operators of a policy user condition: a negation, a prefix match and a wildcard
 OPERATOR_LOGINS = ["!cornelius", "corn*", "*"]
 
@@ -42,12 +41,6 @@ def check(api, user: str, password: str, realm: str | None = None):
 def assert_refused_by(reason: str) -> None:
     entry = last_authentication_log_entry()
     assert (entry.event_type, authentication_log_reasons(entry)) == (AuthEventType.NOT_AUTHORIZED, {reason})
-
-
-@pytest.fixture
-def spass_token(make_token, cornelius):
-    """cornelius has a simple pass token: the PIN alone authenticates."""
-    return make_token("spass", serial="SPASS1", otpkey=None, pin=SPASS_PIN, user=cornelius)
 
 
 @pytest.fixture

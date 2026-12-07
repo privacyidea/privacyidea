@@ -18,13 +18,11 @@ from privacyidea.lib.tokens.emailtoken import EMAILACTION
 from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted
-from ...helpers.otp import PIN, hotp
+from ...helpers.otp import EMAIL, PHONE, PIN, hotp
 from ...helpers.records import last_audit_entry, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
 
-PHONE = "+49 123 456"
-EMAIL = "cornelius@example.com"
 # An SMS or email token moves its counter on before it sends a value, so the first value sent is the one of counter 1
 FIRST_SENT_OTP = hotp(1)
 
