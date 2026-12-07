@@ -181,6 +181,31 @@ describe("TokenTableSelfServiceComponent", () => {
       expect(keys).toContain("revoke");
       expect(keys).toContain("delete");
     });
+
+    it("offers no sort button on the revoke and delete columns", () => {
+      // The displayed columns are fixed when the table is created, so the rights come first.
+      rights("revoke", "delete");
+      fixture = TestBed.createComponent(TokenTableSelfServiceComponent);
+      component = fixture.componentInstance;
+      const response = MockPiResponse.fromValue<Tokens>({
+        count: 1,
+        current: 1,
+        tokens: [{ serial: "T-1" }] as TokenDetails[]
+      });
+      tokenServiceMock.tokenResource.set(response);
+      tokenServiceMock.tokenResourceValue.set(response.result!.value!);
+      fixture.detectChanges();
+
+      const headers = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("th"));
+      const header = (text: string) => headers.find((th) => th.textContent?.trim().startsWith(text))!;
+
+      expect(headers.map((th) => th.textContent?.trim())).toContain("Delete");
+      expect(header("Serial").querySelector(".sort-button")).not.toBeNull();
+      for (const label of ["Revoke", "Delete"]) {
+        expect(header(label).querySelector(".sort-button")).toBeNull();
+        expect(header(label).hasAttribute("aria-sort")).toBe(false);
+      }
+    });
   });
 
   describe("revokeToken", () => {

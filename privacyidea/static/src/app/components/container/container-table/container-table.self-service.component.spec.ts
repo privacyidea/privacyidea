@@ -264,6 +264,18 @@ describe("ContainerTableSelfServiceComponent", () => {
       expect(fixture.nativeElement.querySelector("td")).not.toBeNull();
       expect(deleteButton()).toBeNull();
     });
+
+    it("has no sort button, as there is nothing to sort by", () => {
+      showContainer({});
+      grant(["container_list", "container_delete"]);
+
+      const headers = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("th"));
+      const header = (text: string) => headers.find((th) => th.textContent?.trim().startsWith(text))!;
+
+      expect(header("Serial").querySelector(".sort-button")).not.toBeNull();
+      expect(header("Delete").querySelector(".sort-button")).toBeNull();
+      expect(header("Delete").hasAttribute("aria-sort")).toBe(false);
+    });
   });
 
   it("deleteContainer opens confirmation dialog, deletes and reloads when confirmed", () => {

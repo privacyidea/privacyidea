@@ -85,6 +85,10 @@ export class TokenTableSelfServiceComponent extends TokenTableComponent {
     filterActive: () => !this.activeFilter().isEmpty,
     resetFilter: () => this.tokenService.clearFilter()
   });
+
+  // Columns of row actions: they hold buttons, not values, so there is nothing to sort by.
+  protected readonly actionColumnKeys: readonly string[] = ["revoke", "delete"];
+
   columnKeysMapSelfService = computed(() => {
     const columnKeys = [
       { key: "serial", label: $localize`:@@common.serial:Serial`, width: "m" },
