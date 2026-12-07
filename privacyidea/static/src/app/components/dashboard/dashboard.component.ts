@@ -16,13 +16,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { CdkDrag, CdkDragEnd, CdkDragMove, CdkDragStart } from "@angular/cdk/drag-drop";
 import {
+  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   OnDestroy,
   signal,
   viewChild
@@ -73,6 +76,13 @@ interface DragState {
 
 type DragTarget = FieldRect & { valid: boolean };
 
+const ARROW_STEPS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+};
+
 @Component({
   selector: "app-dashboard",
   standalone: true,
@@ -84,7 +94,10 @@ export class DashboardComponent implements OnDestroy {
   protected readonly layoutService: DashboardLayoutServiceInterface = inject(DashboardLayoutService);
   private readonly registry: WidgetRegistryServiceInterface = inject(WidgetRegistryService);
   private readonly pendingChanges: PendingChangesServiceInterface = inject(PendingChangesService);
+  private readonly announcer = inject(LiveAnnouncer);
+  private readonly injector = inject(Injector);
   protected readonly widgets = this.layoutService.widgets;
+  protected readonly keyboardHintId = "dashboard-keyboard-hint";
 
   private resizeState: ResizeState | null = null;
   protected readonly resizePreview = signal<ResizePreview | null>(null);
@@ -246,6 +259,89 @@ export class DashboardComponent implements OnDestroy {
 
   protected isPinned(widget: WidgetInstance): boolean {
     return this.registry.get(widget.type)?.pinned ?? false;
+  }
+
+  /** In edit mode a widget that is not pinned takes the focus, so it can be moved and resized by keyboard. */
+  protected isKeyboardMovable(widget: WidgetInstance): boolean {
+    return this.layoutService.editMode() && !this.isPinned(widget);
+  }
+
+  protected widgetTitle(widget: WidgetInstance): string {
+    return this.registry.get(widget.type)?.title ?? widget.type;
+  }
+
+  /**
+   * Arrow keys move the focused widget by one grid cell, past widgets in the way; Shift + Arrow keys make it wider,
+   * narrower, taller or shorter by one cell. Keys pressed on a control inside the widget are left to that control.
+   */
+  protected onWidgetKeydown(widget: WidgetInstance, event: KeyboardEvent): void {
+    const step = ARROW_STEPS[event.key];
+    if (!step || event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (!this.isKeyboardMovable(widget)) {
+      return;
+    }
+    event.preventDefault();
+    const [dx, dy] = step;
+    if (event.shiftKey) {
+      this.resizeByKey(widget, dx, dy);
+    } else {
+      this.moveByKey(widget, dx, dy);
+    }
+    const element = event.currentTarget as HTMLElement;
+    afterNextRender(() => element.scrollIntoView?.({ block: "nearest" }), { injector: this.injector });
+  }
+
+  private moveByKey(widget: WidgetInstance, dx: number, dy: number): void {
+    const title = this.widgetTitle(widget);
+    // The field grows downwards, so a widget can move down below the last widget.
+    const maxY = this.widgets().reduce((bottom, other) => Math.max(bottom, other.y + other.rows), 0);
+    let x = widget.x + dx;
+    let y = widget.y + dy;
+    while (x >= 0 && x + widget.cols <= this.columns && y >= 0 && y <= maxY) {
+      if (!this.collides({ x, y, cols: widget.cols, rows: widget.rows }, widget.id)) {
+        this.layoutService.moveWidgetTo(widget.id, x, y);
+        void this.announcer.announce(
+          $localize`:@@dashboard.widgetMovedTo:${title}:title: moved to column ${x + 1}:column:, row ${y + 1}:row:`,
+          "polite"
+        );
+        return;
+      }
+      x += dx;
+      y += dy;
+    }
+    void this.announcer.announce(
+      $localize`:@@dashboard.widgetCannotMove:${title}:title: cannot move further`,
+      "polite"
+    );
+  }
+
+  private resizeByKey(widget: WidgetInstance, dx: number, dy: number): void {
+    const title = this.widgetTitle(widget);
+    const { min, max } = this.constraintsFor(widget);
+    const cols = Math.min(Math.max(widget.cols + dx, min.cols), max.cols);
+    const rows = Math.min(Math.max(widget.rows + dy, min.rows), max.rows);
+    if (cols === widget.cols && rows === widget.rows) {
+      const message =
+        dx + dy > 0
+          ? $localize`:@@dashboard.widgetMaximumSize:${title}:title: has reached its maximum size`
+          : $localize`:@@dashboard.widgetMinimumSize:${title}:title: has reached its minimum size`;
+      void this.announcer.announce(message, "polite");
+      return;
+    }
+    if (this.collides({ x: widget.x, y: widget.y, cols, rows }, widget.id)) {
+      void this.announcer.announce(
+        $localize`:@@dashboard.widgetResizeBlocked:${title}:title: cannot grow, another widget is in the way`,
+        "polite"
+      );
+      return;
+    }
+    this.layoutService.resizeWidget(widget.id, cols, rows);
+    void this.announcer.announce(
+      $localize`:@@dashboard.widgetResizedTo:${title}:title: ${cols}:cols: columns wide, ${rows}:rows: rows high`,
+      "polite"
+    );
   }
 
   private constraintsFor(widget: WidgetInstance): { min: WidgetSize; max: WidgetSize } {
