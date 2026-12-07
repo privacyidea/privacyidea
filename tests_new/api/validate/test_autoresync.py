@@ -364,7 +364,7 @@ def test_totp_pin_challenge_after_the_timeout_does_not_ask_for_the_next_value(ap
     assert challenge_messages(assert_challenge(response))["TOTP1"] != RESYNC_MESSAGE
 
 
-# --- email token: it runs the autoresync of a HOTP token --------------------------------------------------------------
+# --- email token: privacyIDEA sends every value, so it runs no autoresync -------------------------------------------
 
 @pytest.fixture
 def resync_email_token(make_token, cornelius, autoresync, resync_via_challenge, mail_server):
@@ -373,27 +373,28 @@ def resync_email_token(make_token, cornelius, autoresync, resync_via_challenge, 
     return mail_server
 
 
-def test_email_value_in_the_sync_window_gets_a_challenge_for_the_next_value(api, resync_email_token):
+def test_email_value_in_the_sync_window_is_rejected_without_an_autoresync(api, resync_email_token):
     response = check(api, "mail" + hotp(OUT_OF_SYNC))
 
-    assert challenge_messages(assert_challenge(response)) == {"EMAIL1": RESYNC_MESSAGE}
-    assert autoresync_in_audit() == ["autoresync started"]
+    assert_rejected(response)
+    assert get_one_token(serial="EMAIL1").get_tokeninfo().keys().isdisjoint({"otp1c", "dueDate"})
+    assert autoresync_in_audit() == []
 
 
-def test_email_pin_challenge_asks_for_the_next_value_and_still_sends_a_mail(api, resync_email_token):
+def test_email_pin_challenge_after_a_value_in_the_sync_window_asks_for_the_sent_value(api, resync_email_token):
     check(api, "mail" + hotp(OUT_OF_SYNC))
 
     response = check(api, "mail")
 
-    assert challenge_messages(assert_challenge(response)) == {"EMAIL1": RESYNC_MESSAGE}
+    assert challenge_messages(assert_challenge(response))["EMAIL1"] != RESYNC_MESSAGE
     assert [mail.recipients for mail in resync_email_token.mails] == [[EMAIL]]
 
 
-def test_next_value_answers_the_email_challenge_and_completes_the_autoresync(api, resync_email_token):
+def test_next_value_after_a_value_in_the_sync_window_does_not_answer_the_email_challenge(api, resync_email_token):
     check(api, "mail" + hotp(OUT_OF_SYNC))
     transaction_id = check(api, "mail").get_json()["detail"]["transaction_id"]
 
     response = check(api, hotp(OUT_OF_SYNC + 1), transaction_id=transaction_id)
 
-    assert assert_accepted(response)["serial"] == "EMAIL1"
-    assert autoresync_in_audit() == ["autoresync successful"]
+    assert_rejected(response)
+    assert autoresync_in_audit() == []

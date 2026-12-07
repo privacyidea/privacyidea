@@ -18,7 +18,7 @@ from sqlalchemy import select
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.challenge import get_challenges
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
-from privacyidea.lib.crypto import verify_pass_hash
+from privacyidea.lib.crypto import verify_auth_cache_entry
 from privacyidea.lib.error import Error
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE
@@ -41,9 +41,11 @@ def check(api, data: dict, **kwargs):
 
 
 def cached_otp_values(otp_values: list[str]) -> list[str]:
-    """The values of ``otp_values`` that the auth cache holds for cornelius. The cache stores salted hashes."""
+    """The values of ``otp_values`` that the auth cache holds for cornelius. The cache stores peppered hashes."""
     entries = db.session.execute(select(AuthCache).filter_by(username="cornelius", realm="realm1")).scalars().all()
-    return [otp for otp in otp_values if any(verify_pass_hash(otp, entry.authentication) for entry in entries)]
+    return [otp for otp in otp_values
+            if any(verify_auth_cache_entry(entry.authentication, entry.username, entry.realm, entry.resolver, otp)
+                   for entry in entries)]
 
 
 # --- passOnNoUser and passOnNoToken -----------------------------------------------------------------------------------
