@@ -113,11 +113,13 @@
   }
 }
 
-// Doubled class: outranks the item's :hover rule above.
+// Doubled class: outranks the item's :hover rule above. A bar beside the current page marks it besides its
+// colour (WCAG 1.4.1), like the bar under the current item in the sub navigation.
 .overflow-menu-item.overflow-menu-item-active {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--mat-sys-primary);
 }
 
 .overflow-menu-item.overflow-menu-item-disabled {
