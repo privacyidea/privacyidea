@@ -273,6 +273,80 @@ Actions
     ``EMAIL_ADMIN`` on a ``source_ip`` policy is not guaranteed to have,
     since that target also applies where no user could be resolved at all.
 
+**WEBHOOK**
+    Fire a configured :ref:`webhook_config`, to notify another system - a SIEM,
+    a ticket queue, a chat channel. Like the email actions it reports rather
+    than restricts, so it never turns a request away and is never shown to a
+    user.
+
+    The action names the webhook; the webhook owns the URL, the method, the
+    headers and the credentials. An optional **payload** overrides the webhook's
+    own default payload and may contain ``{username}``, ``{realm}``,
+    ``{resolver}``, ``{client_ip}``, ``{count}``, ``{threshold}``,
+    ``{stage_id}``, ``{event_type}``, ``{policy}`` and ``{time}``. The
+    placeholders are replaced only in this payload; the default payload of the
+    webhook is sent unchanged.
+
+    A payload that is a JSON object or array is substituted value by value. Put
+    each placeholder of a JSON payload in quotes, for example
+    ``{"count": "{count}"}``.
+
+    Any other payload is substituted as plain text. If the setting **Encode
+    placeholder values** of the webhook is on, the values are encoded for the
+    content type of the webhook: URL-encoded for
+    ``application/x-www-form-urlencoded``, escaped as JSON string content for
+    the JSON types, and escaped as XML text for the XML types (see
+    :ref:`webhook_config`). A ``Content-Type`` header of the webhook decides
+    over its content type setting. Keep the setting on: ``{username}`` is the
+    login name that the client sent, so it can contain ``&``, ``=``, ``"`` or
+    ``<``. The encoding protects a placeholder only where its value is data.
+    Do not put a placeholder in a form field name, in an XML name, or in JSON
+    inside a form field or inside a JSON string (see :ref:`webhook_config`).
+
+    These payloads are refused when the policy is saved:
+
+    - A JSON payload with a placeholder outside quotes and other braces, such as
+      ``{"count": {count}}``. The placeholders of such a payload can not be
+      replaced.
+    - A JSON payload with a text placeholder outside quotes, such as
+      ``[{count}, {username}]``, also with doubled braces such as
+      ``{{"user": {username}}}`` and in each line that is a JSON object or
+      array, also between lines of text. Only ``{count}``,
+      ``{threshold}`` and ``{stage_id}`` are numbers and can stand outside
+      quotes, for example ``[{count}, "{username}"]``.
+    - A JSON payload with a placeholder in a key, such as
+      ``{"{username}": "{client_ip}"}``. A value of the client could replace
+      another key.
+    - A template with a brace that is not part of a placeholder, such as
+      ``user={username}&x={``, in plain text or in a key or a string of a JSON
+      document. Write such a brace twice: ``{{`` or ``}}``.
+    - A placeholder with a conversion, such as ``{username!r}``. A conversion
+      adds the quotes of Python to the value, which breaks a JSON document.
+    - A placeholder in the format specification of another placeholder, such
+      as ``{count:{username}}``. A value would become a format specification.
+    - A payload that is nested too deeply to check.
+
+    To find a placeholder outside quotes, the check reads the payload with a
+    number in place of each placeholder. It does not find a placeholder where
+    this number does not stand alone, for example in the place of a key, or
+    next to a sign, a digit, a decimal point or another placeholder, as in
+    ``[-{username}]``. Put each text placeholder in quotes.
+
+    ``{email}``, ``{givenname}`` and ``{surname}`` are **not** available here:
+    they are read from the resolver and are fetched only for an email action.
+
+    A stage may carry more than one ``WEBHOOK``, the way it may carry more than
+    one email action - a second one reaches a system the first cannot.
+
+    In a stage, the locks and blocks run before the notifications
+    (``EMAIL_ADMIN``, ``EMAIL_USER`` and ``WEBHOOK``), whatever their order in
+    the stage. A notification waits for its server, and a lock after it would
+    let further requests through in that time.
+
+    .. warning:: Delivery is synchronous, so the webhook's timeout is added to
+       the authentication request that tripped the stage. See
+       :ref:`webhook_synchronous`. A dry-run policy never fires it.
+
 Which actions a policy may use depends on its target:
 
 .. list-table::
@@ -283,10 +357,10 @@ Which actions a policy may use depends on its target:
      - Actions
      - Count modes
    * - ``user``
-     - LOCK_USER, PERMANENT_LOCK_USER, EMAIL_USER, EMAIL_ADMIN, DENY
+     - LOCK_USER, PERMANENT_LOCK_USER, EMAIL_USER, EMAIL_ADMIN, WEBHOOK, DENY
      - PER_REQUEST, PER_ATTEMPT
    * - ``source_ip``
-     - BLOCK_IP, PERMANENT_BLOCK_IP, EMAIL_ADMIN, DENY
+     - BLOCK_IP, PERMANENT_BLOCK_IP, EMAIL_ADMIN, WEBHOOK, DENY
      - DISTINCT_USERS, PER_REQUEST, PER_ATTEMPT
 
 .. note:: ``BLOCK_IP`` in a ``user`` policy is not available: a user policy

@@ -1074,6 +1074,11 @@ describe("SmsApiPayloadMapper", () => {
     expect("sms.identifier" in p).toBe(false);
   });
 
+  it("sends no gateway for an empty gateway", () => {
+    const p = mapper.toApiPayload({ ...base(), smsGateway: "" });
+    expect(Object.keys(p)).not.toContain("sms.identifier");
+  });
+
   it("fromTokenDetailsToEnrollmentData maps TokenDetails to SmsEnrollmentData", () => {
     const details = {
       tokentype: "sms",
@@ -1090,6 +1095,16 @@ describe("SmsApiPayloadMapper", () => {
     expect(result.smsGateway).toBe("1234");
     expect(result.phoneNumber).toBe("0123456789");
     expect(result.readNumberDynamically).toBe(false);
+  });
+
+  it.each([
+    ["enrolled", true],
+    ["verify", false],
+    ["", false]
+  ])("fromTokenDetailsToEnrollmentData keeps the stored gateway only for rollout state %p", (state, kept) => {
+    const details = { tokentype: "sms", rollout_state: state, info: { "sms.identifier": "gwX" }, serial: "S1" };
+    const result = mapper.fromTokenDetailsToEnrollmentData(details as unknown as TokenDetails);
+    expect(result.storedGatewayKept).toBe(kept);
   });
 
   it("fromTokenDetailsToEnrollmentData maps TokenDetails to SmsEnrollmentData dynamic phone", () => {

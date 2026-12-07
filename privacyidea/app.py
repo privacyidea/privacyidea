@@ -24,7 +24,6 @@
 # License along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 import atexit
-import datetime
 import logging
 import logging.config
 import os
@@ -87,6 +86,7 @@ from privacyidea.api.system import system_blueprint
 from privacyidea.api.token import token_blueprint
 from privacyidea.api.tokengroup import tokengroup_blueprint
 from privacyidea.api.ttype import ttype_blueprint
+from privacyidea.api.webhook import webhook_blueprint
 from privacyidea.api.user import user_blueprint
 from privacyidea.api.validate import validate_blueprint
 from privacyidea.config import config, DockerConfig, ConfigKey, DefaultConfigValues
@@ -94,8 +94,9 @@ from privacyidea.lib.conditional_access.session import init_ca_session
 from privacyidea.lib.crypto import build_pass_context, init_hsm
 from privacyidea.lib.framework import get_app_config_value
 from privacyidea.lib.log import DEFAULT_LOGGING_CONFIG, DOCKER_LOGGING_CONFIG
-from privacyidea.lib.utils import censor_connect_string
+from privacyidea.lib.utils import censor_connect_string, get_remote_user_header_proxies
 from privacyidea.models import db, NodeName
+from privacyidea.models.utils import utc_now
 from privacyidea.webui.login import (DEFAULT_LANGUAGE_LIST, WEBUI_DIST_PATH, login_blueprint,
                                      get_accepted_language)
 
@@ -263,6 +264,7 @@ def _register_blueprints(app):
     app.register_blueprint(privacyideaserver_blueprint, url_prefix='/privacyideaserver')
     app.register_blueprint(eventhandling_blueprint, url_prefix='/event')
     app.register_blueprint(smsgateway_blueprint, url_prefix='/smsgateway')
+    app.register_blueprint(webhook_blueprint, url_prefix='/webhook')
     app.register_blueprint(client_blueprint, url_prefix='/client')
     app.register_blueprint(subscriptions_blueprint, url_prefix='/subscriptions')
     app.register_blueprint(monitoring_blueprint, url_prefix='/monitoring')
@@ -343,6 +345,19 @@ def _warn_if_base_url_missing(app: Flask):
                     "are left blank. They are never built from the untrusted HTTP "
                     "Host header. Set PI_BASE_URL in pi.cfg to the public URL of "
                     "this privacyIDEA server.")
+
+
+def _warn_if_remote_user_header_has_no_proxies(app: Flask) -> None:
+    """
+    Log a warning if ``PI_REMOTE_USER_HEADER`` is set, but ``PI_REMOTE_USER_HEADER_PROXIES`` names no usable
+    proxy. privacyIDEA then ignores the header for every request, and the warning tells the administrator why the
+    remote user login does not work.
+    """
+    if not app.config.get(ConfigKey.REMOTE_USER_HEADER):
+        return
+    if not get_remote_user_header_proxies(app.config.get(ConfigKey.REMOTE_USER_HEADER_PROXIES)):
+        log.warning(f"'{ConfigKey.REMOTE_USER_HEADER}' is set, but '{ConfigKey.REMOTE_USER_HEADER_PROXIES}' names "
+                    "no valid IP address or network of a proxy. privacyIDEA ignores the remote user header.")
 
 
 def versioned_asset(path: str) -> str:
@@ -467,7 +482,7 @@ def _setup_database_engine_options(app: Flask):
         sys.stderr.write(f"Database engine options: {engine_options}\n")
 
 
-def _setup_node_configuration(app: Flask):
+def _setup_node_configuration(app: Flask) -> None:
     # check that we have a correct node_name -> UUID relation
     with app.app_context():
         # TODO: this is not multi-process-safe since every process runs its own `create_app()`
@@ -513,7 +528,7 @@ def _setup_node_configuration(app: Flask):
         if inspect.has_table(NodeName.__tablename__):
             db.session.merge(NodeName(id=str(pi_uuid),
                                       name=pi_node_name,
-                                      lastseen=datetime.datetime.now(datetime.UTC)))
+                                      lastseen=utc_now()))
             db.session.commit()
         else:
             log.warning(f"Could not update node names in db. "
@@ -658,6 +673,7 @@ def create_app(config_name="development",
     with app.app_context():
         build_pass_context()
     _warn_if_base_url_missing(app)
+    _warn_if_remote_user_header_has_no_proxies(app)
 
     _resolve_ui_folders(app)
     _warn_if_webui_missing(app)
@@ -769,6 +785,7 @@ def create_docker_app():
     with app.app_context():
         build_pass_context()
     _warn_if_base_url_missing(app)
+    _warn_if_remote_user_header_has_no_proxies(app)
 
     _resolve_ui_folders(app)
     _warn_if_webui_missing(app)

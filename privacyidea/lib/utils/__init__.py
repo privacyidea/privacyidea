@@ -25,6 +25,7 @@ This is the library with base functions for privacyIDEA.
 This module is tested in tests/test_lib_utils.py
 """
 
+import _string
 import base64
 import binascii
 import functools
@@ -36,12 +37,14 @@ import string
 import threading
 import time
 import traceback
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import time as dt_time
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, UTC
 from enum import StrEnum
 from importlib import import_module
 from importlib import metadata
+from string import Formatter
 from typing import TYPE_CHECKING, Any
 
 import segno
@@ -101,6 +104,10 @@ def check_time_in_range(time_range, check_time=None):
     hh: 00-23
     mm: 00-59
 
+    A day range can wrap around the end of the week: "Sat-Mon" means Saturday, Sunday and Monday.
+    A time range can cross midnight: "Fri: 22-6" means Friday 22:00 to Saturday 06:00. The hours after
+    midnight belong to the day on which the range starts.
+
     If time is omitted the current time is used: time.localtime()
 
     :param time_range: The timerange
@@ -151,15 +158,25 @@ def check_time_in_range(time_range, check_time=None):
         else:
             time_end = dt_time(te[0])
 
-        if time_start > time_end:
-            log.error(f"Invalid time range. Start time is greater than end time: {t}")
-            raise ParameterError("Invalid time format!")
+        start_day = dow_index[dow_start]
+        end_day = dow_index[dow_end]
 
-        # check the day and the time
-        if (dow_index.get(dow_start) <= check_day <= dow_index.get(dow_end)
-                and
-                time_start <= check_hour <= time_end):
-            time_match = True
+        def day_in_range(day: int) -> bool:
+            # A day range like Sat-Mon wraps around the end of the week
+            if start_day <= end_day:
+                return start_day <= day <= end_day
+            return day >= start_day or day <= end_day
+
+        if time_start <= time_end:
+            if day_in_range(check_day) and time_start <= check_hour <= time_end:
+                time_match = True
+        else:
+            # A time range like 22-6 crosses midnight. The hours after midnight belong to the day on which the
+            # range starts, so "Fri: 22-6" is the night from Friday 22:00 to Saturday 06:00.
+            previous_day = 7 if check_day == 1 else check_day - 1
+            if ((day_in_range(check_day) and check_hour >= time_start)
+                    or (day_in_range(previous_day) and check_hour <= time_end)):
+                time_match = True
 
     return time_match
 
@@ -979,6 +996,120 @@ def get_client_ip(request, proxy_settings):
     return get_client_ip_info(request, proxy_settings).ip
 
 
+def get_remote_user_header_proxies(proxies: Any) -> tuple[IPNetwork, ...]:
+    """
+    The networks of the proxies that can pass the authenticated user in the header that
+    ``PI_REMOTE_USER_HEADER`` names. They come from ``PI_REMOTE_USER_HEADER_PROXIES``: a list of IP addresses and
+    networks, or a string with the entries separated by commas or whitespace, as for
+    ``PI_CONDITIONAL_ACCESS_NEVER_BLOCK``. An environment variable gives a list in JSON, for example
+    ``PRIVACYIDEA_PI_REMOTE_USER_HEADER_PROXIES=["192.168.255.242"]``.
+
+    If an entry is not an IP address or network, the whole setting is not used and the result is empty, so
+    privacyIDEA ignores the header. The error is logged once for each value of the setting.
+
+    :param proxies: the value of ``PI_REMOTE_USER_HEADER_PROXIES``
+    :return: the networks, or an empty tuple
+    """
+    if not proxies:
+        return ()
+    if isinstance(proxies, str):
+        entries = tuple(re.split(r"[,\s]+", proxies.strip()))
+    elif isinstance(proxies, (list, tuple)):
+        entries = tuple(str(entry).strip() for entry in proxies)
+    else:
+        # For example a number from a JSON environment variable, which is no network spelling
+        entries = (str(proxies),)
+    return _parse_remote_user_header_proxies(entries)
+
+
+@functools.lru_cache(maxsize=8)
+def _parse_remote_user_header_proxies(entries: tuple[str, ...]) -> tuple[IPNetwork, ...]:
+    """
+    Parse the entries of ``PI_REMOTE_USER_HEADER_PROXIES``. The result is cached, so a malformed setting is logged
+    once and not for every request.
+
+    :param entries: the IP addresses and networks, as strings
+    :return: the networks, or an empty tuple if an entry is not an IP address or network
+    """
+    networks = []
+    for entry in entries:
+        if not entry:
+            continue
+        try:
+            networks.append(IPNetwork(entry))
+        except (AddrFormatError, ValueError, TypeError):
+            log.error(f"The entry {entry!r} of {ConfigKey.REMOTE_USER_HEADER_PROXIES} is not an IP address or "
+                      f"network. privacyIDEA ignores the header from {ConfigKey.REMOTE_USER_HEADER} until the "
+                      "setting is fixed.")
+            return ()
+    return tuple(networks)
+
+
+def resolve_remote_user_from_header(request, header_name: str | None, proxies: Any) -> str | None:
+    """
+    Determine the REMOTE_USER for *request* from a configurable HTTP header,
+    the way an authenticating reverse proxy in front of privacyIDEA passes it.
+
+    gunicorn (and thus the Docker image, which runs Caddy in front of gunicorn)
+    never populates the WSGI ``REMOTE_USER`` variable, so the ``remote_user``
+    login has no effect behind an HTTP reverse proxy: only Apache ``mod_wsgi``
+    and nginx with uWSGI (``uwsgi_param REMOTE_USER $remote_user;``) work. An
+    authenticating proxy can instead pass the verified user name in a request
+    header. This function turns such a header into the REMOTE_USER that the
+    ``remote_user`` policy already evaluates.
+
+    The header is only trusted from a proxy in ``PI_REMOTE_USER_HEADER_PROXIES``
+    (see :func:`get_remote_user_header_proxies`). The ``OverrideAuthorizationClient``
+    system setting is not used: it lists the hosts that can map the client IP, for
+    example RADIUS servers, and such a host must not be able to log in as any user.
+    The TCP peer is read and matched as :func:`get_client_ip_info` reads and matches
+    it: an IPv4 address and its IPv4-mapped IPv6 form are the same host, and a
+    link-local peer is matched without its zone.
+
+    A request that arrives with its own ``REMOTE_USER`` (Apache, uWSGI) keeps
+    that value: the header never overrides an upstream web server.
+
+    :param request: the Flask request
+    :param header_name: the name of the HTTP header with the authenticated user, from ``PI_REMOTE_USER_HEADER``
+    :param proxies: the value of ``PI_REMOTE_USER_HEADER_PROXIES``
+    :return: the user name from the header, or None if the request has no usable header value or the peer is not
+        a listed proxy
+    """
+    if not header_name or not proxies:
+        return None
+    if request.remote_user:
+        # An upstream web server (Apache mod_wsgi, nginx with uWSGI) already
+        # authenticated this request. Its REMOTE_USER is authoritative, and a
+        # request header must never override it.
+        return None
+    header_value = request.headers.get(header_name)
+    if not header_value:
+        return None
+    networks = get_remote_user_header_proxies(proxies)
+    if not networks:
+        return None
+    peer_ip = request.remote_addr
+    if not peer_ip:
+        log.warning(f"Ignoring the remote user header {header_name!r}: the request has no peer address, for "
+                    "example because it arrived on a Unix socket. The header needs a TCP connection from a proxy "
+                    f"in {ConfigKey.REMOTE_USER_HEADER_PROXIES}.")
+        return None
+    # A scoped link-local peer ("fe80::1%eth0") loses its zone, as in the X-Forwarded-For check.
+    peer = _parse_hop_address(peer_ip)
+    if peer is None:
+        log.warning(f"Ignoring the remote user header {header_name!r}: the peer address {peer_ip!r} is not an IP "
+                    "address.")
+        return None
+    # An IPv4 peer and its IPv4-mapped IPv6 form ("::ffff:10.1.2.3") are the
+    # same host, in the network entry as in the peer address.
+    if any(_ip_in_network(peer, network) for network in networks):
+        return header_value
+    # DEBUG and not INFO: any client can send the header, and a line for each request would flood the log.
+    log.debug(f"Ignoring the remote user header {header_name!r}: the peer {peer_ip} is not in "
+              f"{ConfigKey.REMOTE_USER_HEADER_PROXIES}.")
+    return None
+
+
 def check_ip_in_policy(client_ip: str, policy: list[str]) -> tuple[bool, bool]:
     """
     This checks, if the given client IP is contained in a list like
@@ -1416,15 +1547,35 @@ def text_column_equals(column: sqlalchemy.ColumnElement, value: str) -> sqlalche
     return _TextColumnEquals(column, value)
 
 
-def convert_timestamp_to_utc(timestamp):
+def convert_timestamp_to_utc(timestamp: datetime) -> datetime:
     """
-    Convert a timezone-aware datetime object to a naive UTC datetime.
+    Convert a datetime object to a naive UTC datetime.
 
-    :param timestamp: datetime object that should be converted
-    :type timestamp: timezone-aware datetime object
-    :return: timezone-naive datetime object
+    A naive value is taken as the local time of the server and converted from it. Use this function for a value
+    that was read from the clock of the server. For a value that is already naive UTC, e.g. read from a timestamp
+    column, use :func:`naive_utc`, which returns a naive value unchanged.
+
+    :param timestamp: datetime object that should be converted, timezone-aware or naive local time of the server
+    :return: timezone-naive datetime object in UTC
     """
     return timestamp.astimezone(tzutc()).replace(tzinfo=None)
+
+
+def naive_utc(value: datetime) -> datetime:
+    """
+    Normalize a datetime to naive UTC, matching how timestamp columns are stored. A timezone-aware value is
+    converted to UTC and stripped of its tzinfo. A naive value is assumed to already be in UTC and returned unchanged.
+    This lets callers pass either form without risking a naive-vs-aware comparison against the column.
+
+    Use this function for a value that is aware or already naive UTC, e.g. a parsed request parameter or a column
+    value. For a naive value in the local time of the server, use :func:`convert_timestamp_to_utc`.
+
+    :param value: timezone-aware datetime or naive UTC datetime
+    :return: timezone-naive datetime object in UTC
+    """
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
 
 
 def censor_connect_string(connect_string):
@@ -1759,6 +1910,176 @@ def split_pin_pass(passw, otplen, prependpin):
         otpval = passw[0:otplen]
         log.debug(f"PIN appended. PIN length is {len(pin)}, OTP length is {len(otpval)}.")
     return pin, otpval
+
+
+#: The name that a placeholder of a template starts with
+_PLACEHOLDER_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _check_field_name(field_name: str) -> list:
+    """
+    Make sure that a field of a template is a placeholder, and return its index and attribute parts.
+
+    A placeholder starts with a name, for example ``{username}``, ``{username[0]}`` or ``{user.login}``. A brace of a
+    JSON document that ``str.format()`` reads as a field, for example ``{"ip": "{client_ip}"}``, is no placeholder.
+    Neither is a positional field such as ``{}`` or ``{0}``. An attribute that starts with ``_`` is refused: a template
+    reads values, not the internals of Python objects.
+
+    :param field_name: the field name as ``string.Formatter.parse()`` gives it
+    :return: the ``(is_attribute, name)`` parts after the first name
+    :raises ValueError: if the field is no placeholder
+    """
+    first, rest = _string.formatter_field_name_split(field_name)
+    if not isinstance(first, str) or not _PLACEHOLDER_NAME.fullmatch(first):
+        raise ValueError(f"{{{field_name}}} is no placeholder, a placeholder starts with a name")
+    parts = list(rest)
+    if any(is_attribute and str(name).startswith("_") for is_attribute, name in parts):
+        raise ValueError(f"{{{field_name}}} reads an attribute that starts with '_'")
+    return parts
+
+
+def _has_placeholder(template: str) -> bool:
+    """Tell whether a template has a field, for example the format specification ``{width}`` of ``{count:{width}}``."""
+    return any(field_name is not None for _, field_name, _, _ in Formatter().parse(template))
+
+
+class _UnknownPlaceholder:
+    """A placeholder of a template that has no value. It renders as it is written."""
+
+    def __init__(self, field_name: str) -> None:
+        self.field_name = field_name
+        self.conversion: str | None = None
+
+    def render(self, format_spec: str) -> str:
+        conversion = f"!{self.conversion}" if self.conversion else ""
+        specification = f":{format_spec}" if format_spec else ""
+        return "{" + self.field_name + conversion + specification + "}"
+
+
+class _TemplateFormatter(Formatter):
+    """
+    The ``str.format()`` syntax for the templates of administrators, with these differences:
+
+    * An unknown placeholder stays as it is written, also with an index, an attribute, a conversion or a format
+      specification. One typo then does not cost the other placeholders.
+    * In the strict mode, a field must be a placeholder (see :func:`_check_field_name`). So the braces of a JSON
+      document make the substitution fail, instead of turning into a field whose format specification carries a
+      value into the text. The webhook payloads use this mode.
+    * In the lenient mode, a field that is not a placeholder stays as it is written, like an unknown placeholder, for
+      example ``{user-name}`` or ``{ username }`` in the text of an email. The other placeholders are still
+      replaced. A positional field such as ``{}`` or ``{0}`` still fails.
+    * The text of each replaced placeholder goes through *encode*, after its conversion and its format specification.
+    * A format specification can not have a placeholder, in both modes: a value would become a format specification.
+    """
+
+    def __init__(self, encode: Callable[[str], str] | None = None, strict: bool = True) -> None:
+        super().__init__()
+        self._encode = encode
+        self._strict = strict
+
+    def vformat(self, format_string: str, args: Sequence, kwargs: Mapping) -> str:
+        # A placeholder in a format specification, for example {count:{username}}, would turn a value into a format
+        # specification. A value of the client could then add characters or let Python build a very long string.
+        for _literal, field_name, format_spec, _conversion in self.parse(format_string):
+            if field_name is not None and format_spec and _has_placeholder(format_spec):
+                raise ValueError(f"{{{field_name}:{format_spec}}} has a placeholder in its format specification")
+        return super().vformat(format_string, args, kwargs)
+
+    def get_field(self, field_name: str, args: Sequence, kwargs: Mapping) -> tuple:
+        try:
+            parts = _check_field_name(field_name)
+        except ValueError:
+            first = _string.formatter_field_name_split(field_name)[0]
+            if self._strict or not isinstance(first, str):
+                raise
+            return _UnknownPlaceholder(field_name), first
+        first = _string.formatter_field_name_split(field_name)[0]
+        if first not in kwargs:
+            return _UnknownPlaceholder(field_name), first
+        value = kwargs[first]
+        for is_attribute, name in parts:
+            value = getattr(value, name) if is_attribute else value[name]
+        return value, first
+
+    def convert_field(self, value: object, conversion: str | None) -> object:
+        if isinstance(value, _UnknownPlaceholder):
+            value.conversion = conversion
+            return value
+        return super().convert_field(value, conversion)
+
+    def format_field(self, value: object, format_spec: str) -> str:
+        if isinstance(value, _UnknownPlaceholder):
+            return value.render(format_spec)
+        text = super().format_field(value, format_spec)
+        return self._encode(text) if self._encode else text
+
+
+def format_template(template: str, tags: Mapping, encode: Callable[[str], str] | None = None,
+                    strict: bool = True) -> str:
+    """
+    Replace the ``{tag}`` placeholders of an administrator's template with the values of *tags*.
+
+    An unknown placeholder stays as it is written. Write a brace that is not part of a placeholder twice: ``{{`` or
+    ``}}``. See :class:`_TemplateFormatter` for the rules.
+
+    :param template: the template
+    :param tags: the values of the placeholders
+    :param encode: a function that encodes the text of each replaced placeholder for the format of the result, for
+        example URL encoding for a form body
+    :param strict: if True, a field that is not a placeholder raises ValueError. If False, it stays as it is written.
+    :return: the template with the placeholders replaced
+    :raises ValueError: if the template can not be parsed or (strict) has a field that is no placeholder. An index
+        or an attribute that a value does not have raises the error of Python, for example IndexError.
+    """
+    return _TemplateFormatter(encode, strict=strict).vformat(template, (), tags)
+
+
+def check_template(template: str, conversions: bool = True) -> None:
+    """
+    Make sure that the strict :func:`format_template` can parse a template, without values.
+
+    :param template: the template
+    :param conversions: if False, a conversion such as ``{username!r}`` is refused. A conversion adds the quotes of
+        Python to the value, which breaks a format such as JSON.
+    :raises ValueError: if the template can not be parsed, has a field that is no placeholder, has a conversion that
+        is refused, or has a placeholder in a format specification, for example ``{count:{width}}``
+    """
+    for _literal, field_name, format_spec, conversion in Formatter().parse(template):
+        if field_name is None:
+            continue
+        _check_field_name(field_name)
+        if conversion and not conversions:
+            raise ValueError(f"{{{field_name}!{conversion}}} uses a conversion, which adds the quotes of Python to "
+                             f"the value")
+        if format_spec and _has_placeholder(format_spec):
+            raise ValueError(f"{{{field_name}:{format_spec}}} has a placeholder in its format specification")
+
+
+def safe_format(template: str, tags: dict) -> str:
+    """
+    Substitute ``{tag}`` placeholders in *template* from *tags* with :func:`format_template`.
+
+    Unknown placeholders, and fields that are not placeholders such as ``{user-name}``, are left
+    untouched (the lenient mode of :func:`format_template`), and a malformed template is returned
+    verbatim: rendering an admin-supplied string must never raise. A caller that has to tell the
+    admin about a malformed template calls the strict :func:`format_template` itself and handles
+    the exception.
+    The companion of :func:`create_tag_dict`, which builds the *tags* these templates are written
+    against.
+
+    The alternative - ``template.format(**tags)`` - fails the whole substitution on the first
+    unknown name, which is the worse outcome wherever the result is a notification: one typo
+    then means every other placeholder arrives unreplaced at the receiving system, and nothing
+    about the delivery says so.
+
+    :param template: the string to substitute into
+    :param tags: the values available to it
+    :return: the substituted string
+    """
+    try:
+        return format_template(template, tags, strict=False)
+    except Exception:
+        return template
 
 
 def create_tag_dict(logged_in_user=None,

@@ -2386,6 +2386,20 @@ def get_static_policy_definitions(scope=None):
                                                     "SMS gateway definitions."),
                                           'mainmenu': [MAIN_MENU.CONFIG],
                                           'group': GROUP.SYSTEM},
+            PolicyAction.WEBHOOKWRITE: {'type': 'bool',
+                                        'desc': _("Admin is allowed to write "
+                                                  "and modify webhook "
+                                                  "definitions. Note that a "
+                                                  "webhook can point at any "
+                                                  "URL the privacyIDEA server "
+                                                  "can reach."),
+                                        'mainmenu': [MAIN_MENU.CONFIG],
+                                        'group': GROUP.SYSTEM},
+            PolicyAction.WEBHOOKREAD: {'type': 'bool',
+                                       'desc': _("Admin is allowed to read "
+                                                 "webhook definitions."),
+                                       'mainmenu': [MAIN_MENU.CONFIG],
+                                       'group': GROUP.SYSTEM},
             PolicyAction.CLIENTTYPE: {'type': 'bool',
                                       'desc': _("Admin is allowed to get the list "
                                                 "of authenticated clients and their "
@@ -4147,6 +4161,9 @@ def import_policy(data, name=None, skip_invalid=False):
                             f'remain after dropping {dropped}.')
                 skipped.append(policy_name)
                 continue
+        if "description" in res_data and res_data["description"] is None:
+            # A policy without a description exports None, which set_policy() takes as "keep the stored one"
+            res_data["description"] = ""
         entries.append((policy_name, res_data))
 
     if skipped:

@@ -3,16 +3,19 @@ This test file tests the lib.auth_cache.py
 
 The lib.auth_cache.py only depends on the database model.
 """
+from unittest import mock
+
 from .base import MyTestCase
 
 from privacyidea.lib.authcache import (add_to_cache, delete_from_cache,
                                        update_cache, verify_in_cache,
-                                       _hash_password,
                                        cleanup, get_idle_limit, parse_auth_cache_value)
 from passlib.hash import argon2, pbkdf2_sha512
-from privacyidea.lib.crypto import (DEFAULT_HASH_ALGO_LIST, DEFAULT_HASH_ALGO_PARAMS,
-                                    verify_pass_hash)
-from privacyidea.models import AuthCache
+from privacyidea.lib.auth import create_db_admin, verify_db_admin
+from privacyidea.lib.crypto import (DEFAULT_HASH_ALGO_LIST, DEFAULT_HASH_ALGO_PARAMS, _auth_cache_secret,
+                                    hash_auth_cache_entry, hash_with_pepper, pass_hash, verify_auth_cache_entry,
+                                    verify_pass_hash, verify_with_pepper)
+from privacyidea.models import Admin, AuthCache, db
 import datetime
 
 
@@ -30,6 +33,13 @@ class AuthCacheTestCase(MyTestCase):
         # These tests read and write the authcache table directly, which is empty
         # when Redis holds the cached authentications instead
         self.pin_to_database("auth")
+
+    def _grandpa_secret(self):
+        """What the cache hashes for the password of the user "grandpa"."""
+        return _auth_cache_secret("grandpa", self.realm, self.resolver, self.password)
+
+    def _grandpa_hash(self):
+        return hash_auth_cache_entry("grandpa", self.realm, self.resolver, self.password)
 
     def _clear_cache(self):
         """
@@ -50,7 +60,8 @@ class AuthCacheTestCase(MyTestCase):
 
         auth = AuthCache.query.filter(AuthCache.id == r).first()
         self.assertEqual(auth.username, self.username)
-        self.assertTrue(verify_pass_hash(self.password, auth.authentication))
+        self.assertTrue(verify_auth_cache_entry(auth.authentication, self.username, self.realm, self.resolver,
+                                                self.password))
 
         self.assertTrue(auth.first_auth > teststart)
         self.assertEqual(auth.last_auth, auth.first_auth)
@@ -103,7 +114,7 @@ class AuthCacheTestCase(MyTestCase):
 
     def test_03_delete_old_entries(self):
         # Create a VERY old authcache entry
-        AuthCache("grandpa", self.realm, self.resolver, _hash_password(self.password),
+        AuthCache("grandpa", self.realm, self.resolver, self._grandpa_hash(),
                   first_auth=datetime.datetime.utcnow() - datetime.timedelta(
                       days=10),
                   last_auth=datetime.datetime.utcnow() - datetime.timedelta(
@@ -124,12 +135,12 @@ class AuthCacheTestCase(MyTestCase):
     def test_04_cleanup_authcache(self):
         self._clear_cache()
         # Create some entries:
-        AuthCache("grandpa", self.realm, self.resolver, _hash_password(self.password),
+        AuthCache("grandpa", self.realm, self.resolver, self._grandpa_hash(),
                   first_auth=datetime.datetime.utcnow() - datetime.timedelta(
                       days=10),
                   last_auth=datetime.datetime.utcnow() - datetime.timedelta(
                       days=2)).save()
-        AuthCache("grandpa", self.realm, self.resolver, _hash_password(self.password),
+        AuthCache("grandpa", self.realm, self.resolver, self._grandpa_hash(),
                   first_auth=datetime.datetime.utcnow() - datetime.timedelta(
                       minutes=10),
                   last_auth=datetime.datetime.utcnow() - datetime.timedelta(
@@ -139,6 +150,78 @@ class AuthCacheTestCase(MyTestCase):
         # should be deleted. Not the 2 minutes old.
         r = cleanup(10)
         self.assertEqual(1, r)
+
+    def test_01a_the_stored_entry_is_hashed_with_the_pepper(self):
+        self.addCleanup(cleanup, 0)
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            entry_id = add_to_cache(self.username, self.realm, self.resolver, self.password)
+            stored = AuthCache.query.filter(AuthCache.id == entry_id).one().authentication
+            self.assertTrue(verify_auth_cache_entry(stored, self.username, self.realm, self.resolver, self.password))
+            self.assertFalse(verify_pass_hash(self.password, stored))
+            self.assertFalse(verify_with_pepper(stored, self.password))
+            self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password))
+
+    def test_01b_an_entry_hashed_without_the_pepper_is_not_accepted(self):
+        self.addCleanup(cleanup, 0)
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            self._store_entry(pass_hash(self.password))
+            self.assertFalse(verify_in_cache("grandpa", self.realm, self.resolver, self.password))
+            # a real authentication caches a peppered entry, which then verifies
+            add_to_cache("grandpa", self.realm, self.resolver, self.password)
+            self.assertTrue(verify_in_cache("grandpa", self.realm, self.resolver, self.password))
+
+    def test_01d_a_peppered_entry_is_deleted_by_its_password(self):
+        self.addCleanup(cleanup, 0)
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            self._clear_cache()
+            add_to_cache(self.username, self.realm, self.resolver, self.password)
+            self.assertEqual(1, AuthCache.query.filter(AuthCache.username == self.username).count())
+            # No limit and no time window, so only the matching password can delete the entry
+            self.assertEqual(1, delete_from_cache(self.username, self.realm, self.resolver, self.password))
+            self.assertEqual(0, AuthCache.query.filter(AuthCache.username == self.username).count())
+
+    def _copy_entry(self, entry_id, **changes):
+        """Store the hash of an entry a second time, with the given columns changed, the way
+        a database writer would move it to another account."""
+        entry = AuthCache.query.filter(AuthCache.id == entry_id).one()
+        columns = {"username": entry.username, "realm": entry.realm, "resolver": entry.resolver}
+        columns.update(changes)
+        now = datetime.datetime.utcnow()
+        return AuthCache(columns["username"], columns["realm"], columns["resolver"], entry.authentication,
+                         first_auth=now, last_auth=now).save()
+
+    def test_01e_an_entry_does_not_authenticate_another_user(self):
+        self.addCleanup(cleanup, 0)
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            self._clear_cache()
+            entry_id = add_to_cache(self.username, self.realm, self.resolver, self.password)
+            self._copy_entry(entry_id, username="mallory")
+            self._copy_entry(entry_id, realm="otherrealm")
+            self._copy_entry(entry_id, resolver="otherresolver")
+            self.assertFalse(verify_in_cache("mallory", self.realm, self.resolver, self.password))
+            self.assertFalse(verify_in_cache(self.username, "otherrealm", self.resolver, self.password))
+            self.assertFalse(verify_in_cache(self.username, self.realm, "otherresolver", self.password))
+            # Positive control: the entry still authenticates the user it was made for
+            self.assertTrue(verify_in_cache(self.username, self.realm, self.resolver, self.password))
+
+    def test_01f_an_entry_does_not_work_as_an_admin_password(self):
+        self.addCleanup(cleanup, 0)
+        self.addCleanup(lambda: (Admin.query.filter(Admin.username == "cacheadmin").delete(),
+                                 db.session.commit()))
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            create_db_admin("cacheadmin", password="admin-password")
+            self.assertTrue(verify_db_admin("cacheadmin", "admin-password"))
+            entry_id = add_to_cache(self.username, self.realm, self.resolver, self.password)
+            admin = Admin.query.filter(Admin.username == "cacheadmin").one()
+            admin.password = AuthCache.query.filter(AuthCache.id == entry_id).one().authentication
+            db.session.commit()
+            self.assertFalse(verify_db_admin("cacheadmin", self.password))
+
+    def test_01g_an_entry_hashed_like_an_admin_password_is_not_accepted(self):
+        self.addCleanup(cleanup, 0)
+        with mock.patch.dict(self.app.config, {"PI_PEPPER": "live-check-pepper"}):
+            self._store_entry(hash_with_pepper(self.password))
+            self.assertFalse(verify_in_cache("grandpa", self.realm, self.resolver, self.password))
 
     def test_05_old_hashes(self):
         from privacyidea.lib.crypto import hash
@@ -161,7 +244,7 @@ class AuthCacheTestCase(MyTestCase):
         # crypto module with the configured values on top.
         hash_algo_params = dict(DEFAULT_HASH_ALGO_PARAMS)
         hash_algo_params.update(self.app.config.get("PI_HASH_ALGO_PARAMS", {}))
-        stored_hash = _hash_password(self.password)
+        stored_hash = hash_auth_cache_entry(self.username, self.realm, self.resolver, self.password)
         self.assertTrue(stored_hash.startswith("$argon2"), stored_hash)
         # The whole parameter block, so that m=8 does not match a hash carrying m=80
         expected_parameters = (f"m={hash_algo_params.get('argon2__memory_cost', argon2.memory_cost)},"
@@ -197,7 +280,7 @@ class AuthCacheTestCase(MyTestCase):
         # A hash carries the parameters it was made with, so entries that an installation
         # wrote before its parameters changed are still usable.
         other_parameters = argon2.using(rounds=2, memory_cost=16, parallelism=1)
-        self._store_entry(other_parameters.hash(self.password))
+        self._store_entry(other_parameters.hash(self._grandpa_secret()))
 
         self._assert_entry_is_usable()
 
@@ -206,7 +289,7 @@ class AuthCacheTestCase(MyTestCase):
         # reordering the list does not invalidate the entries that are already stored.
         algo_list = self.app.config.get("PI_HASH_ALGO_LIST") or DEFAULT_HASH_ALGO_LIST
         self.assertIn("pbkdf2_sha512", algo_list)
-        self._store_entry(pbkdf2_sha512.using(rounds=1000).hash(self.password))
+        self._store_entry(pbkdf2_sha512.using(rounds=1000).hash(self._grandpa_secret()))
 
         self._assert_entry_is_usable()
 
@@ -215,26 +298,25 @@ class AuthCacheTestCase(MyTestCase):
         # the column truncated it. passlib raises a plain ValueError for that and
         # UnknownHashError only for a value it cannot place at all, so both have to be
         # treated as an entry that can never verify again.
-        self._store_entry(_hash_password(self.password)[:-6])
+        self._store_entry(self._grandpa_hash()[:-6])
 
         self.assertFalse(verify_in_cache("grandpa", self.realm, self.resolver, self.password))
         # The entry it could not read is gone, so the next authentication is not answered
         # from a poisoned row
         self.assertEqual(0, AuthCache.query.count())
 
-    def test_05e_an_overlong_password_is_not_cached_and_does_not_fail(self):
-        # The authentication has already succeeded when an entry is written, so a password
-        # the hash algorithm refuses to take must not turn it into an error. It is simply
-        # not cached.
+    def test_05e_an_overlong_password_is_cached(self):
+        # The hash algorithm only sees the fixed-length HMAC of the password, so a password
+        # beyond its size limit is cached like any other.
         self._clear_cache()
 
-        self.assertEqual(0, add_to_cache("grandpa", self.realm, self.resolver, "x" * 5000))
-        self.assertEqual(0, AuthCache.query.count())
+        self.assertTrue(add_to_cache("grandpa", self.realm, self.resolver, "x" * 5000) > 0)
+        self.assertTrue(verify_in_cache("grandpa", self.realm, self.resolver, "x" * 5000))
 
     def test_05d_an_overlong_password_does_not_remove_the_entries(self):
-        # A password beyond the size limit of the algorithm can not be hashed, so it can not
-        # match. It says nothing about the stored entry, which has to survive the attempt.
-        self._store_entry(_hash_password(self.password))
+        # A wrong password far beyond the size limit of the hash algorithm does not match and
+        # says nothing about the stored entry, which has to survive the attempt.
+        self._store_entry(self._grandpa_hash())
 
         self.assertFalse(verify_in_cache("grandpa", self.realm, self.resolver, "x" * 5000))
         self.assertEqual(1, AuthCache.query.count())

@@ -47,6 +47,7 @@ from flask import request, g, Request, Response
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.lib.log import redact_url
 from privacyidea.api.auth import (user_required, admin_required, jwtauth)
+from privacyidea.config import ConfigKey
 from privacyidea.lib.config import ensure_no_config_object, get_privacyidea_node
 from privacyidea.lib.token import get_token_type
 from privacyidea.api.ttype import ttype_blueprint
@@ -73,6 +74,7 @@ from .recover import recover_blueprint
 from .register import register_blueprint
 from .event import eventhandling_blueprint
 from .smsgateway import smsgateway_blueprint
+from .webhook import webhook_blueprint
 from .clienttype import client_blueprint
 from .subscriptions import subscriptions_blueprint
 from .monitoring import monitoring_blueprint
@@ -85,13 +87,14 @@ from privacyidea.api.lib.postpolicy import postrequest, sign_response, hide_vers
 from ..lib.error import (PrivacyIDEAError,
                          AuthError, UserError,
                          PolicyError, ResourceNotFoundError, ResolverError)
-from privacyidea.lib.utils import get_plugin_info_from_useragent, AUTH_RESPONSE
+from privacyidea.lib.utils import (get_plugin_info_from_useragent, AUTH_RESPONSE,
+                                   resolve_remote_user_from_header)
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventOutcome, AuthEventType,
                                                                            outcome_of)
 from privacyidea.api.lib.utils import log_authentication, add_autoresync_to_audit
 from privacyidea.lib.user import User
-import datetime
+from privacyidea.models.utils import utc_now
 import threading
 
 log = logging.getLogger(__name__)
@@ -125,9 +128,9 @@ NO_STORE_ENDPOINTS = frozenset({
 # at the application, so it's sufficient to call them only for one blueprint.
 # The decorated functions are called before and after *every* request.
 @token_blueprint.before_app_request
-def log_begin_request():
+def log_begin_request() -> None:
     log.debug(f"Begin handling of request {redact_url(request.full_path)!r}")
-    g.startdate = datetime.datetime.now()
+    g.startdate = utc_now()
 
 
 @token_blueprint.before_app_request
@@ -188,6 +191,39 @@ def identify_api_client():
         # Known key, valid secret, but the client is disabled.
         g.rejected_api_client = {"client_id": client.id, "status": client.status}
         log.warning(f"A {client.status} API key was presented (client {client.id}).")
+
+
+@token_blueprint.before_app_request
+def apply_remote_user_header():
+    """
+    Turn the user name in the header of an authenticating reverse proxy into the
+    WSGI ``REMOTE_USER``, for every request of the app.
+
+    gunicorn (and with it the Docker image, which runs Caddy in front of
+    gunicorn) never sets ``REMOTE_USER``, so the ``remote_user`` login does not
+    work behind an HTTP reverse proxy. Instead, an administrator configures the
+    header that the proxy sets in ``PI_REMOTE_USER_HEADER`` and the addresses of
+    the proxies in ``PI_REMOTE_USER_HEADER_PROXIES``. The proxy must remove that
+    header from incoming client requests. :func:`resolve_remote_user_from_header`
+    only honours the header from a listed proxy, so a client cannot authenticate
+    itself by sending the header.
+
+    Both settings come from the app configuration and not from the database. Thus
+    the hook keeps working while the database is unavailable, for example for the
+    health probes, and it does not create the request-local config object before
+    the blueprints' own ``before_request`` functions run.
+
+    Registered before any blueprint's own ``before_request`` runs, so the
+    login page, the ``/config`` endpoint and the ``/auth`` endpoint all see
+    the same REMOTE_USER.
+    """
+    header_name = get_app_config_value(ConfigKey.REMOTE_USER_HEADER)
+    proxies = get_app_config_value(ConfigKey.REMOTE_USER_HEADER_PROXIES)
+    if not header_name or not proxies:
+        return
+    remote_user = resolve_remote_user_from_header(request, header_name, proxies)
+    if remote_user:
+        request.environ["REMOTE_USER"] = remote_user
 
 
 @token_blueprint.teardown_app_request
@@ -316,6 +352,7 @@ def before_userendpoint_request():
 @eventhandling_blueprint.before_request
 @periodictask_blueprint.before_request
 @smsgateway_blueprint.before_request
+@webhook_blueprint.before_request
 @radiusserver_blueprint.before_request
 @caconnector_blueprint.before_request
 @privacyideaserver_blueprint.before_request
@@ -577,6 +614,7 @@ def before_request():
 @eventhandling_blueprint.after_request
 @radiusserver_blueprint.after_request
 @smsgateway_blueprint.after_request
+@webhook_blueprint.after_request
 @periodictask_blueprint.after_request
 @privacyideaserver_blueprint.after_request
 @client_blueprint.after_request
@@ -775,6 +813,7 @@ def shape_radius_response(request, response):
 @audit_blueprint.app_errorhandler(AuthError)
 @application_blueprint.app_errorhandler(AuthError)
 @smtpserver_blueprint.app_errorhandler(AuthError)
+@webhook_blueprint.app_errorhandler(AuthError)
 @eventhandling_blueprint.app_errorhandler(AuthError)
 @subscriptions_blueprint.app_errorhandler(AuthError)
 @monitoring_blueprint.app_errorhandler(AuthError)
@@ -823,6 +862,7 @@ def auth_error(error):
 @audit_blueprint.app_errorhandler(PolicyError)
 @application_blueprint.app_errorhandler(PolicyError)
 @smtpserver_blueprint.app_errorhandler(PolicyError)
+@webhook_blueprint.app_errorhandler(PolicyError)
 @eventhandling_blueprint.app_errorhandler(PolicyError)
 @register_blueprint.app_errorhandler(PolicyError)
 @recover_blueprint.app_errorhandler(PolicyError)
@@ -849,6 +889,7 @@ def policy_error(error):
 @audit_blueprint.app_errorhandler(ResourceNotFoundError)
 @application_blueprint.app_errorhandler(ResourceNotFoundError)
 @smtpserver_blueprint.app_errorhandler(ResourceNotFoundError)
+@webhook_blueprint.app_errorhandler(ResourceNotFoundError)
 @eventhandling_blueprint.app_errorhandler(ResourceNotFoundError)
 @register_blueprint.app_errorhandler(ResourceNotFoundError)
 @recover_blueprint.app_errorhandler(ResourceNotFoundError)
@@ -878,6 +919,7 @@ def resource_not_found_error(error):
 @audit_blueprint.app_errorhandler(PrivacyIDEAError)
 @application_blueprint.app_errorhandler(PrivacyIDEAError)
 @smtpserver_blueprint.app_errorhandler(PrivacyIDEAError)
+@webhook_blueprint.app_errorhandler(PrivacyIDEAError)
 @eventhandling_blueprint.app_errorhandler(PrivacyIDEAError)
 @register_blueprint.app_errorhandler(PrivacyIDEAError)
 @recover_blueprint.app_errorhandler(PrivacyIDEAError)
@@ -939,6 +981,7 @@ def _log_unclassified_user_store_failure() -> None:
 @audit_blueprint.app_errorhandler(NotImplementedError)
 @application_blueprint.app_errorhandler(NotImplementedError)
 @smtpserver_blueprint.app_errorhandler(NotImplementedError)
+@webhook_blueprint.app_errorhandler(NotImplementedError)
 @eventhandling_blueprint.app_errorhandler(NotImplementedError)
 @register_blueprint.app_errorhandler(NotImplementedError)
 @recover_blueprint.app_errorhandler(NotImplementedError)
@@ -969,6 +1012,7 @@ def not_implemented_error(error):
 @audit_blueprint.app_errorhandler(500)
 @application_blueprint.app_errorhandler(500)
 @smtpserver_blueprint.app_errorhandler(500)
+@webhook_blueprint.app_errorhandler(500)
 @eventhandling_blueprint.app_errorhandler(500)
 @register_blueprint.app_errorhandler(500)
 @recover_blueprint.app_errorhandler(500)

@@ -29,6 +29,8 @@ import {
 export interface SmsEnrollmentData extends TokenEnrollmentData {
   type: "sms";
   smsGateway?: string;
+  // Rollover of an enrolled token: the server ignores sms.identifier and keeps the stored gateway.
+  storedGatewayKept?: boolean;
   phoneNumber?: string;
   readNumberDynamically?: boolean;
 }
@@ -44,7 +46,7 @@ export class SmsApiPayloadMapper extends BaseApiPayloadMapper implements TokenAp
   override toApiPayload(data: SmsEnrollmentData): SmsEnrollmentPayload {
     const payload: SmsEnrollmentPayload = {
       ...super.toApiPayload(data),
-      ...(data.smsGateway != null && { "sms.identifier": data.smsGateway }),
+      ...(data.smsGateway && { "sms.identifier": data.smsGateway }),
       phone: data.readNumberDynamically ? "" : (data.phoneNumber ?? ""),
       dynamic_phone: data.readNumberDynamically ?? false
     };
@@ -72,6 +74,7 @@ export class SmsApiPayloadMapper extends BaseApiPayloadMapper implements TokenAp
       ...super.fromTokenDetailsToEnrollmentData(details),
       type: "sms",
       smsGateway: details.info?.["sms.identifier"] ?? undefined,
+      storedGatewayKept: details.rollout_state === "enrolled",
       phoneNumber: details.info?.phone ?? "",
       readNumberDynamically: parseBooleanValue(details.info?.dynamic_phone ?? false)
     };

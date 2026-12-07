@@ -86,7 +86,11 @@ export class SmsGatewayService implements SmsGatewayServiceInterface {
   readonly canListSmsGateways = computed<boolean>(() => this.authService.actionAllowed("smsgateway_read"));
 
   readonly smsGatewayResource = httpResource<PiResponse<SmsGateway[]>>(() => {
-    const onPageUsingTheList = this.contentService.onExternalSms() || this.contentService.onConfigurationTokenTypes();
+    // Enrollment and rollover take the gateways from the sms_gateways policy, only a container template lists all.
+    const onPageUsingTheList =
+      this.contentService.onExternalSms() ||
+      this.contentService.onConfigurationTokenTypes() ||
+      this.contentService.onAnyContainerTemplatesRoute();
     if (!onPageUsingTheList || !this.canListSmsGateways()) {
       return undefined;
     }
