@@ -20,16 +20,21 @@ import { TestBed } from "@angular/core/testing";
 
 import { MatSnackBar, MatSnackBarConfig, MatSnackBarRef } from "@angular/material/snack-bar";
 import { Subject } from "rxjs";
+import { NotificationSnackbarComponent } from "@components/shared/notification-snackbar/notification-snackbar.component";
 import { NotificationService } from "./notification.service";
+
+type MockRef = Pick<MatSnackBarRef<unknown>, "afterOpened" | "afterDismissed" | "dismiss"> & {
+  containerInstance: { _elementRef: { nativeElement: { addEventListener: jest.Mock } } };
+};
 
 class MockMatSnackBar {
   private afterOpened$ = new Subject<void>();
+  private afterDismissed$ = new Subject<void>();
   private listeners: Record<string, (() => void)[]> = {};
 
-  ref: Pick<MatSnackBarRef<unknown>, "afterOpened" | "dismiss"> & {
-    containerInstance: { _elementRef: { nativeElement: { addEventListener: (type: string, cb: () => void) => void } } };
-  } = {
+  ref: MockRef = {
     afterOpened: jest.fn(() => this.afterOpened$.asObservable()),
+    afterDismissed: jest.fn(() => this.afterDismissed$.asObservable()),
     dismiss: jest.fn(),
     containerInstance: {
       _elementRef: {
@@ -41,16 +46,26 @@ class MockMatSnackBar {
         }
       }
     }
-  };
+  } as unknown as MockRef;
 
-  open = jest.fn<MockMatSnackBar["ref"], [string, string, MatSnackBarConfig]>(() => this.ref);
+  openFromComponent = jest.fn<MockRef, [unknown, MatSnackBarConfig<{ message: string }>]>(() => this.ref);
 
   emitAfterOpened() {
     this.afterOpened$.next();
   }
 
-  trigger(type: "mouseenter" | "mouseleave") {
+  emitAfterDismissed() {
+    this.afterDismissed$.next();
+  }
+
+  trigger(type: "mouseenter" | "mouseleave" | "focusin" | "focusout") {
     (this.listeners[type] || []).forEach((cb) => cb());
+  }
+
+  /** The message and the config of the n-th snackbar that was opened. */
+  call(n: number): { message: string; config: MatSnackBarConfig<{ message: string }> } {
+    const [, config] = this.openFromComponent.mock.calls[n];
+    return { message: config.data!.message, config };
   }
 }
 
@@ -87,22 +102,22 @@ describe("NotificationService", () => {
 
   describe.each([
     { method: "success" as const, panelClass: "success-snackbar" },
-    { method: "error" as const, panelClass: "error-snackbar" },
-    { method: "warning" as const, panelClass: "warning-snackbar" }
+    { method: "info" as const, panelClass: "info-snackbar" }
   ])("$method()", ({ method, panelClass }) => {
-    it("calls MatSnackBar.open with correct config after debounce", () => {
+    it("opens the notification component with the message after the debounce", () => {
       service[method]("Test message");
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
 
       flushDebounce();
 
-      expect(snackBar.open).toHaveBeenCalledWith(
-        "Test message",
-        "Close",
+      expect(snackBar.openFromComponent).toHaveBeenCalledWith(
+        NotificationSnackbarComponent,
         expect.objectContaining({
+          data: { message: "Test message" },
           horizontalPosition: "center",
           verticalPosition: "bottom",
           duration: undefined,
+          politeness: "polite",
           panelClass: [panelClass]
         })
       );
@@ -119,45 +134,50 @@ describe("NotificationService", () => {
       expect(snackBar.ref.dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it("adds mouseenter/leave listeners after the snackbar opens", () => {
+    it("adds pointer and focus listeners after the snackbar opens", () => {
       service[method]("Hello");
       flushDebounce();
       expect(snackBar.ref.afterOpened).toHaveBeenCalledTimes(1);
 
-      const addSpy = snackBar.ref.containerInstance._elementRef.nativeElement.addEventListener as jest.Mock;
+      const addSpy = snackBar.ref.containerInstance._elementRef.nativeElement.addEventListener;
       expect(addSpy).not.toHaveBeenCalled();
 
       snackBar.emitAfterOpened();
 
       expect(addSpy).toHaveBeenCalledWith("mouseenter", expect.any(Function));
       expect(addSpy).toHaveBeenCalledWith("mouseleave", expect.any(Function));
+      expect(addSpy).toHaveBeenCalledWith("focusin", expect.any(Function));
+      expect(addSpy).toHaveBeenCalledWith("focusout", expect.any(Function));
     });
 
-    it("hover pauses the countdown and resume continues from remaining time", () => {
+    it.each([
+      { enter: "mouseenter" as const, leave: "mouseleave" as const },
+      { enter: "focusin" as const, leave: "focusout" as const }
+    ])("$enter pauses the countdown and $leave continues from the remaining time", ({ enter, leave }) => {
       service[method]("Snack");
       flushDebounce();
       snackBar.emitAfterOpened();
 
       jest.advanceTimersByTime(2000);
 
-      snackBar.trigger("mouseenter");
-      const remainingAfterHover = service.remainingTime;
-      expect(remainingAfterHover).toBeCloseTo(totalDuration - 2000, -2);
+      snackBar.trigger(enter);
+      const remainingAfterHold = service.remainingTime;
+      expect(remainingAfterHold).toBeCloseTo(totalDuration - 2000, -2);
 
-      jest.advanceTimersByTime(remainingAfterHover + 1000);
+      jest.advanceTimersByTime(remainingAfterHold + 1000);
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
 
-      snackBar.trigger("mouseleave");
+      snackBar.trigger(leave);
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
 
-      jest.advanceTimersByTime(remainingAfterHover - 1);
+      jest.advanceTimersByTime(remainingAfterHold - 1);
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
 
       jest.advanceTimersByTime(1);
       expect(snackBar.ref.dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it("multiple hovers keep pausing/resuming correctly", () => {
+    it("multiple holds keep pausing/resuming correctly", () => {
       service[method]("Snack");
       flushDebounce();
       snackBar.emitAfterOpened();
@@ -169,14 +189,58 @@ describe("NotificationService", () => {
 
       snackBar.trigger("mouseleave");
       jest.advanceTimersByTime(500);
-      snackBar.trigger("mouseenter");
+      snackBar.trigger("focusin");
       const r2 = service.remainingTime;
       expect(r2).toBeLessThan(r1);
       expect(r2).toBeCloseTo(totalDuration - 1500, -2);
 
-      snackBar.trigger("mouseleave");
+      snackBar.trigger("focusout");
       jest.advanceTimersByTime(r2);
       expect(snackBar.ref.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the countdown paused while the pointer or the focus still holds it", () => {
+      service[method]("Snack");
+      flushDebounce();
+      snackBar.emitAfterOpened();
+
+      snackBar.trigger("focusin");
+      snackBar.trigger("mouseenter");
+      snackBar.trigger("mouseleave");
+      jest.advanceTimersByTime(totalDuration * 2);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+
+      snackBar.trigger("focusout");
+      jest.advanceTimersByTime(totalDuration);
+      expect(snackBar.ref.dismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe.each([
+    { method: "error" as const, panelClass: "error-snackbar" },
+    { method: "warning" as const, panelClass: "warning-snackbar" }
+  ])("$method()", ({ method, panelClass }) => {
+    it("opens the notification component and announces it assertively", () => {
+      service[method]("Test message");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledWith(
+        NotificationSnackbarComponent,
+        expect.objectContaining({
+          data: { message: "Test message" },
+          duration: undefined,
+          politeness: "assertive",
+          panelClass: [panelClass]
+        })
+      );
+    });
+
+    it("stays until the user closes it", () => {
+      service[method]("Hello");
+      flushDebounce();
+
+      jest.advanceTimersByTime(60 * 60 * 1000);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
   });
 
@@ -185,7 +249,7 @@ describe("NotificationService", () => {
     flushDebounce();
     jest.advanceTimersByTime(2000);
 
-    service.error("Second");
+    service.info("Second");
     flushDebounce();
     expect(service.remainingTime).toBe(totalDuration);
 
@@ -197,32 +261,21 @@ describe("NotificationService", () => {
   });
 
   it("each method passes a distinct panelClass", () => {
-    service.success("s");
-    flushDebounce();
-    const successCall = snackBar.open.mock.calls[0][2];
-    expect(successCall["panelClass"]).toEqual(["success-snackbar"]);
-
-    service.error("e");
-    flushDebounce();
-    const errorCall = snackBar.open.mock.calls[1][2];
-    expect(errorCall["panelClass"]).toEqual(["error-snackbar"]);
-
-    service.warning("w");
-    flushDebounce();
-    const warningCall = snackBar.open.mock.calls[2][2];
-    expect(warningCall["panelClass"]).toEqual(["warning-snackbar"]);
-
-    service.info("i");
-    flushDebounce();
-    const infoCall = snackBar.open.mock.calls[3][2];
-    expect(infoCall["panelClass"]).toEqual(["info-snackbar"]);
+    const classes: string[][] = [];
+    for (const method of ["success", "error", "warning", "info"] as const) {
+      service[method]("x");
+      flushDebounce();
+      snackBar.emitAfterDismissed();
+      classes.push(snackBar.call(classes.length).config.panelClass as string[]);
+    }
+    expect(classes).toEqual([["success-snackbar"], ["error-snackbar"], ["warning-snackbar"], ["info-snackbar"]]);
   });
 
   describe("handleResourceError", () => {
     it("does nothing when error is undefined", () => {
       service.handleResourceError(undefined, "tokens");
       flushDebounce();
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
     });
 
     it("uses the nested HttpErrorResponse result message when present", () => {
@@ -234,10 +287,10 @@ describe("NotificationService", () => {
       service.handleResourceError(httpError, "tokens");
       flushDebounce();
 
-      expect(snackBar.open).toHaveBeenCalledTimes(1);
-      const [message, , config] = snackBar.open.mock.calls[0];
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      const { message, config } = snackBar.call(0);
       expect(message).toBe("Failed to get tokens. Token not found");
-      expect(config["panelClass"]).toEqual(["error-snackbar"]);
+      expect(config.panelClass).toEqual(["error-snackbar"]);
     });
 
     it("falls back to error.message when no nested result message is present", () => {
@@ -246,8 +299,7 @@ describe("NotificationService", () => {
       service.handleResourceError(error, "containers");
       flushDebounce();
 
-      const message = snackBar.open.mock.calls[0][0];
-      expect(message).toBe("Failed to get containers. Network down");
+      expect(snackBar.call(0).message).toBe("Failed to get containers. Network down");
     });
   });
 
@@ -255,7 +307,7 @@ describe("NotificationService", () => {
     it("returns early without opening a snackbar when the queue is empty", () => {
       const flush = (service as unknown as { _flush: () => void })._flush.bind(service);
       flush();
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
     });
   });
 
@@ -265,17 +317,17 @@ describe("NotificationService", () => {
       service.error("Second error");
       service.error("Third error");
 
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
 
       flushDebounce();
 
-      expect(snackBar.open).toHaveBeenCalledTimes(1);
-      const [message, , config] = snackBar.open.mock.calls[0];
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      const { message, config } = snackBar.call(0);
       expect(message).toContain("3 errors:");
       expect(message).toContain("• First error");
       expect(message).toContain("• Second error");
       expect(message).toContain("• Third error");
-      expect(config["panelClass"]).toEqual(["error-snackbar"]);
+      expect(config.panelClass).toEqual(["error-snackbar"]);
     });
 
     it("extends the debounce window when new notifications arrive", () => {
@@ -285,11 +337,11 @@ describe("NotificationService", () => {
 
       // First window would have flushed if not extended
       jest.advanceTimersByTime(1);
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
 
       jest.advanceTimersByTime(debounceMs);
-      expect(snackBar.open).toHaveBeenCalledTimes(1);
-      const message = snackBar.open.mock.calls[0][0];
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      const { message } = snackBar.call(0);
       expect(message).toContain("• A");
       expect(message).toContain("• B");
     });
@@ -300,9 +352,10 @@ describe("NotificationService", () => {
       service.error("Boom");
       flushDebounce();
 
-      expect(snackBar.open).toHaveBeenCalledTimes(1);
-      const [message, , config] = snackBar.open.mock.calls[0];
-      expect(config["panelClass"]).toEqual(["error-snackbar"]);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      const { message, config } = snackBar.call(0);
+      expect(config.panelClass).toEqual(["error-snackbar"]);
+      expect(config.politeness).toBe("assertive");
       // Headers appear in severity order: error → warning → success
       const errorIdx = message.indexOf("1 error:");
       const warningIdx = message.indexOf("1 warning:");
@@ -320,8 +373,8 @@ describe("NotificationService", () => {
       service.info("Second");
       flushDebounce();
 
-      const [message, , config] = snackBar.open.mock.calls[0];
-      expect(config["panelClass"]).toEqual(["info-snackbar"]);
+      const { message, config } = snackBar.call(0);
+      expect(config.panelClass).toEqual(["info-snackbar"]);
       expect(message).toContain("• First");
       expect(message).toContain("• Second");
     });
@@ -330,31 +383,68 @@ describe("NotificationService", () => {
       service.error("Only one");
       service.warning("Only one warn");
       flushDebounce();
-      const message = snackBar.open.mock.calls[0][0];
+      const { message } = snackBar.call(0);
       expect(message).toContain("1 error:");
       expect(message).toContain("1 warning:");
     });
 
-    it("extends duration for larger batches but caps at the max", () => {
-      for (let i = 0; i < 30; i++) service.error(`err ${i}`);
+    it("extends duration for larger batches of timed messages but caps at the max", () => {
+      for (let i = 0; i < 30; i++) service.success(`ok ${i}`);
       flushDebounce();
       const max = (service as unknown as { _maxBatchedDuration: number })._maxBatchedDuration;
       expect(service.remainingTime).toBe(max);
     });
 
     it("does not batch when calls are separated by more than the debounce window", () => {
-      service.error("First");
+      service.success("First");
       flushDebounce();
-      expect(snackBar.open).toHaveBeenCalledTimes(1);
-      expect(snackBar.open.mock.calls[0][0]).toBe("First");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.call(0).message).toBe("First");
 
       // Let the first snackbar dismiss so we don't conflate timers
       jest.advanceTimersByTime(totalDuration);
 
-      service.error("Second");
+      service.success("Second");
       flushDebounce();
-      expect(snackBar.open).toHaveBeenCalledTimes(2);
-      expect(snackBar.open.mock.calls[1][0]).toBe("Second");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("Second");
+    });
+  });
+
+  describe("an error that is still on screen", () => {
+    it("stays visible when a later success arrives", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved something else");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      const { message, config } = snackBar.call(1);
+      expect(message).toContain("• Could not save");
+      expect(message).toContain("• Saved something else");
+      expect(config.panelClass).toEqual(["error-snackbar"]);
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("is not listed twice when it is reported again", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.error("Could not save");
+      flushDebounce();
+
+      expect(snackBar.call(1).message).toBe("Could not save");
+    });
+
+    it("is forgotten once the user has closed it", () => {
+      service.error("Could not save");
+      flushDebounce();
+      snackBar.emitAfterDismissed();
+      service.success("Saved");
+      flushDebounce();
+
+      expect(snackBar.call(1).message).toBe("Saved");
+      expect(snackBar.call(1).config.panelClass).toEqual(["success-snackbar"]);
     });
   });
 });

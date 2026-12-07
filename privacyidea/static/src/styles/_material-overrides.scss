@@ -452,10 +452,6 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
       outline: 1px solid var(--green-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.error-snackbar {
@@ -470,10 +466,6 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
     .mdc-snackbar__surface {
       outline: 1px solid var(--red-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 
@@ -490,10 +482,6 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
       outline: 1px solid var(--yellow-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.info-snackbar {
@@ -508,10 +496,6 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
     .mdc-snackbar__surface {
       outline: 1px solid var(--blue-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 }
