@@ -16,10 +16,11 @@ from pytest_socket import SocketConnectBlockedError
 from sqlalchemy import func, select
 
 from privacyidea.lib import health
+from privacyidea.lib.audit import getAudit
 from privacyidea.lib.container import init_container
 from privacyidea.lib.resolvers import LDAPIdResolver
 from privacyidea.lib.token import get_tokens, init_token
-from privacyidea.models import Config, MetricAggregate, Token, TokenContainer, db
+from privacyidea.models import Audit, Config, MetricAggregate, Token, TokenContainer, db
 
 TIMESTAMP_KEY = "__timestamp__"
 
@@ -165,6 +166,16 @@ def test_sqlite_finds_no_row_by_an_empty_string(clean_db):
     db.session.commit()
 
     assert db.session.execute(select(Config.Key).where(Config.Value == "")).scalars().all() == []
+
+
+@only_on_sqlite
+def test_sqlite_stores_an_empty_string_as_null_also_through_the_audit_engine(clean_db):
+    # The audit writes through an engine of its own
+    audit = getAudit(current_app.config)
+    audit.log({"action": "strict", "serial": ""})
+    audit.finalize_log()
+
+    assert db.session.execute(select(Audit.serial).where(Audit.action == "strict")).scalars().all() == [None]
 
 
 def test_column_that_keeps_the_empty_string_on_oracle_keeps_it(clean_db):

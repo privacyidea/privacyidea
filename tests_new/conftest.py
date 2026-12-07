@@ -213,6 +213,7 @@ def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
 
     The log file goes to a temporary folder instead of the working directory. pytest captures the log records anyway.
     """
+    make_sqlite_strict(os.environ["TEST_DATABASE_URL"])
     with pytest.MonkeyPatch.context() as monkeypatch:
         # create_app reads settings from PRIVACYIDEA_* environment variables
         monkeypatch.setenv("PRIVACYIDEA_PI_LOGFILE", str(tmp_path_factory.mktemp("log") / "privacyidea.log"))
@@ -220,7 +221,6 @@ def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
     # First in the list, so it runs before the handlers of the app put their values on g
     application.before_request_funcs.setdefault(None, []).insert(0, _start_request_with_empty_g)
     with application.app_context():
-        make_sqlite_strict(db.engine)
         db.drop_all()
         db.create_all()
     yield application
