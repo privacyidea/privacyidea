@@ -14,13 +14,10 @@ from privacyidea.lib.policy import SCOPE
 from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_rejected
+from ...helpers.otp import USERSTORE_PASSWORD
 from ...helpers.records import last_audit_entry, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
-
-# The user passthru of testdata/passwords has no token
-USERSTORE_PASSWORD = "pthru"
-
 
 def check(api, password: str, **data):
     return api.post("/validate/check", data={"user": "passthru", "pass": password, **data})

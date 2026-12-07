@@ -30,7 +30,7 @@ from privacyidea.models import AuthCache, AuthenticationLog, NodeName, db
 
 from ...helpers.asserts import assert_accepted, assert_error, assert_rejected
 from ...helpers.clock import NOW
-from ...helpers.otp import PIN, SPASS_PIN, hotp
+from ...helpers.otp import PIN, SPASS_PIN, USERSTORE_PASSWORD, hotp
 from ...helpers.records import authentication_log_reasons, last_audit_entry, last_authentication_log_entry
 
 pytestmark = pytest.mark.usefixtures("controlled_clock")
@@ -136,6 +136,35 @@ def test_without_auth_cache_nothing_is_cached(api, hotp_token):
 
     assert_accepted(response)
     assert db.session.execute(select(AuthCache)).scalars().all() == []
+
+
+# --- otppin -----------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def passthru_token(make_token, realm1):
+    """HOTP token P1 with PIN of the user passthru, whose user store password is USERSTORE_PASSWORD."""
+    make_token(serial="P1", pin=PIN, user=User("passthru", realm1))
+
+
+@pytest.mark.parametrize(("otppin", "password"), [("userstore", USERSTORE_PASSWORD), ("none", ""), ("tokenpin", PIN)])
+def test_otppin_decides_what_comes_before_the_otp_value(api, passthru_token, make_policy, otppin, password):
+    make_policy(SCOPE.AUTH, {PolicyAction.OTPPIN: otppin})
+
+    response = check(api, {"user": "passthru", "pass": password + hotp(0)})
+
+    assert_accepted(response)
+
+
+@pytest.mark.parametrize(("otppin", "event_type"), [("userstore", AuthEventType.PASSWORD_FAIL),
+                                                    ("none", AuthEventType.PIN_FAIL)])
+def test_token_pin_is_rejected_when_otppin_asks_for_something_else(api, passthru_token, make_policy, otppin,
+                                                                    event_type):
+    make_policy(SCOPE.AUTH, {PolicyAction.OTPPIN: otppin})
+
+    response = check(api, {"user": "passthru", "pass": PIN + hotp(0)})
+
+    assert_rejected(response)
+    assert last_authentication_log_entry().event_type == event_type
 
 
 # --- disabled_token_types ---------------------------------------------------------------------------------------------

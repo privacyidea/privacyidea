@@ -20,6 +20,8 @@ PHONE = "+49 123 456"
 EMAIL = "cornelius@example.com"
 # PIN for tokens in tests that need one
 PIN = "pin"
+# Password of the user passthru in testdata/passwords, which has no token of its own
+USERSTORE_PASSWORD = "pthru"
 # PIN of a simple pass token, which authenticates alone
 SPASS_PIN = "spass"
 

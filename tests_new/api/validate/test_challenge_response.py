@@ -20,6 +20,7 @@ from privacyidea.lib.config import set_privacyidea_config
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE
 from privacyidea.lib.token import revoke_token
+from privacyidea.lib.user import User
 
 from ...helpers.asserts import assert_accepted, assert_challenge, assert_rejected
 from ...helpers.clock import NOW
@@ -145,6 +146,37 @@ def test_answer_with_a_clock_before_the_challenge_was_created_is_rejected(api, h
     assert last_authentication_log_entry().event_type == AuthEventType.CHALLENGE_ANSWERED_FAIL
     # The challenge is not removed, so it can still be answered once the clocks agree
     assert challenged_serials(transaction_id) == ["HOTP1"]
+
+
+def assert_rejected_without_a_challenged_token(response) -> None:
+    """Rejected as an unknown transaction. The audit names none of the challenged tokens, their challenge stays."""
+    assert_rejected(response)
+    # Oracle stores the empty serial as NULL
+    assert last_audit_entry().serial in ("", None)
+    assert authentication_log_reasons(last_authentication_log_entry()) == {
+        AuthEventReason.CHALLENGE_UNKNOWN_TRANSACTION}
+    assert [challenge.serial for challenge in get_challenges()] == ["HOTP1"]
+
+
+def test_answer_with_the_transaction_of_another_user_is_rejected(api, hotp_token, make_token, realm1,
+                                                                 challenge_response):
+    # selfservice has a token with the same key, so the value is right, but the challenge is one of cornelius
+    make_token(serial="OTHER", pin=PIN, user=User("selfservice", realm1))
+    transaction_id = trigger_challenge(api, {"user": "cornelius", "pass": PIN})
+
+    response = api.post("/validate/check", data={"user": "selfservice", "transaction_id": transaction_id,
+                                                 "pass": hotp(0)})
+
+    assert_rejected_without_a_challenged_token(response)
+
+
+def test_answer_with_an_unknown_transaction_is_rejected(api, hotp_token, challenge_response):
+    trigger_challenge(api, {"user": "cornelius", "pass": PIN})
+
+    response = api.post("/validate/check", data={"user": "cornelius", "transaction_id": "123456789012345678",
+                                                 "pass": hotp(0)})
+
+    assert_rejected_without_a_challenged_token(response)
 
 
 # --- other token types ------------------------------------------------------------------------------------------------
