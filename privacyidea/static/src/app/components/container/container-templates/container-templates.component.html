@@ -154,7 +154,7 @@
                     (click)="$event.stopPropagation(); onClickTemplateName(template)"
                     (keydown.enter)="$event.stopPropagation(); onClickTemplateName(template)"
                     (keydown.space)="$event.preventDefault(); $event.stopPropagation(); onClickTemplateName(template)"
-                    class="text-link-button cursor-pointer"
+                    class="cursor-pointer"
                     [attr.aria-label]="editTemplateLabel(template.name)">
                     {{ template.name }}
                   </a>

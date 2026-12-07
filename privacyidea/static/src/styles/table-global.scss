@@ -49,10 +49,24 @@ mat-paginator .mat-mdc-paginator-container {
   );
 }
 
+// Links in running text (hints, dialogs, descriptions) are underlined, since colour alone does not mark them
+// as links (WCAG 1.4.1). Where the position already does - table cells, menus - and on links styled as buttons,
+// the underline is left off. The navigation and the dashboard widget titles set their own.
 a {
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
   color: table.$link-color;
   cursor: pointer;
+}
+
+td a,
+th a,
+.mat-mdc-cell a,
+.mat-mdc-header-cell a,
+a.mat-mdc-menu-item,
+a.mat-mdc-button-base,
+a.mat-mdc-fab-base {
+  text-decoration: none;
 }
 
 // A table picks its striping mode by class; each mode is applied here exactly once, so a table

@@ -38,4 +38,7 @@ export class LoginLogoComponent {
     }
     return environment.proxyUrl + "/static/public/" + this.configService.config()?.logo;
   });
+
+  // A custom logo stands in for the brand name, which the default logo shows as a text image next to it.
+  customLogoAlt = computed(() => this.configService.config()?.page_title || "privacyIDEA");
 }

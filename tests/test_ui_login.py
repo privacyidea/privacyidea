@@ -324,7 +324,8 @@ class ConfigTestCase(MyApiTestCase):
             self.assertEqual("static/customize", config["customization"])
             self.assertEqual("", config["custom_css"])
             self.assertEqual("", config["logo"])
-            self.assertEqual("privacyIDEA Authentication System", config["page_title"])
+            # Empty unless PI_PAGE_TITLE is set: the new UI then names a custom logo "privacyIDEA"
+            self.assertEqual("", config["page_title"])
             self.assertEqual("", config["realms"])
             self.assertEqual("", config["show_node"])
             self.assertEqual("templates/menu.html", config["customization_menu_file"])
@@ -364,7 +365,7 @@ class ConfigTestCase(MyApiTestCase):
             self.assertEqual("hide", config["passkey_login"])
 
     def test_03_get_ui_config_deactivated(self):
-        """When PI_UI_DEACTIVATED, get_render_context returns {} (only logo is appended by endpoint)."""
+        """When PI_UI_DEACTIVATED, get_render_context returns {} (only logo and page title are appended by endpoint)."""
         self.app.config['PI_UI_DEACTIVATED'] = True
         with self.app.test_request_context("/config", method="GET"):
             res = self.app.full_dispatch_request()

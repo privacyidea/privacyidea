@@ -449,5 +449,7 @@ def get_ui_config():
     # For the new UI we do not define a default logo
     logo = current_app.config.get("PI_LOGO", "")
     render_context['logo'] = logo
+    # The new UI names a custom logo after the page title, so it needs to know whether one is configured
+    render_context['page_title'] = current_app.config.get("PI_PAGE_TITLE", "")
     return send_result(render_context)
 

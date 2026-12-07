@@ -34,6 +34,8 @@ export interface AppConfig {
   customization: string;
   realms: string;
   logo: string;
+  // PI_PAGE_TITLE, empty unless configured. Names a custom logo.
+  page_title: string;
   show_node: string;
   external_links: boolean;
   has_job_queue: string;
@@ -64,6 +66,7 @@ export class ConfigService implements ConfigServiceInterface {
     customization: "",
     realms: "",
     logo: "",
+    page_title: "",
     show_node: "",
     external_links: false,
     has_job_queue: "false",
