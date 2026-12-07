@@ -43,6 +43,8 @@
     <button
       (click)="reopenEnrollmentDialog()"
       matTooltip="Reopen enrollment dialog"
+      aria-label="Reopen enrollment dialog"
+      i18n-aria-label="@@common.reopenEnrollment"
       i18n-matTooltip="@@common.reopenEnrollment"
       [ngClass]="{ hidden: !registerResponse() }"
       mat-icon-button

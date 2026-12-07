@@ -212,7 +212,9 @@
                   (click)="startEdit(token)"
                   i18n-matTooltip="@@machine.editOptions"
                   mat-icon-button
-                  matTooltip="Edit Options">
+                  matTooltip="Edit Options"
+                  aria-label="Edit Options"
+                  i18n-aria-label="@@machine.editOptions">
                   <mat-icon>edit</mat-icon>
                 </button>
                 <button
@@ -220,7 +222,9 @@
                   color="warn"
                   i18n-matTooltip="@@machine.detach"
                   mat-icon-button
-                  matTooltip="Detach">
+                  matTooltip="Detach"
+                  aria-label="Detach"
+                  i18n-aria-label="@@machine.detach">
                   <mat-icon>delete</mat-icon>
                 </button>
               } @else {
@@ -229,7 +233,9 @@
                   color="primary"
                   i18n-matTooltip="@@machine.saveOptions"
                   mat-icon-button
-                  matTooltip="Save Options">
+                  matTooltip="Save Options"
+                  aria-label="Save Options"
+                  i18n-aria-label="@@machine.saveOptions">
                   <mat-icon>save</mat-icon>
                 </button>
                 <button
@@ -237,7 +243,9 @@
                   class="red"
                   i18n-matTooltip="@@common.cancel"
                   mat-icon-button
-                  matTooltip="Cancel">
+                  matTooltip="Cancel"
+                  aria-label="Cancel"
+                  i18n-aria-label="@@common.cancel">
                   <mat-icon>cancel</mat-icon>
                 </button>
               }

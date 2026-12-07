@@ -4,6 +4,7 @@ const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 const stylistic = require("@stylistic/eslint-plugin");
+const piA11y = require("./tools/eslint-rules/icon-button-name");
 
 module.exports = defineConfig([
   {
@@ -58,6 +59,9 @@ module.exports = defineConfig([
   {
     files: ["**/*.html"],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {}
+    plugins: { "pi-a11y": piA11y },
+    rules: {
+      "pi-a11y/icon-button-name": "error"
+    }
   }
 ]);

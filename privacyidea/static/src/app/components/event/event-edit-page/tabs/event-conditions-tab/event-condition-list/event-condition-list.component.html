@@ -29,7 +29,9 @@
               (click)="disableShowDescription(conditionName)"
               i18n-matTooltip="@@event.hideDescription"
               mat-icon-button
-              matTooltip="Hide Description">
+              matTooltip="Hide Description"
+              aria-label="Hide Description"
+              i18n-aria-label="@@event.hideDescription">
               <mat-icon>info</mat-icon>
             </button>
           } @else {
@@ -37,7 +39,9 @@
               (click)="enableShowDescription(conditionName)"
               i18n-matTooltip="@@event.showDescription"
               mat-icon-button
-              matTooltip="Show Description">
+              matTooltip="Show Description"
+              aria-label="Show Description"
+              i18n-aria-label="@@event.showDescription">
               <mat-icon>info_outline</mat-icon>
             </button>
           }
