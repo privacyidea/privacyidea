@@ -120,7 +120,7 @@ $button-low-contrast-variant: linear-gradient(
 }
 
 .remove-keyword {
-  color: var(--red-light);
+  color: var(--red-base);
 }
 
 .change-keyword {
@@ -369,7 +369,8 @@ $button-low-contrast-variant: linear-gradient(
 }
 
 .action-button-warn-secondary {
-  // The orange of the warning ramp, set deep enough that the label keeps 4.5:1 on the card in both themes.
+  // The orange of the warning ramp, set deep enough that the label keeps 4.5:1 on the card in both themes, also under
+  // the hover and focus state layer.
   @include action-button(
     var(--mat-sys-surface-container-lowest),
     var(--warn-base),

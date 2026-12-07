@@ -50,8 +50,8 @@ html {
     --green-base-hover: light-dark(hsl(120, 39%, 40%), hsl(120, 39%, 30%));
 
     --red-dark: light-dark(hsl(2, 64%, 44%), hsl(2, 64%, 50%));
-    --red-base: light-dark(hsl(2, 64%, 50%), hsl(2, 64%, 60%));
-    --red-light: light-dark(hsl(2, 64%, 52%), hsl(2, 64%, 62%));
+    // Deep enough in both modes that red text keeps 4.5:1 on the card, also under a 12% tint of itself.
+    --red-base: light-dark(hsl(2, 64%, 46%), hsl(2, 64%, 64%));
     --red-light-active: light-dark(hsl(2, 64%, 58%), hsl(2, 64%, 66%));
     --red-base-hover: light-dark(hsl(2, 64%, 60%), hsl(2, 64%, 30%));
 
@@ -61,7 +61,7 @@ html {
     --yellow-light-active: light-dark(hsl(34, 85%, 60%), hsl(34, 85%, 50%));
     --yellow-base-hover: light-dark(hsl(34, 85%, 45%), hsl(34, 85%, 32%));
     // Orange label/outline colour of warning-tone secondary actions, held clear of the surface in both modes.
-    --warn-base: light-dark(hsl(34, 85%, 34%), hsl(34, 85%, 58%));
+    --warn-base: light-dark(hsl(34, 85%, 31%), hsl(34, 85%, 58%));
     // The raised tile of a select panel: white on the grey panel in the light theme, a step above the panel in the dark one.
     --select-option-bg: light-dark(hsl(0, 0%, 100%), hsl(0, 0%, 27%));
 
@@ -152,8 +152,7 @@ html {
     --green-base-hover: hsl(120, 39%, 40%);
 
     --red-dark: hsl(2, 64%, 44%);
-    --red-base: hsl(2, 64%, 50%);
-    --red-light: hsl(2, 64%, 52%);
+    --red-base: hsl(2, 64%, 46%);
     --red-light-active: hsl(2, 64%, 58%);
     --red-base-hover: hsl(2, 64%, 60%);
 
@@ -162,7 +161,7 @@ html {
     --yellow-light: hsl(34, 85%, 55%);
     --yellow-light-active: hsl(34, 85%, 60%);
     --yellow-base-hover: hsl(34, 85%, 45%);
-    --warn-base: hsl(34, 85%, 34%);
+    --warn-base: hsl(34, 85%, 31%);
     // The raised tile of a select panel: white on the grey panel in the light theme, a step above the panel in the dark one.
     --select-option-bg: hsl(0, 0%, 100%);
 
@@ -247,8 +246,7 @@ html {
     --green-base-hover: hsl(120, 39%, 30%);
 
     --red-dark: hsl(2, 64%, 50%);
-    --red-base: hsl(2, 64%, 60%);
-    --red-light: hsl(2, 64%, 62%);
+    --red-base: hsl(2, 64%, 64%);
     --red-light-active: hsl(2, 64%, 66%);
     --red-base-hover: hsl(2, 64%, 30%);
 
