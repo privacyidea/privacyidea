@@ -1559,3 +1559,89 @@ describe("YubikeyApiPayloadMapper", () => {
     expect(result.otpLength).toBe(0);
   });
 });
+
+describe("boolean values of a stored payload and of the token info", () => {
+  type Reader = (value: unknown) => unknown;
+  const fromPayload = (mapper: { fromApiPayload: (p: never) => unknown }, type: string, key: string): Reader => {
+    return (value) => mapper.fromApiPayload({ type, [key]: value } as never);
+  };
+
+  // [name, reader of the payload, field of the result, whether an absent key keeps the field absent]
+  const payloadCases: [string, Reader, string, boolean][] = [
+    ["sms dynamic_phone", fromPayload(new SmsApiPayloadMapper(), "sms", "dynamic_phone"), "readNumberDynamically", true],
+    ["email dynamic_email", fromPayload(new EmailApiPayloadMapper(), "email", "dynamic_email"), "readEmailDynamically", false],
+    ["hotp genkey", fromPayload(new HotpApiPayloadMapper(), "hotp", "genkey"), "generateOnServer", true],
+    ["totp genkey", fromPayload(new TotpApiPayloadMapper(), "totp", "genkey"), "generateOnServer", true],
+    ["daypassword genkey", fromPayload(new DaypasswordApiPayloadMapper(), "daypassword", "genkey"), "generateOnServer", true],
+    ["applspec genkey", fromPayload(new ApplspecApiPayloadMapper(), "applspec", "genkey"), "generateOnServer", true],
+    ["hotp 2stepinit", fromPayload(new HotpApiPayloadMapper(), "hotp", "2stepinit"), "twoStepInit", true],
+    ["totp 2stepinit", fromPayload(new TotpApiPayloadMapper(), "totp", "2stepinit"), "twoStepInit", true],
+    ["remote remote.local_checkpin", fromPayload(new RemoteApiPayloadMapper(), "remote", "remote.local_checkpin"), "checkPinLocally", false],
+    ["base rollover", fromPayload(new BaseApiPayloadMapper(), "hotp", "rollover"), "rollover", true]
+  ];
+  const field = (result: unknown, name: string) => (result as Record<string, unknown>)[name];
+
+  describe("payload of a template token", () => {
+    it.each(payloadCases)("reads an empty %s as false without throwing", (_name, read, name) => {
+      expect(() => read("")).not.toThrow();
+      expect(field(read(""), name)).toBe(false);
+    });
+
+    it.each(payloadCases)("reads False, 0 and tRuE of %s as false", (_name, read, name) => {
+      expect(field(read("False"), name)).toBe(false);
+      expect(field(read(0), name)).toBe(false);
+      expect(field(read("tRuE"), name)).toBe(false);
+    });
+
+    it.each(payloadCases)("reads True, 1, 1 as a number and true of %s as true (guard)", (_name, read, name) => {
+      expect(field(read("True"), name)).toBe(true);
+      expect(field(read("1"), name)).toBe(true);
+      expect(field(read(1), name)).toBe(true);
+      expect(field(read(true), name)).toBe(true);
+    });
+
+    it.each(payloadCases)("keeps an absent %s as the guard of today says (guard)", (_name, read, name, staysAbsent) => {
+      const result = read(undefined) as Record<string, unknown>;
+      if (staysAbsent) {
+        expect(name in result).toBe(false);
+      } else {
+        expect(result[name]).toBe(false);
+      }
+    });
+  });
+
+  describe("token info", () => {
+    const fromInfo = (mapper: { fromTokenDetailsToEnrollmentData: (d: TokenDetails) => unknown }, key: string) => {
+      return (value: string) => mapper.fromTokenDetailsToEnrollmentData({ info: { [key]: value } } as unknown as TokenDetails);
+    };
+    const infoCases: [string, (value: string) => unknown, string][] = [
+      ["dynamic_phone", fromInfo(new SmsApiPayloadMapper(), "dynamic_phone"), "readNumberDynamically"],
+      ["dynamic_email", fromInfo(new EmailApiPayloadMapper(), "dynamic_email"), "readEmailDynamically"],
+      ["remote.local_checkpin", fromInfo(new RemoteApiPayloadMapper(), "remote.local_checkpin"), "checkPinLocally"]
+    ];
+
+    it.each(infoCases)("reads an empty %s as false without throwing", (_name, read, name) => {
+      expect(() => read("")).not.toThrow();
+      expect(field(read(""), name)).toBe(false);
+    });
+
+    it.each(infoCases)("reads False, 0 and tRuE of %s as false", (_name, read, name) => {
+      expect(field(read("False"), name)).toBe(false);
+      expect(field(read("0"), name)).toBe(false);
+      expect(field(read("tRuE"), name)).toBe(false);
+    });
+
+    it.each(infoCases)("reads True and 1 of %s as true (guard)", (_name, read, name) => {
+      expect(field(read("True"), name)).toBe(true);
+      expect(field(read("1"), name)).toBe(true);
+    });
+
+    it("reads an empty rollover as false without throwing", () => {
+      const read = (value: string) =>
+        new BaseApiPayloadMapper().fromTokenDetailsToEnrollmentData({ info: { rollover: value } } as unknown as TokenDetails);
+      expect(() => read("")).not.toThrow();
+      expect(read("").rollover).toBe(false);
+      expect(read("True").rollover).toBe(true);
+    });
+  });
+});

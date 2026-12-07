@@ -19,7 +19,7 @@
 
 import { Injectable } from "@angular/core";
 import { TokenDetails, TokenTypeKey } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 
 export interface EnrollmentResponse<D extends EnrollmentResponseDetail = EnrollmentResponseDetail> {
   type: string;
@@ -166,7 +166,7 @@ export class BaseApiPayloadMapper implements TokenApiPayloadMapper<TokenEnrollme
       ...(data.realm && { realm: data.realm }),
       ...(data.pin && { pin: data.pin }),
       ...(data.serial && { serial: data.serial }),
-      ...(data.rollover != null && { rollover: data.rollover })
+      ...(data.rollover != null && { rollover: isTrue(data.rollover) })
     };
   }
 
@@ -181,7 +181,7 @@ export class BaseApiPayloadMapper implements TokenApiPayloadMapper<TokenEnrollme
       realm: Array.isArray(details.realms) && details.realms.length > 0 ? details.realms[0] : undefined,
       pin: details.info?.pin ?? undefined,
       serial: details.serial ?? undefined,
-      rollover: details.info?.rollover != null ? parseBooleanValue(details.info.rollover) : undefined
+      rollover: details.info?.rollover != null ? isTrue(details.info.rollover) : undefined
     };
   }
 }
