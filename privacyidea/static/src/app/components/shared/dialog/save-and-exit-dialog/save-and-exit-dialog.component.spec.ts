@@ -127,6 +127,21 @@ describe("SaveAndExitDialogComponent", () => {
       component.onAction("save-exit");
       expect(spy).toHaveBeenCalledWith("save-exit");
     });
+
+    it("closes like Cancel on Escape, without a result", () => {
+      const spy = jest.spyOn(mockDialogRef, "close");
+      mockDialogRef.fireKeydownEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith();
+    });
+
+    it("stays open on other keys and on a click beside it", () => {
+      const spy = jest.spyOn(mockDialogRef, "close");
+      mockDialogRef.fireKeydownEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      mockDialogRef.fireBackdropClick();
+      expect(spy).not.toHaveBeenCalled();
+      expect(mockDialogRef.disableClose).toBe(true);
+    });
   });
 
   it("passes the axe accessibility checks", async () => {
