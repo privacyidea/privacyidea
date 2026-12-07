@@ -23,6 +23,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { PiResponse } from "@app/app.component";
 import { AuthService } from "@services/auth/auth.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { ContainerDetailData, ContainerDetails, ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
@@ -94,6 +95,15 @@ describe("UserDetailsContainerTableComponent", () => {
       state: component.tableState,
       right: "container_list"
     });
+  });
+
+  it("announces the new state of a container after its state was toggled", () => {
+    const announcer = TestBed.inject(StateAnnouncerService);
+    const announce = jest.spyOn(announcer, "containerActiveChanged").mockImplementation();
+    component.handleStateClick({ serial: "CONT1", states: ["active"] } as ContainerDetailData);
+    expect(announce).toHaveBeenCalledWith("CONT1", false);
+    component.handleStateClick({ serial: "CONT2", states: [] } as unknown as ContainerDetailData);
+    expect(announce).toHaveBeenCalledWith("CONT2", true);
   });
 
   it("should create", () => {

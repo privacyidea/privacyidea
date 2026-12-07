@@ -388,6 +388,15 @@ describe("BlocklistComponent", () => {
     expect(component.getSortIcon("identifier")).toBe("keyboard_arrow_downward");
   });
 
+  it("ariaSort reports the sort state of a column for assistive technology", () => {
+    expect(component.ariaSort("identifier")).toBe("ascending");
+    expect(component.ariaSort("blocked_at")).toBe("none");
+    component.onSortEvent("identifier");
+    expect(component.ariaSort("identifier")).toBe("descending");
+    component.sort.set({ active: "identifier", direction: "" });
+    expect(component.ariaSort("identifier")).toBe("none");
+  });
+
   describe("toolbar actions", () => {
     it("offers block, unblock and delete-expired in that order", () => {
       expect(toolbarActions(component).map((candidate) => candidate.id)).toEqual([

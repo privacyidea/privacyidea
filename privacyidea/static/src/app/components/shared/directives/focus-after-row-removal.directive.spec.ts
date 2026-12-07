@@ -113,4 +113,27 @@ describe("FocusAfterRowRemovalDirective", () => {
 
     expect(document.activeElement).toBe(document.body);
   });
+
+  it("ignores a remembered row older than the time a removal takes", () => {
+    const now = jest.spyOn(Date, "now");
+    now.mockReturnValue(1_000);
+    button("remove-A").focus();
+    button("remove-A").click();
+    now.mockReturnValue(1_000 + 31_000);
+    fixture.detectChanges();
+    fixture.componentInstance.rows.set(["B", "C"]);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(document.body);
+    now.mockRestore();
+  });
+
+  it("keeps the remembered row when the click lands outside of the table", () => {
+    button("remove-B").click();
+    button("outside").click();
+    button("outside").blur();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(button("remove-C"));
+  });
 });
