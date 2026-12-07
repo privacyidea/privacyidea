@@ -75,4 +75,12 @@ describe("PageFocusService", () => {
     await navigate("/tokens?page=2&sort=serial#top");
     expect(document.activeElement).toBe(filter);
   });
+
+  it("leaves focus alone when the new page has no heading", async () => {
+    await navigate("/tokens");
+    heading.remove();
+    filter.focus();
+    await navigate("/policies");
+    expect(document.activeElement).toBe(filter);
+  });
 });
