@@ -31,7 +31,8 @@ Technically user policies control the use of the REST API
    all actions available to them to manage their tokens, except the actions that
    always need their policy: :ref:`user_set_custom_user_attributes`,
    :ref:`user_delete_custom_user_attributes`, ``otp_pin_set_random`` (needed by
-   ``setrandompin``) and ``sms_gateways`` (choosing a gateway at enrollment).
+   ``setrandompin``), ``sms_gateways`` (choosing a gateway at enrollment) and
+   :ref:`user_policy_2step` (two-step enrollment).
 
 The following actions are available in the scope
 *user*:

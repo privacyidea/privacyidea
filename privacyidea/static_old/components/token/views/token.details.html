@@ -463,7 +463,7 @@
             </td>
         </tr>
 
-        <tr ng-hide="token.locked || !checkRight('setrandompin')">
+        <tr ng-hide="token.locked || !checkRight('setrandompin') || !checkRight('otp_pin_set_random')">
             <td>
                 <span ng-show="randomPin" translate>Random generated PIN</span>
             </td>
