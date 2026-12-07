@@ -109,9 +109,9 @@ export function mergeWebAuthnSignRequests(
 
 /**
  * The browser reports a WebAuthn dialog that the user closed, or that timed out, as NotAllowedError. Its text is in
- * English and tells the user nothing new, so the service shows no notification for it.
+ * English and tells the user nothing new, so neither the service nor the login page shows an error for it.
  */
-function isBrowserNotAllowedError(error: unknown): boolean {
+export function isBrowserNotAllowedError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotAllowedError";
 }
 

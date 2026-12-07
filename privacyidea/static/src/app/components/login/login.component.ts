@@ -54,6 +54,7 @@ import { NotificationService, NotificationServiceInterface } from "@services/not
 import { SessionTimerService, SessionTimerServiceInterface } from "@services/session-timer/session-timer.service";
 import { UiPreferencesService, UiPreferencesServiceInterface } from "@services/user-settings/ui-preferences.service";
 import {
+  isBrowserNotAllowedError,
   mergeWebAuthnSignRequests,
   ValidateService,
   ValidateServiceInterface
@@ -326,7 +327,11 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       })
       .subscribe({
         next: (response: AuthResponse) => this.evaluateResponse(response, "webauthn", realm),
-        error: (err: HttpErrorResponse) => this.handleError(err, "webauthn")
+        error: (err: HttpErrorResponse) => {
+          if (!isBrowserNotAllowedError(err)) {
+            this.handleError(err, "webauthn");
+          }
+        }
       });
     this.loginRequests.add(this.loginFormRequest);
   }
@@ -352,7 +357,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         }
       },
       error: (err: HttpErrorResponse) => {
-        this.handleError(err, "passkey");
+        if (!isBrowserNotAllowedError(err)) {
+          this.handleError(err, "passkey");
+        }
         this.passkeyButtonLoginRunning.set(false);
       }
     });

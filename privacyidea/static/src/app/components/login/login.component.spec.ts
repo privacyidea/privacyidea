@@ -561,11 +561,31 @@ describe("LoginComponent", () => {
     it("shows the translated fallback, not the browser's text, when the passkey dialog fails", () => {
       jest
         .spyOn(validateService, "authenticatePasskey")
-        .mockReturnValue(throwError(() => new DOMException("The operation was aborted.", "NotAllowedError")));
+        .mockReturnValue(throwError(() => new DOMException("The relying party ID is not valid.", "SecurityError")));
 
       component.passkeyLogin();
 
       expect(component.errorMessage()).toBe("Error during Passkey login");
+    });
+
+    it("shows no error when the user closes the passkey dialog, and the button works again", () => {
+      jest
+        .spyOn(validateService, "authenticatePasskey")
+        .mockReturnValue(
+          throwError(() => new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"))
+        );
+      component.errorMessage.set("Error during Passkey login");
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+
+      component.passkeyLogin();
+      fixture.detectChanges();
+
+      expect(alert.textContent?.trim()).toBe("");
+
+      component.passkeyLogin();
+
+      expect(validateService.authenticatePasskey).toHaveBeenCalledTimes(2);
     });
 
     it("empties the alert during a passkey retry, so that the same error is announced again", () => {
@@ -580,7 +600,7 @@ describe("LoginComponent", () => {
 
       expect(alert.textContent?.trim()).toBe("");
 
-      passkeyResult.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+      passkeyResult.error(new DOMException("The relying party ID is not valid.", "SecurityError"));
       fixture.detectChanges();
 
       expect(alert.textContent).toContain("Error during Passkey login");
@@ -689,10 +709,27 @@ describe("LoginComponent", () => {
 
       expect(alert.textContent?.trim()).toBe("");
 
-      webAuthnResult.error(new DOMException("The operation was aborted.", "NotAllowedError"));
+      webAuthnResult.error(new DOMException("The relying party ID is not valid.", "SecurityError"));
       fixture.detectChanges();
 
       expect(alert.textContent).toContain("Error during WebAuthn login");
+    });
+
+    it("shows no error when the user closes the WebAuthn dialog", () => {
+      jest
+        .spyOn(validateService, "authenticateWebAuthn")
+        .mockReturnValue(
+          throwError(() => new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"))
+        );
+      component.webAuthnTriggered.set({ challenge: "abc" } as unknown as WebAuthnSignRequest);
+      component.errorMessage.set("Error during WebAuthn login");
+      fixture.detectChanges();
+      const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+
+      component.webAuthnLogin();
+      fixture.detectChanges();
+
+      expect(alert.textContent?.trim()).toBe("");
     });
 
     it("should do nothing if webAuthn is not triggered", () => {
