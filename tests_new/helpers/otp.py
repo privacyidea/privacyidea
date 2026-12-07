@@ -4,7 +4,7 @@
 OTP values computed independently of privacyIDEA, so a test does not check the code with itself.
 
 ``hotp`` and ``totp`` follow RFC 4226 and RFC 6238 with the standard library only. The RFC test vectors below check
-them in ``test_otp.py``.
+them in ``tests_new/test_helpers.py``.
 """
 import hashlib
 import hmac

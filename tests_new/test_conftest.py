@@ -52,7 +52,7 @@ def test_ids_start_at_one(clean_db):
 def test_container_written_by_a_test_is_in_the_database(clean_db):
     serial = init_container({"type": "generic"})["container_serial"]
 
-    assert db.session.execute(select(TokenContainer.id).where(TokenContainer.serial == serial)).scalar_one() == 1
+    assert db.session.execute(select(TokenContainer.serial)).scalars().all() == [serial]
 
 
 def test_identity_ids_start_at_one(clean_db):

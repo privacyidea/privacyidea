@@ -23,6 +23,8 @@ time.tzset()
 
 # The database has to be chosen before privacyidea is imported: TestingConfig reads TEST_DATABASE_URL when its class
 # is defined.
+from sqlalchemy.engine.url import make_url  # noqa: E402
+
 _worker = os.environ.get("PYTEST_XDIST_WORKER")
 if not os.environ.get("TEST_DATABASE_URL"):
     # A fresh file per process, so no stale schema and no other process can get in the way
@@ -32,12 +34,14 @@ if not os.environ.get("TEST_DATABASE_URL"):
 elif _worker:
     # CI creates one database per xdist worker, named after the worker
     _url = os.environ["TEST_DATABASE_URL"]
+    _parsed = make_url(_url)
     if _url.startswith("sqlite"):
-        os.environ["TEST_DATABASE_URL"] = _url.replace(".sqlite", f"-{_worker}.sqlite")
+        # Only the file name gets the suffix, not a directory that happens to contain ".sqlite"
+        _file = Path(_parsed.database)
+        os.environ["TEST_DATABASE_URL"] = _parsed.set(
+            database=str(_file.with_name(f"{_file.stem}-{_worker}{_file.suffix}"))).render_as_string(hide_password=False)
     elif _url.startswith("oracle"):
         # On Oracle the schema is the user, so the user gets the suffix
-        from sqlalchemy.engine.url import make_url
-        _parsed = make_url(_url)
         os.environ["TEST_DATABASE_URL"] = _parsed.set(
             username=f"{_parsed.username}_{_worker}").render_as_string(hide_password=False)
     else:
@@ -76,21 +80,25 @@ REPOSITORY = TESTS_NEW.parent
 TESTDATA = REPOSITORY / "tests" / "testdata"
 CONFIG_FILE = TESTDATA / "test_pi.cfg"
 LOCAL_HOSTS = ["127.0.0.1", "::1", "localhost"]
+# The test database may run on another host, such as a container or the Oracle server
+ALLOWED_HOSTS = LOCAL_HOSTS + [host for host in [make_url(os.environ["TEST_DATABASE_URL"]).host] if host]
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """
-    Network guard: a test in tests_new may only connect to this machine, unless it is marked ``integration``.
+    Network guard: a test in tests_new may only connect to this machine and the host of the test database, unless it
+    is marked ``integration``.
 
     The rules are pytest-socket markers, set here so they only apply to tests_new and not to the old tests.
     """
     for item in items:
-        if TESTS_NEW not in Path(item.path).parents:
+        # Resolved like TESTS_NEW, so a checkout reached through a symlink is guarded as well
+        if TESTS_NEW not in Path(item.path).resolve().parents:
             continue
         if item.get_closest_marker("integration"):
             item.add_marker(pytest.mark.enable_socket)
         else:
-            item.add_marker(pytest.mark.allow_hosts(LOCAL_HOSTS))
+            item.add_marker(pytest.mark.allow_hosts(ALLOWED_HOSTS))
 
 
 @event.listens_for(Engine, "connect")

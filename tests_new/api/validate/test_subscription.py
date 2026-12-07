@@ -18,6 +18,12 @@ from ...helpers.otp import PIN, hotp
 pytestmark = pytest.mark.usefixtures("controlled_clock")
 
 
+def largest_value(start: int, stop: int | None = None, step: int = 1) -> int:
+    """``random.randrange`` that always gives its largest value."""
+    values = range(start) if stop is None else range(start, stop, step)
+    return values[-1]
+
+
 @pytest.fixture
 def free_tier_exceeded(app, make_token, cornelius, realm1, monkeypatch):
     """
@@ -30,7 +36,7 @@ def free_tier_exceeded(app, make_token, cornelius, realm1, monkeypatch):
     # Count the users on every check
     monkeypatch.setitem(app.config, "PI_SUBSCRIPTION_COUNT_INTERVAL", 0)
     # Above the limit the check refuses at random. The largest value always refuses.
-    monkeypatch.setattr("random.randrange", lambda stop, *args, **kwargs: stop - 1)
+    monkeypatch.setattr("random.randrange", largest_value)
 
 
 def check(api, user_agent: str, otp: str):
