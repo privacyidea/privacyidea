@@ -19,6 +19,7 @@
 import { COMMA, ENTER } from "@angular/cdk/keycodes";
 import { Component, effect, input, output, signal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { MatChipInputEvent, MatChipsModule } from "@angular/material/chips";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
@@ -32,7 +33,7 @@ import { MatIconModule } from "@angular/material/icon";
  */
 @Component({
   selector: "app-chip-list-input",
-  imports: [FormField, MatChipsModule, MatFormFieldModule, MatIconModule],
+  imports: [FormField, InfoHintComponent, MatChipsModule, MatFormFieldModule, MatIconModule],
   templateUrl: "./chip-list-input.component.html",
   styleUrl: "./chip-list-input.component.scss",
   host: { class: "chip-list-input" }
@@ -47,6 +48,8 @@ export class ChipListInputComponent {
   readonly chipLabel = input<(value: string) => string>((value) => value);
   // Width utility class applied to the form field (e.g. "input-width-xl"). Defaults to filling the host.
   readonly fieldClass = input<string>("width-full");
+  // Explanation of the field, shown in a tooltip on an info icon inside the form field. No icon while empty.
+  readonly infoText = input<string>("");
   readonly valuesChange = output<string[]>();
 
   protected readonly separatorKeyCodes = [ENTER, COMMA];

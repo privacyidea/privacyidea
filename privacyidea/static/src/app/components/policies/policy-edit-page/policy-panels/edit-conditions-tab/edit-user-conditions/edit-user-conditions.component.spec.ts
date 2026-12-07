@@ -21,6 +21,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
 import { ResolverService } from "@services/resolver/resolver.service";
 import { MockRealmService } from "@testing/mock-services";
@@ -239,6 +240,27 @@ describe("EditUserConditionsComponent", () => {
       await flush();
 
       expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains realms, resolvers, the check-all option and the user name", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("The realm of the request's user"),
+        expect.stringContaining("the one with the lowest priority number wins"),
+        expect.stringContaining("An empty user"),
+        expect.stringContaining("Other values are regular expressions for the whole name")
+      ]);
+    });
+
+    it("places the check-all hint next to the checkbox and keeps its description", () => {
+      const wrapper = (fixture.nativeElement as HTMLElement).querySelector(".check-all-resolvers")!;
+      expect(wrapper.querySelector("mat-checkbox")).not.toBeNull();
+      expect(wrapper.querySelector("app-info-hint")).not.toBeNull();
+      expect(wrapper.querySelector("#check-all-resolvers-description")).not.toBeNull();
     });
   });
 });

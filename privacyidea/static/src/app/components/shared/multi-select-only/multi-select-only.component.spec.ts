@@ -20,6 +20,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { MultiSelectOnlyComponent } from "./multi-select-only.component";
 
 describe("MultiSelectOnlyComponent", () => {
@@ -37,6 +38,35 @@ describe("MultiSelectOnlyComponent", () => {
     fixture.componentRef.setInput("items", []);
     fixture.componentRef.setInput("selectedItems", []);
     fixture.detectChanges();
+  });
+
+  describe("info hint", () => {
+    const infoHint = (): HTMLElement | null => fixture.nativeElement.querySelector("mat-form-field app-info-hint");
+
+    it("shows no info hint without an info text", () => {
+      expect(infoHint()).toBeNull();
+    });
+
+    it("shows an info hint with the info text inside the form field", () => {
+      fixture.componentRef.setInput("infoText", "Explains the field.");
+      fixture.detectChanges();
+
+      expect(infoHint()).not.toBeNull();
+      expect(fixture.debugElement.query(By.directive(InfoHintComponent)).componentInstance.text()).toBe(
+        "Explains the field."
+      );
+    });
+
+    it("does not open the select when the info hint is clicked", () => {
+      fixture.componentRef.setInput("items", ["A", "B"]);
+      fixture.componentRef.setInput("infoText", "Explains the field.");
+      fixture.detectChanges();
+
+      infoHint()!.querySelector("button")!.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.directive(MatSelect)).componentInstance.panelOpen).toBe(false);
+    });
   });
 
   describe("error text", () => {

@@ -28,6 +28,8 @@
     class="margin-bottom-16"
     fieldClass="input-width-xl"
     label="Admin Realms"
+    infoText="The realm of the administrator. A local administrator, like one from pi-manage admin add, has an empty realm. An empty field or * applies the policy to local administrators, a named realm never does."
+    i18n-infoText="@@policy.conditionInfo.adminRealms"
     [items]="realmService.adminRealmOptions()"
     [selectedItems]="selectedAdminrealm()"
     (selectionChange)="selectAdminRealm($event)">
@@ -39,6 +41,8 @@
     i18n-label="@@policy.adminName"
     gridLabel="Admin users"
     i18n-gridLabel="@@policy.adminUsersGrid"
+    infoText="The login name of the administrator. A leading ! or - excludes exactly that name, without a regular expression. Other values are regular expressions for the whole name. Group alternatives, like (a|b). Only exclusions match no administrator."
+    i18n-infoText="@@policy.conditionInfo.adminName"
     [values]="selectedAdmins()"
     (valuesChange)="updatePolicy({ adminuser: $event })" />
 </div>

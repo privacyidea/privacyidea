@@ -70,6 +70,12 @@
       </mat-option>
     }
   </mat-select>
+  @if (infoText(); as text) {
+    <app-info-hint
+      matSuffix
+      [text]="text"
+      (click)="$event.stopPropagation()" />
+  }
   @if (errorText(); as text) {
     <mat-hint
       class="error-hint"

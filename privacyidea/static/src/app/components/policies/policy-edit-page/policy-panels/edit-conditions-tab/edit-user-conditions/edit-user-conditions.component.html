@@ -27,6 +27,8 @@
     class="margin-bottom-16"
     fieldClass="input-width-xl"
     label="Select Realms"
+    infoText="The realm of the request's user. For a token or container action, privacyIDEA compares the owner and the realms of the token or container. A request without a user, like the WebUI start page, skips this field, and the policy applies."
+    i18n-infoText="@@policy.conditionInfo.selectRealms"
     [items]="availableRealms()"
     [selectedItems]="selectedRealms()"
     [tooltipText]="selectRealmTooltip()"
@@ -36,6 +38,8 @@
   <app-multi-select-only
     fieldClass="input-width-xl margin-bottom-16"
     label="Select Resolvers"
+    infoText="The resolver of the request's user. If several resolvers of the realm contain the login name, the one with the lowest priority number wins. A request without a user does not check this field, and the policy applies."
+    i18n-infoText="@@policy.conditionInfo.selectResolvers"
     [items]="availableResolvers()"
     [selectedItems]="selectedResolvers()"
     [tooltipText]="selectResolverTooltip()"
@@ -44,14 +48,19 @@
   </app-multi-select-only>
 
   <div class="flex-column margin-bottom-16 check-all-resolvers">
-    <mat-checkbox
-      [checked]="checkAllResolvers()"
-      [disabled]="selectedResolvers().length === 0 && !checkAllResolvers()"
-      (change)="toggleCheckAllResolvers()"
-      aria-describedby="check-all-resolvers-description"
-      color="primary">
-      <span i18n="@@policy.checkAllResolvers">Check all possible resolvers of a user</span>
-    </mat-checkbox>
+    <div class="check-all-row">
+      <mat-checkbox
+        [checked]="checkAllResolvers()"
+        [disabled]="selectedResolvers().length === 0 && !checkAllResolvers()"
+        (change)="toggleCheckAllResolvers()"
+        aria-describedby="check-all-resolvers-description"
+        color="primary">
+        <span i18n="@@policy.checkAllResolvers">Check all possible resolvers of a user</span>
+      </mat-checkbox>
+      <app-info-hint
+        text="An empty user, like an action on a token without an owner, does not match a policy with this option. A request without any user, like the WebUI start page, does not check it."
+        i18n-text="@@policy.conditionInfo.checkAllResolvers" />
+    </div>
     <p
       id="check-all-resolvers-description"
       class="below-checkbox"
@@ -78,6 +87,8 @@
     i18n-label="@@policy.addUser"
     gridLabel="Users"
     i18n-gridLabel="@@policy.usersGrid"
+    infoText="The login name of the request's user, never the administrator. A leading ! or - excludes exactly that name, without a regular expression. Other values are regular expressions for the whole name: corn.* matches cornelius, corn* does not. Group alternatives, like (a|b). Case insensitive ignores upper and lower case."
+    i18n-infoText="@@policy.conditionInfo.addUser"
     [values]="selectedUsers()"
     (valuesChange)="emitEdits({ user: $event })">
     <ng-container chipListExtras>

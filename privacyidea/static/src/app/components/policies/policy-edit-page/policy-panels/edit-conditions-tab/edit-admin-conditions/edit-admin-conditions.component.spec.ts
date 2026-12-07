@@ -20,6 +20,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
 import { MockRealmService } from "@testing/mock-services";
 import { EditAdminConditionsComponent } from "./edit-admin-conditions.component";
@@ -84,5 +85,22 @@ describe("EditAdminConditionsComponent", () => {
     Object.defineProperty(enter, "keyCode", { get: () => 13 });
     input.dispatchEvent(enter);
     expect(spy).toHaveBeenCalledWith({ adminuser: ["admin1", "admin3"] });
+  });
+
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains the admin realm and the admin name", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("has an empty realm"),
+        expect.stringContaining("A leading ! or - excludes exactly that name")
+      ]);
+    });
+
+    it("renders each hint inside its own form field", () => {
+      const fields = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field"));
+      expect(fields.map((field) => field.querySelectorAll("app-info-hint").length)).toEqual([1, 1]);
+    });
   });
 });

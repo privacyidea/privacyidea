@@ -20,6 +20,8 @@
 import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
+import { DocumentationService } from "@services/documentation/documentation.service";
+import { MockDocumentationService } from "@testing/mock-services/mock-documentation-service";
 import { PolicyDetail, PolicyService } from "@services/policies/policies.service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { EditConditionsTabComponent } from "./edit-conditions-tab.component";
@@ -56,7 +58,10 @@ describe("EditConditionsTabComponent", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EditConditionsTabComponent],
-      providers: [{ provide: PolicyService, useClass: MockPolicyService }]
+      providers: [
+        { provide: PolicyService, useClass: MockPolicyService },
+        { provide: DocumentationService, useClass: MockDocumentationService }
+      ]
     })
       .overrideComponent(EditConditionsTabComponent, {
         set: { imports: [MockAdminComp, MockUserComp, MockEnvComp, MockAddComp] }
@@ -85,6 +90,22 @@ describe("EditConditionsTabComponent", () => {
     const userComp = fixture.debugElement.query(By.directive(MockUserComp)).componentInstance;
     userComp.policyEdit.emit({ realm: ["test"] });
     expect(spy).toHaveBeenCalledWith({ realm: ["test"] });
+  });
+
+  describe("general rules", () => {
+    const link = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(".conditions-docs-link")!;
+
+    it("states the general rules at the top", () => {
+      const text = (fixture.nativeElement as HTMLElement).querySelector(".conditions-intro")!.textContent;
+      expect(text).toContain("A policy applies only if the request matches all its conditions.");
+    });
+
+    it("opens the documentation page of the condition checks", () => {
+      const docs = TestBed.inject(DocumentationService) as unknown as MockDocumentationService;
+      link().click();
+      expect(docs.openDocumentationPage).toHaveBeenCalledWith("policies/condition_checks.html");
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

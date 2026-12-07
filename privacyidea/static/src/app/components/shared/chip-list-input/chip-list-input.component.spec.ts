@@ -22,6 +22,7 @@ import { Component, provideZonelessChangeDetection, signal } from "@angular/core
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { MatChipGridHarness, MatChipInputHarness, MatChipRowHarness } from "@angular/material/chips/testing";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { ChipListInputComponent } from "./chip-list-input.component";
 
 @Component({
@@ -31,6 +32,7 @@ import { ChipListInputComponent } from "./chip-list-input.component";
       [values]="values()"
       label="Users"
       gridLabel="User list"
+      [infoText]="infoText()"
       [chipLabel]="chipLabel"
       (valuesChange)="changes.push($event)">
       <button
@@ -43,6 +45,7 @@ import { ChipListInputComponent } from "./chip-list-input.component";
 })
 class HostComponent {
   readonly values = signal<string[]>(["alice", "bob", "carol"]);
+  readonly infoText = signal<string | undefined>(undefined);
   readonly changes: string[][] = [];
   chipLabel = (value: string): string => (value === "pam" ? "PAM Module" : value);
 }
@@ -86,6 +89,20 @@ describe("ChipListInputComponent", () => {
     await render();
 
     expect(await rowTexts()).toEqual(["alice", "PAM Module"]);
+  });
+
+  it("shows no info hint without an info text", () => {
+    expect(root().querySelector("mat-form-field app-info-hint")).toBeNull();
+  });
+
+  it("shows an info hint with the info text inside the form field", async () => {
+    host.infoText.set("Explains the field.");
+    await render();
+
+    expect(root().querySelector("mat-form-field app-info-hint")).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(InfoHintComponent)).componentInstance.text()).toBe(
+      "Explains the field."
+    );
   });
 
   it("names the chip grid and the field", () => {

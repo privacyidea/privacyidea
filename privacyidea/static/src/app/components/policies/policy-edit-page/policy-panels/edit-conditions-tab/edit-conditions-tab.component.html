@@ -16,6 +16,20 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<p class="conditions-intro">
+  <span i18n="@@policy.conditionsIntro"
+    >A policy applies only if the request matches all its conditions. An empty field matches every request. Without an
+    active policy, the scopes admin and user allow everything. With any active policy, even one that does not match the
+    request, an action needs a matching policy that allows it.</span
+  >
+  <button
+    type="button"
+    class="text-link-button conditions-docs-link"
+    (click)="openConditionChecksDocumentation()">
+    <span i18n="@@policy.whereConditionsAreChecked">Where Policy Conditions Are Checked</span>
+  </button>
+</p>
+
 <div class="conditions-grid">
   @if (policy().scope === "admin") {
     <app-edit-admin-conditions

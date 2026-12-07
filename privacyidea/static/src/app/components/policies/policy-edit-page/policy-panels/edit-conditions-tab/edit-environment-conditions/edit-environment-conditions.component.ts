@@ -38,6 +38,7 @@ import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelect, MatSelectChange, MatSelectModule } from "@angular/material/select";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
 import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
@@ -95,7 +96,8 @@ function isValidTimeRange(value: string): boolean {
     MultiSelectOnlyComponent,
     ClearButtonComponent,
     MatAutocompleteModule,
-    ChipListInputComponent
+    ChipListInputComponent,
+    InfoHintComponent
   ],
   templateUrl: "./edit-environment-conditions.component.html",
   styleUrl: "./edit-environment-conditions.component.scss"

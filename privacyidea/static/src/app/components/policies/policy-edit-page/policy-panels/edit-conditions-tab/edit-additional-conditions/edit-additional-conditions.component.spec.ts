@@ -20,12 +20,19 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { DialogService } from "@services/dialog/dialog.service";
 import { AdditionalCondition, PolicyService, SectionOptionKey } from "@services/policies/policies.service";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { of } from "rxjs";
+import {
+  COMPARATOR_INFO,
+  GENERAL_COMPARATOR_INFO,
+  GENERAL_SECTION_INFO,
+  SECTION_INFO
+} from "../policy-condition-info-texts";
 import { EditAdditionalConditionsComponent } from "./edit-additional-conditions.component";
 
 describe("EditAdditionalConditionsComponent", () => {
@@ -544,6 +551,81 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(spy).toHaveBeenCalledWith({
         conditions: [mockCondition, ["token", "serial", "equals", "", true, "condition_is_false"]]
       });
+    });
+  });
+
+  describe("info hints", () => {
+    const hints = () => fixture.debugElement.queryAll(By.directive(InfoHintComponent));
+    /** The hint inside the form field that holds the given label. */
+    const hintOf = (label: string): InfoHintComponent => {
+      const field = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === label
+      );
+      expect(field).toBeTruthy();
+      return hints().find((hint) => field!.contains(hint.nativeElement))!.componentInstance;
+    };
+
+    beforeEach(async () => {
+      component.showAddConditionForm.set(true);
+      await flush();
+    });
+
+    it("shows one hint each for section, key, comparator, value and missing data", () => {
+      expect(hints()).toHaveLength(5);
+      for (const label of ["Section", "Key", "Comparator", "Value", "If Data Missing"]) {
+        expect(hintOf(label).text()).toBeTruthy();
+      }
+    });
+
+    it("shows the general section and comparator text without a selection", () => {
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("follows the selected section", async () => {
+      setCondition({ section: "userinfo" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(SECTION_INFO["userinfo"]);
+
+      setCondition({ section: "Request Data" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
+    });
+
+    it("follows the selected comparator and shares the text of a pair", async () => {
+      setCondition({ comparator: "matches" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["matches"]);
+
+      setCondition({ comparator: "!matches" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["matches"]);
+    });
+
+    it("falls back to the general text when the selection is cleared", async () => {
+      setCondition({ section: "token", comparator: "equals" });
+      await flush();
+      setCondition({ section: "", comparator: "" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("does not open a select when its hint is clicked", async () => {
+      const selects = fixture.debugElement.queryAll(By.directive(MatSelect));
+      expect(selects).toHaveLength(3);
+      for (const select of selects) {
+        const field = (select.nativeElement as HTMLElement).closest("mat-form-field")!;
+        field.querySelector<HTMLElement>("app-info-hint button")!.click();
+        await flush();
+        expect((select.componentInstance as MatSelect).panelOpen).toBe(false);
+      }
+    });
+
+    it("has no hint on the Active column header", async () => {
+      await flush();
+      const header = (fixture.nativeElement as HTMLElement).querySelector(".additional-condition-header")!;
+      expect(header.querySelector("app-info-hint")).toBeNull();
     });
   });
 });

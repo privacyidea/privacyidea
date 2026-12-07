@@ -42,6 +42,11 @@
       [matChipInputSeparatorKeyCodes]="separatorKeyCodes"
       (matChipInputTokenEnd)="onTokenEnd($event)" />
   </mat-chip-grid>
+  @if (infoText(); as text) {
+    <app-info-hint
+      matSuffix
+      [text]="text" />
+  }
 </mat-form-field>
 
 <div class="chip-list-extras">
