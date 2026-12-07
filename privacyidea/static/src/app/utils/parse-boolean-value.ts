@@ -50,7 +50,7 @@ export function parseBooleanValue(initialValue: string | number | boolean | null
  * True for the values the server reads as true (privacyidea.lib.utils.is_true):
  * 1, "1", true, "True", "true", "TRUE".
  */
-export function isTrue(val: string | number | boolean | null | undefined): boolean {
+export function isTrue(val: unknown): boolean {
   return val === true || val === 1 || val === "1" || val === "True" || val === "true" || val === "TRUE";
 }
 
@@ -64,9 +64,7 @@ export function withBooleanKeys<T>(
 ): Record<string, T | boolean> {
   return Object.fromEntries(
     Object.entries(record).map(([key, value]) =>
-      value !== undefined && isBoolean(key, value)
-        ? [key, isTrue(value as string | number | boolean | null)]
-        : [key, value]
+      value !== undefined && isBoolean(key, value) ? [key, isTrue(value)] : [key, value]
     )
   );
 }

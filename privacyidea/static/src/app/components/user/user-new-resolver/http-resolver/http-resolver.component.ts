@@ -504,7 +504,7 @@ export class HttpResolverComponent {
     if (data.responseMapping !== undefined) updates.responseMapping = this.formatConfigValue(data.responseMapping);
     if (data.hasSpecialErrorHandler !== undefined) {
       // The server returns the stored value as a string
-      updates.hasSpecialErrorHandler = isTrue(data.hasSpecialErrorHandler as boolean | string);
+      updates.hasSpecialErrorHandler = isTrue(data.hasSpecialErrorHandler);
     }
     if (data.errorResponse !== undefined) updates.errorResponse = this.formatConfigValue(data.errorResponse);
     if (data.base_url !== undefined) updates.base_url = data.base_url;

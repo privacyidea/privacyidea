@@ -161,7 +161,6 @@ export class EventEditPageComponent implements OnDestroy {
     );
     disabled(f.active, () => !this.authService.actionAllowed("eventhandling_write"));
   });
-  // the original event handler with bool options as booleans, like the action tab reports them
   savedEvent = computed<EventHandler>(() => this.withBooleans(this.event()));
   hasChanges = computed(() => comparableHandler(this.editEvent()) !== comparableHandler(this.savedEvent()));
   // Validity of the options of the action, reported by the action tab
