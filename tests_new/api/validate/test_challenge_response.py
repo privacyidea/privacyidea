@@ -65,8 +65,6 @@ def challenge_response(make_policy):
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "hotp"})
 
 
-# --- one HOTP token ---------------------------------------------------------------------------------------------------
-
 def test_pin_without_a_challenge_response_policy_triggers_no_challenge(api, hotp_token):
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN})
 
@@ -179,8 +177,6 @@ def test_answer_with_an_unknown_transaction_is_rejected(api, hotp_token, challen
     assert_rejected_without_a_challenged_token(response)
 
 
-# --- other token types ------------------------------------------------------------------------------------------------
-
 def test_registration_code_answers_the_challenge(api, make_token, make_policy, cornelius):
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "registration"})
     token = make_token("registration", serial="REG1", otpkey=None, pin=PIN, user=cornelius)
@@ -263,8 +259,6 @@ def test_otp_from_the_email_answers_the_challenge(api, email_challenge_token, ma
     assert assert_accepted(response)["serial"] == "EMAIL1"
 
 
-# --- several tokens ---------------------------------------------------------------------------------------------------
-
 @pytest.fixture
 def two_tokens_with_the_same_pin(make_token, cornelius, challenge_response):
     """HOTP tokens CR1 and CR2 of cornelius with the same PIN. Only CR2 has the key of ``hotp()``."""
@@ -338,8 +332,6 @@ def test_revoked_token_is_not_challenged(api, two_tokens_with_the_same_pin):
     assert challenged_serials(detail["transaction_id"]) == ["CR1"]
 
 
-# --- challenge texts --------------------------------------------------------------------------------------------------
-
 @pytest.fixture
 def sms_and_email_token(sms_challenge_token, email_challenge_token, sms_gateway, mail_server):
     """SMS1 and EMAIL1 of cornelius with the same PIN. Their messages go out through the gateways."""
@@ -392,8 +384,6 @@ def test_unknown_tag_in_the_challenge_text_is_left_out(api, sms_challenge_token,
     assert assert_challenge(response)["message"] == "Enter the  code"
 
 
-# --- policies of the owner realm --------------------------------------------------------------------------------------
-
 def test_challenge_text_of_the_realm_of_the_owner_is_used_for_a_serial(api, hotp_token, challenge_response,
                                                                      make_policy, realm2):
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGETEXT: "Text of realm1"}, realm="realm1")
@@ -413,8 +403,6 @@ def test_token_of_a_type_disabled_in_the_realm_of_the_owner_triggers_no_challeng
     assert_rejected(response)
     assert get_challenges(serial="HOTP1") == []
 
-
-# --- containers -------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def container_serial(hotp_token, challenge_response) -> str:

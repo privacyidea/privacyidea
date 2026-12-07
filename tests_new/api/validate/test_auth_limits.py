@@ -53,8 +53,6 @@ def max_fail(make_policy):
     make_policy(SCOPE.AUTHZ, {PolicyAction.AUTHMAXFAIL: f"{LIMIT}/1m"})
 
 
-# --- auth_max_success -------------------------------------------------------------------------------------------------
-
 def test_successes_below_the_limit_are_accepted(api, spass_token, max_success):
     for _attempt in range(LIMIT - 1):
         check(api, "cornelius", SPASS_PIN)
@@ -84,8 +82,6 @@ def test_successes_before_the_window_do_not_count(api, spass_token, max_success,
     assert_accepted(response)
 
 
-# --- auth_max_fail ----------------------------------------------------------------------------------------------------
-
 def test_right_password_after_failures_below_the_limit_is_accepted(api, spass_token, max_fail):
     for _attempt in range(LIMIT - 1):
         check(api, "cornelius", "wrong")
@@ -114,8 +110,6 @@ def test_failures_before_the_window_do_not_count(api, spass_token, max_fail, tim
 
     assert_accepted(response)
 
-
-# --- by serial: the attempts count for the owner of the token ---------------------------------------------------------
 
 @pytest.fixture
 def max_one_fail(make_policy):
@@ -160,8 +154,6 @@ def test_failed_otponly_check_counts_for_the_owner(admin_api, hotp_token, max_on
     assert_rejected(response)
     assert_refused_by(AuthEventReason.AUTH_MAX_FAIL)
 
-
-# --- the user is counted by the exact login ---------------------------------------------------------------------------
 
 @pytest.fixture
 def operator_realm(clean_db, testdata, make_token) -> str:

@@ -7,6 +7,9 @@ Every test here runs on its own, in any order and in parallel.
 
 ## Running the tests
 
+Install `tests/requirements.txt` first. `pyproject.toml` passes `--allow-unix-socket`, which needs `pytest-socket`;
+without it every pytest run stops with "unrecognized arguments".
+
 ```bash
 python -m pytest tests_new                                 # all
 python -m pytest tests_new/api/validate/                   # one folder
@@ -16,6 +19,8 @@ python -m pytest -n auto tests_new                         # parallel
 python -m pytest -p randomly tests_new                     # random order, as CI runs it
 python -m pytest -p randomly --randomly-seed=1234 tests_new  # repeat the order of a failed run
 ```
+
+Without `TEST_DATABASE_URL`, or with an in-memory SQLite URL, each process uses a temporary SQLite file.
 
 Always run this folder on its own, never together with `tests/` (`pytest tests tests_new`). Both suites set up the
 database, the time zone and SQLAlchemy listeners for the whole process, and get in each other's way. A bare `pytest`
@@ -74,7 +79,8 @@ Every folder has an `__init__.py`, so files with the same name in different fold
   a second folder needs it.
 - **`lib/` tests the logic, `api/` what the request adds:** parameters, rights, policies, response format, audit.
 - **Pure logic needs no app.** A test without the `app` fixture runs without database.
-- **Real servers only in `integration/`.** These tests are marked `integration` and run in their own CI job.
+- **Real servers only in `integration/`.** These tests are marked `integration`. Until the first test against a real
+  server exists, they run in the normal CI step; that test adds `-m "not integration"` there and a CI job of its own.
 - **Nothing is imported from `tests/`.** Shared code lives in `helpers/` or in fixtures.
 
 ## What a good test looks like
@@ -102,6 +108,7 @@ In addition:
 
 - **Names describe the behaviour**, no numbers: `test_matching_pin_increases_failcounter_of_that_token_only`.
 - **Variations with `@pytest.mark.parametrize`**, no copied blocks.
+- **No divider comments.** A group of tests that needs a title gets a file of its own.
 - **Plain `assert`**, so pytest shows both values on failure.
 - **Assert the whole result:** status code, `result.value` and the relevant `detail` fields.
 - **Assert error codes and exception types**, not message texts. `pytest.raises(SpecificError)`, never `Exception`.
@@ -109,8 +116,8 @@ In addition:
 - **Files:** `tmp_path` for temporary files, a fixture for test data paths. Never relative to the working directory,
   never written into the test data.
 - **pytest only:** no `TestCase`, no `self.assert*`, no `unittest.mock`.
-- **Tools:** `monkeypatch` and `mocker` (`pytest-mock`) for code, `responses` or `pytest-httpserver` for HTTP,
-  `time-machine` for the clock.
+- **Tools:** `monkeypatch` and `mocker` (`pytest-mock`) for code, `responses` for HTTP, `time-machine`
+  for the clock.
 - **Empty the tables per test, do not roll back.** Audit, authentication log, metrics and resolver cache use their own
   database connections, which a SAVEPOINT rollback does not cover.
 
@@ -138,8 +145,11 @@ The old suite shows these again and again. Avoid them.
 | RADIUS              | `pyrad.server.Server` in a thread                       |
 | Microsoft CA (gRPC) | fake servicer behind a real `grpc.server` on localhost  |
 | SMPP                | `mocker.create_autospec(smpplib.client.Client)`         |
-| HTTP                | `responses` in strict mode, `pytest-httpserver`         |
+| HTTP                | `responses` (`http_service`)                            |
 | Clock               | `time-machine`                                          |
+
+`http_service` fails a request to a URL without a registered response. A registered response that is never requested
+does not fail the test; a test that expects a request checks `http_service.calls`.
 
 The fixtures live in `doubles/`. Our own mocks in `tests/` (`ldap3mock`, `smtpmock`, ...) are not used here.
 

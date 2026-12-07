@@ -47,8 +47,6 @@ def wrong_answer_to_both_challenges(api):
     return check(api, user="cornelius", transaction_id=transaction_id, **{"pass": "000000"})
 
 
-# --- the tokens a handler acts on -------------------------------------------------------------------------------------
-
 @pytest.fixture
 def disable_on_reject(clean_db):
     set_event("disable_on_reject", event=["validate_check"], handlermodule="Token", action="disable",
@@ -101,8 +99,6 @@ def test_notification_handler_checks_its_condition_for_an_unknown_user_accepted_
     # A handler that fails only writes an audit entry of its own. The condition is not met, so there is none.
     assert [entry.action for entry in db.session.execute(select(Audit)).scalars()] == ["POST /validate/check"]
 
-
-# --- request mangler with reset_user ----------------------------------------------------------------------------------
 
 @pytest.fixture
 def token_in_each_realm(make_token, realm1, realm2):

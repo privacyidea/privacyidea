@@ -77,8 +77,6 @@ def resync_via_challenge(make_policy):
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "hotp totp"})
 
 
-# --- HOTP -------------------------------------------------------------------------------------------------------------
-
 def test_value_in_the_sync_window_is_rejected_and_starts_an_autoresync(api, resync_token):
     response = check(api, PIN + hotp(OUT_OF_SYNC))
 
@@ -178,8 +176,6 @@ def test_audit_names_the_token_of_the_autoresync_when_several_tokens_match_the_p
     assert autoresync_in_audit() == ["autoresync started for HOTP1"]
 
 
-# --- HOTP with resync_via_multichallenge ------------------------------------------------------------------------------
-
 def test_value_in_the_sync_window_gets_a_challenge_for_the_next_value(api, resync_token, resync_via_challenge):
     response = check(api, PIN + hotp(OUT_OF_SYNC))
 
@@ -214,7 +210,7 @@ def test_wrong_answer_to_the_resync_challenge_keeps_it_and_asks_again(api, resyn
 
 
 RESYNC_LOG_BUG = ("Bug: the resync challenge replaces the reply of the failed check, so the request is logged as "
-                  "UNKNOWN_FAIL_REASON (dev/test-suite-findings.md)")
+                  "UNKNOWN_FAIL_REASON instead of its own event type")
 
 
 def authentication_log_of(transaction_id: str) -> list[tuple[str, set[str]]]:
@@ -283,8 +279,6 @@ def test_pin_challenge_after_the_timeout_does_not_ask_for_the_next_value(api, re
     assert challenge_messages(assert_challenge(response))["HOTP1"] != RESYNC_MESSAGE
 
 
-# --- several tokens with the same PIN ---------------------------------------------------------------------------------
-
 @pytest.fixture
 def email_token_with_the_same_pin(make_token, cornelius, mail_server):
     make_token("email", serial="EMAIL1", otpkey=OTPKEY2, pin=PIN,
@@ -322,8 +316,6 @@ def test_next_value_answers_the_shared_transaction_and_completes_the_autoresync(
     assert assert_accepted(response)["serial"] == "HOTP1"
     assert autoresync_in_audit() == ["autoresync successful"]
 
-
-# --- TOTP -------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def totp_token(make_token, cornelius, autoresync, resync_via_challenge) -> TokenClass:
@@ -363,8 +355,6 @@ def test_totp_pin_challenge_after_the_timeout_does_not_ask_for_the_next_value(ap
 
     assert challenge_messages(assert_challenge(response))["TOTP1"] != RESYNC_MESSAGE
 
-
-# --- email token: privacyIDEA sends every value, so it runs no autoresync -------------------------------------------
 
 @pytest.fixture
 def resync_email_token(make_token, cornelius, autoresync, resync_via_challenge, mail_server):

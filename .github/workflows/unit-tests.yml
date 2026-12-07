@@ -230,14 +230,24 @@ jobs:
       # tests_new (#6368): every test runs on its own, so the tests are shuffled (-p randomly) and spread over the
       # workers one by one instead of file by file. It reuses the per-worker databases created above and runs even
       # when the old suite failed.
+      # On the coverage job it appends its coverage to the one of the old suite, so Codecov sees both.
+      id: pytest_new
       if: ${{ !cancelled() }}
       env:
         TEST_DATABASE_URL: ${{ inputs.test-database-url }}
         PYTHONWARNINGS: "once::DeprecationWarning"
-      run: python -b -m pytest -v -n "$WORKERS" -p randomly tests_new/
+        PYTHON_VERSION: ${{ matrix.python-version }}
+        COVERAGE_PYTHON_VERSION: ${{ needs.versions.outputs.max }}
+        COVERAGE: ${{ inputs.coverage }}
+      run: |
+        if [ "$COVERAGE" = "true" ] && [ "$PYTHON_VERSION" = "$COVERAGE_PYTHON_VERSION" ]; then
+          python -b -m pytest -v -n "$WORKERS" -p randomly --cov=privacyidea --cov-append --cov-report=xml tests_new/
+        else
+          python -b -m pytest -v -n "$WORKERS" -p randomly tests_new/
+        fi
 
     - name: Codecov upload
-      if: ${{ inputs.coverage && steps.pytest_run.outcome == 'success' && matrix.python-version == needs.versions.outputs.max }}
+      if: ${{ inputs.coverage && steps.pytest_run.outcome == 'success' && steps.pytest_new.outcome == 'success' && matrix.python-version == needs.versions.outputs.max }}
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         files: ./coverage.xml

@@ -8,7 +8,11 @@ fixtures reset that state.
 """
 import os
 import socket
+import sqlite3
+import subprocess
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from flask import current_app, g, has_app_context
@@ -145,8 +149,6 @@ def test_integration_test_may_connect_to_another_host():
             client.connect(OTHER_HOST)
 
 
-# --- the strict SQLite of doubles/database.py -------------------------------------------------------------------------
-
 only_on_sqlite = pytest.mark.skipif(not os.environ["TEST_DATABASE_URL"].startswith("sqlite"),
                                     reason="the emulation only changes SQLite")
 
@@ -196,3 +198,23 @@ def test_column_that_keeps_the_empty_string_on_oracle_keeps_it(clean_db):
 
     found = db.session.execute(select(MetricAggregate).where(MetricAggregate.node == "")).scalars().all()
     assert [(row.labels_key, row.node) for row in found] == [("", "")]
+
+
+def test_session_stops_before_it_drops_the_tables_of_another_database(tmp_path):
+    # A PRIVACYIDEA_* variable in the shell points create_app to another database, here one with a table to keep
+    other = tmp_path / "other.sqlite"
+    with sqlite3.connect(other) as connection:
+        connection.execute("CREATE TABLE keep (id INTEGER)")
+    environment = {name: value for name, value in os.environ.items()
+                   if not name.startswith(("PYTEST_", "PRIVACYIDEA_"))}
+    environment |= {"TEST_DATABASE_URL": f"sqlite:///{tmp_path / 'test.sqlite'}",
+                    "PRIVACYIDEA_SQLALCHEMY_DATABASE_URI": f"sqlite:///{other}"}
+
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", f"{__file__}::test_value_set_on_g_by_a_test"],
+        cwd=Path(__file__).parents[1], env=environment, capture_output=True, text=True, timeout=120)
+
+    # The return code that the app fixture passes to pytest.exit
+    assert result.returncode == 3, result.stdout
+    with sqlite3.connect(other) as connection:
+        assert connection.execute("SELECT name FROM sqlite_master").fetchall() == [("keep",)]

@@ -98,7 +98,7 @@ def test_wrong_pin_for_several_tokens_names_no_token_in_the_audit_but_all_in_the
 
 
 def test_password_of_two_tokens_is_accepted_without_a_serial(api, hotp_token, make_token, cornelius):
-    # Whether two matching tokens should be accepted is an open question, see dev/test-suite-findings.md
+    # The current behaviour. Whether a password that matches two tokens should be accepted is still open.
     make_token("spass", serial="SPASS1", otpkey=None, pin=PIN + hotp(0), user=cornelius)
 
     response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})

@@ -48,8 +48,6 @@ def cached_otp_values(otp_values: list[str]) -> list[str]:
                    for entry in entries)]
 
 
-# --- passOnNoUser and passOnNoToken -----------------------------------------------------------------------------------
-
 @pytest.fixture
 def pass_on_no_user_and_no_token(make_policy):
     make_policy(SCOPE.AUTH, {PolicyAction.PASSONNOTOKEN: True, PolicyAction.PASSONNOUSER: True}, name="pass_no")
@@ -97,8 +95,6 @@ def test_pass_on_no_user_of_a_realm_accepts_an_unknown_user_of_that_realm(api, r
     assert last_audit_entry().policies == "realm_pass"
 
 
-# --- auth cache -------------------------------------------------------------------------------------------------------
-
 @pytest.fixture
 def auth_cache(make_policy):
     make_policy(SCOPE.AUTH, {PolicyAction.AUTH_CACHE: "4m"})
@@ -138,8 +134,6 @@ def test_without_auth_cache_nothing_is_cached(api, hotp_token):
     assert db.session.execute(select(AuthCache)).scalars().all() == []
 
 
-# --- otppin -----------------------------------------------------------------------------------------------------------
-
 @pytest.fixture
 def passthru_token(make_token, realm1):
     """HOTP token P1 with PIN of the user passthru, whose user store password is USERSTORE_PASSWORD."""
@@ -167,8 +161,6 @@ def test_token_pin_is_rejected_when_otppin_asks_for_something_else(api, passthru
     assert last_authentication_log_entry().event_type == event_type
 
 
-# --- disabled_token_types ---------------------------------------------------------------------------------------------
-
 def test_token_of_a_disabled_type_is_rejected(api, spass_token, make_policy):
     make_policy(SCOPE.AUTH, {PolicyAction.DISABLED_TOKEN_TYPES: "spass hotp"})
 
@@ -187,8 +179,6 @@ def test_token_of_a_disabled_type_triggers_no_challenge(api, hotp_token, make_po
     assert get_challenges(serial="HOTP1") == []
 
 
-# --- tokentype --------------------------------------------------------------------------------------------------------
-
 @pytest.fixture
 def only_hotp(make_policy):
     make_policy(SCOPE.AUTHZ, {PolicyAction.TOKENTYPE: "hotp"})
@@ -204,8 +194,7 @@ def test_token_of_a_type_the_tokentype_policy_does_not_allow_is_refused(api, spa
         AuthEventType.NOT_AUTHORIZED, "SPASS1", {AuthEventReason.TOKENTYPE_NOT_ALLOWED})
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: an accepted challenge answer has no detail.type, so check_tokentype "
-                                       "does not check it (dev/test-suite-findings.md)")
+@pytest.mark.xfail(strict=True, reason="Known bug, reported internally")
 def test_answer_to_a_triggered_challenge_of_a_type_the_tokentype_policy_does_not_allow_is_refused(
         api, admin_api, hotp_token, make_policy):
     make_policy(SCOPE.AUTHZ, {PolicyAction.TOKENTYPE: "totp"})
@@ -217,8 +206,7 @@ def test_answer_to_a_triggered_challenge_of_a_type_the_tokentype_policy_does_not
     assert_error(response, 403, Error.POLICY)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: a password of two tokens gives no detail.serial, so check_serial does "
-                                       "not check it (dev/test-suite-findings.md)")
+@pytest.mark.xfail(strict=True, reason="Known bug, reported internally")
 def test_password_of_two_tokens_is_refused_when_the_serial_policy_allows_neither(api, hotp_token, make_token,
                                                                                  make_policy, cornelius):
     make_token("spass", serial="SPASS1", otpkey=None, pin=PIN + hotp(0), user=cornelius)
@@ -228,8 +216,6 @@ def test_password_of_two_tokens_is_refused_when_the_serial_policy_allows_neither
 
     assert_error(response, 403, Error.POLICY)
 
-
-# --- authorized with a tokeninfo condition ----------------------------------------------------------------------------
 
 @pytest.fixture
 def software_and_hardware_token(clean_db, cornelius):
@@ -287,8 +273,6 @@ def test_tokeninfo_condition_without_a_token_raises_an_error_by_default(api, sof
     assert "privacyidea.lib.policies.conditions" in {
         record.name for record in caplog.get_records("call") if record.levelno == logging.ERROR}
 
-
-# --- policies of the token owner for a request by serial --------------------------------------------------------------
 
 @pytest.fixture
 def owner_and_other_realm_policy(make_policy, realm1, realm2):
@@ -367,8 +351,6 @@ def test_api_key_of_the_owner_realm_accepts_a_serial_check_with_key(app, api, ho
 
     assert_accepted(response)
 
-
-# --- set_realm --------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def realm3(realm1, testdata) -> str:
@@ -456,8 +438,6 @@ def test_set_realm_with_a_node_condition_applies_only_on_that_node(app, api, cor
 
     assert assert_accepted(response)["serial"] == serial
 
-
-# --- an auth policy without actions -----------------------------------------------------------------------------------
 
 def test_auth_policy_without_actions_does_not_change_the_result(api, cornelius, make_policy):
     make_policy(SCOPE.AUTH, "")

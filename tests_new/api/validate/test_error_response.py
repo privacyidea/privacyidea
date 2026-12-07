@@ -60,16 +60,12 @@ def hide_status(make_policy):
     make_policy(SCOPE.HARDENING, {PolicyAction.HIDE_AUTH_ERROR_STATUS: True})
 
 
-# --- without a policy -------------------------------------------------------------------------------------------------
-
 def test_unknown_user_is_an_error_without_detail(api, realm1):
     response = check(api, user="doesNotExist", **{"pass": "any"})
 
     assert_error(response, 400, Error.USER)
     assert response.get_json()["detail"] is None
 
-
-# --- hide_specific_error_message --------------------------------------------------------------------------------------
 
 def test_hidden_message_for_an_unknown_user_is_an_authentication_error(api, realm1, hide_message):
     response = check(api, user="doesNotExist", **{"pass": "any"})
@@ -188,8 +184,6 @@ def test_hide_specific_error_message_does_not_change_the_errors_of_offlinerefill
     assert_error(response, 400, Error.PARAMETER)
     assert error_message(response) != GENERIC_MESSAGE
 
-
-# --- hide_auth_error_status -------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def deny_access(make_policy):

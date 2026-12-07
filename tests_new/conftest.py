@@ -26,14 +26,16 @@ time.tzset()
 from sqlalchemy.engine.url import make_url  # noqa: E402
 
 _worker = os.environ.get("PYTEST_XDIST_WORKER")
-if not os.environ.get("TEST_DATABASE_URL"):
+_url = os.environ.get("TEST_DATABASE_URL")
+# An in-memory SQLite database exists once per engine, so the audit and authentication log engines would not see the
+# tables of the app. It gets a temporary file instead, like an unset URL.
+if not _url or (_url.startswith("sqlite") and make_url(_url).database in (None, "", ":memory:")):
     # A fresh file per process, so no stale schema and no other process can get in the way
     _database_directory = tempfile.mkdtemp(prefix="pi-tests-new-")
     atexit.register(shutil.rmtree, _database_directory, ignore_errors=True)
     os.environ["TEST_DATABASE_URL"] = f"sqlite:///{Path(_database_directory) / 'test.sqlite'}"
 elif _worker:
     # CI creates one database per xdist worker, named after the worker
-    _url = os.environ["TEST_DATABASE_URL"]
     _parsed = make_url(_url)
     if _url.startswith("sqlite"):
         # Only the file name gets the suffix, not a directory that happens to contain ".sqlite"
@@ -228,6 +230,11 @@ def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
         # create_app reads settings from PRIVACYIDEA_* environment variables
         monkeypatch.setenv("PRIVACYIDEA_PI_LOGFILE", str(tmp_path_factory.mktemp("log") / "privacyidea.log"))
         application = create_app("testing", CONFIG_FILE)
+    # create_app lets PRIVACYIDEA_* variables and other config files override TestingConfig. drop_all below must never
+    # hit another database than the test database.
+    if make_url(application.config["SQLALCHEMY_DATABASE_URI"]) != make_url(os.environ["TEST_DATABASE_URL"]):
+        pytest.exit("The app does not use TEST_DATABASE_URL. Unset PRIVACYIDEA_SQLALCHEMY_DATABASE_URI, "
+                    "PRIVACYIDEA_CONFIGFILE and PI_CONFIG_NAME.", returncode=3)
     # First in the list, so it runs before the handlers of the app put their values on g
     application.before_request_funcs.setdefault(None, []).insert(0, _start_request_with_empty_g)
     with application.app_context():

@@ -10,8 +10,10 @@ on:
       # Keep in sync with the paths linted by the "Run Ruff" step below.
       - 'privacyidea/**.py'
       - 'tests/**.py'
+      - 'tests_new/**.py'
       # Re-run when the Ruff config (rules, excludes) changes.
       - 'pyproject.toml'
+      - 'tests_new/ruff.toml'
       - '.github/workflows/ruff.yml'
 permissions: {}
 
@@ -31,4 +33,4 @@ jobs:
         # rule can't turn unrelated PRs red without an intentional bump here.
         run: python -m pip install "ruff==0.15.10"
       - name: Run Ruff
-        run: ruff check privacyidea tests
+        run: ruff check privacyidea tests tests_new

@@ -54,8 +54,6 @@ def owned_token(make_token, realm1, realm2):
     make_token(serial="OWNED", pin=PIN, user=User("selfservice", realm1))
 
 
-# --- without a session ------------------------------------------------------------------------------------------------
-
 def test_otponly_without_session_is_refused(api, owned_token):
     response = check_otp_only(api)
 
@@ -87,8 +85,6 @@ def test_otponly_with_an_api_key_is_refused(app, api, owned_token):
     assert_refused(response)
 
 
-# --- administrator ----------------------------------------------------------------------------------------------------
-
 # The WebUI sends the session in PI-Authorization, other clients in Authorization
 @pytest.mark.parametrize("header", ["PI-Authorization", "Authorization"])
 def test_otponly_is_accepted_for_an_admin_without_admin_policies(api, admin_api, owned_token, header):
@@ -117,8 +113,6 @@ def test_otponly_is_accepted_for_an_admin_who_may_list_tokens_of_the_token_realm
     assert_accepted(response)
     assert get_one_token(serial="OWNED").token.count == 1
 
-
-# --- user -------------------------------------------------------------------------------------------------------------
 
 def test_otponly_is_accepted_for_the_owner(user_api, owned_token):
     response = check_otp_only(user_api)

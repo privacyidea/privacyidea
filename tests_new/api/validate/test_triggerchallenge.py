@@ -60,8 +60,6 @@ def sms_token(make_token, cornelius, sms_gateway):
     return sms_gateway
 
 
-# --- SMS token --------------------------------------------------------------------------------------------------------
-
 def test_trigger_by_serial_sends_the_otp(admin_api, sms_token):
     response = trigger(admin_api, serial="SMS1")
 
@@ -107,8 +105,6 @@ def test_challenge_after_an_answer_sends_a_later_otp(api, admin_api, sms_token):
     assert sent_texts(sms_token) == [FIRST_SENT_OTP, hotp(3)]
 
 
-# --- email token ------------------------------------------------------------------------------------------------------
-
 def test_trigger_sends_the_email_with_the_text_and_subject_of_the_policies(admin_api, make_token, cornelius,
                                                                           mail_server, make_policy):
     make_token("email", serial="EMAIL1", pin=PIN, user=cornelius, email=EMAIL)
@@ -121,8 +117,6 @@ def test_trigger_sends_the_email_with_the_text_and_subject_of_the_policies(admin
     assert [(mail.recipients, mail.message["Subject"], mail.body) for mail in mail_server.mails] == [
         ([EMAIL], "Your OTP", f"Your code {FIRST_SENT_OTP}")]
 
-
-# --- several tokens ---------------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def hotp_and_totp_token(make_token, cornelius):
