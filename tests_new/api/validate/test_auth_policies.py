@@ -194,6 +194,18 @@ def test_answer_to_a_triggered_challenge_of_a_type_the_tokentype_policy_does_not
     assert_error(response, 403, Error.POLICY)
 
 
+@pytest.mark.xfail(strict=True, reason="Bug: a password of two tokens gives no detail.serial, so check_serial does "
+                                       "not check it (dev/test-suite-findings.md)")
+def test_password_of_two_tokens_is_refused_when_the_serial_policy_allows_neither(api, hotp_token, make_token,
+                                                                                 make_policy, cornelius):
+    make_token("spass", serial="SPASS1", otpkey=None, pin=PIN + hotp(0), user=cornelius)
+    make_policy(SCOPE.AUTHZ, {PolicyAction.SERIAL: "OTHER.*"})
+
+    response = check(api, {"user": "cornelius", "pass": PIN + hotp(0)})
+
+    assert_error(response, 403, Error.POLICY)
+
+
 # --- authorized with a tokeninfo condition ----------------------------------------------------------------------------
 
 @pytest.fixture

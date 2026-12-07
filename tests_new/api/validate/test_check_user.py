@@ -8,6 +8,7 @@ import pytest
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
 from privacyidea.lib.config import SYSCONF, set_privacyidea_config
 from privacyidea.lib.error import Error
+from privacyidea.lib.resolver import save_resolver
 from privacyidea.lib.token import get_one_token
 from privacyidea.lib.user import User
 
@@ -79,6 +80,30 @@ def test_rejected_authentication_is_in_the_authentication_log(api, hotp_token, p
         event_type, "HOTP1", "cornelius", "realm1", reasons)
 
 
+def test_wrong_pin_for_several_tokens_names_no_token_in_the_audit_but_all_in_the_authentication_log(
+        api, make_token, cornelius):
+    make_token(serial="A", pin="pinA", user=cornelius)
+    make_token(serial="B", pin="pinB", user=cornelius)
+
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": "wrong" + hotp(0)})
+
+    assert_rejected(response)
+    # Oracle stores the empty serial as NULL
+    assert last_audit_entry().serial in ("", None)
+    entry = last_authentication_log_entry()
+    assert (entry.event_type, set(entry.serial.split(","))) == (AuthEventType.PIN_FAIL, {"A", "B"})
+
+
+def test_password_of_two_tokens_is_accepted_without_a_serial(api, hotp_token, make_token, cornelius):
+    # Whether two matching tokens should be accepted is an open question, see dev/test-suite-findings.md
+    make_token("spass", serial="SPASS1", otpkey=None, pin=PIN + hotp(0), user=cornelius)
+
+    response = api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})
+
+    detail = assert_accepted(response)
+    assert (detail.get("serial"), detail["type"]) == (None, "undetermined")
+
+
 def test_otp_value_used_before_is_rejected(api, hotp_token):
     api.post("/validate/check", data={"user": "cornelius", "pass": PIN + hotp(0)})
 
@@ -109,11 +134,22 @@ def test_user_without_token_is_rejected(api, realm1):
     {"user": "nobody"},
     {"user": "nobody", "realm": "realm1"},
     {"user": "cornelius", "realm": "unknownrealm"},
-], ids=["unknown-user-in-the-default-realm", "unknown-user-in-a-realm", "unknown-realm"])
+    {"user": "nobody", "serial": "HOTP1"},
+], ids=["unknown-user-in-the-default-realm", "unknown-user-in-a-realm", "unknown-realm", "unknown-user-with-serial"])
 def test_user_that_cannot_be_resolved_is_an_error(api, hotp_token, parameters):
     response = api.post("/validate/check", data={**parameters, "pass": PIN + hotp(0)})
 
     assert_error(response, 400, Error.USER)
+
+
+def test_resolver_outside_the_realm_does_not_authenticate_the_user_of_the_realm(api, hotp_token, testdata):
+    # The same users as resolver1, but not part of realm1
+    save_resolver({"resolver": "outside", "type": "passwdresolver", "fileName": str(testdata / "passwords")})
+
+    response = api.post("/validate/check", data={"user": "cornelius", "realm": "realm1", "resolver": "outside",
+                                                 "pass": PIN + hotp(0)})
+
+    assert_rejected(response)
 
 
 @pytest.mark.allow_error_log
