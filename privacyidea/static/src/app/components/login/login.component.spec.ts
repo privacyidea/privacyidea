@@ -1099,18 +1099,72 @@ describe("LoginComponent", () => {
       expect(answer.observed).toBe(false);
     });
 
-    it("ends an earlier first request that is still running when the user submits again", () => {
-      const firstAnswer = new Subject<AuthResponse>();
-      authService.authenticate.mockReturnValueOnce(firstAnswer).mockReturnValueOnce(new Subject<AuthResponse>());
+    const startFirstRequest = (answer: Subject<AuthResponse>) => {
+      authService.authenticate.mockReturnValue(answer);
       component.username.set("test-user");
       component.password.set("test-pass");
       component.onSubmit();
+    };
+    const startRemoteLogin = (answer: Subject<AuthResponse>) => {
+      configService.config.set({ ...configService.config(), remote_user: "testuser", force_remote_user: false });
+      authService.authenticate.mockReturnValue(answer);
+      component.remoteLogin();
+    };
 
-      expect(firstAnswer.observed).toBe(true);
+    it.each([
+      ["Log In with the password", startFirstRequest, () => component.onSubmit(), () => authService.authenticate],
+      ["Log In with the OTP", startOtpAnswer, () => component.onSubmit(), () => authService.authenticate],
+      ["the remote login", startRemoteLogin, () => component.remoteLogin(), () => authService.authenticate],
+      [
+        "the WebAuthn button",
+        startWebAuthnAnswer,
+        () => component.webAuthnLogin(),
+        () => validateService.authenticateWebAuthn as jest.Mock
+      ]
+    ])(
+      "starts no second request on a second click of %s while the first one runs, and keeps the first one",
+      (_, startRequest, clickAgain, requestMock) => {
+        const answer = new Subject<AuthResponse>();
+        startRequest(answer);
+        const requestCount = requestMock().mock.calls.length;
+
+        clickAgain();
+
+        expect(requestMock().mock.calls.length).toBe(requestCount);
+        expect(answer.observed).toBe(true);
+
+        answer.error(new HttpErrorResponse({ status: 401 }));
+        clickAgain();
+
+        expect(requestMock().mock.calls.length).toBe(requestCount + 1);
+      }
+    );
+
+    it.each([
+      [
+        "Restart Login",
+        () => {
+          startOtpAnswer(new Subject<AuthResponse>());
+          component.resetLogin();
+        }
+      ],
+      [
+        "the passkey button",
+        () => {
+          startFirstRequest(new Subject<AuthResponse>());
+          jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(new Subject<AuthResponse>());
+          component.passkeyLogin();
+        }
+      ]
+    ])("lets Log In start a new login after %s ends the running request", (_, endRunningRequest) => {
+      endRunningRequest();
+      const requestCount = authService.authenticate.mock.calls.length;
+      component.username.set("test-user");
+      component.password.set("test-pass");
 
       component.onSubmit();
 
-      expect(firstAnswer.observed).toBe(false);
+      expect(authService.authenticate.mock.calls.length).toBe(requestCount + 1);
     });
   });
 
@@ -1118,6 +1172,7 @@ describe("LoginComponent", () => {
     interface AutofillArguments {
       signal: AbortSignal;
       onChallenge: (validitySeconds: number) => void;
+      onChallengeError: () => void;
       onCredential: () => void;
     }
 
@@ -1176,7 +1231,7 @@ describe("LoginComponent", () => {
       expect(autofillRequests).toHaveLength(1);
     });
 
-    it("shows the error of the server and starts a new request, because the server used up the challenge", () => {
+    it("shows the error of the server and starts a new request with a new challenge", () => {
       enableAutofill();
 
       lastRequest().result.error(
@@ -1339,6 +1394,129 @@ describe("LoginComponent", () => {
       fixture.detectChanges();
 
       expect(autofillRequests).toHaveLength(5);
+    });
+
+    it("waits 10 seconds after the server gave no challenge, and stays off after three such requests in a row", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      const consoleError = jest.spyOn(console, "error").mockImplementation();
+      enableAutofill();
+
+      for (let attempt = 1; attempt < 3; attempt++) {
+        lastRequest().onChallengeError();
+        lastRequest().result.complete();
+        fixture.detectChanges();
+        jest.advanceTimersByTime(9_999);
+        fixture.detectChanges();
+        expect(autofillRequests).toHaveLength(attempt);
+
+        jest.advanceTimersByTime(1);
+        fixture.detectChanges();
+        expect(autofillRequests).toHaveLength(attempt + 1);
+      }
+      lastRequest().onChallengeError();
+      lastRequest().result.complete();
+      fixture.detectChanges();
+      jest.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+
+      expect(autofillRequests).toHaveLength(3);
+      expect(component.errorMessage()).toBe("");
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      consoleError.mockRestore();
+    });
+
+    it("counts only the requests without a challenge in a row", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      const requestWithoutChallenge = () => {
+        lastRequest().onChallengeError();
+        lastRequest().result.complete();
+        fixture.detectChanges();
+        jest.advanceTimersByTime(10_000);
+        fixture.detectChanges();
+      };
+
+      requestWithoutChallenge();
+      requestWithoutChallenge();
+      lastRequest().onChallenge(120);
+      lastRequest().result.error(new HttpErrorResponse({ status: 401 }));
+      fixture.detectChanges();
+      requestWithoutChallenge();
+      requestWithoutChallenge();
+
+      expect(autofillRequests).toHaveLength(6);
+    });
+
+    describe("after a successful login with a challenge", () => {
+      const successResponse = () =>
+        MockPiResponse.fromValue<AuthData, AuthDetail>({ token: "login-token" } as AuthData);
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        authService.authData.set({ ...authService.authData()!, admin_dashboard: true });
+        enableAutofill();
+        authService.authenticate.mockReturnValueOnce(
+          of(
+            new MockPiResponse<AuthData, AuthDetail>({
+              detail: {
+                transaction_id: "tx-challenge",
+                multi_challenge: [
+                  { type: "hotp", message: "Enter the OTP" } as MultiChallenge,
+                  { type: "push", message: "Confirm the login on your phone" } as MultiChallenge
+                ]
+              },
+              result: { authentication: "CHALLENGE", status: true }
+            })
+          )
+        );
+        validateService.pollTransaction.mockReturnValue(of(false));
+        component.username.set("test-user");
+        component.password.set("test-pass");
+        component.onSubmit();
+        fixture.detectChanges();
+      });
+
+      it.each([
+        [
+          "the OTP",
+          () => {
+            authService.authenticate.mockReturnValueOnce(of(successResponse()));
+            component.otp.set("123456");
+            component.onSubmit();
+          }
+        ],
+        [
+          "WebAuthn",
+          () => {
+            component.webAuthnTriggered.set({ challenge: "abc" } as unknown as WebAuthnSignRequest);
+            validateService.authenticateWebAuthn.mockReturnValue(of(successResponse()));
+            component.webAuthnLogin();
+          }
+        ],
+        [
+          "push",
+          () => {
+            authService.authenticate.mockReturnValueOnce(of(successResponse()));
+            validateService.pollTransaction.mockReturnValue(of(true));
+            jest.advanceTimersByTime(500);
+          }
+        ]
+      ])("requests no new passkey challenge and stops the push polling after %s", (_, logIn) => {
+        expect(autofillRequests).toHaveLength(1);
+        expect(autofillRequests[0].signal.aborted).toBe(true);
+
+        logIn();
+        fixture.detectChanges();
+        const pollCount = validateService.pollTransaction.mock.calls.length;
+        jest.advanceTimersByTime(60_000);
+        fixture.detectChanges();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith("/dashboard");
+        expect(autofillRequests).toHaveLength(1);
+        expect(validateService.pollTransaction.mock.calls.length).toBe(pollCount);
+      });
     });
 
     it("gets a new challenge shortly before the server refuses the old one", () => {

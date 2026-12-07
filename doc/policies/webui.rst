@@ -757,7 +757,11 @@ entry in the audit log and in the authentication log.
 After a failed login with a passkey, the login page requests a new challenge at
 once. If the browser stops the request three times in a row, for example because
 the user cancels the user verification, the login page offers no more passkeys in
-the username field until it opens again.
+the username field until it opens again. If the server gives no challenge, for
+example during a restart, the login page requests a new one after 10 seconds.
+After three such requests in a row, the login page offers no more passkeys in the
+username field until it opens again. After a successful login, the login page
+requests no new challenge.
 
 The policy is independent of :ref:`policy_passkey_login`. If ``WEBUI_PASSKEY_LOGIN_ENABLED``
 is ``False`` in ``pi.cfg``, the login page offers no passkeys in the username field.
