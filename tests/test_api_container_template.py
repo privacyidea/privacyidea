@@ -941,6 +941,40 @@ class APIContainerTemplate(APIContainerTest):
         container.delete()
         [token.delete_token() for token in tokens]
 
+    def test_24a_template_token_user_false_is_not_assigned_to_owner(self):
+        self.setUp_user_realms()
+        hans = User("hans", self.realm1)
+        # The stored template is not validated again, the user option is read like a boolean and not by truthiness
+        for user_option, assigned in [("False", False), ("false", False), ("0", False), (False, False),
+                                      ("True", True), ("true", True), (True, True)]:
+            with self.subTest(user_option=user_option):
+                container_serial = init_container({"type": "generic", "user": "hans",
+                                                   "realm": self.realm1})["container_serial"]
+                template_tokens = [{"type": "hotp", "genkey": True, "user": user_option}]
+
+                with self.app.test_request_context("/container/init", method="POST"):
+                    request.all_data = {"user": "hans", "realm": self.realm1}
+                    request.User = User()
+                    g.request_data = copy.deepcopy(request.all_data)
+                    g.policies = {}
+                    g.client_ip = "127.0.0.1"
+                    g.serial = None
+                    g.audit_object = self.audit_object
+                    g.policy_object = PolicyClass()
+                    g.logged_in_user = {"role": "admin", "username": "testadmin", "realm": ""}
+                    create_container_tokens_from_template(container_serial, template_tokens, request, "admin")
+
+                container = find_container_by_serial(container_serial)
+                tokens = container.get_tokens()
+                self.assertEqual(1, len(tokens))
+                if assigned:
+                    self.assertEqual(hans, tokens[0].user)
+                else:
+                    self.assertFalse(tokens[0].user, f"user option {user_option!r} assigned the owner")
+
+                container.delete()
+                [token.delete_token() for token in tokens]
+
     def test_25_create_container_with_template_change_pin_on_first_use(self):
         template_params = {"name": "test",
                            "container_type": "generic",
