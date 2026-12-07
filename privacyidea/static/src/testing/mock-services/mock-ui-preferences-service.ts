@@ -24,12 +24,14 @@ import { of } from "rxjs";
 export class MockUiPreferencesService implements UiPreferencesServiceInterface {
   readonly preferredLocale = signal("en");
   readonly showLoadingUrls = signal(false);
+  readonly hideSessionTimer = signal(false);
   readonly landingPage = signal<LandingPage>("tokens");
   readonly availableLandingPages = signal<LandingPage[]>(LANDING_PAGES);
   setShowLoadingUrls = jest.fn((show: boolean) => {
     this.showLoadingUrls.set(show);
     return of(null);
   });
+  setHideSessionTimer = jest.fn((hide: boolean) => this.hideSessionTimer.set(hide));
   setLandingPage = jest.fn((page: LandingPage) => {
     this.landingPage.set(page);
     return of(null);

@@ -18,21 +18,28 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { SessionTimerService } from "@services/session-timer/session-timer.service";
+import { UiPreferencesService } from "@services/user-settings/ui-preferences.service";
 import { MockSessionTimerService } from "@testing/mock-services";
+import { MockUiPreferencesService } from "@testing/mock-services/mock-ui-preferences-service";
 import { SessionTimerComponent } from "./session-timer.component";
 
 describe("SessionTimerComponent", () => {
   let component: SessionTimerComponent;
   let fixture: ComponentFixture<SessionTimerComponent>;
   let sessionTimerService: MockSessionTimerService;
+  let uiPreferences: MockUiPreferencesService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SessionTimerComponent],
-      providers: [{ provide: SessionTimerService, useClass: MockSessionTimerService }]
+      providers: [
+        { provide: SessionTimerService, useClass: MockSessionTimerService },
+        { provide: UiPreferencesService, useClass: MockUiPreferencesService }
+      ]
     }).compileComponents();
 
     sessionTimerService = TestBed.inject(SessionTimerService) as unknown as MockSessionTimerService;
+    uiPreferences = TestBed.inject(UiPreferencesService) as unknown as MockUiPreferencesService;
     fixture = TestBed.createComponent(SessionTimerComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -42,7 +49,45 @@ describe("SessionTimerComponent", () => {
     sessionTimerService.remainingTime.set(3_599_000);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent.trim()).toBe("1\u202Fh 00\u202Fmin");
+    const time = fixture.nativeElement.querySelector(".session-timer").textContent.replace("Hide session time", "");
+    expect(time.trim()).toBe("1\u202Fh 00\u202Fmin");
+  });
+
+  describe("hiding the countdown", () => {
+    const countdown = (): HTMLButtonElement | null => fixture.nativeElement.querySelector("button.session-timer");
+    const showButton = (): HTMLButtonElement | null => fixture.nativeElement.querySelector("button.session-timer-toggle");
+
+    it("shows the countdown as a button named after its action and the visible time", () => {
+      sessionTimerService.remainingTime.set(299_000);
+      fixture.detectChanges();
+
+      expect(countdown()!.textContent!.replace(/\s+/g, " ").trim()).toBe("Hide session time 4:59");
+      expect(countdown()!.querySelector(".visually-hidden")!.textContent).toBe("Hide session time");
+      expect(showButton()).toBeNull();
+    });
+
+    it("hides the countdown and stores the choice when it is clicked", () => {
+      countdown()!.click();
+      fixture.detectChanges();
+
+      expect(uiPreferences.setHideSessionTimer).toHaveBeenCalledWith(true);
+      expect(countdown()).toBeNull();
+      expect(showButton()!.getAttribute("aria-label")).toBe("Show session time");
+      expect(document.activeElement).toBe(showButton());
+    });
+
+    it("shows a hidden countdown again", () => {
+      uiPreferences.hideSessionTimer.set(true);
+      fixture.detectChanges();
+
+      showButton()!.click();
+      fixture.detectChanges();
+
+      expect(uiPreferences.setHideSessionTimer).toHaveBeenCalledWith(false);
+      expect(countdown()).not.toBeNull();
+      expect(showButton()).toBeNull();
+      expect(document.activeElement).toBe(countdown());
+    });
   });
 
   describe("sessionTimeFormat signal", () => {

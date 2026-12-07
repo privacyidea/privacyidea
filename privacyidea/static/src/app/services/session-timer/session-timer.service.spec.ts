@@ -19,10 +19,14 @@
 import { WritableSignal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
+import { SessionExpiryDialogComponent } from "@components/shared/dialog/session-expiry-dialog/session-expiry-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
+import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { MockNotificationService, MockRouter } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
+import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
+import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { SessionTimerService } from "./session-timer.service";
 
 interface SessionTimerInternals {
@@ -40,6 +44,7 @@ describe("SessionTimerService", () => {
   let router: MockRouter;
   let authService: MockAuthService;
   let notify: MockNotificationService;
+  let dialogs: MockDialogService;
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -50,12 +55,14 @@ describe("SessionTimerService", () => {
         { provide: Router, useClass: MockRouter },
         { provide: AuthService, useClass: MockAuthService },
         { provide: NotificationService, useClass: MockNotificationService },
+        { provide: DialogService, useClass: MockDialogService },
         SessionTimerService
       ]
     });
 
     router = TestBed.inject(Router) as unknown as MockRouter;
     notify = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+    dialogs = TestBed.inject(DialogService) as unknown as MockDialogService;
     service = TestBed.inject(SessionTimerService);
     internals = service as unknown as SessionTimerInternals;
     authService = TestBed.inject(AuthService) as unknown as MockAuthService;
@@ -139,37 +146,175 @@ describe("SessionTimerService", () => {
       service.initialTimerStart();
       TestBed.tick();
     };
+    const openedDialog = () => dialogs.openDialog.mock.results[0].value as MockMatDialogRef<unknown, boolean>;
+    const dialogData = () => dialogs.openDialog.mock.calls[0][0].data;
 
-    it("tells how to stay signed in when inactivity ends the session", () => {
+    it("opens a dialog instead of a notification that disappears", () => {
       authService.logoutTimeS.set(30.5);
       authService.jwtLogoutTimeS.set(600);
 
       warnAt30Seconds();
 
-      expect(notify.warning).toHaveBeenCalledWith(
-        "Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in."
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+      expect(dialogs.openDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          component: SessionExpiryDialogComponent,
+          configOverride: { ariaDescribedBy: "session-expiry-message" }
+        })
       );
+      expect(notify.warning).not.toHaveBeenCalled();
     });
 
-    it("does not promise more time when the session limit ends the session", () => {
+    it("offers to stay signed in when inactivity ends the session", () => {
+      authService.logoutTimeS.set(30.5);
+      authService.jwtLogoutTimeS.set(600);
+
+      warnAt30Seconds();
+
+      expect(dialogData().extendable).toBe(true);
+      expect(dialogData().endsAt.getTime()).toBe(Date.now() + 30_500);
+      expect(dialogData().remainingTime()).toBe(30_500);
+    });
+
+    it("does not offer more time when the session limit ends the session", () => {
       authService.logoutTimeS.set(600);
       authService.jwtLogoutTimeS.set(30.5);
 
       warnAt30Seconds();
 
-      expect(notify.warning).toHaveBeenCalledWith("Session will expire in 30 seconds.");
+      expect(dialogData().extendable).toBe(false);
     });
 
     it.each([
       ["at the same moment", 30.5],
       ["shortly after", 50]
-    ])("does not promise more time when the session limit ends %s", (_, jwtLogoutTimeS) => {
+    ])("does not offer more time when the session limit ends %s", (_, jwtLogoutTimeS) => {
       authService.logoutTimeS.set(30.5);
       authService.jwtLogoutTimeS.set(jwtLogoutTimeS);
 
       warnAt30Seconds();
 
-      expect(notify.warning).toHaveBeenCalledWith("Session will expire in 30 seconds.");
+      expect(dialogData().extendable).toBe(false);
+    });
+
+    it("warns when the time steps from exactly 31 s to exactly 30 s", () => {
+      authService.logoutTimeS.set(600);
+      authService.jwtLogoutTimeS.set(45);
+      service.initialTimerStart();
+      TestBed.tick();
+
+      jest.advanceTimersByTime(14_000);
+      TestBed.tick();
+      expect(service.remainingTime()).toBe(31_000);
+      jest.advanceTimersByTime(1_000);
+      TestBed.tick();
+      expect(service.remainingTime()).toBe(30_000);
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not warn again after OK on the session limit warning", () => {
+      authService.logoutTimeS.set(600);
+      authService.jwtLogoutTimeS.set(30.5);
+      warnAt30Seconds();
+
+      openedDialog().close(false);
+      jest.advanceTimersByTime(5_000);
+      TestBed.tick();
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it("warns again before the next expiry once the session has been extended", () => {
+      authService.logoutTimeS.set(31.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      jest.advanceTimersByTime(1_000);
+      TestBed.tick();
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+
+      openedDialog().close(true);
+      internals.currentTime.set(Date.now());
+      TestBed.tick();
+      jest.advanceTimersByTime(1_000);
+      TestBed.tick();
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(2);
+    });
+
+    it("opens the dialog only once while it is open", () => {
+      authService.logoutTimeS.set(30.9);
+      warnAt30Seconds();
+      jest.advanceTimersByTime(500);
+      TestBed.tick();
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it("restarts the inactivity timer when Stay signed in is chosen", () => {
+      authService.logoutTimeS.set(30.5);
+      authService.jwtLogoutTimeS.set(600);
+      warnAt30Seconds();
+      jest.advanceTimersByTime(10_000);
+      const startTimerSpy = jest.spyOn(service, "startTimer");
+
+      openedDialog().close(true);
+
+      expect(startTimerSpy).toHaveBeenCalled();
+      internals.currentTime.set(Date.now());
+      expect(service.remainingTime()).toBe(30_500);
+    });
+
+    it("does not restart the timer when the dialog is closed otherwise", () => {
+      authService.logoutTimeS.set(30.5);
+      authService.jwtLogoutTimeS.set(600);
+      warnAt30Seconds();
+      const startTimerSpy = jest.spyOn(service, "startTimer");
+
+      openedDialog().close(false);
+
+      expect(startTimerSpy).not.toHaveBeenCalled();
+    });
+
+    it("closes the dialog once activity has extended the session", () => {
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      // The remaining time refreshes once a second: after 30s it is 30.5s, inside the warning window.
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+      const closeSpy = openedDialog().close;
+
+      service.startTimer();
+      internals.currentTime.set(Date.now());
+      TestBed.tick();
+
+      expect(closeSpy).toHaveBeenCalled();
+    });
+
+    it("closes the dialog when the session times out", () => {
+      authService.logoutTimeS.set(30.5);
+      authService.jwtLogoutTimeS.set(600);
+      warnAt30Seconds();
+      const closeSpy = openedDialog().close;
+
+      jest.advanceTimersByTime(30_500);
+
+      expect(closeSpy).toHaveBeenCalled();
+      expect(notify.warning).toHaveBeenCalledWith(
+        "Your session has expired. You will be logged out and redirected to the login page."
+      );
+    });
+
+    it("closes the dialog when the timers stop", () => {
+      authService.logoutTimeS.set(30.5);
+      warnAt30Seconds();
+      const closeSpy = openedDialog().close;
+
+      service.stopTimers();
+
+      expect(closeSpy).toHaveBeenCalled();
     });
   });
 
@@ -233,11 +378,9 @@ describe("SessionTimerService", () => {
     expect(jest.getTimerCount()).toBe(afterFirst);
   });
 
-  it("shows a 30s warning when remainingTime enters the 30–31s window", async () => {
+  it("shows the warning when remainingTime enters the 30–31s window", async () => {
     authService.logoutTimeS.set(31);
     service.startTimer();
-
-    const snackSpy = jest.spyOn(internals.notificationService, "warning");
 
     const t = Date.now();
     internals.startTime.set(t);
@@ -245,9 +388,10 @@ describe("SessionTimerService", () => {
 
     await Promise.resolve();
     jest.runOnlyPendingTimers();
+    TestBed.tick();
 
-    expect(snackSpy).toHaveBeenCalledWith(
-      "Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in."
+    expect(dialogs.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ component: SessionExpiryDialogComponent })
     );
   });
 

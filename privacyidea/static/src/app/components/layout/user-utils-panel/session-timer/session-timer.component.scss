@@ -1,3 +1,10 @@
+:host {
+  // Centres the countdown and the icon that replaces it when the self-service panel gives the timer a row of its own.
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
 .session-timer {
   font-size: 14px;
   white-space: nowrap;
@@ -10,4 +17,18 @@
   min-width: 5.5rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  // A button that looks like the plain countdown, with the usual hover and focus feedback.
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
 }
