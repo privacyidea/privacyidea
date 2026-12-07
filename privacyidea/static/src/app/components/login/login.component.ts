@@ -122,9 +122,11 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   private challengeRealm: string | undefined;
   private pollingSubscription: Subscription | null = null;
   // The requests of the current login: the remote login, the first request of the password form, the OTP answer,
-  // WebAuthn and the final push request. Restart Login, a new first request and the switch from the remote login to the
-  // password form end them, so that a late answer of an ended login does not change the page.
+  // WebAuthn and the final push request. Restart Login, a new login, the switch from the remote login to the password
+  // form and the end of the page end them, so that a late answer changes neither the page nor the session.
   private loginRequests = new Subscription();
+  // The request of the passkey login button, which a new login and the end of the page end
+  private passkeyButtonRequest: Subscription | null = null;
   @ViewChild("otpInput") otpInput!: ElementRef<HTMLInputElement>;
   @ViewChild("usernameInput") usernameInput?: ElementRef<HTMLInputElement>;
   username = signal<string>("");
@@ -190,6 +192,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   // A new value starts a new request of the autofill, with a new challenge.
   private readonly passkeyAutofillRestart = signal(0);
   private stopPasskeyAutofillRequest: (() => void) | null = null;
+  // The server checks the passkey that the user selected in the suggestions of the username field
+  private passkeyAutofillChecksAnswer = false;
   private passkeyAutofillBrowserErrors = 0;
   private passkeyAutofillWaitsForVisiblePage = false;
   // The time (as performance.now(), which a change of the system clock does not move) at which the next request of the
@@ -236,7 +240,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       this.authMessage.set([]);
       this.errorMessage.set("");
     } else {
+      // A new login ends the logins that still run.
       this.resetChallengeState();
+      this.endPasskeyLogins();
     }
 
     const realm = isChallengeResponse ? this.challengeRealm : this.selectedRealm();
@@ -265,6 +271,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     }
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
+    // A new login ends the logins that still run.
+    this.endLoginRequests();
+    this.endPasskeyLogins();
     const params = { username: this.remoteUser() };
     this.loginRequests.add(
       this.authService.authenticate(params).subscribe({
@@ -307,12 +316,18 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   }
 
   passkeyLogin(): void {
+    // A second click starts no second request while the first one runs.
+    if (this.passkeyButtonLoginRunning()) {
+      return;
+    }
     // Cleared first, so that the alerts announce a repeated failure again.
     this.clearPasskeyLoginMessages();
+    // A new login ends the logins that still run.
+    this.endLoginRequests();
     // Stopped here and not only by the effect, which runs later than the request of the button starts.
     this.stopPasskeyAutofill();
     this.passkeyButtonLoginRunning.set(true);
-    this.validateService.authenticatePasskey().subscribe({
+    this.passkeyButtonRequest = this.validateService.authenticatePasskey().subscribe({
       next: (response) => {
         this.evaluateResponse(response, "passkey");
         // After a login, the page changes and needs no autofill.
@@ -353,6 +368,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
   ngOnDestroy(): void {
     this.stopPushPolling();
+    this.endLoginRequests();
+    this.passkeyButtonRequest?.unsubscribe();
     this.stopPasskeyAutofill();
   }
 
@@ -378,6 +395,10 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
     let challengeArrivedAt = 0;
     let challengeExpires = false;
+    // The server counts the validity from the creation of the challenge, which is between the start of the request and
+    // its answer. The stop time counts from the start of the request, so that it never comes after the end.
+    const requestStartedAtSystemTime = Date.now();
+    const requestStartedAtPageTime = performance.now();
     const subscription = this.validateService
       .authenticatePasskeyWithAutofill({
         signal: abortController.signal,
@@ -389,8 +410,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
           }
           // The system clock goes on during a system sleep, as the clock of the server does. performance.now() does not
           // move when the system clock is set back. The request stops when the first of the two reaches the stop time.
-          const stopAtSystemTime = Date.now() + stopDelay;
-          const stopAtPageTime = performance.now() + stopDelay;
+          const stopAtSystemTime = requestStartedAtSystemTime + stopDelay;
+          const stopAtPageTime = requestStartedAtPageTime + stopDelay;
           const checkStop = () => {
             const remainingMs = Math.min(stopAtSystemTime - Date.now(), stopAtPageTime - performance.now());
             if (remainingMs > 0) {
@@ -405,13 +426,17 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         onCredential: () => {
           // The server checks the answer to the challenge now, so the request does not stop any more.
           clearTimeout(stopTimer);
+          this.passkeyAutofillChecksAnswer = true;
           // Cleared first, so that the alerts announce a repeated failure again.
           this.clearPasskeyLoginMessages();
+          // A new login ends the logins that still run.
+          this.endLoginRequests();
         }
       })
       .subscribe({
         next: (response) => {
           clearTimeout(stopTimer);
+          this.passkeyAutofillChecksAnswer = false;
           this.passkeyAutofillBrowserErrors = 0;
           this.evaluateResponse(response, "passkey");
           // The server used up the challenge, so the next try needs a new one.
@@ -421,6 +446,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         },
         error: (error: unknown) => {
           clearTimeout(stopTimer);
+          this.passkeyAutofillChecksAnswer = false;
           if (error instanceof HttpErrorResponse) {
             // The server refused the passkey. The user can select a passkey again.
             this.passkeyAutofillBrowserErrors = 0;
@@ -444,6 +470,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       });
     this.stopPasskeyAutofillRequest = () => {
       clearTimeout(stopTimer);
+      this.passkeyAutofillChecksAnswer = false;
       abortController.abort();
       subscription.unsubscribe();
     };
@@ -527,6 +554,22 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   private endLoginRequests(): void {
     this.loginRequests.unsubscribe();
     this.loginRequests = new Subscription();
+  }
+
+  /**
+   * Ends a login of the passkey button that still runs, and an answer of the autofill that the server still checks.
+   * The autofill then starts again with a new challenge.
+   */
+  private endPasskeyLogins(): void {
+    if (this.passkeyButtonRequest && !this.passkeyButtonRequest.closed) {
+      this.passkeyButtonRequest.unsubscribe();
+      this.passkeyButtonLoginRunning.set(false);
+    }
+    this.passkeyButtonRequest = null;
+    if (this.passkeyAutofillChecksAnswer) {
+      this.stopPasskeyAutofill();
+      this.restartPasskeyAutofill();
+    }
   }
 
   private stopPushPolling(): void {

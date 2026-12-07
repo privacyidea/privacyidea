@@ -586,6 +586,47 @@ describe("LoginComponent", () => {
       expect(alert.textContent).toContain("Error during Passkey login");
     });
 
+    it("starts no second request on a second click while its login runs", () => {
+      jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(new Subject<AuthResponse>());
+
+      component.passkeyLogin();
+      component.passkeyLogin();
+
+      expect(validateService.authenticatePasskey).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends a password login that still runs", () => {
+      const passwordAnswer = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValue(passwordAnswer);
+      jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(new Subject<AuthResponse>());
+      component.username.set("test-user");
+      component.password.set("test-pass");
+      component.onSubmit();
+
+      expect(passwordAnswer.observed).toBe(true);
+
+      component.passkeyLogin();
+
+      expect(passwordAnswer.observed).toBe(false);
+    });
+
+    it("ends when the user submits the password while it runs, so that the button works again", () => {
+      const passkeyAnswer = new Subject<AuthResponse>();
+      jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(passkeyAnswer);
+      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
+      component.passkeyLogin();
+      component.username.set("test-user");
+      component.password.set("test-pass");
+
+      component.onSubmit();
+
+      expect(passkeyAnswer.observed).toBe(false);
+
+      component.passkeyLogin();
+
+      expect(validateService.authenticatePasskey).toHaveBeenCalledTimes(2);
+    });
+
     it("empties the status of an earlier passkey login that the server answered with a challenge", () => {
       jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(new Subject<AuthResponse>());
       component.authMessage.set(["Login with passkey failed."]);
@@ -1030,6 +1071,34 @@ describe("LoginComponent", () => {
       expect(component.errorMessage()).toBe("");
     });
 
+    it.each([
+      [
+        "a password login",
+        (answer: Subject<AuthResponse>) => {
+          authService.authenticate.mockReturnValue(answer);
+          component.username.set("test-user");
+          component.password.set("test-pass");
+          component.onSubmit();
+        }
+      ],
+      [
+        "a login of the passkey button",
+        (answer: Subject<AuthResponse>) => {
+          jest.spyOn(validateService, "authenticatePasskey").mockReturnValue(answer);
+          component.passkeyLogin();
+        }
+      ]
+    ])("ends %s that still runs when the login page closes", (_, startLogin) => {
+      const answer = new Subject<AuthResponse>();
+      startLogin(answer);
+
+      expect(answer.observed).toBe(true);
+
+      fixture.destroy();
+
+      expect(answer.observed).toBe(false);
+    });
+
     it("ends an earlier first request that is still running when the user submits again", () => {
       const firstAnswer = new Subject<AuthResponse>();
       authService.authenticate.mockReturnValueOnce(firstAnswer).mockReturnValueOnce(new Subject<AuthResponse>());
@@ -1146,6 +1215,47 @@ describe("LoginComponent", () => {
 
       lastRequest().onCredential();
       expect(component.authMessage()).toEqual([]);
+    });
+
+    it("ends a password login that still runs when the user selects a passkey", () => {
+      enableAutofill();
+      const passwordAnswer = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValue(passwordAnswer);
+      component.username.set("test-user");
+      component.password.set("test-pass");
+      component.onSubmit();
+
+      expect(passwordAnswer.observed).toBe(true);
+
+      lastRequest().onCredential();
+
+      expect(passwordAnswer.observed).toBe(false);
+    });
+
+    it("ends the check of the selected passkey when the user submits the password, and starts again", () => {
+      enableAutofill();
+      lastRequest().onCredential();
+      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
+      component.username.set("test-user");
+      component.password.set("test-pass");
+
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(autofillRequests[0].signal.aborted).toBe(true);
+      expect(autofillRequests).toHaveLength(2);
+    });
+
+    it("counts the stop time from the start of the request, not from the arrival of the challenge", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+
+      // The challenge arrives 3 seconds after the start of the request
+      jest.advanceTimersByTime(3_000);
+      lastRequest().onChallenge(5);
+
+      expect(autofillRequests[0].signal.aborted).toBe(true);
     });
 
     it("does not stop the request while the server checks the passkey that the user selected", () => {
