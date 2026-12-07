@@ -65,42 +65,30 @@
       <mat-form-field
         class="input-width-s"
         subscriptSizing="dynamic">
+        <mat-label i18n="@@common.key">Key</mat-label>
         <input
           [formField]="newInfoForm.key"
-          i18n-placeholder="@@common.addNewKey"
-          matInput
-          placeholder="Add new key" />
+          matInput />
         @if (hasError(newInfoForm.key, ERR.required)) {
-          <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
+          <mat-error i18n="@@common.infoKeyRequired">Key is <strong>required</strong>.</mat-error>
         }
         @if (hasError(newInfoForm.key, INFO_KEY_EXISTS)) {
           <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
         }
       </mat-form-field>
-      @if (newInfoForm.key().required()) {
-        <span
-          class="required-marker flex ali-center"
-          aria-hidden="true">*</span>
-      }
       <span class="flex ali-center">:</span>
       <mat-form-field
         class="input-width-xl"
         subscriptSizing="dynamic">
+        <mat-label i18n="@@audit.info">Info</mat-label>
         <textarea
           [formField]="newInfoForm.value"
-          i18n-placeholder="@@common.addNewInfo"
           matInput
-          placeholder="Add new info"
           rows="1"></textarea>
         @if (hasError(newInfoForm.value, ERR.required)) {
-          <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
+          <mat-error i18n="@@common.infoValueRequired">Info is <strong>required</strong>.</mat-error>
         }
       </mat-form-field>
-      @if (newInfoForm.value().required()) {
-        <span
-          class="required-marker flex ali-center"
-          aria-hidden="true">*</span>
-      }
     </div>
   }
 }

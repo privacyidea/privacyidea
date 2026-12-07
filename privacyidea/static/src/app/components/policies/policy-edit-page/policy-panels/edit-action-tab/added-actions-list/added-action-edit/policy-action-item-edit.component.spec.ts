@@ -114,22 +114,77 @@ describe("PolicyActionItemEditComponent", () => {
   describe("required star", () => {
     const star = (): Element | null => fixture.nativeElement.querySelector(".detail-text .required-marker");
 
-    it("shows a required star next to the name of an added action with a required value", () => {
-      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "" });
-      fixture.detectChanges();
-      expect(star()).not.toBeNull();
-      expect(star()!.textContent?.trim()).toBe("*");
-      expect(star()!.getAttribute("aria-hidden")).toBe("true");
-
-      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "", value: ["1", "2", "3"] });
-      fixture.detectChanges();
-      expect(star()).not.toBeNull();
-    });
-
     it("shows no required star for a bool action", () => {
       fixture.componentRef.setInput("actionDetail", { type: "bool", desc: "" });
       fixture.detectChanges();
       expect(star()).toBeNull();
+    });
+  });
+
+  describe("required marker on the value field", () => {
+    const field = (): HTMLElement | null => fixture.nativeElement.querySelector(".detail-value mat-form-field");
+    const labelOf = (): string => field()?.querySelector("mat-label")?.textContent?.replace("*", "").trim() ?? "";
+    const nativeStar = (): Element | null => field()?.querySelector(".mat-mdc-form-field-required-marker") ?? null;
+
+    it("puts no required marker next to the action name", () => {
+      for (const detail of [
+        { type: "str", desc: "A string" },
+        { type: "int", desc: "A number" },
+        { type: "str", desc: "many", value: ["1", "2", "3"] },
+        { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] },
+        { type: "str", desc: "switch", value: ["0", "1"] }
+      ] as PolicyActionDetail[]) {
+        fixture.componentRef.setInput("actionDetail", detail);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector(".detail-text .required-marker")).toBeNull();
+      }
+    });
+
+    it("labels the value of a typed action Value with the required marker and keeps the action name as aria-label", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "A string" } as PolicyActionDetail);
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expect(field()!.querySelector("input")!.getAttribute("aria-label")).toBe("test_action");
+    });
+
+    it("labels the value of a number action Value with the required marker", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "int", desc: "A number" } as PolicyActionDetail);
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expect(field()!.querySelector("input")!.getAttribute("aria-label")).toBe("test_action");
+    });
+
+    it("labels the select of an action with three or more options Value with the required marker", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "many", value: ["1", "2", "3"] } as PolicyActionDetail);
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expect(field()!.querySelector("mat-select")!.getAttribute("aria-label")).toBe("test_action");
+    });
+
+    it("labels the multi select Value with the required marker and keeps the action name as aria-label", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] } as PolicyActionDetail);
+        fixture.detectChanges();
+
+      const multi = fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-form-field");
+      expect(multi.querySelector("mat-label")?.textContent?.replace("*", "").trim()).toBe("Value");
+      expect(multi.querySelector(".mat-mdc-form-field-required-marker")).not.toBeNull();
+      expect(multi.querySelector("mat-select").getAttribute("aria-label")).toBe("test_action");
+    });
+
+    it("shows a Value label with the required marker directly before the toggle group", () => {
+      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "switch", value: ["0", "1"] } as PolicyActionDetail);
+        fixture.detectChanges();
+
+      const marker = fixture.nativeElement.querySelector(".detail-value app-toggle-group")?.previousElementSibling;
+      expect(marker?.classList.contains("required-marker")).toBe(true);
+      expect(marker?.getAttribute("aria-hidden")).toBe("true");
+      expect(marker?.previousElementSibling?.textContent?.trim()).toBe("Value");
     });
   });
 

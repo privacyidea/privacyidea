@@ -229,7 +229,7 @@
 // The floated label of an outlined field sits on the top border and reaches above it. The field keeps that room inside
 // its own box, so no sticky header, clipping container or scrolling dialog body can cover or cut off the label.
 // Padding, not margin: a margin collapses with its parent's and reserves nothing inside a clipping container. A field
-// without a label (the paginator's page size, a policy action's value) has nothing to float and keeps its height. No
+// without a label (the paginator's page size) has nothing to float and keeps its height. No
 // specificity, so a field that sets its own top padding keeps it.
 // The text field wrapper of a field with a label. Selectors reach it with child combinators, as :has() cannot be nested.
 $labelled-field-wrapper: ".mat-mdc-text-field-wrapper:not(.mdc-text-field--no-label)";

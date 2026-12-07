@@ -77,6 +77,17 @@ describe("MultiSelectOnlyComponent", () => {
     });
   });
 
+  describe("accessible name", () => {
+    it("names the select after ariaLabel although a visible label is set", () => {
+      fixture.componentRef.setInput("label", "Value");
+      fixture.componentRef.setInput("ariaLabel", "live-check-action");
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector("mat-select").getAttribute("aria-label")).toBe("live-check-action");
+    });
+  });
+
+
   describe("invalid", () => {
     const field = (): HTMLElement => fixture.nativeElement.querySelector("mat-form-field");
     const select = (): HTMLElement => fixture.nativeElement.querySelector("mat-select");

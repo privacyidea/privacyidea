@@ -183,25 +183,46 @@ describe("EventConditionListComponent", () => {
     expect(component.editConditions()["token_locked"]).toBe("True");
   });
 
-  it("marks the typed value of a configured condition as required", () => {
-    const eventService = TestBed.inject(EventService) as unknown as MockEventService;
-    eventService.moduleConditions.set({
-      textCond: { type: "str", desc: "descText" },
-      selectCond: { type: "str", desc: "descSelect", value: ["x", "y"] },
-      emptyCond: { type: "str", desc: "descEmpty", value: [] }
+  describe("required marker of the condition value", () => {
+    const REQUIRED_MARKER = ".mat-mdc-form-field-required-marker";
+    const setConditions = (inputRequired: boolean) => {
+      const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+      eventService.moduleConditions.set({
+        textCond: { type: "str", desc: "descText" },
+        selectCond: { type: "str", desc: "descSelect", value: ["x", "y"] }
+      });
+      fixture.componentRef.setInput("conditions", { textCond: "a", selectCond: "x" });
+      fixture.componentRef.setInput("inputRequired", inputRequired);
+      fixture.detectChanges();
+    };
+    const valueField = (conditionName: string): HTMLElement => {
+      const containers = Array.from(
+        fixture.nativeElement.querySelectorAll(".condition-value-container")
+      ) as HTMLElement[];
+      const index = ["textCond", "selectCond"].indexOf(conditionName);
+      return containers[index].querySelector("mat-form-field") as HTMLElement;
+    };
+
+    it.each(["textCond", "selectCond"])("shows the required marker in the label of the %s value field", (name) => {
+      setConditions(true);
+
+      const field = valueField(name);
+      expect(field.querySelector("mat-label")?.textContent).toContain("Value");
+      expect(field.querySelector(`label ${REQUIRED_MARKER}`)).not.toBeNull();
     });
-    fixture.componentRef.setInput("conditions", { textCond: "a", selectCond: "x", emptyCond: "" });
-    fixture.componentRef.setInput("inputRequired", true);
-    fixture.detectChanges();
 
-    const markers = () => fixture.nativeElement.querySelectorAll(".condition-value-container .required-marker");
-    expect(markers().length).toBe(2);
-    expect(markers()[0].getAttribute("aria-hidden")).toBe("true");
+    it("draws no free star beside the value fields of a required condition", () => {
+      setConditions(true);
 
-    fixture.componentRef.setInput("inputRequired", false);
-    fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector(".required-marker")).toBeNull();
+    });
 
-    expect(markers().length).toBe(0);
+    it.each(["textCond", "selectCond"])("shows no required marker on the %s value field when not required", (name) => {
+      setConditions(false);
+
+      expect(valueField(name).querySelector(REQUIRED_MARKER)).toBeNull();
+      expect(fixture.nativeElement.querySelector(".required-marker")).toBeNull();
+    });
   });
 
   it("marks an empty condition value red once revealEmpty is set", () => {

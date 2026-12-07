@@ -21,6 +21,7 @@ import { Component, inject, input, output, signal } from "@angular/core";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatSelectModule } from "@angular/material/select";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
 
@@ -29,7 +30,7 @@ import { PolicyService, PolicyServiceInterface } from "@services/policies/polici
   templateUrl: "./policy-scope-edit.component.html",
   styleUrl: "./policy-scope-edit.component.scss",
   standalone: true,
-  imports: [MatFormFieldModule, MatSelectModule, MatTooltipModule, ErrorStateDirective]
+  imports: [MatFormFieldModule, MatSelectModule, MatTooltipModule, ErrorStateDirective, ClearButtonComponent]
 })
 export class PolicyScopeEditComponent {
   private readonly policyService: PolicyServiceInterface = inject(PolicyService);

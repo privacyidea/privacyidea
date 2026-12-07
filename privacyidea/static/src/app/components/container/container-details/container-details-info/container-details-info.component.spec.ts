@@ -263,14 +263,37 @@ describe("ContainerDetailsInfoComponent", () => {
       expect(field("input").getAttribute("aria-required")).toBe("false");
     });
 
-    it("shows a star on the key once a value is typed", () => {
+    it("labels the add row fields Key and Info and shows no placeholder", () => {
       startEditing();
-      const stars = () => fixture.nativeElement.querySelectorAll(".info-add-row .required-marker");
-      expect(stars().length).toBe(0);
+      const label = (selector: string) => field(selector).closest("mat-form-field")?.querySelector("mat-label");
+
+      expect(label("input")?.textContent?.trim()).toBe("Key");
+      expect(label("textarea")?.textContent?.trim()).toBe("Info");
+      expect(field("input").hasAttribute("placeholder")).toBe(false);
+      expect(field("textarea").hasAttribute("placeholder")).toBe(false);
+    });
+
+    it("shows the star of the key in its label once a value is typed and no star beside the fields", () => {
+      startEditing();
+      const star = (selector: string) =>
+        field(selector).closest("mat-form-field")?.querySelector("label .mat-mdc-form-field-required-marker");
+      expect(star("input")).toBeFalsy();
 
       type("textarea", "2");
-      expect(stars().length).toBe(1);
-      expect(stars()[0].getAttribute("aria-hidden")).toBe("true");
+      expect(star("input")).toBeTruthy();
+      expect(star("textarea")).toBeFalsy();
+      expect(fixture.nativeElement.querySelectorAll(".info-add-row .required-marker").length).toBe(0);
+    });
+
+    it("shows the star of the value in its label once a key is typed", () => {
+      startEditing();
+      const star = (selector: string) =>
+        field(selector).closest("mat-form-field")?.querySelector("label .mat-mdc-form-field-required-marker");
+
+      type("input", "b");
+      expect(star("textarea")).toBeTruthy();
+      expect(star("input")).toBeFalsy();
+      expect(fixture.nativeElement.querySelectorAll(".info-add-row .required-marker").length).toBe(0);
     });
 
     it("rejects a key the info already holds", () => {
@@ -295,7 +318,7 @@ describe("ContainerDetailsInfoComponent", () => {
       field("textarea").dispatchEvent(new Event("blur"));
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector(".info-add-row mat-error").textContent).toContain(
-        "Value is required."
+        "Info is required."
       );
 
       type("input", "");
