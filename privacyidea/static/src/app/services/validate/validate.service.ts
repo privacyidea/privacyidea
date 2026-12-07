@@ -162,6 +162,7 @@ export interface ValidateServiceInterface {
     signRequest: WebAuthnSignRequest;
     transaction_id: string;
     username: string;
+    realm?: string;
     isTest?: boolean;
   }): Observable<AuthResponse>;
 

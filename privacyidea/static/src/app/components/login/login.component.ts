@@ -62,8 +62,8 @@ import { catchError, EMPTY, filter, Subscription, switchMap, take, timeout, time
 
 const PUSH_POLLING_INTERVAL_MS = 500;
 const PUSH_POLLING_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
-// The autofill of passkeys stops its request this number of seconds before the server refuses the challenge, so that
-// the user has time for the user verification after selecting a passkey.
+// The autofill of passkeys stops its request this number of seconds before the server refuses the challenge, so that an
+// answer reaches the server in time. The stop also closes a user verification that the user did not finish.
 const PASSKEY_AUTOFILL_STOP_MARGIN_S = 10;
 // The shortest time between two challenges of the autofill when a challenge expires, so that a short validity of the
 // challenge does not flood the server.
@@ -116,6 +116,10 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   private readonly validateService: ValidateServiceInterface = inject(ValidateService);
   protected readonly configService = inject(ConfigService);
   private transactionId = "";
+  // The realm of the first request of a login. The later requests (the OTP answer, WebAuthn and push) send it again,
+  // because the server only accepts their answers for the user of the first request, and the realm select stays on
+  // the page during the challenge.
+  private challengeRealm: string | undefined;
   private pollingSubscription: Subscription | null = null;
   @ViewChild("otpInput") otpInput!: ElementRef<HTMLInputElement>;
   @ViewChild("usernameInput") usernameInput?: ElementRef<HTMLInputElement>;
@@ -223,19 +227,21 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     const isChallengeResponse = this.showOtpField();
     const password = isChallengeResponse ? this.otp() : this.password();
 
-    const params: PasswordLoginParams = { username, password };
-    const realm = this.selectedRealm();
-    if (realm) {
-      params.realm = realm;
-    }
-
     if (isChallengeResponse) {
       this.stopPushPolling();
       this.authMessage.set([]);
       this.errorMessage.set("");
-      params.transaction_id = this.transactionId;
     } else {
       this.resetChallengeState();
+      this.challengeRealm = this.selectedRealm();
+    }
+
+    const params: PasswordLoginParams = { username, password };
+    if (this.challengeRealm) {
+      params.realm = this.challengeRealm;
+    }
+    if (isChallengeResponse) {
+      params.transaction_id = this.transactionId;
     }
 
     this.authService.authenticate(params).subscribe({
@@ -253,6 +259,8 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     }
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
+    // The remote login sends no realm, so a later request of the same login sends none either.
+    this.challengeRealm = undefined;
     const params = { username: this.remoteUser() };
     this.authService.authenticate(params).subscribe({
       next: (response) => this.evaluateResponse(response, "password"),
@@ -275,8 +283,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
 
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
-    // The server only accepts the answer for the user of the first step, so the realm has to be the same
-    const realm = this.selectedRealm();
+    const realm = this.challengeRealm;
     this.validateService
       .authenticateWebAuthn({
         signRequest: signRequest,
@@ -371,10 +378,12 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
           if (stopDelay === null) {
             return;
           }
-          // The time of the system clock, because the clock of the server also goes on during a system sleep
-          const stopAt = Date.now() + stopDelay;
+          // The system clock goes on during a system sleep, as the clock of the server does. performance.now() does not
+          // move when the system clock is set back. The request stops when the first of the two reaches the stop time.
+          const stopAtSystemTime = Date.now() + stopDelay;
+          const stopAtPageTime = performance.now() + stopDelay;
           const checkStop = () => {
-            const remainingMs = stopAt - Date.now();
+            const remainingMs = Math.min(stopAtSystemTime - Date.now(), stopAtPageTime - performance.now());
             if (remainingMs > 0) {
               stopTimer = setTimeout(checkStop, Math.min(remainingMs, PASSKEY_AUTOFILL_STOP_CHECK_INTERVAL_MS));
             } else {
@@ -487,8 +496,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         if (success) {
           // Cleared first, so that the alert announces a repeated failure again.
           this.errorMessage.set("");
-          // The server only accepts the answer for the user of the first step, so the realm has to be the same
-          const realm = this.selectedRealm();
+          const realm = this.challengeRealm;
           this.authService
             .authenticate({
               username: this.username(),
@@ -519,6 +527,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     this.pushTriggered.set(false);
     this.webAuthnTriggered.set(null);
     this.transactionId = "";
+    this.challengeRealm = undefined;
   }
 
   private evaluateResponse(response: AuthResponse, context: "password" | "passkey" | "webauthn"): void {

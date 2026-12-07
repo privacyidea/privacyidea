@@ -221,6 +221,33 @@ describe("LoginComponent", () => {
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.DASHBOARD);
     });
 
+    it("sends the realm of the first request in the OTP answer, also after a change of the realm select", () => {
+      const challengeResponse = new MockPiResponse<AuthData, AuthDetail>({
+        detail: {
+          transaction_id: "tx-otp",
+          multi_challenge: [{ type: "hotp", message: "Enter the OTP" } as MultiChallenge]
+        },
+        result: { authentication: "CHALLENGE", status: true }
+      });
+      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
+      authService.authenticate.mockReturnValueOnce(of(challengeResponse));
+      component.realm.set("realm2");
+      component.onSubmit();
+
+      expect(component.showOtpField()).toBe(true);
+
+      component.realm.set("realm1");
+      component.otp.set("123456");
+      component.onSubmit();
+
+      expect(authService.authenticate).toHaveBeenLastCalledWith({
+        username: "test-user",
+        password: "123456",
+        realm: "realm2",
+        transaction_id: "tx-otp"
+      });
+    });
+
     it("should call authService.authenticate not with empty realm", () => {
       component.realm.set("");
       component.onSubmit();
@@ -587,12 +614,14 @@ describe("LoginComponent", () => {
       });
     });
 
-    it("should send the selected realm with the WebAuthn response", () => {
+    it("sends the realm of the first request with the WebAuthn response, not the realm that is selected now", () => {
       const signRequest = { challenge: "abc" } as unknown as WebAuthnSignRequest;
       component.webAuthnTriggered.set(signRequest);
       component.username.set("test-user");
-      component.realm.set("test-realm");
-      (component as unknown as { transactionId: string }).transactionId = "tx-webauthn";
+      component.realm.set("other-realm");
+      const internals = component as unknown as { transactionId: string; challengeRealm: string };
+      internals.transactionId = "tx-webauthn";
+      internals.challengeRealm = "test-realm";
       const mockResponse = new MockPiResponse<AuthData, AuthDetail>({ detail: new MockAuthDetail() });
       jest.spyOn(validateService, "authenticateWebAuthn").mockReturnValue(of(mockResponse));
 
@@ -688,11 +717,14 @@ describe("LoginComponent", () => {
     it("sends the realm of the first request in the request that ends the push login", async () => {
       jest.spyOn(validateService, "pollTransaction").mockReturnValueOnce(of(true));
       authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
-      configService.config.set({ ...configService.config(), realms: "realm1,realm2" });
-      expect(component.realm()).toBe("realm1");
-      component.realm.set("realm2");
-      const internals = component as unknown as { transactionId: string; startPushPolling: () => void };
+      component.realm.set("realm1");
+      const internals = component as unknown as {
+        transactionId: string;
+        challengeRealm: string;
+        startPushPolling: () => void;
+      };
       internals.transactionId = "tx-push-realm";
+      internals.challengeRealm = "realm2";
       component.username.set("test-user");
 
       internals.startPushPolling();
@@ -1144,6 +1176,20 @@ describe("LoginComponent", () => {
       expect(autofillRequests).toHaveLength(2);
     });
 
+    it("stops the request on time if the system clock is set back", () => {
+      jest.useFakeTimers();
+      visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      enableAutofill();
+      lastRequest().onChallenge(120);
+
+      jest.setSystemTime(Date.now() - 100_000);
+      jest.advanceTimersByTime(109_999);
+      expect(autofillRequests[0].signal.aborted).toBe(false);
+
+      jest.advanceTimersByTime(1);
+      expect(autofillRequests[0].signal.aborted).toBe(true);
+    });
+
     it("stops the request after a system sleep, which pauses the timers but not the clock of the server", () => {
       jest.useFakeTimers();
       visibilityState = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
@@ -1190,6 +1236,8 @@ describe("LoginComponent", () => {
       lastRequest().onChallenge(5);
       jest.advanceTimersByTime(2_500);
       fixture.detectChanges();
+
+      expect(autofillRequests[0].signal.aborted).toBe(true);
 
       visibilityState.mockReturnValue("hidden");
       jest.advanceTimersByTime(7_500);
