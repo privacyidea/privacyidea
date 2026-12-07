@@ -117,13 +117,13 @@ describe("TableSort", () => {
     <table>
       <thead>
         <tr>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('name')">
             <app-table-sort-header
               key="name"
               [sortState]="sort"
               label="Name" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('value')">
             <app-table-sort-header
               key="value"
               [sortState]="sort"
@@ -205,5 +205,25 @@ describe("TableSortHeaderComponent", () => {
     fixture.detectChanges();
 
     expect(icons()).toEqual(["unfold_more", "keyboard_arrow_up"]);
+  });
+
+  it("reports the sort state of each column as aria-sort on its header cell", () => {
+    const ariaSort = (): (string | null)[] =>
+      Array.from(fixture.nativeElement.querySelectorAll("th")).map((th) =>
+        (th as HTMLElement).getAttribute("aria-sort")
+      );
+    expect(ariaSort()).toEqual(["none", "none"]);
+
+    buttons()[0].click();
+    fixture.detectChanges();
+    expect(ariaSort()).toEqual(["ascending", "none"]);
+
+    buttons()[0].click();
+    fixture.detectChanges();
+    expect(ariaSort()).toEqual(["descending", "none"]);
+
+    buttons()[1].click();
+    fixture.detectChanges();
+    expect(ariaSort()).toEqual(["none", "ascending"]);
   });
 });

@@ -22,28 +22,28 @@
     <table class="cert-health-table">
       <thead>
         <tr>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('source')">
             <app-table-sort-header
               key="source"
               [sortState]="sort"
               label="Source"
               i18n-label="@@dashboard.source" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('name')">
             <app-table-sort-header
               key="name"
               [sortState]="sort"
               label="Name"
               i18n-label="@@common.name" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('daysRemaining')">
             <app-table-sort-header
               key="daysRemaining"
               [sortState]="sort"
               label="Days Left"
               i18n-label="@@dashboard.daysLeft" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('status')">
             <app-table-sort-header
               key="status"
               [sortState]="sort"
