@@ -36,8 +36,6 @@
               [appRefocusAfterReload]="policyService.policiesResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@conditionalAccess.filterNameTrackedEvent"
               matInput
               placeholder="Filter by name or tracked event type"

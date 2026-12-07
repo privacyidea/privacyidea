@@ -61,7 +61,6 @@ import {
   AuthenticationLogServiceInterface
 } from "@services/authentication-log/authentication-log.service";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
@@ -116,7 +115,6 @@ export class LockedUsersComponent {
   protected readonly casService: ConditionalAccessStateServiceInterface = inject(ConditionalAccessStateService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly authenticationLogService: AuthenticationLogServiceInterface = inject(AuthenticationLogService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);

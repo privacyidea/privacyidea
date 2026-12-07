@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="casService.lockedUsersResource.isLoading()"
               (input)="handleFilterInput($event)"
               [value]="casService.lockedUsersFilter().value"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@lockedUsers.exampleQueryUsernamesAlice"
               matInput
               placeholder="Example query: 'usernames: alice realms: myrealm'" />
@@ -142,11 +140,8 @@
             <span class="username-cell">
               @if (authService.actionAllowed("userlist") && row.username && !isLocalAdmin(row)) {
                 <a
-                  (click)="contentService.userSelected(row.username, row.realm)"
-                  (keydown.enter)="contentService.userSelected(row.username, row.realm)"
-                  (keydown.space)="contentService.userSelected(row.username, row.realm)"
-                  role="button"
-                  tabindex="0">
+                  [queryParams]="{ realm: row.realm ?? '' }"
+                  [routerLink]="[ROUTE_PATHS.USERS_DETAILS, row.username]">
                   {{ displayLogin(row) }}
                 </a>
               } @else {

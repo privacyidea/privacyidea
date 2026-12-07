@@ -31,8 +31,6 @@
           [appFilterAutocomplete]="filterKeywords()"
           (input)="onFilterChange($event)"
           [value]="filter().rawValue"
-          aria-label="Filter Input"
-          i18n-aria-label="@@common.filterInput"
           i18n-placeholder="@@policy.exampleQueryScope"
           matInput
           placeholder="Example query: 'scope: enrollment, active: true'" />

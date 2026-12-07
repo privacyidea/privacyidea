@@ -48,6 +48,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { axe } from "@testing/axe";
+import { provideRouter } from "@angular/router";
 
 describe("UserDetailsTokenTableComponent", () => {
   let fixture: ComponentFixture<UserDetailsTokenTableComponent>;
@@ -64,6 +65,7 @@ describe("UserDetailsTokenTableComponent", () => {
     await TestBed.configureTestingModule({
       imports: [UserDetailsTokenTableComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: TableUtilsService, useClass: MockTableUtilsService },

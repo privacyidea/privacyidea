@@ -35,8 +35,6 @@
               [appRefocusAfterReload]="periodicTaskService.periodicTasksResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               matInput />
           </app-clearable-input>
         </mat-form-field>

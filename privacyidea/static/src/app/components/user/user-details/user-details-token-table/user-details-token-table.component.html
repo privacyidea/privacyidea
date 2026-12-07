@@ -147,10 +147,7 @@
                         @if (element.serial) {
                           <app-copyable [copyText]="element.serial">
                             <a
-                              (click)="contentService.tokenSelected(element.serial)"
-                              (keydown.enter)="contentService.tokenSelected(element.serial)"
-                              role="button"
-                              tabindex="0">
+                              [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]">
                               {{ element[column.key] }}
                             </a>
                           </app-copyable>
@@ -182,10 +179,7 @@
                         @if (element[column.key] && authService.actionAllowed("container_list")) {
                           <app-copyable [copyText]="element[column.key]">
                             <a
-                              (click)="contentService.navigateContainerDetails(element[column.key])"
-                              (keydown.enter)="contentService.navigateContainerDetails(element[column.key])"
-                              role="button"
-                              tabindex="0">
+                              [routerLink]="[ROUTE_PATHS.CONTAINERS_DETAILS, element[column.key]]">
                               {{ element[column.key] }}
                             </a>
                           </app-copyable>

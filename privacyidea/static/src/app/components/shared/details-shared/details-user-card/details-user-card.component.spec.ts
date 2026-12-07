@@ -28,6 +28,7 @@ import { UserService } from "@services/user/user.service";
 import { axe } from "@testing/axe";
 import { MockContentService, MockRealmService, MockTableUtilsService, MockUserService } from "@testing/mock-services";
 import { DetailsUserCardComponent } from "./details-user-card.component";
+import { provideRouter } from "@angular/router";
 
 function row(key: string, value: string): EditableElement {
   return { keyMap: { key, label: key } as EditableElement["keyMap"], value, isEditing: signal(false) };
@@ -66,6 +67,7 @@ describe("DetailsUserCardComponent", () => {
     await TestBed.configureTestingModule({
       imports: [DetailsUserCardComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: TableUtilsService, useClass: MockTableUtilsService },
@@ -89,13 +91,15 @@ describe("DetailsUserCardComponent", () => {
       render({ userData: assignedUser });
 
       expect(fixture.nativeElement.querySelectorAll("tr[mat-row]")).toHaveLength(3);
-      expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("alice");
+      const link: HTMLAnchorElement = fixture.nativeElement.querySelector("a[href]");
+      expect(link.textContent?.trim()).toBe("alice");
+      expect(link.getAttribute("href")).toMatch(/\/users\/details\/alice\?realm=/);
     });
 
     it("finds the user row by the given key", () => {
       render({ userData: [row("user_name", "bob")], userKey: "user_name", unassignAllowed: true });
 
-      expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("bob");
+      expect(fixture.nativeElement.querySelector("a[href]")?.textContent?.trim()).toBe("bob");
       expect(icons()).toEqual(["person_remove"]);
     });
 

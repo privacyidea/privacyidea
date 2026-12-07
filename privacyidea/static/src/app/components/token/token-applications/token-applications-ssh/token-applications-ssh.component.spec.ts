@@ -40,6 +40,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
+import { provideRouter } from "@angular/router";
 
 describe("TokenApplicationsSshComponent (Jest)", () => {
   let fixture: ComponentFixture<TokenApplicationsSshComponent>;
@@ -53,6 +54,7 @@ describe("TokenApplicationsSshComponent (Jest)", () => {
     await TestBed.configureTestingModule({
       imports: [TokenApplicationsSshComponent, MatTabsModule, CopyButtonComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useClass: MockAuthService },
         provideHttpClient(),
         provideHttpClientTesting(),

@@ -43,6 +43,7 @@ import { of } from "rxjs";
 import { UserDetailsContainerTableComponent } from "./user-details-container-table.component";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
+import { provideRouter } from "@angular/router";
 
 describe("UserDetailsContainerTableComponent", () => {
   let fixture: ComponentFixture<UserDetailsContainerTableComponent>;
@@ -58,6 +59,7 @@ describe("UserDetailsContainerTableComponent", () => {
     await TestBed.configureTestingModule({
       imports: [UserDetailsContainerTableComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ContainerService, useClass: MockContainerService },

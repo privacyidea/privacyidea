@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="smsGatewayService.smsGatewayResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@smsGateway.filterByNameProvider"
               matInput
               placeholder="Filter by name or provider" />

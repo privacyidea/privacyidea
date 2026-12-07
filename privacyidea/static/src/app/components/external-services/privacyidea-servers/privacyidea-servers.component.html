@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="privacyideaServerService.remoteServerResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@piServer.filterByIdentifier"
               matInput
               placeholder="Filter by identifier or URL" />

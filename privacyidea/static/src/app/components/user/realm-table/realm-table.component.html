@@ -19,8 +19,6 @@
                 [appRefocusAfterReload]="realmService.realmResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@common.filterAcrossAll"
                 matInput
                 placeholder="Filter across all columns." />

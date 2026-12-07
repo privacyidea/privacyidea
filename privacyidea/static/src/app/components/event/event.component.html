@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="eventService.allEventsResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.exampleQueryUsername"
               matInput
               placeholder="Example query: 'username: root'" />

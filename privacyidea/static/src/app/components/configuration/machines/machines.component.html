@@ -35,8 +35,6 @@
                 [appRefocusAfterReload]="machineService.machinesResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@machine.filterByHostname"
                 matInput
                 placeholder="Filter by hostname, IP or resolver" />
