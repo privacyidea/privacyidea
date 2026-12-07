@@ -380,7 +380,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
       this.enrollSwitch()?.currentStrategy()?.markFieldsTouched({ type: currentTokenType.key });
       this.revealInvalid();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        this.enrollmentBlockedReason() ??
+          $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
       );
       return false;
     }
