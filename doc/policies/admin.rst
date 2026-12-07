@@ -186,6 +186,10 @@ type: ``bool``
 If the ``setrandompin`` action is defined, the administrator
 is allowed to call the endpoint that sets a random token PIN.
 
+The action ``otp_pin_set_random`` sets the length of the PIN. Without a
+matching ``otp_pin_set_random`` policy, the request fails. The current WebUI
+offers the action only if both actions apply.
+
 .. versionadded:: 3.2
 
 token_rollover

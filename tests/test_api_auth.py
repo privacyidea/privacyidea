@@ -388,11 +388,13 @@ class AuthApiTestCase(MyApiTestCase):
         set_privacyidea_config(SYSCONF.SPLITATSIGN, True)
 
     def test_03a_rights_without_policies_have_no_restrictive_actions(self):
-        # Without policies the rights hold all actions, but not the restrictive ones
+        # Without policies the rights hold the bool actions, but not the restrictive ones and no action with a value
         self.setUp_user_realms()
         delete_all_policies()
-        restrictive = ("hotp_force_server_generate", "totp_force_server_generate", "motp_force_server_generate",
-                       "daypassword_force_server_generate", "applspec_force_server_generate", "otp_pin_set_random")
+        not_rights = ("hotp_force_server_generate", "totp_force_server_generate", "motp_force_server_generate",
+                      "daypassword_force_server_generate", "applspec_force_server_generate", "otp_pin_set_random",
+                      "set_custom_user_attributes", "delete_custom_user_attributes", "sms_gateways", "hotp_hashlib",
+                      "hotp_otplen", "totp_hashlib", "totp_otplen", "totp_timestep", "hide_tokeninfo")
         for data, expected_role in (({"username": "testadmin", "password": "testpw"}, "admin"),
                                     ({"username": "cornelius", "password": "test"}, "user")):
             with self.app.test_request_context('/auth', method='POST', data=data):
@@ -402,8 +404,8 @@ class AuthApiTestCase(MyApiTestCase):
                 self.assertEqual(expected_role, value["role"], value)
                 rights = value["rights"]
                 self.assertIn("enrollHOTP", rights)
-                for action in restrictive:
-                    self.assertNotIn(action, rights, expected_role)
+                for action in not_rights:
+                    self.assertNotIn(action, rights, (expected_role, action))
 
     def test_03_admin_auth(self):
         set_privacyidea_config(SYSCONF.SPLITATSIGN, True)

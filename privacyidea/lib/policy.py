@@ -1071,8 +1071,8 @@ class PolicyClass:
         Works for admins and normal users.
         It fetches all policies for this user and compiles a maximum list of
         allowed rights, that can be used to hide certain UI elements.
-        Without active policies in the scope, all actions of the scope are returned except the restrictive ones
-        ("permissive": False).
+        Without active policies in the scope, the bool actions of the scope are returned except the actions with
+        "permissive": False (see get_rights_without_policies).
 
         :param scope: Can be SCOPE.ADMIN or SCOPE.USER
         :param realm: Is either user users realm or the adminrealm
@@ -1120,9 +1120,9 @@ class PolicyClass:
         # check if we have policies at all:
         pols = self.list_policies(scope=scope, active=True)
         if not pols:
-            # We do not have any policies in this scope, so we return all actions of the scope except the
-            # restrictive ones ("permissive": False).
-            log.debug("No policies defined, so we set all rights except the restrictive actions.")
+            # We do not have any policies in this scope, so we return the bool actions of the scope except the
+            # actions with "permissive": False (see get_rights_without_policies).
+            log.debug('No policies defined, so we set the bool actions as rights, except "permissive": False.')
             rights = get_rights_without_policies(scope)
         rights = list(rights)
         log.debug(f"returning the admin rights: {rights!s}")
@@ -1941,8 +1941,9 @@ def get_static_policy_definitions(scope=None):
     # "group": ment to be used for grouping actions for better finding
     # "mainmenu": list of enabled Menus. If this action is set, this menu
     #                 is visible in the WebUI
-    # "permissive": False marks an action that restricts something or always needs its policy. It is not a
-    #               right when the scope has no active policies. Default is True.
+    # "permissive": False marks a bool action that restricts something, like <type>_force_server_generate.
+    #               It is not a right when the scope has no active policies. Default is True. An action with
+    #               a value is never a right without active policies, so it does not need this key.
 
     pol = {
         SCOPE.REGISTER: {
@@ -2228,7 +2229,6 @@ def get_static_policy_definitions(scope=None):
                                                     "of allowed characters [1234567890]"),
                                           'group': GROUP.PIN},
             PolicyAction.OTPPINSETRANDOM: {
-                'permissive': False,
                 'type': 'int',
                 'value': list(range(1, 32)),
                 'desc': _("The length of a random PIN set by the administrator."),
@@ -2658,8 +2658,7 @@ def get_static_policy_definitions(scope=None):
                                         'desc': _('The user is allowed to set a random OTP PIN of his tokens.'),
                                         'mainmenu': [MAIN_MENU.TOKENS],
                                         'group': GROUP.PIN},
-            PolicyAction.OTPPINSETRANDOM: {'permissive': False,
-                                           'type': 'int',
+            PolicyAction.OTPPINSETRANDOM: {'type': 'int',
                                            'value': list(range(1, 32)),
                                            'desc': _('The length of a random PIN set by the user.'),
                                            'group': GROUP.PIN},
@@ -3584,13 +3583,14 @@ def get_policy_action_menus(scope: str) -> MappingProxyType:
 def get_rights_without_policies(scope: str) -> tuple[str, ...]:
     """
     Return the actions of a scope that are rights without any active policy, in the order of the policy
-    definitions. Restrictive actions ("permissive" is False) are left out.
+    definitions. These are the bool actions without "permissive": False (see get_static_policy_definitions).
+    An action with a value is left out, because only a policy gives it a value.
 
     :param scope: SCOPE.ADMIN or SCOPE.USER
     :return: The action names
     """
     return tuple(action for action, definition in _action_definitions_for_scope(scope).items()
-                 if definition.get("permissive", True))
+                 if definition.get("type") == TYPE.BOOL and definition.get("permissive", True))
 
 
 def get_action_values_from_options(scope, action, options):
