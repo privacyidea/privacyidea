@@ -116,9 +116,9 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
   private readonly validateService: ValidateServiceInterface = inject(ValidateService);
   protected readonly configService = inject(ConfigService);
   private transactionId = "";
-  // The realm of the first request of a login. The later requests (the OTP answer, WebAuthn and push) send it again,
-  // because the server only accepts their answers for the user of the first request, and the realm select stays on
-  // the page during the challenge.
+  // The realm of the request that got the current challenge, stored together with transactionId. The later requests
+  // (the OTP answer, WebAuthn and push) send it again, because the server only accepts their answers for the user of
+  // that request, and the realm select stays on the page during the challenge.
   private challengeRealm: string | undefined;
   private pollingSubscription: Subscription | null = null;
   @ViewChild("otpInput") otpInput!: ElementRef<HTMLInputElement>;
@@ -233,19 +233,19 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       this.errorMessage.set("");
     } else {
       this.resetChallengeState();
-      this.challengeRealm = this.selectedRealm();
     }
 
+    const realm = isChallengeResponse ? this.challengeRealm : this.selectedRealm();
     const params: PasswordLoginParams = { username, password };
-    if (this.challengeRealm) {
-      params.realm = this.challengeRealm;
+    if (realm) {
+      params.realm = realm;
     }
     if (isChallengeResponse) {
       params.transaction_id = this.transactionId;
     }
 
     this.authService.authenticate(params).subscribe({
-      next: (response) => this.evaluateResponse(response, "password"),
+      next: (response) => this.evaluateResponse(response, "password", realm),
       error: (err) => this.handleError(err, "password")
     });
   }
@@ -259,8 +259,6 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     }
     // Cleared first, so that the alert announces a repeated failure again.
     this.errorMessage.set("");
-    // The remote login sends no realm, so a later request of the same login sends none either.
-    this.challengeRealm = undefined;
     const params = { username: this.remoteUser() };
     this.authService.authenticate(params).subscribe({
       next: (response) => this.evaluateResponse(response, "password"),
@@ -292,7 +290,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
         ...(realm && { realm })
       })
       .subscribe({
-        next: (response: AuthResponse) => this.evaluateResponse(response, "webauthn"),
+        next: (response: AuthResponse) => this.evaluateResponse(response, "webauthn", realm),
         error: (err: HttpErrorResponse) => this.handleError(err, "webauthn")
       });
   }
@@ -505,7 +503,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
               ...(realm && { realm })
             })
             .subscribe({
-              next: (response) => this.evaluateResponse(response, "password"),
+              next: (response) => this.evaluateResponse(response, "password", realm),
               error: (err) => this.handleError(err, "password")
             });
         }
@@ -530,7 +528,15 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
     this.challengeRealm = undefined;
   }
 
-  private evaluateResponse(response: AuthResponse, context: "password" | "passkey" | "webauthn"): void {
+  /**
+   * Handles the answer of a login request. `requestRealm` is the realm that the request sent. A challenge in the answer
+   * stores it for the later requests of the login, also if the answer arrives after Restart Login.
+   */
+  private evaluateResponse(
+    response: AuthResponse,
+    context: "password" | "passkey" | "webauthn",
+    requestRealm?: string
+  ): void {
     if (isAuthenticationSuccessful(response)) {
       // Successful auth -> log in
       this.showOtpField.set(false);
@@ -545,6 +551,7 @@ export class LoginComponent implements OnDestroy, AfterViewInit {
       // Setup depending on what kind of challenges were triggered
       if (response.detail.multi_challenge?.length) {
         this.transactionId = response.detail.transaction_id || "";
+        this.challengeRealm = requestRealm;
         this.pushTriggered.set(response.detail.multi_challenge.some((c) => c.type === "push"));
         this.webAuthnTriggered.set(mergeWebAuthnSignRequests(response.detail.multi_challenge));
         if (this.pushTriggered()) {

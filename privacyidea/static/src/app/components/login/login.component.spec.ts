@@ -248,6 +248,42 @@ describe("LoginComponent", () => {
       });
     });
 
+    it("keeps the realm of a challenge that answers a request after Restart Login", () => {
+      const challengeResponse = (transactionId: string) =>
+        new MockPiResponse<AuthData, AuthDetail>({
+          detail: {
+            transaction_id: transactionId,
+            multi_challenge: [{ type: "hotp", message: "Enter the OTP" } as MultiChallenge]
+          },
+          result: { authentication: "CHALLENGE", status: true }
+        });
+      const otpAnswer = new Subject<AuthResponse>();
+      authService.authenticate.mockReturnValue(new Subject<AuthResponse>());
+      authService.authenticate.mockReturnValueOnce(of(challengeResponse("tx-first")));
+      authService.authenticate.mockReturnValueOnce(otpAnswer);
+      component.realm.set("realm2");
+      component.onSubmit();
+      component.otp.set("123456");
+      component.onSubmit();
+
+      // Restart Login before the answer to the OTP arrives, and the server asks for one more OTP
+      component.resetLogin();
+      otpAnswer.next(challengeResponse("tx-second"));
+
+      expect(component.showOtpField()).toBe(true);
+
+      component.realm.set("realm1");
+      component.otp.set("654321");
+      component.onSubmit();
+
+      expect(authService.authenticate).toHaveBeenLastCalledWith({
+        username: "test-user",
+        password: "654321",
+        realm: "realm2",
+        transaction_id: "tx-second"
+      });
+    });
+
     it("should call authService.authenticate not with empty realm", () => {
       component.realm.set("");
       component.onSubmit();
