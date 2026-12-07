@@ -150,7 +150,9 @@
                           class="flex ali-center">
                           {{ policy.name }}
                         </a>
-                        <app-copy-button [copyText]="policy.name" />
+                        <app-copy-button
+                          [copyText]="policy.name"
+                          [label]="policy.name" />
                       } @else {
                         {{ policy.name }}
                       }

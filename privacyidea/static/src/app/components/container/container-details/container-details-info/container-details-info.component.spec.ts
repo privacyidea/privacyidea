@@ -281,7 +281,7 @@ describe("ContainerDetailsInfoComponent", () => {
       setRights();
       fixture.componentRef.setInput("isAnyEditingOrRevoked", true);
       startEditing();
-      const save = (): HTMLButtonElement => fixture.nativeElement.querySelector('button[aria-label="Save"]');
+      const save = (): HTMLButtonElement => fixture.nativeElement.querySelector('button[aria-label^="Save "]');
 
       expect(save().disabled).toBe(false);
 

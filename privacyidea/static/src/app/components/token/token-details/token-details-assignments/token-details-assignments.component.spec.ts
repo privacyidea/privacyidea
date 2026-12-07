@@ -367,7 +367,7 @@ describe("TokenDetailsAssignmentsComponent", () => {
       fixture.componentRef.setInput("isAnyEditingOrRevoked", true);
       fixture.detectChanges();
       const saveDisabled = (): boolean =>
-        (fixture.nativeElement.querySelector('button[aria-label="Save"]') as HTMLButtonElement).disabled;
+        (fixture.nativeElement.querySelector('button[aria-label="Save Container Serial"]') as HTMLButtonElement).disabled;
 
       expect(kinds()).toEqual(["required"]);
       expect(internals.containerField.valid()).toBe(false);

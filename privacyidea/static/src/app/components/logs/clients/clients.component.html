@@ -78,7 +78,9 @@
                       {{ client[column.key] }}
                     }
                     @if (["ip", "application"].includes(column.key)) {
-                      <app-copy-button [copyText]="client[column.key]" />
+                      <app-copy-button
+                        [copyText]="client[column.key]"
+                        [label]="client[column.key]" />
                       @if (authService.actionAllowed("auditlog")) {
                         <button
                           (click)="showInAuditLog(column.key, client[column.key])"

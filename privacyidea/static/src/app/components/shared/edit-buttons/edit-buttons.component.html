@@ -23,8 +23,7 @@
     (isEditingInfo() && element().keyMap.key === "info");
   @if (!shouldHideEdit()) {
     <button
-      aria-label="Edit"
-      i18n-aria-label="@@common.edit"
+      [attr.aria-label]="editName()"
       mat-icon-button
       class="flex"
       (click)="toggleEdit()(element())">
@@ -32,8 +31,7 @@
     </button>
   } @else if (elementIsEditing) {
     <button
-      aria-label="Save"
-      i18n-aria-label="@@common.save"
+      [attr.aria-label]="saveName()"
       mat-icon-button
       color="primary"
       class="flex"
@@ -42,8 +40,7 @@
       <mat-icon>save</mat-icon>
     </button>
     <button
-      aria-label="Cancel"
-      i18n-aria-label="@@common.cancel"
+      [attr.aria-label]="cancelName()"
       mat-icon-button
       class="red flex"
       (click)="cancelEdit()(element())">

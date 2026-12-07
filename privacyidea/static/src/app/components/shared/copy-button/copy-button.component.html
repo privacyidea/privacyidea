@@ -19,9 +19,8 @@
 <button
   (click)="onCopy(); $event.stopPropagation()"
   [cdkCopyToClipboard]="copyText()"
-  aria-label="Copy"
+  [attr.aria-label]="name()"
   class="copy-button"
-  i18n-aria-label="@@common.copy"
   type="button">
   <mat-icon class="copy-icon">{{ copied() ? "check" : "content_copy" }}</mat-icon>
 </button>

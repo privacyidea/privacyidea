@@ -124,7 +124,9 @@
                 class="flex ali-center clickable">
                 {{ token.serial }}
               </a>
-              <app-copy-button [copyText]="token.serial" />
+              <app-copy-button
+                [copyText]="token.serial"
+                [label]="token.serial" />
               <span class="margin-left-16">({{ token.type }})</span>
             </div>
           </td>

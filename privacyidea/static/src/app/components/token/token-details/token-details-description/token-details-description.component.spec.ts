@@ -91,7 +91,7 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it.each([false, true])("renders the description editor with 3 rows (selfService=%s)", (selfService) => {
     create(selfService);
-    clickButton("Edit");
+    clickButton("Edit Description");
 
     expect(textarea()).toBeTruthy();
     expect(textarea()!.getAttribute("rows")).toBe("3");
@@ -100,7 +100,7 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it("shows the number of typed characters", () => {
     create(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("abcd");
 
     expect(fixture.nativeElement.querySelector("mat-hint").textContent).toContain(
@@ -110,12 +110,12 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it("saves the typed text, reloads the token and leaves edit mode", async () => {
     create(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new description");
     const reload = tokenService.tokenDetailResource.reload as jest.Mock;
     reload.mockClear();
 
-    clickButton("Save");
+    clickButton("Save Description");
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -127,23 +127,23 @@ describe("TokenDetailsDescriptionComponent", () => {
   it("leaves the shown description untouched while typing and after cancelling", () => {
     create(false);
     const el = component.element();
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("typed");
 
     expect(el.value).toBe("some description");
 
-    clickButton("Cancel");
+    clickButton("Cancel editing Description");
 
     expect(el.value).toBe("some description");
     expect(tokenService.saveTokenDetail).not.toHaveBeenCalled();
-    clickButton("Edit");
+    clickButton("Edit Description");
     expect(textarea()!.value).toBe("some description");
   });
 
   it("starts from an empty text when the token has no description", () => {
     create(false);
     fixture.componentRef.setInput("element", { ...element(), value: undefined });
-    clickButton("Edit");
+    clickButton("Edit Description");
 
     expect(textarea()!.value).toBe("");
   });
@@ -152,7 +152,7 @@ describe("TokenDetailsDescriptionComponent", () => {
     "blocks a text over the limit, shows the error and disables Save (selfService=%s)",
     (selfService) => {
       create(selfService);
-      clickButton("Edit");
+      clickButton("Edit Description");
       type("x".repeat(tokenService.maxDescriptionLength + 1));
       const textareaEl = textarea()!;
       textareaEl.dispatchEvent(new Event("blur"));
@@ -167,7 +167,7 @@ describe("TokenDetailsDescriptionComponent", () => {
       expect(fixture.nativeElement.querySelector("mat-error").textContent).toContain(
         `${tokenService.maxDescriptionLength} characters`
       );
-      expect((fixture.nativeElement.querySelector('button[aria-label="Save"]') as HTMLButtonElement).disabled).toBe(
+      expect((fixture.nativeElement.querySelector('button[aria-label="Save Description"]') as HTMLButtonElement).disabled).toBe(
         true
       );
       expect(registry.anyInvalid()).toBe(true);
@@ -176,7 +176,7 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it("touches the field and does not save when committing an invalid text", async () => {
     create(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(tokenService.maxDescriptionLength + 1));
 
     await component["field"].commit();
@@ -188,7 +188,7 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it("accepts a text of exactly the limit", () => {
     create(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(tokenService.maxDescriptionLength));
 
     expect(component["field"].valid()).toBe(true);
@@ -197,7 +197,7 @@ describe("TokenDetailsDescriptionComponent", () => {
 
   it("registers its edit handle so save all and cancel all reach it", async () => {
     create(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("via registry");
 
     expect(registry.anyEditing()).toBe(true);

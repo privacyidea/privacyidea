@@ -93,7 +93,7 @@ describe("ContainerDetailsDescriptionComponent", () => {
   });
 
   it("opens a textarea with 3 rows that starts from the current description", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
 
     expect(textarea()!.getAttribute("rows")).toBe("3");
     expect(textarea()!.value).toBe("old text");
@@ -101,10 +101,10 @@ describe("ContainerDetailsDescriptionComponent", () => {
   });
 
   it("saves the typed text, reloads the container and leaves edit mode", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new text");
 
-    clickButton("Save");
+    clickButton("Save Description");
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -114,7 +114,7 @@ describe("ContainerDetailsDescriptionComponent", () => {
   });
 
   it("accepts any length, since the backend limit differs from the token description", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(500));
 
     expect(component["descriptionForm"]().valid()).toBe(true);
@@ -122,19 +122,19 @@ describe("ContainerDetailsDescriptionComponent", () => {
   });
 
   it("drops the typed text on cancel and starts from the description again", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("typed");
 
-    clickButton("Cancel");
+    clickButton("Cancel editing Description");
 
     expect(containerService.setContainerDescription).not.toHaveBeenCalled();
     expect(textarea()).toBeNull();
-    clickButton("Edit");
+    clickButton("Edit Description");
     expect(textarea()!.value).toBe("old text");
   });
 
   it("registers its edit handle so save all reaches it", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("via registry");
 
     await registry.saveAll();

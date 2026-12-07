@@ -16,12 +16,12 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, input, Signal, WritableSignal } from "@angular/core";
+import { Component, computed, input, Signal, WritableSignal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 
 export interface EditableElement<V = unknown> {
-  keyMap: { key: string };
+  keyMap: { key: string; label?: string };
   isEditing: WritableSignal<boolean>;
   value: V;
   /** False while the edited value must not be saved; the save button is disabled then. Absent means saveable. */
@@ -41,4 +41,28 @@ export class EditButtonsComponent<T extends EditableElement> {
   isEditingUser = input.required<boolean>();
   isEditingInfo = input.required<boolean>();
   element = input.required<T>();
+  /**
+   * The name of the edited field, so the buttons of a page can be told apart ("Edit Description"). Defaults to the
+   * key map's label.
+   */
+  label = input<string>("");
+
+  private readonly fieldLabel = computed(() => this.label() || this.element().keyMap.label || "");
+
+  protected readonly editName = computed(() => {
+    const field = this.fieldLabel();
+    return field ? $localize`:@@common.editField:Edit ${field}:field:` : $localize`:@@common.edit:Edit`;
+  });
+
+  protected readonly saveName = computed(() => {
+    const field = this.fieldLabel();
+    return field ? $localize`:@@common.saveField:Save ${field}:field:` : $localize`:@@common.save:Save`;
+  });
+
+  protected readonly cancelName = computed(() => {
+    const field = this.fieldLabel();
+    return field
+      ? $localize`:@@common.cancelEditingField:Cancel editing ${field}:field:`
+      : $localize`:@@common.cancel:Cancel`;
+  });
 }
