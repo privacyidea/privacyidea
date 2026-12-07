@@ -216,7 +216,7 @@ export class EventActionTabComponent {
     return actionValid && optionsValid;
   }
 
-    onActionSelectionChange(value: string): void {
+  onActionSelectionChange(value: string): void {
     this.newAction.emit(value);
   }
 

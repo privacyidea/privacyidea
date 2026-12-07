@@ -321,7 +321,7 @@ export class EventEditPageComponent implements OnDestroy {
     return this.availableTabs.findIndex((tab) => invalid[tab]);
   }
 
-    async deleteEvent(): Promise<void> {
+  async deleteEvent(): Promise<void> {
     const result = await this.eventService.deleteWithConfirmDialog(this.event());
     if (!result) {
       return;
