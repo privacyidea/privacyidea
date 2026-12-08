@@ -1,5 +1,5 @@
 // Takes the space beside the QR code, and wraps below it only when the dialog is too narrow for both.
-.push-instructions {
+.push-column {
   flex: 1 1 280px;
   min-width: 0;
 }

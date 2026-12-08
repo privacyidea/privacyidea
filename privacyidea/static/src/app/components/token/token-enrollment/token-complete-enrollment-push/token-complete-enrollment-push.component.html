@@ -25,12 +25,14 @@
       i18n-alt="@@common.qrCode"
       [src]="pushurl.img"
       width="300px" />
-    <p
-      class="push-instructions"
-      i18n="@@token.scanPushQrCode"
-      >Please scan the QR code with the privacyIDEA Authenticator App or click
-      <a [href]="pushurl.value">this link</a> on your smartphone. It will send the missing registration data to the
-      configured endpoint. Please note, that your smartphone needs internet access during the authentication process.</p
-    >
+    <div class="flex-column gap-16 push-column">
+      <p i18n="@@token.scanPushQrCode"
+        >Please scan the QR code with the privacyIDEA Authenticator App or click
+        <a [href]="pushurl.value">this link</a> on your smartphone. It will send the missing registration data to the
+        configured endpoint. Please note, that your smartphone needs internet access during the authentication
+        process.</p
+      >
+      <app-authenticator-app-panel tokenType="push" />
+    </div>
   </div>
 }

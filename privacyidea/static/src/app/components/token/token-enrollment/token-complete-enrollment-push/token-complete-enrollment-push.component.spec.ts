@@ -20,9 +20,11 @@ import { TestBed } from "@angular/core/testing";
 import { PiResponse } from "@app/app.component";
 import { EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { ENROLLMENT_CANCELLED } from "@components/token/token-enrollment/token-enrollment.constants";
+import { AuthService } from "@services/auth/auth.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { TokenDetails, Tokens, TokenService } from "@services/token/token.service";
 import { axe } from "@testing/axe";
+import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockEnrollmentStepHost, mockEnrollmentStepHost } from "@testing/enrollment-step-host";
 import { MockNotificationService, MockTokenService } from "@testing/mock-services";
 import { NEVER, Observable, of, Subject, throwError } from "rxjs";
@@ -59,6 +61,7 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
     TestBed.configureTestingModule({
       imports: [TokenCompleteEnrollmentPushComponent],
       providers: [
+        { provide: AuthService, useClass: MockAuthService },
         { provide: TokenService, useClass: MockTokenService },
         { provide: NotificationService, useClass: MockNotificationService },
         host.provider

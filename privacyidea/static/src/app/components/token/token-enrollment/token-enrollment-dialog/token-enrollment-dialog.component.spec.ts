@@ -371,6 +371,84 @@ describe("TokenEnrollmentDialogComponent", () => {
     });
   });
 
+  describe("authenticator app QR codes", () => {
+    const withQrCode = () =>
+      authService.authData.set({
+        ...authService.authData(),
+        qr_image_android: "data:image/png;base64,AAA",
+        qr_url_android: "https://example.com"
+      } as AuthData);
+    const qrCodes = () => harness.element.querySelector("app-authenticator-app-qr-codes");
+    const panel = () => harness.element.querySelector("app-authenticator-app-panel mat-expansion-panel");
+    const tokenQr = { img: "data:image/png;base64,QR", value: "otpauth://x" };
+    const openEnrolled = (tokenType: string, data: Partial<TokenEnrollmentDialogData> = {}) =>
+      open(response({ rollout_state: "enrolled", googleurl: tokenQr }), { tokenType, ...data });
+    const openPush = () =>
+      open(response({ rollout_state: "clientwait", pushurl: tokenQr }), { tokenType: "push" }, { kind: "push" });
+    const expectCollapsedPanelBesideTheTokenQr = () => {
+      expect(panel()).not.toBeNull();
+      expect(panel()!.classList).not.toContain("mat-expanded");
+      expect(panel()!.querySelector("mat-expansion-panel-header")!.textContent).toContain("No authenticator app yet?");
+      expect(
+        panel()!.querySelector(".mat-expansion-panel-content app-authenticator-app-qr-codes figure")
+      ).not.toBeNull();
+      expect(panel()!.querySelector("img")?.getAttribute("width")).toBe("120");
+    };
+
+    it.each(["hotp", "totp", "daypassword"])(
+      "offers them in a collapsed panel after the OTP key for %s",
+      (tokenType) => {
+        withQrCode();
+        open(response({ rollout_state: "enrolled", googleurl: tokenQr, otpkey: { value: "AB", value_b32: "CD" } }), {
+          tokenType
+        });
+
+        expectCollapsedPanelBesideTheTokenQr();
+        const otpKey = harness.element.querySelector("app-otp-key")!;
+        expect(otpKey.compareDocumentPosition(panel()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(otpKey.parentElement).toBe(panel()!.closest("app-authenticator-app-panel")!.parentElement);
+      }
+    );
+
+    it("offers it in a collapsed panel beside the push QR code", () => {
+      withQrCode();
+      openPush();
+
+      expectCollapsedPanelBesideTheTokenQr();
+    });
+
+    it("leaves them out for other token types", () => {
+      withQrCode();
+      openEnrolled("spass");
+
+      expect(qrCodes()).toBeNull();
+      expect(panel()).toBeNull();
+    });
+
+    it("shows no panel when the server sends no image", () => {
+      openEnrolled("hotp");
+      expect(panel()).toBeNull();
+      expect(qrCodes()).toBeNull();
+    });
+
+    it("shows no panel in the dialog itself outside of a token QR step", () => {
+      withQrCode();
+      open(verify(), { tokenType: "hotp" });
+
+      expect(panel()).toBeNull();
+    });
+
+    it("shows it in the wizard flow too", () => {
+      withQrCode();
+      openEnrolled("totp", { wizard: true });
+      TestBed.inject(HttpTestingController)
+        .match(() => true)
+        .forEach((request) => request.flush(""));
+
+      expect(panel()).not.toBeNull();
+    });
+  });
+
   describe("context", () => {
     const withUser = { enrollParameters: { data: { user: "alice", realm: "realm1" } } as EnrollTokenArguments };
     const setRole = (role: "admin" | "user") =>

@@ -59,6 +59,12 @@ export const NO_QR_CODE_TOKEN_TYPES = [
 ];
 
 /**
+ * Token types that are enrolled with an authenticator app. The enrollment dialog shows the QR codes of the
+ * authenticator app below the token QR code for them.
+ */
+export const AUTHENTICATOR_APP_TOKEN_TYPES = ["hotp", "totp", "daypassword", "push"];
+
+/**
  * A list of token types that are not enrolled with a PIN, so the enrollment form does not offer
  * the PIN fields for them.
  */

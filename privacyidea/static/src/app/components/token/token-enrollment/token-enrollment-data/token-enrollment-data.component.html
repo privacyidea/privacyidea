@@ -54,6 +54,9 @@
         [otpKeyHex]="enrolledData().otpkey?.value ?? ''"
         [otpKeyBase32]="enrolledData().otpkey?.value_b32 ?? ''" />
     }
+    @if (showQRCode() && qrCode()) {
+      <app-authenticator-app-panel [tokenType]="tokenType()" />
+    }
     @if (tokenType() === "tiqr") {
       <app-tiqr-enroll-url [url]="enrolledData()['tiqrenroll']?.value ?? ''" />
     }

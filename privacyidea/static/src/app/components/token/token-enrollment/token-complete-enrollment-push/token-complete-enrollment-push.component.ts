@@ -19,6 +19,7 @@
 import { Component, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { PiResponse } from "@app/app.component";
+import { AuthenticatorAppPanelComponent } from "@components/shared/authenticator-app-panel/authenticator-app-panel.component";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
 import { ENROLLMENT_CANCELLED } from "@components/token/token-enrollment/token-enrollment.constants";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
@@ -27,6 +28,7 @@ import { Tokens, TokenService, TokenServiceInterface } from "@services/token/tok
 // The push QR code. The step ends once the app has registered the token.
 @Component({
   selector: "app-token-complete-enrollment-push",
+  imports: [AuthenticatorAppPanelComponent],
   templateUrl: "./token-complete-enrollment-push.component.html",
   styleUrl: "./token-complete-enrollment-push.component.scss"
 })

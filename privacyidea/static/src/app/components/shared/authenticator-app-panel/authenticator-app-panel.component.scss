@@ -1,0 +1,12 @@
+// The look of the OTP key panel, below which it sits.
+.authenticator-app-expansion {
+  display: block;
+  margin-bottom: 16px;
+  max-width: var(--dialog-prose-max-width, var(--dialog-prose-width));
+}
+
+.authenticator-app-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

@@ -1,0 +1,95 @@
+<!--
+ (c) NetKnights GmbH 2026,  https://netknights.it
+
+ This code is free software; you can redistribute it and/or
+ modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ as published by the Free Software Foundation; either
+ version 3 of the License, or any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+
+ You should have received a copy of the GNU Affero General Public
+ License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+ SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+@if (qrCodes().length > 0) {
+  <div class="authenticator-app-qr-codes">
+    @for (qrCode of qrCodes(); track qrCode.store) {
+      @if (mobile()) {
+        @if (qrCode.url) {
+          <a
+            [href]="qrCode.url"
+            class="action-button-secondary authenticator-app-button"
+            mat-stroked-button
+            rel="noopener noreferrer"
+            target="_blank">
+            <mat-icon>download</mat-icon>
+            @switch (qrCode.store) {
+              @case ("android") {
+                <span i18n="@@authenticatorAppQr.androidLink">Get the Android app</span>
+              }
+              @case ("ios") {
+                <span i18n="@@authenticatorAppQr.iosLink">Get the iOS app</span>
+              }
+              @default {
+                <span i18n="@@authenticatorAppQr.customLink">Get the authenticator app</span>
+              }
+            }
+          </a>
+        }
+      } @else {
+        <figure class="authenticator-app-qr-code">
+          <figcaption class="authenticator-app-qr-caption">
+            @switch (qrCode.store) {
+              @case ("android") {
+                <span i18n="@@authenticatorAppQr.androidLabel">Android</span>
+              }
+              @case ("ios") {
+                <span i18n="@@authenticatorAppQr.iosLabel">iOS</span>
+              }
+              @default {
+                <span i18n="@@authenticatorAppQr.customLabel">Authenticator app</span>
+              }
+            }
+          </figcaption>
+          <ng-container *ngTemplateOutlet="image; context: { $implicit: qrCode }" />
+        </figure>
+      }
+    }
+  </div>
+}
+
+<ng-template
+  #image
+  let-qrCode>
+  @switch (qrCode.store) {
+    @case ("android") {
+      <img
+        [src]="qrCode.image"
+        alt="QR code: privacyIDEA Authenticator in Google Play"
+        i18n-alt="@@authenticatorAppQr.androidAlt"
+        [height]="size()"
+        [width]="size()" />
+    }
+    @case ("ios") {
+      <img
+        [src]="qrCode.image"
+        alt="QR code: privacyIDEA Authenticator in the App Store"
+        i18n-alt="@@authenticatorAppQr.iosAlt"
+        [height]="size()"
+        [width]="size()" />
+    }
+    @default {
+      <img
+        [src]="qrCode.image"
+        alt="QR code: authenticator app"
+        i18n-alt="@@authenticatorAppQr.customAlt"
+        [height]="size()"
+        [width]="size()" />
+    }
+  }
+</ng-template>

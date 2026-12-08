@@ -72,6 +72,9 @@ export class MockAuthService implements AuthServiceInterface {
   readonly qrImageAndroid = computed(() => this.authData()?.qr_image_android ?? null);
   readonly qrImageIOS = computed(() => this.authData()?.qr_image_ios ?? null);
   readonly qrImageCustom = computed(() => this.authData()?.qr_image_custom ?? null);
+  readonly qrUrlAndroid = computed(() => this.authData()?.qr_url_android ?? null);
+  readonly qrUrlIOS = computed(() => this.authData()?.qr_url_ios ?? null);
+  readonly qrUrlCustom = computed(() => this.authData()?.qr_url_custom ?? null);
   readonly logoutRedirectUrl = computed(() => this.authData()?.logout_redirect_url ?? "");
   readonly supportMail = computed(() => this.authData()?.supportmail ?? "");
   readonly requireDescription = computed(() => this.authData()?.require_description ?? []);
@@ -139,6 +142,9 @@ export class MockAuthService implements AuthServiceInterface {
     qr_image_android: null,
     qr_image_ios: null,
     qr_image_custom: null,
+    qr_url_android: null,
+    qr_url_ios: null,
+    qr_url_custom: null,
     logout_redirect_url: "",
     require_description: [],
     rss_age: 0,

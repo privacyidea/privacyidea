@@ -100,6 +100,9 @@ export interface AuthData {
   qr_image_android: string | null;
   qr_image_ios: string | null;
   qr_image_custom: string | null;
+  qr_url_android: string | null;
+  qr_url_ios: string | null;
+  qr_url_custom: string | null;
   logout_redirect_url: string;
   supportmail?: string;
   require_description: string[];
@@ -254,6 +257,9 @@ export interface AuthServiceInterface {
   readonly qrImageAndroid: Signal<string | null>;
   readonly qrImageIOS: Signal<string | null>;
   readonly qrImageCustom: Signal<string | null>;
+  readonly qrUrlAndroid: Signal<string | null>;
+  readonly qrUrlIOS: Signal<string | null>;
+  readonly qrUrlCustom: Signal<string | null>;
   readonly logoutRedirectUrl: Signal<string>;
   readonly supportMail: Signal<string>;
   readonly requireDescription: Signal<string[]>;
@@ -371,6 +377,9 @@ export class AuthService implements AuthServiceInterface {
   readonly qrImageAndroid = computed(() => this.authData()?.qr_image_android || null);
   readonly qrImageIOS = computed(() => this.authData()?.qr_image_ios || null);
   readonly qrImageCustom = computed(() => this.authData()?.qr_image_custom || null);
+  readonly qrUrlAndroid = computed(() => this.authData()?.qr_url_android || null);
+  readonly qrUrlIOS = computed(() => this.authData()?.qr_url_ios || null);
+  readonly qrUrlCustom = computed(() => this.authData()?.qr_url_custom || null);
   readonly logoutRedirectUrl = computed(() => this.authData()?.logout_redirect_url || "");
   readonly supportMail = computed(() => this.authData()?.supportmail || "");
   readonly requireDescription = computed(() => this.authData()?.require_description || []);

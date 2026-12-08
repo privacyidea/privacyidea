@@ -1,0 +1,53 @@
+/**
+ * (c) NetKnights GmbH 2026,  https://netknights.it
+ *
+ * This code is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This code is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public
+ * License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ **/
+.authenticator-app-qr-codes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+// Desktop: caption above its image, both on one centered axis.
+.authenticator-app-qr-code {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  align-items: center;
+  text-align: center;
+}
+
+// Desktop: the platform name sits tight above its code.
+.authenticator-app-qr-caption {
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+// An anchor button is no link: it never underlines, in any state, as the other buttons of the app.
+.authenticator-app-button,
+.authenticator-app-button:hover,
+.authenticator-app-button:focus {
+  text-decoration: none;
+}
+
+// Mobile: the buttons stack at the full readable width.
+.authenticator-app-button {
+  width: 100%;
+  max-width: 320px;
+}
