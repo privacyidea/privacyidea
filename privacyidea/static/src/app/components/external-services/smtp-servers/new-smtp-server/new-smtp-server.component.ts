@@ -103,6 +103,9 @@ export class NewSmtpServerComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalidTest = injectRevealInvalid({
+    warning: $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+  });
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   protected data: SmtpServer | null = null;
@@ -225,7 +228,7 @@ export class NewSmtpServerComponent implements OnDestroy {
 
   async test(): Promise<void> {
     if (!this.smtpForm().valid() || !this.recipientForm().valid()) {
-      this.revealInvalid(this.smtpForm, this.recipientForm);
+      this.revealInvalidTest(this.smtpForm, this.recipientForm);
       return;
     }
     this.isTesting.set(true);

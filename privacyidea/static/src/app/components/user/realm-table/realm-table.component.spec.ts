@@ -462,6 +462,17 @@ describe("RealmTableComponent", () => {
     expect(component.newRealmNodeResolvers()).toEqual({});
   });
 
+  it("onCreateRealm warns once with the invalid-entries text for an invalid realm name", async () => {
+    component.newRealmName.set("bad name");
+
+    expect(await component.onCreateRealm()).toBe(false);
+
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith(
+      "Please fill in all required fields or correct invalid entries."
+    );
+  });
+
   it("onCreateRealm should resolve false when cannot submit", async () => {
     component.newRealmName.set("");
     component.isCreatingRealm.set(false);

@@ -175,13 +175,17 @@
           <mat-icon>add_circle</mat-icon>
         </button>
       } @else {
-        <span
-          [attr.role]="fileMissingShown() ? 'alert' : null"
-          [class.file-missing]="fileMissingShown()"
-          class="file-name not-selected"
-          i18n="@@token.noFileSelected"
-          >No file selected yet</span
-        >
+        @if (fileMissingShown()) {
+          <span
+            id="import-file-missing"
+            class="file-name not-selected file-missing"
+            role="alert"
+            i18n="@@token.noFileSelected"
+            >No file selected yet</span
+          >
+        } @else {
+          <span class="file-name not-selected" i18n="@@token.noFileSelected">No file selected yet</span>
+        }
       }
     </div>
 
@@ -205,6 +209,7 @@
       <div>
         <button
           #browseButton
+          [attr.aria-describedby]="fileMissingShown() ? 'import-file-missing' : null"
           (click)="fileUpload.click()"
           class="action-button-secondary text-center just-center button-width-l"
           mat-stroked-button>

@@ -53,7 +53,9 @@ export class UserDetailsPinDialogComponent extends AbstractDialogComponent<void,
   hidePin = signal(true);
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({
+    warning: $localize`:@@common.pinsDoNotMatch:PINs do not match.`
+  });
 
   dialogActions = computed((): DialogAction<string>[] => {
     return [
