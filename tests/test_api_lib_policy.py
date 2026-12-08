@@ -1002,6 +1002,14 @@ class PostPolicyDecoratorTestCase(MyApiTestCase):
             PolicyAction.DIALOG_NO_TOKEN), True)
         delete_policy("pol_dialog")
 
+        # Without a QR code policy neither the images nor the URLs are returned
+        g.policy_object = PolicyClass()
+        new_response = get_webui_settings(req, resp)
+        value = new_response.json.get("result").get("value")
+        for key in ["qr_image_android", "qr_image_ios", "qr_image_custom",
+                    "qr_url_android", "qr_url_ios", "qr_url_custom"]:
+            self.assertIsNone(value.get(key), key)
+
         # Set a policy for the QR codes
         set_policy(name="pol_qr1", scope=SCOPE.WEBUI, action=PolicyAction.SHOW_ANDROID_AUTHENTICATOR)
         set_policy(name="pol_qr2", scope=SCOPE.WEBUI, action=PolicyAction.SHOW_IOS_AUTHENTICATOR)
@@ -1021,6 +1029,9 @@ class PostPolicyDecoratorTestCase(MyApiTestCase):
         qr_image_custom = jresult.get("result").get("value").get("qr_image_custom")
         self.assertEqual(len(custom_url), len(qr_image_custom))
         self.assertEqual(custom_url, qr_image_custom)
+        self.assertEqual(DEFAULT_ANDROID_APP_URL, jresult.get("result").get("value").get("qr_url_android"))
+        self.assertEqual(DEFAULT_IOS_APP_URL, jresult.get("result").get("value").get("qr_url_ios"))
+        self.assertEqual("http://privacyidea.org", jresult.get("result").get("value").get("qr_url_custom"))
 
         delete_policy("pol_qr1")
         delete_policy("pol_qr2")
