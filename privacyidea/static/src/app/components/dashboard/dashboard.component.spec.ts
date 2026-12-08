@@ -597,6 +597,93 @@ describe("DashboardComponent", () => {
       expect(lastAnnouncement()).toBe("Token Usage cannot grow, another widget is in the way");
     });
 
+    describe("with stored sizes that differ from the rendered sizes", () => {
+      it("moves a widget stored wider than the grid by its rendered width", () => {
+        layoutService.widgets.set([{ id: "tokens-1", type: "tokens", x: 0, y: 0, cols: 40, rows: 8 }]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowRight");
+
+        expect(widget("tokens-1")).toMatchObject({ x: 1, y: 0 });
+        expect(lastAnnouncement()).toBe("Token Usage moved to column 2, row 1");
+      });
+
+      it("moves a widget stored narrower than its minimum by its rendered width", () => {
+        layoutService.widgets.set([{ id: "tokens-1", type: "tokens", x: 19, y: 0, cols: 1, rows: 1 }]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowRight");
+        expect(widget("tokens-1").x).toBe(20);
+
+        press(cell("tokens-1"), "ArrowRight");
+        expect(widget("tokens-1").x).toBe(20);
+        expect(lastAnnouncement()).toBe("Token Usage cannot move further");
+      });
+
+      it("is not blocked by the invisible part of an oversized widget", () => {
+        layoutService.widgets.set([
+          { id: "tokens-1", type: "tokens", x: 0, y: 0, cols: 4, rows: 3 },
+          { id: "tokens-2", type: "tokens", x: 5, y: 0, cols: 4, rows: 3 },
+          { id: "tokens-3", type: "tokens", x: 0, y: 3, cols: 4, rows: 30 }
+        ]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowDown");
+
+        expect(widget("tokens-1")).toMatchObject({ x: 0, y: 14 });
+      });
+
+      it("is blocked by the rendered area of an undersized widget", () => {
+        layoutService.widgets.set([
+          { id: "tokens-1", type: "tokens", x: 0, y: 0, cols: 4, rows: 3 },
+          { id: "tokens-2", type: "tokens", x: 4, y: 0, cols: 1, rows: 1 }
+        ]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowRight");
+
+        expect(widget("tokens-1")).toMatchObject({ x: 8, y: 0 });
+      });
+
+      it("resizes from the rendered size of an oversized widget", () => {
+        layoutService.widgets.set([{ id: "tokens-1", type: "tokens", x: 0, y: 0, cols: 20, rows: 20 }]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowRight", true);
+        expect(lastAnnouncement()).toBe("Token Usage has reached its maximum size");
+
+        press(cell("tokens-1"), "ArrowLeft", true);
+
+        expect(widget("tokens-1")).toMatchObject({ cols: 11, rows: 11 });
+        expect(lastAnnouncement()).toBe("Token Usage 11 columns wide, 11 rows high");
+      });
+
+      it("resizes from the rendered size of an undersized widget", () => {
+        layoutService.widgets.set([{ id: "tokens-1", type: "tokens", x: 0, y: 0, cols: 1, rows: 1 }]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowLeft", true);
+        expect(lastAnnouncement()).toBe("Token Usage has reached its minimum size");
+
+        press(cell("tokens-1"), "ArrowRight", true);
+
+        expect(widget("tokens-1")).toMatchObject({ cols: 5, rows: 3 });
+        expect(lastAnnouncement()).toBe("Token Usage 5 columns wide, 3 rows high");
+      });
+
+      it("grows into free space that only an oversized neighbour's invisible part covers", () => {
+        layoutService.widgets.set([
+          { id: "tokens-1", type: "tokens", x: 0, y: 14, cols: 4, rows: 3 },
+          { id: "tokens-2", type: "tokens", x: 0, y: 0, cols: 4, rows: 30 }
+        ]);
+        fixture.detectChanges();
+
+        press(cell("tokens-1"), "ArrowDown", true);
+
+        expect(widget("tokens-1")).toMatchObject({ cols: 4, rows: 4 });
+      });
+    });
+
     it("leaves arrow keys on controls inside the widget to those controls", () => {
       const removeButton = cell("tokens-1").querySelector("button.widget-remove") as HTMLElement;
 

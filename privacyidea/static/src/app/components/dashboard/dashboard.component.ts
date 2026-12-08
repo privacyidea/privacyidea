@@ -296,11 +296,13 @@ export class DashboardComponent implements OnDestroy {
   private moveByKey(widget: WidgetInstance, dx: number, dy: number): void {
     const title = this.widgetTitle(widget);
     // The field grows downwards, so a widget can move down below the last widget.
-    const maxY = this.widgets().reduce((bottom, other) => Math.max(bottom, other.y + other.rows), 0);
+    const maxY = this.widgets().reduce((bottom, other) => Math.max(bottom, other.y + this.effectiveRows(other)), 0);
+    const cols = this.effectiveCols(widget);
+    const rows = this.effectiveRows(widget);
     let x = widget.x + dx;
     let y = widget.y + dy;
-    while (x >= 0 && x + widget.cols <= this.columns && y >= 0 && y <= maxY) {
-      if (!this.collides({ x, y, cols: widget.cols, rows: widget.rows }, widget.id)) {
+    while (x >= 0 && x + cols <= this.columns && y >= 0 && y <= maxY) {
+      if (!this.collides({ x, y, cols, rows }, widget.id, true)) {
         this.layoutService.moveWidgetTo(widget.id, x, y);
         void this.announcer.announce(
           $localize`:@@dashboard.widgetMovedTo:${title}:title: moved to column ${x + 1}:column:, row ${y + 1}:row:`,
@@ -320,9 +322,11 @@ export class DashboardComponent implements OnDestroy {
   private resizeByKey(widget: WidgetInstance, dx: number, dy: number): void {
     const title = this.widgetTitle(widget);
     const { min, max } = this.constraintsFor(widget);
-    const cols = Math.min(Math.max(widget.cols + dx, min.cols), max.cols);
-    const rows = Math.min(Math.max(widget.rows + dy, min.rows), max.rows);
-    if (cols === widget.cols && rows === widget.rows) {
+    const currentCols = this.effectiveCols(widget);
+    const currentRows = this.effectiveRows(widget);
+    const cols = Math.min(Math.max(currentCols + dx, min.cols), max.cols);
+    const rows = Math.min(Math.max(currentRows + dy, min.rows), max.rows);
+    if (cols === currentCols && rows === currentRows) {
       const message =
         dx + dy > 0
           ? $localize`:@@dashboard.widgetMaximumSize:${title}:title: has reached its maximum size`
@@ -330,7 +334,7 @@ export class DashboardComponent implements OnDestroy {
       void this.announcer.announce(message, "polite");
       return;
     }
-    if (this.collides({ x: widget.x, y: widget.y, cols, rows }, widget.id)) {
+    if (this.collides({ x: widget.x, y: widget.y, cols, rows }, widget.id, true)) {
       void this.announcer.announce(
         $localize`:@@dashboard.widgetResizeBlocked:${title}:title: cannot grow, another widget is in the way`,
         "polite"
@@ -390,15 +394,19 @@ export class DashboardComponent implements OnDestroy {
     return preview?.id === widget.id && !preview.valid;
   }
 
-  private collides(rect: FieldRect, excludeId: string): boolean {
-    return this.widgets().some(
-      (other) =>
+  /** With `rendered`, other widgets occupy the clamped size they are drawn with instead of the stored one. */
+  private collides(rect: FieldRect, excludeId: string, rendered = false): boolean {
+    return this.widgets().some((other) => {
+      const cols = rendered ? this.effectiveCols(other) : other.cols;
+      const rows = rendered ? this.effectiveRows(other) : other.rows;
+      return (
         other.id !== excludeId &&
-        rect.x < other.x + other.cols &&
+        rect.x < other.x + cols &&
         rect.x + rect.cols > other.x &&
-        rect.y < other.y + other.rows &&
+        rect.y < other.y + rows &&
         rect.y + rect.rows > other.y
-    );
+      );
+    });
   }
 
   ngOnDestroy(): void {
