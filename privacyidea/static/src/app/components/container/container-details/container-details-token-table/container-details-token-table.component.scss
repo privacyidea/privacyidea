@@ -23,12 +23,20 @@
     }
   }
 
-  // Two icon buttons (80px) and the cell padding. The four col-width-s data columns and this one add up
-  // to 678px, which with the table's 2px of collapsed outer border fills the 680px the card holds.
+  // Two icon buttons (80px) and the cell padding.
   .col-actions {
     width: 118px;
     min-width: 118px;
     max-width: 118px;
+  }
+
+  // The four data columns share what the l card leaves beside the actions column: its width less the card's 8px
+  // padding on each side, the actions column and the table's 2px of collapsed outer border (132px each).
+  .col-width-s {
+    $width: calc((var(--card-width-l) - 2 * 8px - 118px - 2px) / 4);
+    width: $width;
+    min-width: $width;
+    max-width: $width;
   }
 
   .container-details-action-row {
