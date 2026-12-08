@@ -684,8 +684,8 @@ def check_otp_pin(request=None, action=None):
 
     The PIN that is checked is the parameter the endpoint stores: "otppin" for setting the PIN
     (``action`` SETPIN), "pin" everywhere else. A PIN that is not given is checked as an empty one.
-    For a rollover, the verification of an enrollment or, at ``/token/init``, the continuation of
-    an enrollment (the second step of a two-step enrollment), the PIN policies only apply when a
+    For a rollover, the verification of an enrollment or the continuation of an enrollment (the second
+    step of a two-step enrollment, not for ``action`` ASSIGN and SETPIN), the PIN policies only apply when a
     PIN is given.
 
     Token types that do not use a PIN at all (``using_pin = False``) are exempt, whether the
@@ -705,9 +705,11 @@ def check_otp_pin(request=None, action=None):
     tokentype = params.get("type")
     rollover = params.get("rollover")
     verify = params.get("verify")
-    # Only /token/init continues an enrollment. /token/assign and /token/setpin store the PIN they are given.
+    # /token/assign and /token/setpin store the PIN they are given. Every other caller (the enrollment at
+    # /token/init and the container template enrollment) may continue a pending enrollment.
     token = _get_single_token(serial)
-    continues_enrollment = request.path.rstrip("/") == "/token/init" and _continues_enrollment(token, params)
+    continues_enrollment = (action not in (PolicyAction.ASSIGN, PolicyAction.SETPIN)
+                            and _continues_enrollment(token, params))
     if (rollover or verify or continues_enrollment) and params.get(pin_parameter) is None:
         log.debug(f"No PIN given for the rollover ({rollover}), verification ({verify}) or continued enrollment, "
                   f"skipping the PIN policies.")

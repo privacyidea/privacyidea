@@ -4,6 +4,7 @@
 import hashlib
 import json
 import logging
+from dataclasses import dataclass
 from unittest import mock
 from datetime import datetime, timedelta
 
@@ -656,6 +657,14 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         delete_realm("home")
 
 
+@dataclass
+class RecordedPost:
+    """The response of a request and the PINs the pin handler received while it was handled."""
+    status_code: int
+    result: dict
+    sent_pins: list[str]
+
+
 class PinPolicyEndpointTestCase(MyApiTestCase):
     """The PIN policies apply to the PIN an endpoint stores, whatever else the request contains."""
 
@@ -707,7 +716,7 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
             actions += f", {PolicyAction.OTPPINCONTENTS}={pin_contents}"
         set_policy("admin", scope=SCOPE.ADMIN, action=actions)
 
-    def _post_recording_pins(self, url: str, data: dict) -> tuple[int, dict, list[str]]:
+    def _post_recording_pins(self, url: str, data: dict) -> RecordedPost:
         """Post as admin and return the PINs the pin handler received during the request."""
         sent: list[str] = []
 
@@ -716,14 +725,13 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
 
         with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send", autospec=True, side_effect=record):
             status, result = self._post(url, data, self.at)
-        return status, result, sent
+        return RecordedPost(status, result, sent)
 
     def _first_request(self, data: dict) -> tuple[str, list[str]]:
-        status, result, sent = self._post_recording_pins("/token/init", {"user": "cornelius", "realm": self.realm1,
-                                                                         **data})
-        self.assertEqual(200, status, result)
-        self.assertEqual(1, len(sent), sent)
-        return result["detail"]["serial"], sent
+        first = self._post_recording_pins("/token/init", {"user": "cornelius", "realm": self.realm1, **data})
+        self.assertEqual(200, first.status_code, first.result)
+        self.assertEqual(1, len(first.sent_pins), first.sent_pins)
+        return first.result["detail"]["serial"], first.sent_pins
 
     def _assert_pin(self, serial: str, pin: str, works: bool = True) -> None:
         self.assertEqual(works, get_one_token(serial=serial).check_pin(pin), f"PIN {pin} of {serial}")
@@ -734,7 +742,7 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         checksum = hashlib.sha1(client_component).digest()[:4]
         return b32encode_and_unicode(checksum + client_component).strip("=")
 
-    def _second_step(self, serial: str, **extra) -> tuple[int, dict, list[str]]:
+    def _second_step(self, serial: str, **extra) -> RecordedPost:
         return self._post_recording_pins("/token/init", {"type": "hotp", "serial": serial,
                                                          "otpkey": self._client_component(),
                                                          "otpkeyformat": "base32check", **extra})
@@ -848,10 +856,10 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
         self._assert_pin(serial, sent[0])
 
-        status, result, sent_by_verify = self._post_recording_pins(
+        verify = self._post_recording_pins(
             "/token/init", {"type": "hotp", "serial": serial, "verify": token.get_otp()[2]})
-        self.assertEqual(200, status, result)
-        self.assertEqual([], sent_by_verify)
+        self.assertEqual(200, verify.status_code, verify.result)
+        self.assertEqual([], verify.sent_pins)
         self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
         self._assert_pin(serial, sent[0])
 
@@ -866,9 +874,9 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
                 data = {"serial": serial, "verify": token.get_otp()[2]}
                 if with_type:
                     data["type"] = "totp"
-                status, result, sent_by_verify = self._post_recording_pins("/token/init", data)
-                self.assertEqual(200, status, result)
-                self.assertEqual([], sent_by_verify)
+                verify = self._post_recording_pins("/token/init", data)
+                self.assertEqual(200, verify.status_code, verify.result)
+                self.assertEqual([], verify.sent_pins)
                 self._assert_pin(serial, sent[0])
 
     def test_08_second_step_of_a_two_step_enrollment_keeps_the_random_pin(self):
@@ -877,9 +885,9 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
         self._assert_pin(serial, sent[0])
 
-        status, result, sent_by_step2 = self._second_step(serial)
-        self.assertEqual(200, status, result)
-        self.assertEqual([], sent_by_step2)
+        step2 = self._second_step(serial)
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
         self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
         self._assert_pin(serial, sent[0])
 
@@ -887,9 +895,9 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self._set_random_pin_policies("hotp_2step=allow", pin_contents="+cn")
         serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
 
-        status, result, sent_by_step2 = self._second_step(serial, pin="Typed1234")
-        self.assertEqual(200, status, result)
-        self.assertEqual([], sent_by_step2)
+        step2 = self._second_step(serial, pin="Typed1234")
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
         self._assert_pin(serial, sent[0])
         self._assert_pin(serial, "Typed1234", works=False)
 
@@ -897,12 +905,12 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         self._set_random_pin_policies("hotp_2step=allow")
         serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
 
-        status, result, sent_by_restart = self._post_recording_pins(
+        restart = self._post_recording_pins(
             "/token/init", {"type": "hotp", "genkey": 1, "serial": serial, "rollover": 1, "2stepinit": 1})
-        self.assertEqual(200, status, result)
-        self.assertEqual(1, len(sent_by_restart), sent_by_restart)
+        self.assertEqual(200, restart.status_code, restart.result)
+        self.assertEqual(1, len(restart.sent_pins), restart.sent_pins)
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
-        self._assert_pin(serial, sent_by_restart[0])
+        self._assert_pin(serial, restart.sent_pins[0])
         self._assert_pin(serial, sent[0], works=False)
 
     def _assert_verify_keeps_pin(self, **extra) -> None:
@@ -910,10 +918,10 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         serial, sent = self._first_request({"type": "hotp", "genkey": 1})
         token = get_one_token(serial=serial)
         self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
-        status, result, sent_by_verify = self._post_recording_pins(
+        verify = self._post_recording_pins(
             "/token/init", {"serial": serial, "verify": token.get_otp()[2], "pin": "Typed7391", **extra})
-        self.assertEqual(200, status, result)
-        self.assertEqual([], sent_by_verify)
+        self.assertEqual(200, verify.status_code, verify.result)
+        self.assertEqual([], verify.sent_pins)
         self._assert_pin(serial, "Typed7391", works=False)
         self._assert_pin(serial, sent[0])
 
@@ -921,9 +929,9 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         """The second step of a two-step enrollment, with a typed PIN, keeps the random PIN."""
         serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
         self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
-        status, result, sent_by_step2 = self._second_step(serial, pin="Typed7391", **extra)
-        self.assertEqual(200, status, result)
-        self.assertEqual([], sent_by_step2)
+        step2 = self._second_step(serial, pin="Typed7391", **extra)
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
         self._assert_pin(serial, "Typed7391", works=False)
         self._assert_pin(serial, sent[0])
 
@@ -954,22 +962,22 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         serial, sent = self._first_request({"type": "hotp", "genkey": 1})
         self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
 
-        status, result, sent_by_rollover = self._post_recording_pins(
+        rollover = self._post_recording_pins(
             "/token/init", {"type": "hotp", "genkey": 1, "serial": serial, "rollover": 1})
-        self.assertEqual(200, status, result)
-        self.assertEqual(1, len(sent_by_rollover), sent_by_rollover)
-        self._assert_pin(serial, sent_by_rollover[0])
+        self.assertEqual(200, rollover.status_code, rollover.result)
+        self.assertEqual(1, len(rollover.sent_pins), rollover.sent_pins)
+        self._assert_pin(serial, rollover.sent_pins[0])
         self._assert_pin(serial, sent[0], works=False)
 
     def test_12_reinit_of_an_enrolled_token_without_rollover_gets_a_new_random_pin(self):
         self._set_random_pin_policies()
         serial, sent = self._first_request({"type": "hotp", "genkey": 1})
 
-        status, result, sent_by_reinit = self._post_recording_pins(
+        reinit = self._post_recording_pins(
             "/token/init", {"type": "hotp", "genkey": 1, "serial": serial})
-        self.assertEqual(200, status, result)
-        self.assertEqual(1, len(sent_by_reinit), sent_by_reinit)
-        self._assert_pin(serial, sent_by_reinit[0])
+        self.assertEqual(200, reinit.status_code, reinit.result)
+        self.assertEqual(1, len(reinit.sent_pins), reinit.sent_pins)
+        self._assert_pin(serial, reinit.sent_pins[0])
         self._assert_pin(serial, sent[0], works=False)
 
     def test_13_plain_enrollment_hands_out_one_working_random_pin(self):
@@ -984,6 +992,6 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
                                                     "user": "cornelius", "realm": self.realm1}, self.at)
         self.assertEqual(200, status, result)
         serial = result["detail"]["serial"]
-        status, result, _sent = self._second_step(serial, pin="Typed1234")
-        self.assertEqual(200, status, result)
+        step2 = self._second_step(serial, pin="Typed1234")
+        self.assertEqual(200, step2.status_code, step2.result)
         self._assert_pin(serial, "Typed1234")

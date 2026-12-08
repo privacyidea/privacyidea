@@ -822,7 +822,7 @@ def list_api():
 @prepolicy(resolver_realm_access, request, action=PolicyAction.ASSIGN)
 @prepolicy(check_user_params, request, action=PolicyAction.ASSIGN)
 @prepolicy(encrypt_pin, request)
-@prepolicy(check_otp_pin, request)
+@prepolicy(check_otp_pin, request, action=PolicyAction.ASSIGN)
 @prepolicy(check_external, request, action="assign")
 @CheckSubscription(request)
 @event("token_assign", request, g)
