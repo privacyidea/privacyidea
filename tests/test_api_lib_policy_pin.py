@@ -717,7 +717,7 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         set_policy("admin", scope=SCOPE.ADMIN, action=actions)
 
     def _post_recording_pins(self, url: str, data: dict) -> RecordedPost:
-        """Post as admin and return the PINs the pin handler received during the request."""
+        """Post as admin and return the response and the PINs the pin handler received during the request."""
         sent: list[str] = []
 
         def record(_handler, pin, *_args, **_kwargs) -> None:
@@ -742,7 +742,7 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         checksum = hashlib.sha1(client_component).digest()[:4]
         return b32encode_and_unicode(checksum + client_component).strip("=")
 
-    def _second_step(self, serial: str, **extra) -> RecordedPost:
+    def _second_step(self, serial: str, **extra: str) -> RecordedPost:
         return self._post_recording_pins("/token/init", {"type": "hotp", "serial": serial,
                                                          "otpkey": self._client_component(),
                                                          "otpkeyformat": "base32check", **extra})

@@ -675,7 +675,7 @@ def _restrict_user_list(request: Request) -> None:
         request.pi_user_filter = user_allowed
 
 
-def check_otp_pin(request=None, action=None):
+def check_otp_pin(request: Request | None = None, action: str | None = None) -> bool:
     """
     This policy function checks if the OTP PIN that is about to be set
     follows the OTP PIN policies ACTION.OTPPINMAXLEN, ACTION.OTPPINMINLEN and
@@ -695,8 +695,10 @@ def check_otp_pin(request=None, action=None):
     with the PIN when one is given, so a PIN that is actually sent still has to satisfy the
     policies.
 
-    In case the given OTP PIN does not match the requirements an exception is
-    raised.
+    :param request: The request that is intercepted during the API call
+    :param action: The action of the endpoint: SETPIN for /token/setpin, ASSIGN for /token/assign, None otherwise
+    :return: True if the PIN policies are met or do not apply
+    :raises PolicyError: If the PIN does not match the minimum length, maximum length or contents policy
     """
     params = request.all_data
     pin_parameter = "otppin" if action == PolicyAction.SETPIN else "pin"
