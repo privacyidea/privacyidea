@@ -28,6 +28,15 @@
       >
     }
     <div class="actions-list flex-column ali-center gap-8">
+      @if (unassignSelfAllowed()) {
+        <button
+          (click)="unassignContainerFromSelf()"
+          class="action-button-delete-secondary button-width-l"
+          mat-stroked-button>
+          <mat-icon>person_remove</mat-icon>
+          <span i18n="@@common.unassign">Unassign</span>
+        </button>
+      }
       @if (authService.actionAllowed("container_delete")) {
         <button
           (click)="deleteContainer()"

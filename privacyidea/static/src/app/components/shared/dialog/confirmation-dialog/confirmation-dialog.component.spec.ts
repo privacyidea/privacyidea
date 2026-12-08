@@ -62,6 +62,33 @@ describe("ConfirmationDialogComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("spreads several items over columns", () => {
+    expect(fixture.nativeElement.querySelector("ul").classList).toContain("item-columns");
+  });
+
+  it("keeps a single item at the full width", async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [SimpleConfirmationDialogComponent],
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            title: "Revoke All Remembered Devices",
+            confirmAction: { type: "destruct", label: "Revoke All", value: true },
+            items: ["All remembered devices for this client"],
+            itemType: "remembered-device"
+          } satisfies SimpleConfirmationDialogData
+        },
+        { provide: MatDialogRef, useClass: MockMatDialogRef }
+      ]
+    }).compileComponents();
+    const singleFixture = TestBed.createComponent(SimpleConfirmationDialogComponent);
+    singleFixture.detectChanges();
+
+    expect(singleFixture.nativeElement.querySelector("ul").classList).not.toContain("item-columns");
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 
