@@ -149,9 +149,15 @@
               fieldValue
               subscriptSizing="dynamic">
               @if (draft().isEditValueInput()) {
+                <span
+                  class="visually-hidden"
+                  [id]="row.labelId + '-value'"
+                  i18n="@@user.attributeValue"
+                  >Attribute Value</span
+                >
                 <input
                   [formField]="draft().editValueForm"
-                  [attr.aria-labelledby]="row.labelId"
+                  [attr.aria-labelledby]="row.labelId + '-value ' + row.labelId"
                   matInput />
               } @else {
                 <mat-select

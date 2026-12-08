@@ -94,7 +94,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [attr.aria-label]="valueName()"
                 type="text"
                 [formField]="textField"
                 (keydown.enter)="onEnter()" />
@@ -107,7 +107,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [attr.aria-label]="valueName()"
                 type="number"
                 [formField]="valueForm"
                 (keydown.enter)="onEnter()" />
@@ -124,7 +124,7 @@
                 cdkTextareaAutosize
                 [cdkAutosizeMinRows]="1"
                 [cdkAutosizeMaxRows]="8"
-                [attr.aria-label]="valueLabel()"
+                [attr.aria-label]="valueName()"
                 [formField]="textField"></textarea>
             </mat-form-field>
           }

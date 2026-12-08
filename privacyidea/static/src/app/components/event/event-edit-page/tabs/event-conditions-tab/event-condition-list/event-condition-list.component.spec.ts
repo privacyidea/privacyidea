@@ -57,9 +57,23 @@ describe("EventConditionListComponent", () => {
     const labelled = Array.from(root.querySelectorAll("[aria-labelledby]"));
     expect(labelled.length).toBeGreaterThan(0);
     for (const el of labelled) {
-      const target = root.querySelector(`[id="${el.getAttribute("aria-labelledby")!.split(" ")[0]}"]`);
+      const ids = el.getAttribute("aria-labelledby")!.split(" ");
+      const target = root.querySelector(`[id="${ids[ids.length - 1]}"]`);
       expect(target?.classList).toContain("action-label");
     }
+  });
+
+  it("starts the name of a native value input with the word Value and ends it with the condition", () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector("input[aria-labelledby]") as HTMLInputElement;
+    expect(input).not.toBeNull();
+    const names = input
+      .getAttribute("aria-labelledby")!
+      .split(" ")
+      .map((id) => root.querySelector(`[id="${id}"]`)?.textContent?.trim());
+    expect(names[0]).toBe("Value");
+    expect(names.length).toBe(2);
+    expect(names[1]).toBeTruthy();
   });
 
   it("should initialize editConditions from input", () => {

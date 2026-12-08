@@ -139,7 +139,7 @@ describe("PolicyActionItemComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector(".detail-value input[matInput]").getAttribute("aria-label")).toBe(
-      "testAction"
+      "Value testAction"
     );
     expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Add testAction");
   });

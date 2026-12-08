@@ -180,7 +180,7 @@ describe("PolicyActionItemEditComponent", () => {
       fixture.componentRef.setInput("actionDetail", { type, desc: "" });
       fixture.detectChanges();
       const control = fixture.debugElement.query(By.css(".detail-value input, .detail-value textarea"));
-      expect(control.nativeElement.getAttribute("aria-label")).toBe("test_action");
+      expect(control.nativeElement.getAttribute("aria-label")).toBe("Value test_action");
     }
   });
 

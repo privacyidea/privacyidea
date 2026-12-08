@@ -101,11 +101,18 @@
           <mat-form-field
             class="input-width-m"
             subscriptSizing="dynamic">
+            <!-- The name of the native inputs starts with the word "Value" and ends with the condition. -->
+            <span
+              class="visually-hidden"
+              [id]="valueLabelId(conditionName)"
+              i18n="@@common.value"
+              >Value</span
+            >
             @switch (conditionDetails?.type) {
               @case ("int") {
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
+                  [attr.aria-labelledby]="valueLabelId(conditionName) + ' ' + conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
@@ -120,7 +127,7 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="conditionLabelId(conditionName)"
+                  [attr.aria-labelledby]="valueLabelId(conditionName) + ' ' + conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"

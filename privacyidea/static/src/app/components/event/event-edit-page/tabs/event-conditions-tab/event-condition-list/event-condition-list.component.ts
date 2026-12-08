@@ -66,6 +66,9 @@ export class EventConditionListComponent {
   private readonly instanceId = EventConditionListComponent.nextInstanceId++;
   protected readonly eventService = inject(EventService);
   protected readonly Object = Object;
+  protected valueLabelId(conditionName: string): string {
+    return `condition-value-label-${this.instanceId}-${conditionName}`;
+  }
   protected conditionLabelId(conditionName: string): string {
     return `condition-label-${this.instanceId}-${conditionName}`;
   }

@@ -79,6 +79,11 @@ export class PolicyActionItemEditComponent<T extends string | number | boolean =
 
   /** Names the value controls after the action they belong to. */
   readonly valueLabel = computed(() => this.action().name);
+  // Names the native value inputs "Value" followed by the action, so the name contains the visible "Value" label.
+  readonly valueName = computed(() => {
+    const action = this.valueLabel();
+    return $localize`:@@common.value:Value` + " " + action;
+  });
 
   private readonly drafts = inject(PolicyActionDrafts, { optional: true });
 

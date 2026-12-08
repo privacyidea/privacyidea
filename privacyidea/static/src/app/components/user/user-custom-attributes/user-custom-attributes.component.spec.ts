@@ -91,9 +91,10 @@ describe("UserCustomAttributesComponent", () => {
       fixture.detectChanges();
 
       const rowInput = fixture.nativeElement.querySelector("app-detail-field-row input") as HTMLInputElement;
-      const labelId = rowInput.getAttribute("aria-labelledby");
+      const [valueId, labelId] = rowInput.getAttribute("aria-labelledby")!.split(" ");
       expect(labelId).toMatch(/^detail-field-label-\d+$/);
       expect(fixture.nativeElement.querySelector(`#${labelId}`)).not.toBeNull();
+      expect(fixture.nativeElement.querySelector(`[id="${valueId}"]`).textContent.trim()).toBe("Attribute Value");
     });
 
     it("saves the edited value under the same key and closes the row", async () => {

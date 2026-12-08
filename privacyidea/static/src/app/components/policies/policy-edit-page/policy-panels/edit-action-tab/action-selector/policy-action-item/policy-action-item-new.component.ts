@@ -76,6 +76,11 @@ export class PolicyActionItemComponent {
 
   // Names the value controls and the add button after the action they belong to.
   readonly valueLabel = computed(() => this.selectableAction().label);
+  // Names the native value inputs "Value" followed by the action, so the name contains the visible "Value" label.
+  readonly valueName = computed(() => {
+    const action = this.valueLabel();
+    return $localize`:@@common.value:Value` + " " + action;
+  });
   readonly addLabel = computed(() => {
     const action = this.selectableAction().label;
     return $localize`:@@policy.addAction:Add ${action}:ACTION:`;
