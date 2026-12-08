@@ -236,6 +236,52 @@ describe("EditAdditionalConditionsComponent", () => {
     );
   });
 
+  describe("removing a condition while another one is edited", () => {
+    const first: AdditionalCondition = ["token", "serial", "equals", "A", true, "condition_is_false"];
+    const second: AdditionalCondition = ["token", "serial", "equals", "B", true, "condition_is_false"];
+    const third: AdditionalCondition = ["token", "serial", "equals", "C", true, "condition_is_false"];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [first, second, third] });
+      fixture.detectChanges();
+    });
+
+    it("keeps editing the same condition when a row above it is removed", () => {
+      const spy = jest.spyOn(component.policyEdit, "emit");
+      component.startEditCondition(second, 1);
+      component.removeCondition(0);
+      expect(component.editIndex()).toBe(0);
+      fixture.componentRef.setInput("policy", { name: "test", conditions: [second, third] });
+      fixture.detectChanges();
+
+      setCondition({ value: "B-edited" });
+      component.saveCondition();
+
+      expect(spy).toHaveBeenLastCalledWith({
+        conditions: [["token", "serial", "equals", "B-edited", true, "condition_is_false"], third]
+      });
+    });
+
+    it("leaves the edit alone when a row below it is removed", () => {
+      component.startEditCondition(first, 0);
+      component.removeCondition(2);
+      expect(component.editIndex()).toBe(0);
+    });
+
+    it("closes the form without a prompt when the edited condition is removed", async () => {
+      component.startEditCondition(second, 1);
+      await flush();
+      const keyInput = fixture.debugElement.queryAll(By.css(".new-condition-form input"))[0].nativeElement;
+      keyInput.value = "other";
+      keyInput.dispatchEvent(new Event("input"));
+      expect(component.isFormDirty()).toBe(true);
+      component.removeCondition(1);
+      expect(component.editIndex()).toBeNull();
+      expect(component.showAddConditionForm()).toBe(false);
+      expect(dialogServiceMock.openDialog).not.toHaveBeenCalled();
+    });
+  });
+
   it("should cancel editing and reset form signals without dialog when form is not dirty", () => {
     component.startEditCondition(mockCondition, 0);
     expect(component.showAddConditionForm()).toBe(true);

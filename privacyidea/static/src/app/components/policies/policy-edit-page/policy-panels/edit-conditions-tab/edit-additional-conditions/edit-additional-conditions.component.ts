@@ -259,7 +259,14 @@ export class EditAdditionalConditionsComponent {
   removeCondition(index: number) {
     const conditions = this.additionalConditions().filter((_, i) => i !== index);
     this.policyEdit.emit({ conditions });
-    if (this.editIndex() === index) this.cancelEdit();
+    const editIndex = this.editIndex();
+    if (editIndex === index) {
+      // The edited condition is gone, so there is nothing to save or discard.
+      this._resetForm();
+    } else if (editIndex !== null && editIndex > index) {
+      // The rows below the removed one move up; the open form keeps pointing at its own condition.
+      this.editIndex.set(editIndex - 1);
+    }
   }
 
   conditionLabel(condition: AdditionalCondition): string {
