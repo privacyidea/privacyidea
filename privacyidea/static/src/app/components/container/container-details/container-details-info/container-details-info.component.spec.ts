@@ -151,7 +151,7 @@ describe("ContainerDetailsInfoComponent", () => {
 
       const add: HTMLElement = fixture.nativeElement.querySelector(".info-add-row");
       const labels = Array.from(add.querySelectorAll("mat-label")).map((l: Element) => (l.textContent ?? "").trim());
-      expect(labels).toEqual(["Add new key", "Add new info"]);
+      expect(labels).toEqual(["Key", "Info"]);
       expect(add.querySelector("input")?.getAttribute("placeholder")).toBeNull();
     });
 

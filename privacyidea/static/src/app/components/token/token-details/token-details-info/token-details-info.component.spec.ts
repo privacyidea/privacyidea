@@ -224,7 +224,7 @@ describe("TokenDetailsInfoComponent", () => {
       startEditing();
 
       const labels = Array.from(addRow().querySelectorAll("mat-label")).map((l) => (l.textContent ?? "").trim());
-      expect(labels).toEqual(["Add new key", "Add new info"]);
+      expect(labels).toEqual(["Key", "Info"]);
     });
 
     it("writes typed values to the draft and leaves the value of the token untouched", () => {
