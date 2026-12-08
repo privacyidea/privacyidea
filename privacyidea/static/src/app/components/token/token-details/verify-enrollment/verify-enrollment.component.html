@@ -19,9 +19,9 @@
 <app-details-card
   title="Verify Enrollment"
   i18n-title="@@token.verifyEnrollment">
-  <div class="flex-row gap-16 ali-center">
+  <div class="verify-form">
     <mat-form-field
-      class="input-width-l"
+      class="input-width-m"
       subscriptSizing="dynamic">
       <mat-label i18n="@@token.otp">OTP</mat-label>
       <input
@@ -31,7 +31,7 @@
 
     <button
       mat-stroked-button
-      class="action-button-secondary button-width-l margin-top-label-room"
+      class="action-button-secondary button-width-l"
       [disabled]="!otpForm().valid()"
       (click)="verifyOTP()">
       <mat-icon>verified_user</mat-icon>

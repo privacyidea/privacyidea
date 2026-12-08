@@ -75,8 +75,10 @@
   gap: 6px;
 }
 
+// Only as wide as its control, e.g. the theme toggle.
 .settings-item-xs {
-  @include table.card-width(xs);
+  flex: 0 0 auto;
+  width: fit-content;
 }
 
 .settings-item-s {

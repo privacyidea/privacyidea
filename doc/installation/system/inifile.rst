@@ -192,15 +192,18 @@ operate and the ``{url}`` notification tag is left blank. Always configure
 with a passkey without entering a username. Set it to ``False`` to refuse such
 logins. A passkey or WebAuthn token that answers a challenge triggered with the
 PIN or password is not affected. To hide the passkey login button on the login
-page, use the :ref:`policy_passkey_login` policy.
+page, use the :ref:`policy_passkey_login` policy. With ``False``, the login page
+also offers no passkeys in the username field (see :ref:`policy_passkey_autofill`).
 
 Translation
 -----------
 
 ``PI_PREFERRED_LANGUAGE`` is a list in which the preferred languages can be defined.
-The browser's language settings are compared to this list and the "best match" wins.
-If none of the languages set in the browser match, the first language in the list
-will be used as the default language::
+The WebUI takes the language selected in its language switcher, otherwise it compares
+the browser's language settings to this list and the "best match" wins. Server texts
+that have a translation follow the language of the WebUI. For other clients, the
+languages in their ``Accept-Language`` header are compared to this list. If none of
+them match, the first language in the list will be used as the default language::
 
     PI_PREFERRED_LANGUAGE = ["en", "de", "es", "fr"]
 

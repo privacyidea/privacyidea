@@ -33,6 +33,7 @@ import { PageFocusService } from "@core/page-focus";
 import { PageTitleStrategy } from "@core/page-title";
 import { UiPreferencesService } from "@services/user-settings/ui-preferences.service";
 import { routes } from "./app.routes";
+import { acceptLanguageInterceptor } from "./interceptor/accept-language/accept-language.interceptor";
 import { loadingInterceptor } from "./interceptor/loading/loading.interceptor";
 import { unauthorizedInterceptor } from "./interceptor/unauthorized/unauthorized.interceptor";
 import { userAgentInterceptor } from "./interceptor/user-agent/user-agent.interceptor";
@@ -75,7 +76,9 @@ export const appConfig: ApplicationConfig = {
     AuthService,
     { provide: MatPaginatorIntl, useFactory: createPaginatorIntl },
     { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: "outline" } },
-    provideHttpClient(withInterceptors([loadingInterceptor, userAgentInterceptor, unauthorizedInterceptor])),
+    provideHttpClient(
+      withInterceptors([loadingInterceptor, userAgentInterceptor, acceptLanguageInterceptor, unauthorizedInterceptor])
+    ),
     provideAppInitializer(() => {
       inject(PageFocusService);
     }),

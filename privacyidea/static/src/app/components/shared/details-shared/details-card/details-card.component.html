@@ -16,28 +16,35 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-@if (collapsible()) {
-  <h2 class="details-card-heading">
-    <button
-      type="button"
-      class="details-card-toggle"
-      (click)="toggleExpanded()"
-      [disabled]="collapseLocked()"
-      [attr.aria-expanded]="expanded()"
-      [attr.aria-controls]="bodyId">
+<div class="details-card-header">
+  @if (collapsible()) {
+    <h2 class="details-card-heading">
+      <button
+        type="button"
+        class="details-card-toggle"
+        (click)="toggleExpanded()"
+        [disabled]="collapseLocked()"
+        [attr.aria-expanded]="expanded()"
+        [attr.aria-controls]="bodyId">
+        <span class="details-card-title">{{ title() }}</span>
+        <mat-icon
+          class="details-card-chevron"
+          [class.details-card-chevron--expanded]="expanded()"
+          >expand_more</mat-icon
+        >
+      </button>
+    </h2>
+  } @else if (title()) {
+    <h2 class="details-card-heading">
       <span class="details-card-title">{{ title() }}</span>
-      <mat-icon
-        class="details-card-chevron"
-        [class.details-card-chevron--expanded]="expanded()"
-        >expand_more</mat-icon
-      >
-    </button>
-  </h2>
-} @else if (title()) {
-  <h2 class="details-card-heading">
-    <span class="details-card-title">{{ title() }}</span>
-  </h2>
-}
+    </h2>
+  }
+  <div
+    #actions
+    class="details-card-actions">
+    <ng-content select="[cardActions]" />
+  </div>
+</div>
 <div
   [id]="bodyId"
   class="details-card-body"

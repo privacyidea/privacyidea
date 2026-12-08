@@ -27,7 +27,7 @@ import {
   WebAuthnSignRequest
 } from "@services/auth/auth.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
-import { from, map, Observable, switchMap, throwError } from "rxjs";
+import { EMPTY, from, map, Observable, switchMap, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 
 import { environment } from "@env/environment";
@@ -107,12 +107,22 @@ export function mergeWebAuthnSignRequests(
   return { ...selectedSignRequest, allowCredentials };
 }
 
+/**
+ * The browser reports a WebAuthn dialog that the user closed, or that timed out, as NotAllowedError. Its text is in
+ * English and tells the user nothing new, so neither the service nor the login page shows an error for it.
+ */
+export function isBrowserNotAllowedError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "NotAllowedError";
+}
+
 export interface PasskeyInitDetail {
   passkey: {
     challenge: string;
     rpId: string;
     transaction_id: string;
     user_verification?: UserVerificationRequirement;
+    /** The number of seconds that the server accepts an answer to the challenge. */
+    validity_time?: number;
   };
 }
 
@@ -139,10 +149,29 @@ export interface ValidateServiceInterface {
 
   authenticatePasskey(args?: { isTest?: boolean; onCredentialId?: (id: string) => void }): Observable<AuthResponse>;
 
+  /**
+   * Offers the passkeys of the browser in the suggestions of the field with autocomplete="username webauthn"
+   * (conditional mediation of WebAuthn), and logs in with the passkey that the user selects there.
+   * `onChallenge` gets the validity of the challenge in seconds, so that the caller can abort the request with
+   * `signal` before the server refuses the challenge. `onChallengeError` runs if the server gives no challenge.
+   * `onCredential` runs when the user selected a passkey, before the answer goes to the server.
+   * The observable completes without a value if the browser does not support the autofill, if the server gives no
+   * challenge, or if `signal` aborts the request. It fails with the error of the browser if the browser stops the
+   * request, for example because the user cancels the user verification, and with the HttpErrorResponse of the
+   * server if the server refuses the login. Nothing of this shows a notification.
+   */
+  authenticatePasskeyWithAutofill(args: {
+    signal: AbortSignal;
+    onChallenge: (validitySeconds: number) => void;
+    onChallengeError: () => void;
+    onCredential: () => void;
+  }): Observable<AuthResponse>;
+
   authenticateWebAuthn(args: {
     signRequest: WebAuthnSignRequest;
     transaction_id: string;
     username: string;
+    realm?: string;
     isTest?: boolean;
   }): Observable<AuthResponse>;
 
@@ -247,16 +276,8 @@ export class ValidateService implements ValidateServiceInterface {
         ).pipe(
           switchMap((credential) => {
             const pkCredential = credential as PublicKeyCredential;
-            const response = pkCredential.response as AuthenticatorAssertionResponse;
             args?.onCredentialId?.(pkCredential.id);
-            const params: PasskeyCheckParams = {
-              transaction_id: data.transaction_id,
-              credential_id: pkCredential.id,
-              authenticatorData: this.base64Service.bytesToBase64(new Uint8Array(response.authenticatorData)),
-              clientDataJSON: this.base64Service.bytesToBase64(new Uint8Array(response.clientDataJSON)),
-              signature: this.base64Service.bytesToBase64(new Uint8Array(response.signature)),
-              userHandle: this.base64Service.bytesToBase64(new Uint8Array(response.userHandle!))
-            };
+            const params = this.passkeyCheckParams(data.transaction_id, pkCredential);
             return args?.isTest
               ? this.http.post<AuthResponse>(`${this.baseUrl}check`, params)
               : this.authenticationService.authenticate(params);
@@ -265,9 +286,63 @@ export class ValidateService implements ValidateServiceInterface {
       }),
       catchError((error: HttpErrorResponse) => {
         console.error("Error during passkey authentication", error);
-        const errorMessage = error.error?.result?.error?.message || error.message || "Error during authentication";
-        this.notificationService.error(errorMessage);
-        return throwError(() => new Error(errorMessage));
+        if (!isBrowserNotAllowedError(error)) {
+          const errorMessage = error.error?.result?.error?.message || error.message || "Error during authentication";
+          this.notificationService.error(errorMessage);
+        }
+        return throwError(() => error);
+      })
+    );
+  }
+
+  authenticatePasskeyWithAutofill(args: {
+    signal: AbortSignal;
+    onChallenge: (validitySeconds: number) => void;
+    onChallengeError: () => void;
+    onCredential: () => void;
+  }): Observable<AuthResponse> {
+    if (typeof window.PublicKeyCredential?.isConditionalMediationAvailable !== "function") {
+      return EMPTY;
+    }
+    return from(PublicKeyCredential.isConditionalMediationAvailable()).pipe(
+      switchMap((available) => {
+        if (!available) {
+          return EMPTY;
+        }
+        return this.http.post<PasskeyInitResponse>(`${this.baseUrl}initialize`, { type: "passkey" }).pipe(
+          catchError((error: HttpErrorResponse) => {
+            // The passkey login button shows the error. The caller of the autofill decides when to try again.
+            console.error("Failed to get a passkey challenge for the autofill of the username field.", error);
+            args.onChallengeError();
+            return EMPTY;
+          })
+        );
+      }),
+      switchMap((initResponse) => {
+        const data = initResponse.detail.passkey;
+        args.onChallenge(data.validity_time ?? 0);
+        return from(
+          navigator.credentials.get({
+            mediation: "conditional",
+            signal: args.signal,
+            publicKey: {
+              challenge: Uint8Array.from(data.challenge, (c: string) => c.charCodeAt(0)),
+              rpId: data.rpId,
+              // The server requires user verification for a login with a passkey
+              userVerification: "required"
+            }
+          })
+        ).pipe(
+          catchError((error: unknown) =>
+            error instanceof DOMException && error.name === "AbortError" ? EMPTY : throwError(() => error)
+          ),
+          switchMap((credential) => {
+            args.onCredential();
+            return this.authenticationService.authenticate(
+              this.passkeyCheckParams(data.transaction_id, credential as PublicKeyCredential)
+            );
+          })
+        );
       })
     );
   }
@@ -324,10 +399,12 @@ export class ValidateService implements ValidateServiceInterface {
         }),
         catchError((error: HttpErrorResponse) => {
           console.error("Error during WebAuthn authentication", error);
-          const errorMessage =
-            error.error?.result?.error?.message || error.message || "Error during WebAuthn authentication";
-          this.notificationService.error(errorMessage);
-          return throwError(() => new Error(errorMessage));
+          if (!isBrowserNotAllowedError(error)) {
+            const errorMessage =
+              error.error?.result?.error?.message || error.message || "Error during WebAuthn authentication";
+            this.notificationService.error(errorMessage);
+          }
+          return throwError(() => error);
         })
       );
     } catch (e) {
@@ -349,6 +426,18 @@ export class ValidateService implements ValidateServiceInterface {
     return this.requestPollTransaction(transactionId).pipe(
       map((response) => response.detail?.challenge_status ?? "pending")
     );
+  }
+
+  private passkeyCheckParams(transactionId: string, credential: PublicKeyCredential): PasskeyCheckParams {
+    const response = credential.response as AuthenticatorAssertionResponse;
+    return {
+      transaction_id: transactionId,
+      credential_id: credential.id,
+      authenticatorData: this.base64Service.bytesToBase64(new Uint8Array(response.authenticatorData)),
+      clientDataJSON: this.base64Service.bytesToBase64(new Uint8Array(response.clientDataJSON)),
+      signature: this.base64Service.bytesToBase64(new Uint8Array(response.signature)),
+      userHandle: this.base64Service.bytesToBase64(new Uint8Array(response.userHandle!))
+    };
   }
 
   private requestPollTransaction(transactionId: string): Observable<PollTransactionResponse> {
