@@ -19,6 +19,7 @@
 
 import { ApplicationRef, Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { MatDialog } from "@angular/material/dialog";
 import { provideRouter, Router } from "@angular/router";
 import { PageFocusService } from "./page-focus";
 
@@ -29,10 +30,13 @@ describe("PageFocusService", () => {
   let router: Router;
   let heading: HTMLHeadingElement;
   let filter: HTMLInputElement;
+  const dialog = { openDialogs: [] as unknown[] };
 
   beforeEach(() => {
+    dialog.openDialogs = [];
     TestBed.configureTestingModule({
       providers: [
+        { provide: MatDialog, useValue: dialog },
         provideRouter([
           { path: "tokens", component: TestPageComponent },
           { path: "policies", component: TestPageComponent }
@@ -66,6 +70,15 @@ describe("PageFocusService", () => {
     await navigate("/policies");
     expect(heading.getAttribute("tabindex")).toBe("-1");
     expect(document.activeElement).toBe(heading);
+  });
+
+  it("leaves focus in an open dialog", async () => {
+    dialog.openDialogs = [{}];
+    await navigate("/tokens");
+    filter.focus();
+    await navigate("/policies");
+    expect(document.activeElement).toBe(filter);
+    expect(heading.hasAttribute("tabindex")).toBe(false);
   });
 
   it("keeps focus when only the query parameters change", async () => {
