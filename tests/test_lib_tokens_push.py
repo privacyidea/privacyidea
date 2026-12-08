@@ -2903,3 +2903,19 @@ class PushChallengeAnswerAuditTestCase(MyTestCase):
         self.assertEqual("transaction_id: 12345, status: cancelled,"
                          "transaction_id: 12345, status: declined, reason: unknown_trigger",
                          g.audit_object.audit_data["action_detail"])
+
+
+class PushKeyAlgorithmTestCase(MyTestCase):
+    def test_01_rsa_key_must_have_exactly_4096_bits(self):
+        from privacyidea.lib.tokens.pushtoken import _get_key_algorithm
+        from privacyidea.lib.tokens.push_types import PushKeyAlgorithm
+        for key_size, accepted in [(2048, False), (4096, True), (4104, False)]:
+            with self.subTest(key_size=key_size):
+                public_key = rsa.generate_private_key(public_exponent=65537, key_size=key_size,
+                                                      backend=default_backend()).public_key()
+                if accepted:
+                    self.assertEqual(PushKeyAlgorithm.RSA_4096, _get_key_algorithm(public_key))
+                else:
+                    with self.assertRaises(ParameterError) as cm:
+                        _get_key_algorithm(public_key)
+                    self.assertIn("RSA keys must have exactly 4096 bits.", str(cm.exception))

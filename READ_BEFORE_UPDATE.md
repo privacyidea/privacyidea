@@ -93,11 +93,19 @@
   token in the rollout state `clientwait` that blocks the user until an administrator deletes it. Keep `rsa_4096` in the
   policy or set `passonnotoken_ignore_rollout_state` to `clientwait`.
 
-* **The second enrollment step of a push token now refuses an RSA public key with less than 4096 bits.** The server
+* **The second enrollment step of a push token now refuses an RSA public key that does not have exactly 4096 bits.** The server
   answers with HTTP status 400 and the token stays in the rollout state `clientwait`. Before, any RSA key size was
   accepted. The privacyIDEA Authenticator generates 4096-bit keys. A third-party or custom push client that sends a
-  smaller RSA key can no longer enroll, so change it to send 4096 bits. Existing push tokens with smaller keys keep
-  working for authentication.
+  smaller or larger RSA key can no longer enroll, so change it to send 4096 bits. Existing push tokens with other key
+  sizes keep working for authentication.
+
+* **The schema update stores the key algorithm of existing push tokens.** After the update, run the schema update
+  (`privacyidea-schema-upgrade` or `pi-manage db upgrade`). It stores the token info `key_algorithm` with the value
+  `rsa_4096` for each enrolled push token whose smartphone key is an RSA key of exactly 4096 bits, as the privacyIDEA
+  Authenticator generates it. Push tokens with another smartphone key, for example from a custom push client, get no
+  entry, and the WebUI shows no key algorithm for them. The schema update logs how many push tokens got no entry. To
+  find the tokens with the entry, filter the token list with `infokey: key_algorithm infovalue: rsa_4096` or call
+  `GET /token/?infokey=key_algorithm&infovalue=rsa_4096`.
 
 * **The WebUI presets the enrollment form from the policies of the selected user.** Before, it could take the hash
   algorithm, OTP length or time step from a policy of another realm, and tokens of realms without such a policy were

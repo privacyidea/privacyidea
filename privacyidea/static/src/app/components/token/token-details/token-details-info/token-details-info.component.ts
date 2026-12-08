@@ -103,9 +103,7 @@ export class TokenDetailsInfoComponent {
   });
   protected authService: AuthServiceInterface = inject(AuthService);
 
-  /** Push tokens created before the key algorithm was stored always used RSA 4096 */
   private static readonly KEY_ALGORITHM_KEY = "key_algorithm";
-  private static readonly DEFAULT_KEY_ALGORITHM = "rsa_4096";
 
   private readonly keyAlgorithmLabels: Record<string, string> = {
     rsa_4096: $localize`:@@token.keyAlgorithm.rsa4096:RSA 4096`,
@@ -116,34 +114,22 @@ export class TokenDetailsInfoComponent {
     return this.detailData?.().find((d) => d.keyMap.key === "tokentype")?.value === "push";
   }
 
-  /**
-   * Whether the entry is only shown, not stored: a push token without a stored key algorithm. Such an entry
-   * is neither edited, deleted nor sent when saving.
-   */
-  isSynthesizedKey(key: string, info: Record<string, string>): boolean {
-    return key === TokenDetailsInfoComponent.KEY_ALGORITHM_KEY && this.isPushToken() && !(key in info);
-  }
-
+  /** The stored entries without the hidden ones, and without the key algorithm while a push rollover is pending */
   visibleInfoKeys(value: Record<string, string>): string[] {
     const keys = Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
-    if (!this.isPushToken()) {
-      return keys;
-    }
-    const algorithmKey = TokenDetailsInfoComponent.KEY_ALGORITHM_KEY;
     const rolloutState = this.detailData?.().find((d) => d.keyMap.key === "rollout_state")?.value;
-    if (rolloutState === "clientwait") {
-      return keys.filter((k) => k !== algorithmKey);
+    if (this.isPushToken() && rolloutState === "clientwait") {
+      return keys.filter((k) => k !== TokenDetailsInfoComponent.KEY_ALGORITHM_KEY);
     }
-    return keys.includes(algorithmKey) ? keys : [...keys, algorithmKey];
+    return keys;
   }
 
-  /** The value of an info entry as shown, with a readable key algorithm and the default for old push tokens */
+  /** The value of an info entry as shown, with a readable label for a stored key algorithm */
   displayInfoValue(key: string, info: Record<string, string>): string {
-    if (key !== TokenDetailsInfoComponent.KEY_ALGORITHM_KEY || !this.isPushToken()) {
+    if (key !== TokenDetailsInfoComponent.KEY_ALGORITHM_KEY) {
       return info[key];
     }
-    const raw = info[key] ?? TokenDetailsInfoComponent.DEFAULT_KEY_ALGORITHM;
-    return this.keyAlgorithmLabels[raw] ?? raw;
+    return this.keyAlgorithmLabels[info[key]] ?? info[key];
   }
 
   asInfoMap(value: unknown): Record<string, string> {

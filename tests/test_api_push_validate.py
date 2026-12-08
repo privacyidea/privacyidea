@@ -3679,16 +3679,18 @@ class PushKeyAlgorithmTestCase(PushTokenTestMixin, MyApiTestCase):
                 self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
                 self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
 
-    def test_14_step2_rejects_an_rsa_pubkey_shorter_than_4096_bits(self) -> None:
+    def test_14_step2_rejects_an_rsa_pubkey_that_does_not_have_exactly_4096_bits(self) -> None:
         self._set_push_policy()
         detail = self._init_push_token()
         enrollment_credential = detail["enrollment_credential"]
-        short_key = SmartphoneKey.rsa(key_size=2048)
-        res = self._finish_enrollment(enrollment_credential, short_key)
-        self.assertEqual(400, res.status_code, res.json)
-        token = get_one_token(serial=self.serial_push)
-        self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
-        self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
+        for key_size in (2048, 4104):
+            with self.subTest(key_size=key_size):
+                res = self._finish_enrollment(enrollment_credential, SmartphoneKey.rsa(key_size=key_size))
+                self.assertEqual(400, res.status_code, res.json)
+                self.assertIn("RSA keys must have exactly 4096 bits.", res.json["result"]["error"]["message"])
+                token = get_one_token(serial=self.serial_push)
+                self.assertEqual(RolloutState.CLIENTWAIT, token.token.rollout_state)
+                self.assertEqual(enrollment_credential, token.get_tokeninfo("enrollment_credential"))
 
     def test_15_disallowed_key_from_an_app_that_reports_an_allowed_algorithm(self) -> None:
         self._set_push_policy(PushKeyAlgorithm.SECP256R1)

@@ -99,8 +99,8 @@ app uses the first algorithm it supports.
 The server decides the key type of its own key pair by the type of the public key of the smartphone and checks
 it against the allowed key algorithms of the policy. The server reads the capabilities the app sends in the second
 enrollment step only to name the key algorithms of the app in an error message. It does not store them.
-The server accepts an RSA public key only with at least 4096 bits and stores it as ``rsa_4096``. A smaller RSA key is
-refused with HTTP status 400 and the token stays in the rollout state ``clientwait``.
+The server accepts an RSA public key only with exactly 4096 bits and stores it as ``rsa_4096``. An RSA key with fewer
+or more bits is refused with HTTP status 400 and the token stays in the rollout state ``clientwait``.
 
 .. note:: The enrollment URL of a privacyIDEA server of this version differs from the URL of an older server, even
    with the default policy, because it contains ``capabilities``. Older apps ignore unknown parameters in the URL
