@@ -57,6 +57,7 @@ import {
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { of, throwError } from "rxjs";
 import { axe } from "@testing/axe";
+import { AuthService, JwtData } from "@services/auth/auth.service";
 
 class MockValidateService {
   testToken = jest.fn().mockReturnValue(of(null));
@@ -188,6 +189,51 @@ describe("ContainerDetailsComponent", () => {
 
     expect(deleteSpy).toHaveBeenCalledWith("Mock serial", "a");
     expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  describe("Description card", () => {
+    const grantRights = (rights: string[]): void => {
+      TestBed.inject(AuthService).jwtData.set({ rights } as unknown as JwtData);
+      fixture.detectChanges();
+    };
+    const card = (): HTMLElement => fixture.nativeElement.querySelector(".details-card--description");
+    const editButton = (): HTMLButtonElement | null => card().querySelector('button[aria-label="Edit"]');
+
+    it("offers Edit only with the container_description right", () => {
+      grantRights([]);
+      expect(editButton()).toBeNull();
+
+      grantRights(["container_description"]);
+      expect(editButton()).not.toBeNull();
+    });
+
+    it("limits the description to the 1024 characters of a container", () => {
+      grantRights(["container_description"]);
+      editButton()!.click();
+      fixture.detectChanges();
+
+      expect(card().querySelector("textarea")!.getAttribute("maxlength")).toBe("1024");
+      expect(card().querySelector(".mat-mdc-form-field-hint-end")!.textContent).toContain("/ 1024");
+    });
+
+    it("saves the text typed into the card through the container service and reloads", async () => {
+      const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+      grantRights(["container_description"]);
+      editButton()!.click();
+      fixture.detectChanges();
+      const field: HTMLTextAreaElement = card().querySelector("textarea")!;
+      field.value = "new text";
+      field.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      card().querySelector<HTMLButtonElement>('button[aria-label="Save"]')!.click();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(containerService.setContainerDescription).toHaveBeenCalledWith("Mock serial", "new text");
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(card().querySelector("textarea")).toBeNull();
+    });
   });
 
   it("hides the registration state in the Information card, which the Status card shows", () => {
