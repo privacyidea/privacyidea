@@ -19,15 +19,16 @@
 
 import {
   Component,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  WritableSignal,
   computed,
   effect,
   inject,
   linkedSignal,
-  signal
+  OnDestroy,
+  OnInit,
+  signal,
+  untracked,
+  ViewChild,
+  WritableSignal
 } from "@angular/core";
 import { MatPaginator } from "@angular/material/paginator";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
@@ -144,6 +145,8 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   states = this.containerService.states;
   isEditingUser = signal(false);
+  // The container details loaded when an assignment succeeded; the form stays open until the reloaded ones arrive.
+  private readonly detailsBeforeAssignment = signal<unknown>(undefined);
   isEditingInfo = signal(false);
   tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
@@ -199,6 +202,20 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     this.str(this.containerDetails()?.info?.registration_state)
   );
   constructor() {
+    // The assign form closes only once the reloaded details show the new owner, or the reload failed, so the User card
+    // does not show "No user assigned" in between.
+    effect(() => {
+      const before = this.detailsBeforeAssignment();
+      if (before === undefined) return;
+      if (this.containerDetailResource.value() === before && !this.containerDetailResource.error()) return;
+      untracked(() => {
+        this.detailsBeforeAssignment.set(undefined);
+        this.userService.selectionFilter.set("");
+        this.userService.selectedUserRealm.set("");
+        this.isEditingUser.set(false);
+      });
+    });
+
     this.previousPageSize = this.tokenService.pageSize();
     this.tokenService.pageSize.set(5);
 
@@ -342,11 +359,11 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.userService.selectionFilter.set("");
-          this.userService.selectedUserRealm.set("");
-          this.isEditingUser.update((b) => !b);
+          this.detailsBeforeAssignment.set(this.containerDetailResource.value());
           this.containerDetailResource.reload();
-        }
+        },
+        // The service has shown the error; the form stays open with the chosen user.
+        error: () => undefined
       });
   }
 

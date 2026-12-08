@@ -26,7 +26,8 @@
         <button
           mat-icon-button
           (click)="confirmUnassign(machine)"
-          [attr.aria-label]="ssh ? sshDeleteLabel : offlineDeleteLabel">
+          [attr.aria-label]="ssh ? sshDeleteLabel : offlineDeleteLabel"
+          data-no-focus-restore>
           <mat-icon>delete</mat-icon>
         </button>
       }

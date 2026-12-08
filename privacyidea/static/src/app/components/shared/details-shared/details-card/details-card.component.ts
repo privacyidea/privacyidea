@@ -79,18 +79,27 @@ export class DetailsCardComponent {
 
   // Ending an edit removes the focused field or button and swaps the header actions; the browser then drops the focus
   // to the page. It goes to the first header action instead, for example Edit after Cancel, or, when the header has
-  // none, to the first button of the body, for example Assign User after Unassign.
+  // none, to the first button or link of the body, for example Assign User after Unassign. A destructive action marked
+  // with data-no-focus-restore never gets the focus this way, so that one more key press does not trigger it: after an
+  // assignment the focus goes to the user name, not to Unassign User.
   private keepFocusInCard(): void {
     const active = document.activeElement;
     if (!this.focusWasInside || (active && active !== document.body)) {
       return;
     }
-    this.focusWasInside = false;
-    const enabledButton = "button:not([disabled])";
+    const restorable = ":not([disabled]):not([data-no-focus-restore])";
     const target =
-      this.actions().nativeElement.querySelector<HTMLElement>(enabledButton) ??
-      this.host.querySelector<HTMLElement>(`.details-card-body ${enabledButton}`);
-    target?.focus();
+      this.actions().nativeElement.querySelector<HTMLElement>(`button${restorable}`) ??
+      this.host.querySelector<HTMLElement>(
+        [`button${restorable}`, `a[href]${restorable}`, `[role="button"][tabindex="0"]${restorable}`]
+          .map((selector) => `.details-card-body ${selector}`)
+          .join(", ")
+      );
+    // Without a target yet, for example while the reloaded content is still missing, the next change tries again.
+    if (target) {
+      this.focusWasInside = false;
+      target.focus();
+    }
   }
 
   protected toggleExpanded(): void {

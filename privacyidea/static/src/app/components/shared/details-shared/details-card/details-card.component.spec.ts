@@ -111,6 +111,40 @@ class BodyActionHostComponent {
 @Component({
   standalone: true,
   imports: [DetailsCardComponent],
+  template: `<app-details-card title="User">
+    <ng-container ngProjectAs="[cardActions]">
+      @if (assigned()) {
+        <button
+          type="button"
+          class="unassign"
+          data-no-focus-restore>
+          Unassign
+        </button>
+      }
+    </ng-container>
+    @if (editing()) {
+      <input
+        class="user-field"
+        aria-label="User" />
+    }
+    @if (assigned()) {
+      <a
+        class="user-link"
+        role="button"
+        tabindex="0"
+        >alice</a
+      >
+    }
+  </app-details-card>`
+})
+class AssignHostComponent {
+  readonly editing = signal(true);
+  readonly assigned = signal(false);
+}
+
+@Component({
+  standalone: true,
+  imports: [DetailsCardComponent],
   template: `<app-details-card title="Tokens">
       <ng-container ngProjectAs="[cardActions]">
         @if (editing()) {
@@ -170,7 +204,7 @@ describe("DetailsCardComponent", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent,
-        BodyActionHostComponent],
+        BodyActionHostComponent, AssignHostComponent],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 
@@ -284,6 +318,21 @@ describe("DetailsCardComponent", () => {
       await settle(hostFixture);
 
       expect(document.activeElement).toBe(host.querySelector("button.assign"));
+    });
+
+    it("never moves the focus to a destructive header action, but to the next link of the body", async () => {
+      const hostFixture = TestBed.createComponent(AssignHostComponent);
+      await settle(hostFixture);
+      const host: HTMLElement = hostFixture.nativeElement;
+      host.querySelector<HTMLInputElement>("input.user-field")!.focus();
+
+      // The form closes before the assignment is reloaded, then the user and Unassign appear.
+      hostFixture.componentInstance.editing.set(false);
+      await settle(hostFixture);
+      hostFixture.componentInstance.assigned.set(true);
+      await settle(hostFixture);
+
+      expect(document.activeElement).toBe(host.querySelector("a.user-link"));
     });
 
     it("does not take the focus on the first render", async () => {

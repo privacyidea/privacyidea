@@ -254,13 +254,31 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     component.saveUser();
+    fixture.detectChanges();
 
     expect(containerService.assignUser).toHaveBeenCalledWith({
       containerSerial: "Mock serial",
       username: "alice",
       userRealm: "realmUser"
     });
+    // Until the reloaded details arrive, the form stays open, so the card does not show "No user assigned".
+    expect(component.isEditingUser()).toBe(true);
+
+    const resource = containerService.containerDetailsResource;
+    resource.value.set({ ...resource.value() } as never);
+    fixture.detectChanges();
+
     expect(component.isEditingUser()).toBe(false);
+  });
+
+  it("keeps the assign form open when assigning the user fails", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(throwError(() => new Error("403")) as never);
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(true);
   });
 
   it("selectedStates linkedSignal defaults to [] when containerDetails has no states", () => {

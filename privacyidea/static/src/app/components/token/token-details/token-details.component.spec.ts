@@ -214,7 +214,7 @@ describe("TokenDetailsComponent", () => {
     expect(keys.indexOf("username")).toBeLessThan(keys.indexOf("user_realm"));
   });
 
-  it("saveUser assigns the selected user and realm, then resets the selection and leaves edit mode", () => {
+  it("saveUser assigns the selected user and realm, and leaves edit mode once the reloaded details arrive", () => {
     const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
@@ -223,12 +223,36 @@ describe("TokenDetailsComponent", () => {
     component.isEditingUser.set(true);
 
     component.saveUser();
+    fixture.detectChanges();
 
     expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: "Mock serial", username: "alice", realm: "realmA" });
+    expect(reloadSpy).toHaveBeenCalled();
+    // Until the reloaded details arrive, the form stays open, so the card does not show "No user assigned".
+    expect(component.isEditingUser()).toBe(true);
+    expect(userSvc.selectedUserRealm()).toBe("realmA");
+
+    tokenSvc.tokenDetailResource.value.set({ ...tokenSvc.tokenDetailResource.value() });
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(false);
     expect(userSvc.selectionFilter()).toBe("");
     expect(userSvc.selectedUserRealm()).toBe("");
-    expect(component.isEditingUser()).toBe(false);
-    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("saveUser keeps the form open with the chosen user when the assignment fails", () => {
+    const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    (tokenSvc.assignUser as jest.Mock).mockReturnValueOnce(throwError(() => new Error("403")));
+    userSvc.selectedUserRealm.set("realmA");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(true);
+    expect(userSvc.selectedUserRealm()).toBe("realmA");
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("saveInfo sends the entries with the keys the token maintains and reloads the details", () => {

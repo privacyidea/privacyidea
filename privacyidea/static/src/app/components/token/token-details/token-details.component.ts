@@ -28,8 +28,9 @@ import {
   OnDestroy,
   OnInit,
   signal,
-  ViewChild,
+  untracked,
   viewChild,
+  ViewChild,
   WritableSignal
 } from "@angular/core";
 import { MatButton } from "@angular/material/button";
@@ -159,6 +160,8 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   tokenSerial = this.tokenService.tokenSerial;
   protected readonly userHistoryKeys: readonly string[] = USER_TIMESTAMP_INFO_KEYS;
   isEditingUser = signal(false);
+  // The token details loaded when an assignment succeeded; the form stays open until the reloaded ones arrive.
+  private readonly detailsBeforeAssignment = signal<unknown>(undefined);
   isEditingInfo = signal(false);
   isAttachedToMachine = computed<boolean>(() => {
     const tokenApplications = this.machineService.tokenApplications();
@@ -329,6 +332,20 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
+    // The assign form closes only once the reloaded details show the new owner, or the reload failed, so the User card
+    // does not show "No user assigned" in between.
+    effect(() => {
+      const before = this.detailsBeforeAssignment();
+      if (before === undefined) return;
+      if (this.tokenDetailResource.value() === before && !this.tokenDetailResource.error()) return;
+      untracked(() => {
+        this.detailsBeforeAssignment.set(undefined);
+        this.userService.selectionFilter.set("");
+        this.userService.selectedUserRealm.set("");
+        this.isEditingUser.set(false);
+      });
+    });
+
     effect(() => {
       if (!this.tokenDetails()) return;
       this.tokenIsActive.set(this.tokenDetails().active);
@@ -435,11 +452,11 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.userService.selectionFilter.set("");
-          this.userService.selectedUserRealm.set("");
-          this.isEditingUser.set(false);
+          this.detailsBeforeAssignment.set(this.tokenDetailResource.value());
           this.tokenDetailResource.reload();
-        }
+        },
+        // The service has shown the error; the form stays open with the chosen user.
+        error: () => undefined
       });
   }
 
