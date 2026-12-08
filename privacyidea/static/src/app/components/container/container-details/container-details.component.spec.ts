@@ -31,7 +31,6 @@ import {
 } from "@components/container/container-details/container-details.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { TokenDetailsComponent } from "@components/token/token-details/token-details.component";
-import { JwtData } from "@services/auth/auth.service";
 import { AuditService } from "@services/audit/audit.service";
 import {
   ContainerDetailData,

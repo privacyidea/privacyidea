@@ -1042,7 +1042,7 @@ describe("TokenDetailsComponent", () => {
       ]);
     });
 
-    const showToken = (tokentype: TokenTypeKey, rollout_state = "enrolled") => {
+    const showToken = (tokentype: TokenTypeKey, rollout_state: TokenRolloutState = "enrolled") => {
       component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state });
       fixture.detectChanges();
     };
