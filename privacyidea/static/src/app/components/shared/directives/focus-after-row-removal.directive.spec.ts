@@ -80,7 +80,10 @@ describe("FocusAfterRowRemovalDirective", () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => fixture.nativeElement.remove());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fixture.nativeElement.remove();
+  });
 
   it("moves the focus to the row that took the removed row's place", () => {
     removeViaKeyboardFocus("B");
@@ -129,7 +132,6 @@ describe("FocusAfterRowRemovalDirective", () => {
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(document.body);
-    now.mockRestore();
   });
 
   it("leaves the focus alone after a click on plain cell text that removes no row", () => {
