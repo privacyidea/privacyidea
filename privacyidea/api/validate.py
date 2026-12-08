@@ -1101,7 +1101,9 @@ def _handle_fido2_auth(context: dict, credential_id: str):
     elif not attestation_object:
         context[AUTH_EVENT_TYPE_KEY] = AuthEventType.CHALLENGE_ANSWERED_FAIL
         context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
-        _record_context_reason(context, AuthEventReason.CHALLENGE_WRONG_RESPONSE, token.get_serial())
+        # The token names a more exact reason, for example a missing user verification
+        reason = token.auth_details.get(AUTH_EVENT_REASON_KEY) or AuthEventReason.CHALLENGE_WRONG_RESPONSE
+        _record_context_reason(context, reason, token.get_serial())
 
 
 def _check_time_limit(context: dict, user: User, serial: str) -> bool:
@@ -2126,7 +2128,9 @@ def initialize():
         decision yet); ``detail.transaction_id`` carries the
         transaction id and ``detail.passkey`` carries the FIDO2
         challenge payload that the client must pass to the
-        authenticator.
+        authenticator. ``detail.passkey.validity_time`` is the
+        number of seconds that privacyIDEA accepts an answer to the
+        challenge.
     :status 400: the requested ``type`` is unsupported, the token
         type is disabled by policy, or the relying-party id policy
         is missing.
