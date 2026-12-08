@@ -4,12 +4,13 @@
   display: contents;
 }
 
-// The host is `display: contents`, so the card itself is the item of the page's card grid. It fills the rest of the row
-// up to the width m, instead of keeping the full width and wrapping onto its own row beside a neighbouring card.
+// The host is `display: contents`, so the card itself is the item of the page's card grid. It starts at the width s and
+// fills the rest of the row up to the width m, instead of keeping the full width and wrapping onto its own row beside a
+// neighbouring card.
 .details-card--description {
   @include table.card-width(m);
   box-sizing: border-box;
-  flex: 1 1 28rem;
+  flex: 1 1 var(--card-width-s);
   min-width: 0;
   align-self: flex-start;
 }
