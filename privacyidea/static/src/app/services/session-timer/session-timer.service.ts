@@ -106,11 +106,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
       if (remainingTime === undefined) {
         return;
       }
-      if (remainingTime > EXPIRY_WARNING_MS + 1_000) {
-        // Activity (or Stay signed in) has extended the session, so the warning is out of date.
-        this.warned = false;
-        untracked(() => this.closeExpiryWarning());
-      } else if (remainingTime > 0 && !this.warned) {
+      if (remainingTime > 0 && remainingTime <= EXPIRY_WARNING_MS + 1_000 && !this.warned) {
         // The time refreshes once a second and can step from exactly 31 s to exactly 30 s, so the warning
         // comes at the first value at or below 31 s instead of waiting for one inside a one-second window.
         this.warned = true;
@@ -127,6 +123,10 @@ export class SessionTimerService implements SessionTimerServiceInterface {
 
   startTimer(): void {
     this.resetTimer();
+    // A restarted inactivity timer ends the current expiry, so its warning is out of date and the next
+    // expiry warns again, however short the restarted session is.
+    this.warned = false;
+    this.closeExpiryWarning();
     this.startTime.set(Date.now());
     let sessionTimeoutMs = this.remainingTime();
     if (sessionTimeoutMs != null) {
@@ -186,7 +186,8 @@ export class SessionTimerService implements SessionTimerServiceInterface {
         extendable: this.activityExtendsSession(),
         endsAt: new Date(Date.now() + remainingTime)
       },
-      configOverride: { ariaDescribedBy: SESSION_EXPIRY_MESSAGE_ID }
+      // Only the dialog's own button or the service closes it, so Escape and a backdrop click cannot skip it.
+      configOverride: { ariaDescribedBy: SESSION_EXPIRY_MESSAGE_ID, disableClose: true }
     });
     this.expiryDialog = dialogRef;
     dialogRef.afterClosed().subscribe((staySignedIn) => {

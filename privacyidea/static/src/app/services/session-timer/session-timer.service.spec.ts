@@ -159,7 +159,12 @@ describe("SessionTimerService", () => {
       expect(dialogs.openDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           component: SessionExpiryDialogComponent,
-          configOverride: { ariaDescribedBy: "session-expiry-message" }
+          configOverride: expect.objectContaining({ disableClose: true })
+        })
+      );
+      expect(dialogs.openDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          configOverride: expect.objectContaining({ ariaDescribedBy: "session-expiry-message" })
         })
       );
       expect(notify.warning).not.toHaveBeenCalled();
@@ -291,6 +296,24 @@ describe("SessionTimerService", () => {
       TestBed.tick();
 
       expect(closeSpy).toHaveBeenCalled();
+    });
+
+    it("closes the dialog on activity and warns again when the policy is 31 s or shorter", () => {
+      authService.logoutTimeS.set(20);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      TestBed.tick();
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+      const first = openedDialog();
+
+      jest.advanceTimersByTime(5_000);
+      service.startTimer();
+      internals.currentTime.set(Date.now());
+      TestBed.tick();
+
+      expect(first.close).toHaveBeenCalled();
+      // The restarted session is inside the warning window again, so it warns for the new expiry.
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(2);
     });
 
     it("closes the dialog when the session times out", () => {
