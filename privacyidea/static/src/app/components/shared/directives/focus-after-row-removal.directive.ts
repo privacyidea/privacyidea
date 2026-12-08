@@ -39,7 +39,7 @@ interface RememberedRow {
  * then. The table's trackBy keeps a row's element across reloads and new data sources, so a row
  * element that left the document is a row that is no longer shown. Focus is only moved when the
  * focus is lost after a render, the remembered row is gone and at least one of the other rows is
- * still shown. A click that removes nothing, a cancelled dialog or a reload that keeps the row never
+ * still shown. When the removed row was the only one shown, the table itself takes the focus. A click that removes nothing, a cancelled dialog or a reload that keeps the row never
  * moves the focus, and neither does a page, filter or sort change that replaces all of the rows.
  */
 @Directive({
@@ -67,6 +67,10 @@ export class FocusAfterRowRemovalDirective implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // The table itself takes the focus when its last row is removed; it is not in the tab order.
+    if (!this.table.hasAttribute("tabindex")) {
+      this.table.setAttribute("tabindex", "-1");
+    }
     document.addEventListener("click", this.onClick, true);
   }
 
@@ -91,11 +95,16 @@ export class FocusAfterRowRemovalDirective implements OnInit, OnDestroy {
       return;
     }
     this.remembered = null;
+    const rows = this.rows();
+    // The removed row was the only one shown and no row is left: the table keeps the focus.
+    if (remembered.otherRows.length === 0 && rows.length === 0) {
+      this.table.focus();
+      return;
+    }
     // No row of the remembered render is left: a page, filter or sort change replaced the rows.
     if (!remembered.otherRows.some((other) => this.table.contains(other))) {
       return;
     }
-    const rows = this.rows();
     rows[Math.min(remembered.index, rows.length - 1)].querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
   }
 }

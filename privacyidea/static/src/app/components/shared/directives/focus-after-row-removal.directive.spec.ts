@@ -104,12 +104,16 @@ describe("FocusAfterRowRemovalDirective", () => {
     expect(document.activeElement).toBe(button("outside"));
   });
 
-  it("does nothing when the last row is removed and no row is left", () => {
+  it("focuses the table when the only row is removed and no row is left", () => {
     fixture.componentInstance.rows.set(["A"]);
     fixture.detectChanges();
 
     removeViaKeyboardFocus("A");
-    expect(document.activeElement).toBe(document.body);
+    expect(document.activeElement).toBe(host().querySelector("table"));
+  });
+
+  it("makes its table programmatically focusable but not part of the tab order", () => {
+    expect(host().querySelector("table")!.getAttribute("tabindex")).toBe("-1");
   });
 
   it("does not move the focus for a change that no click in the table preceded", () => {
