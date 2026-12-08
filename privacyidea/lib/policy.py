@@ -3419,7 +3419,14 @@ def get_static_policy_definitions(scope=None):
             PolicyAction.PASSKEY_LOGIN: {'type': 'str',
                                          'value': [PasskeyLoginButtonOptions.SHOW, PasskeyLoginButtonOptions.HIDE],
                                          'desc': _('Show or hide the passkey login button on the login screen.')
-                                         }
+                                         },
+            PolicyAction.PASSKEY_AUTOFILL: {'type': 'bool',
+                                            'desc': _('The browser offers its passkeys for this site in the '
+                                                      'suggestions of the username field on the login page '
+                                                      '(conditional mediation). The login page creates a passkey '
+                                                      'challenge when it opens and again before the challenge expires. '
+                                                      'This applies to the current WebUI only.')
+                                            }
         },
         SCOPE.CONTAINER: {
             PolicyAction.CONTAINER_SERVER_URL: {

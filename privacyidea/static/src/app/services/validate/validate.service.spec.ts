@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { HttpClient, HttpHeaders, provideHttpClient } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse, HttpHeaders, provideHttpClient } from "@angular/common/http";
 import { TestBed } from "@angular/core/testing";
 import { of, throwError } from "rxjs";
 
@@ -281,12 +281,13 @@ describe("ValidateService", () => {
 
       it("handles initialize error (POST /initialize fails)", (done) => {
         setupWebAuthn(async () => ({}));
-        postSpy.mockReturnValueOnce(throwError(() => ({ error: { result: { error: { message: "no init" } } } })));
+        const initError = { error: { result: { error: { message: "no init" } } } };
+        postSpy.mockReturnValueOnce(throwError(() => initError));
 
         validateService.authenticatePasskey().subscribe({
           next: () => done.fail("expected error"),
           error: (err) => {
-            expect(err.message).toBe("no init");
+            expect(err).toBe(initError);
             expect(notif.error).toHaveBeenCalledWith("no init");
             done();
           }
@@ -317,6 +318,24 @@ describe("ValidateService", () => {
 
         expect(caught?.message).toBe("user dismissed");
         expect(notif.error).toHaveBeenCalledWith("user dismissed");
+      });
+
+      it.each([
+        ["a login", false],
+        ["a test of the token", true]
+      ])("shows no notification if the user closes the dialog of the browser in %s", async (_, isTest) => {
+        const closedDialog = new DOMException("The operation either timed out or was not allowed.", "NotAllowedError");
+        setupWebAuthn(() => Promise.reject(closedDialog));
+        postSpy.mockReturnValueOnce(
+          of({ detail: { passkey: { challenge: "abc", rpId: "site", transaction_id: "t" } } })
+        );
+
+        const caught = await new Promise<unknown>((resolve) => {
+          validateService.authenticatePasskey({ isTest }).subscribe({ next: () => resolve(undefined), error: resolve });
+        });
+
+        expect(caught).toBe(closedDialog);
+        expect(notif.error).not.toHaveBeenCalled();
       });
 
       it("when isTest=false uses authenticationService.authenticate instead of /check", async () => {
@@ -363,6 +382,172 @@ describe("ValidateService", () => {
         });
 
         expect(b64.bytesToBase64).toHaveBeenCalledTimes(4);
+      });
+    });
+
+    describe("authenticatePasskeyWithAutofill", () => {
+      const assertion = {
+        id: "cred-autofill",
+        response: {
+          authenticatorData: new ArrayBuffer(1),
+          clientDataJSON: new ArrayBuffer(1),
+          signature: new ArrayBuffer(1),
+          userHandle: new ArrayBuffer(1)
+        }
+      };
+      const initResponse = (validityTime?: number) => ({
+        detail: {
+          passkey: {
+            challenge: "abc",
+            rpId: "example.com",
+            transaction_id: "tid-autofill",
+            validity_time: validityTime
+          }
+        }
+      });
+
+      let credentialsGet: jest.Mock;
+
+      const setupBrowser = (
+        conditionalMediation: boolean | undefined,
+        credentialsGetResult: () => Promise<unknown>
+      ) => {
+        const win = window as WindowWithPasskey;
+        const pkc: PasskeyShim = win.PublicKeyCredential ?? {};
+        pkc.isConditionalMediationAvailable =
+          conditionalMediation === undefined ? undefined : jest.fn().mockResolvedValue(conditionalMediation);
+        win.PublicKeyCredential = pkc;
+        credentialsGet = jest.fn().mockImplementation(credentialsGetResult);
+        Object.defineProperty(navigator, "credentials", { value: { get: credentialsGet }, configurable: true });
+      };
+
+      const runAutofill = (
+        signal: AbortSignal = new AbortController().signal,
+        onChallenge = jest.fn(),
+        onCredential = jest.fn(),
+        onChallengeError = jest.fn()
+      ) =>
+        new Promise<{ values: AuthResponse[]; error?: unknown }>((resolve) => {
+          const values: AuthResponse[] = [];
+          validateService
+            .authenticatePasskeyWithAutofill({ signal, onChallenge, onChallengeError, onCredential })
+            .subscribe({
+              next: (value) => values.push(value),
+              error: (error) => resolve({ values, error }),
+              complete: () => resolve({ values })
+            });
+        });
+
+      it.each([
+        ["has no conditional mediation", undefined],
+        ["cannot use conditional mediation", false]
+      ])("completes without a request if the browser %s", async (_, conditionalMediation) => {
+        setupBrowser(conditionalMediation, async () => assertion);
+
+        const outcome = await runAutofill();
+
+        expect(outcome).toEqual({ values: [] });
+        expect(postSpy).not.toHaveBeenCalled();
+        expect(credentialsGet).not.toHaveBeenCalled();
+      });
+
+      it("asks the browser for a conditional request and logs in with the passkey that the user selects", async () => {
+        setupBrowser(true, async () => assertion);
+        postSpy.mockReturnValueOnce(of(initResponse(120)));
+        const loginResponse = { result: { status: true } } as unknown as AuthResponse;
+        const onCredential = jest.fn();
+        let credentialReportedBeforeLogin: boolean | undefined;
+        const authSpy = jest.spyOn(auth, "authenticate").mockImplementation(() => {
+          credentialReportedBeforeLogin = onCredential.mock.calls.length === 1;
+          return of(loginResponse);
+        });
+        const abortController = new AbortController();
+        const onChallenge = jest.fn();
+        const onChallengeError = jest.fn();
+
+        const outcome = await runAutofill(abortController.signal, onChallenge, onCredential, onChallengeError);
+
+        expect(outcome).toEqual({ values: [loginResponse] });
+        expect(onChallengeError).not.toHaveBeenCalled();
+        expect(credentialReportedBeforeLogin).toBe(true);
+        expect(postSpy).toHaveBeenCalledWith("/validate/initialize", { type: "passkey" });
+        expect(onChallenge).toHaveBeenCalledWith(120);
+        expect(credentialsGet).toHaveBeenCalledWith({
+          mediation: "conditional",
+          signal: abortController.signal,
+          publicKey: expect.objectContaining({ rpId: "example.com", userVerification: "required" })
+        });
+        expect(authSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ transaction_id: "tid-autofill", credential_id: "cred-autofill" })
+        );
+        expect(notif.error).not.toHaveBeenCalled();
+      });
+
+      it("reports the validity 0 if the server sends none", async () => {
+        setupBrowser(true, async () => assertion);
+        postSpy.mockReturnValueOnce(of(initResponse()));
+        jest.spyOn(auth, "authenticate").mockReturnValue(of({} as AuthResponse));
+        const onChallenge = jest.fn();
+
+        await runAutofill(undefined, onChallenge);
+
+        expect(onChallenge).toHaveBeenCalledWith(0);
+      });
+
+      it("reports a missing challenge and completes without a login and without a notification", async () => {
+        setupBrowser(true, async () => assertion);
+        postSpy.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+        const onChallenge = jest.fn();
+        const onChallengeError = jest.fn();
+
+        const outcome = await runAutofill(undefined, onChallenge, undefined, onChallengeError);
+
+        expect(outcome).toEqual({ values: [] });
+        expect(onChallengeError).toHaveBeenCalledTimes(1);
+        expect(onChallenge).not.toHaveBeenCalled();
+        expect(credentialsGet).not.toHaveBeenCalled();
+        expect(notif.error).not.toHaveBeenCalled();
+        expect(consoleErrorSpy).toHaveBeenCalled();
+      });
+
+      it("completes without a login if the signal aborts the request", async () => {
+        setupBrowser(true, () => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));
+        postSpy.mockReturnValueOnce(of(initResponse(120)));
+        const authSpy = jest.spyOn(auth, "authenticate");
+        const onCredential = jest.fn();
+
+        const outcome = await runAutofill(undefined, undefined, onCredential);
+
+        expect(outcome).toEqual({ values: [] });
+        expect(authSpy).not.toHaveBeenCalled();
+        expect(onCredential).not.toHaveBeenCalled();
+      });
+
+      it("fails with the error of the browser, without a notification", async () => {
+        const browserError = new DOMException("The user cancelled.", "NotAllowedError");
+        setupBrowser(true, () => Promise.reject(browserError));
+        postSpy.mockReturnValueOnce(of(initResponse(120)));
+        const authSpy = jest.spyOn(auth, "authenticate");
+        const onCredential = jest.fn();
+
+        const outcome = await runAutofill(undefined, undefined, onCredential);
+
+        expect(outcome).toEqual({ values: [], error: browserError });
+        expect(authSpy).not.toHaveBeenCalled();
+        expect(onCredential).not.toHaveBeenCalled();
+        expect(notif.error).not.toHaveBeenCalled();
+      });
+
+      it("fails with the answer of the server, without a notification, if the server refuses the login", async () => {
+        setupBrowser(true, async () => assertion);
+        postSpy.mockReturnValueOnce(of(initResponse(120)));
+        const serverError = new HttpErrorResponse({ status: 401 });
+        jest.spyOn(auth, "authenticate").mockReturnValue(throwError(() => serverError));
+
+        const outcome = await runAutofill();
+
+        expect(outcome).toEqual({ values: [], error: serverError });
+        expect(notif.error).not.toHaveBeenCalled();
       });
     });
 
@@ -526,9 +711,10 @@ describe("ValidateService", () => {
       });
 
       it("handles navigator.credentials.get rejection (catchError path)", async () => {
-        setWebAuthn(() => Promise.reject({ error: { result: { error: { message: "nope" } } } }));
+        const rejection = { error: { result: { error: { message: "nope" } } } };
+        setWebAuthn(() => Promise.reject(rejection));
 
-        let caught: Error | undefined;
+        let caught: unknown;
         await new Promise<void>((resolve) => {
           validateService
             .authenticateWebAuthn({
@@ -546,8 +732,46 @@ describe("ValidateService", () => {
             });
         });
 
-        expect(caught?.message).toBe("nope");
+        expect(caught).toBe(rejection);
         expect(notif.error).toHaveBeenCalledWith("nope");
+      });
+
+      it.each([
+        ["a login", false],
+        ["a test of the token", true]
+      ])("shows no notification if the user closes the dialog of the browser in %s", async (_, isTest) => {
+        const closedDialog = new DOMException("The operation either timed out or was not allowed.", "NotAllowedError");
+        setWebAuthn(() => Promise.reject(closedDialog));
+
+        const caught = await new Promise<unknown>((resolve) => {
+          validateService
+            .authenticateWebAuthn({
+              signRequest: okSignRequest as unknown as WebAuthnSignRequest,
+              transaction_id: "T-5",
+              username: "eve",
+              isTest
+            })
+            .subscribe({ next: () => resolve(undefined), error: resolve });
+        });
+
+        expect(caught).toBe(closedDialog);
+        expect(notif.error).not.toHaveBeenCalled();
+      });
+
+      it("shows the text of another error of the browser in a notification", async () => {
+        setWebAuthn(() => Promise.reject(new DOMException("The relying party ID is not valid.", "SecurityError")));
+
+        await new Promise<void>((resolve) => {
+          validateService
+            .authenticateWebAuthn({
+              signRequest: okSignRequest as unknown as WebAuthnSignRequest,
+              transaction_id: "T-6",
+              username: "eve"
+            })
+            .subscribe({ next: () => resolve(), error: () => resolve() });
+        });
+
+        expect(notif.error).toHaveBeenCalledWith("The relying party ID is not valid.");
       });
 
       it("unsupported WebAuthn shows snack and throws", (done) => {
