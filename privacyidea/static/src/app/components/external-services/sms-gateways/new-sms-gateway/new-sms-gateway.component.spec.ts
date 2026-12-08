@@ -26,6 +26,7 @@ import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { DialogService } from "@services/dialog/dialog.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import {
   SmsGateway,
@@ -33,7 +34,7 @@ import {
   SmsProviderParameter,
   SmsProviders
 } from "@services/sms-gateway/sms-gateway.service";
-import { MockDialogService } from "@testing/mock-services";
+import { MockDialogService, MockNotificationService } from "@testing/mock-services";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockSmsGatewayService } from "@testing/mock-services/mock-sms-gateway-service";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
@@ -123,6 +124,7 @@ describe("NewSmsGatewayComponent", () => {
   let router: Router;
   let pendingChangesService: MockPendingChangesService;
   let dialogService: MockDialogService;
+  let notificationService: MockNotificationService;
 
   const setProviders = (providers: SmsProviders) =>
     providersValueSignal(smsGatewayServiceMock).set(MockPiResponse.fromValue(providers));
@@ -142,10 +144,12 @@ describe("NewSmsGatewayComponent", () => {
         },
         { provide: SmsGatewayService, useClass: MockSmsGatewayService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
-        { provide: DialogService, useClass: MockDialogService }
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: NotificationService, useClass: MockNotificationService }
       ]
     }).compileComponents();
 
+    notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     smsGatewayServiceMock = TestBed.inject(SmsGatewayService) as unknown as MockSmsGatewayService;
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
     dialogService = TestBed.inject(DialogService) as unknown as MockDialogService;
@@ -184,6 +188,14 @@ describe("NewSmsGatewayComponent", () => {
 
       expect(smsGatewayServiceMock.postSmsGateway).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(controlOf(fixture, "Name"));
+    });
+
+    it("warns that required fields are missing when Save is refused", async () => {
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
     });
 
     it("should initialize form for create mode", () => {
@@ -745,6 +757,17 @@ describe("NewSmsGatewayComponent", () => {
       expect(component.customHeaders).toEqual({});
     });
 
+    it("shows no warning when Add is clicked on an option or header draft without a key", () => {
+      component.optionDraft.set({ key: "", value: "v1", secret: false });
+      component.addOption();
+      component.headerDraft.set({ key: "", value: "hv1", secret: false });
+      component.addHeader();
+
+      expect(component.customOptions).toEqual({});
+      expect(component.customHeaders).toEqual({});
+      expect(notificationService.warning).not.toHaveBeenCalled();
+    });
+
     it("deleteOption should remove the option and its secret flag", () => {
       component.customOptions = { k1: "v1", k2: "v2" };
       component.optionSecrets = { k1: true, k2: true };
@@ -834,13 +857,26 @@ describe("NewSmsGatewayComponent", () => {
       expect(payloadOfFirstCall()["secret.header.X-Draft"]).toBe(0);
     });
 
-    it("should ignore a draft row without a key", async () => {
+    it("should refuse to save and reveal the key of an option draft that has a value but no key", async () => {
       component.smsModel.set({ name: "gw", providermodule: "mod1", description: "d", parameters: {} });
-      component.optionDraft.set({ key: "", value: "orphan", secret: false });
+      component.optionDraft.set({ key: "", value: "live-check-orphan", secret: false });
 
-      await component.save();
+      const result = await component.save();
 
-      expect(Object.keys(payloadOfFirstCall()).filter((k) => k.startsWith("option."))).toEqual([]);
+      expect(result).toBe(false);
+      expect(smsGatewayServiceMock.postSmsGateway).not.toHaveBeenCalled();
+      expect(component.optionDraftForm.key().touched()).toBe(true);
+    });
+
+    it("should refuse to save and reveal the key of a header draft that has a value but no key", async () => {
+      component.smsModel.set({ name: "gw", providermodule: "mod1", description: "d", parameters: {} });
+      component.headerDraft.set({ key: "", value: "live-check-orphan", secret: false });
+
+      const result = await component.save();
+
+      expect(result).toBe(false);
+      expect(smsGatewayServiceMock.postSmsGateway).not.toHaveBeenCalled();
+      expect(component.headerDraftForm.key().touched()).toBe(true);
     });
 
     it("should include option.* and header.* entries in the payload", async () => {

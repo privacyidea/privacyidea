@@ -136,13 +136,17 @@ describe("UserCustomAttributesComponent", () => {
         }
       );
 
-      it.each(["input", "select"] as const)("marks the edited value as required with a star in %s mode", (mode) => {
-        startEditing(mode);
+      it.each(["input", "select"] as const)(
+        "shows the required marker in the label of the edited value in %s mode",
+        (mode) => {
+          startEditing(mode);
 
-        const marker = fixture.nativeElement.querySelector("app-detail-field-row .required-marker");
-        expect(marker).not.toBeNull();
-        expect(marker.getAttribute("aria-hidden")).toBe("true");
-      });
+          const field = fixture.nativeElement.querySelector("app-detail-field-row mat-form-field");
+          expect(field.querySelector("mat-label")).not.toBeNull();
+          expect(field.querySelector("label .mat-mdc-form-field-required-marker")).not.toBeNull();
+          expect(fixture.nativeElement.querySelector("app-detail-field-row .required-marker")).toBeNull();
+        }
+      );
     });
 
     it("keeps Save of an edited attribute enabled with an empty value and focuses it on click", async () => {
@@ -299,11 +303,17 @@ describe("UserCustomAttributesComponent", () => {
     };
 
     it.each(["input", "select"] as const)(
-      "marks the typed key and value of a new attribute as required in %s mode",
+      "shows the required marker in the labels of the key and value of a new attribute in %s mode",
       (mode) => {
         openRow(mode);
 
-        expect(fixture.nativeElement.querySelectorAll(".new-attribute-row .required-marker").length).toBe(2);
+        const fields = fixture.nativeElement.querySelectorAll(".new-attribute-row mat-form-field") as NodeListOf<HTMLElement>;
+        expect(fields.length).toBe(2);
+        fields.forEach((field) => {
+          expect(field.querySelector("mat-label")).not.toBeNull();
+          expect(field.querySelector("label .mat-mdc-form-field-required-marker")).not.toBeNull();
+        });
+        expect(fixture.nativeElement.querySelector(".new-attribute-row .required-marker")).toBeNull();
       }
     );
 

@@ -940,7 +940,7 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
     };
     const lock = { action_type: "LOCK_USER" as const, action_value: 60 };
     const stageNotes = () =>
-      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".ca-stages-error")).map((note) =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".list-error")).map((note) =>
         note.textContent?.trim()
       );
 
@@ -2018,7 +2018,7 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
       );
       setStages(component, stageWith("LOCK_USER", "PERMANENT_LOCK_USER"));
       fixture.detectChanges();
-      const errorText = fixture.nativeElement.querySelector(".ca-stages-error")?.textContent ?? "";
+      const errorText = fixture.nativeElement.querySelector(".list-error")?.textContent ?? "";
       expect(errorText).not.toContain("allow");
       expect(errorText).toContain("lock temporarily and permanently");
       expect(errorText).toContain("block temporarily and permanently");

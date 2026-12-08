@@ -48,7 +48,7 @@ import { CustomAttributeDraft } from "./custom-attribute-draft";
 export class UserCustomAttributesComponent {
   draft = input.required<CustomAttributeDraft>();
 
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   async addAttribute(): Promise<void> {
     if (!(await this.draft().add())) {

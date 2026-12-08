@@ -21,6 +21,8 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { FieldTree, FormField, form, required } from "@angular/forms/signals";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatInputModule } from "@angular/material/input";
+import { NotificationService } from "@services/notification/notification.service";
+import { MockNotificationService } from "@testing/mock-services";
 import {
   blurErrorStateMatcher,
   clearField,
@@ -66,6 +68,8 @@ class RevealHostComponent {
     required(f.third);
   });
   readonly reveal = injectRevealInvalid();
+  readonly revealSilent = injectRevealInvalid({ warning: false });
+  readonly revealCustom = injectRevealInvalid({ warning: "Custom warning." });
 }
 
 describe("form-state.utils", () => {
@@ -228,6 +232,7 @@ describe("form-state.utils", () => {
   describe("reveal helpers", () => {
     let fixture: ComponentFixture<RevealHostComponent>;
     let host: RevealHostComponent;
+    let notification: MockNotificationService;
     const input = (id: string): HTMLInputElement => fixture.nativeElement.querySelector(`#${id}`);
     const render = async (): Promise<void> => {
       fixture.detectChanges();
@@ -236,7 +241,11 @@ describe("form-state.utils", () => {
     };
 
     beforeEach(async () => {
-      await TestBed.configureTestingModule({ imports: [RevealHostComponent] }).compileComponents();
+      await TestBed.configureTestingModule({
+        imports: [RevealHostComponent],
+        providers: [{ provide: NotificationService, useClass: MockNotificationService }]
+      }).compileComponents();
+      notification = TestBed.inject(NotificationService) as unknown as MockNotificationService;
       fixture = TestBed.createComponent(RevealHostComponent);
       host = fixture.componentInstance;
       await render();
@@ -260,6 +269,55 @@ describe("form-state.utils", () => {
 
         expect(focusFirstInvalid(fixture.nativeElement)).toBe(false);
         expect(document.activeElement).not.toBe(input("first"));
+      });
+
+      it("skips an invalid control inside an inert ancestor and focuses the next focusable invalid control", () => {
+        const root = document.createElement("div");
+        root.innerHTML =
+          '<div inert><div class="mat-form-field-invalid"><input id="live-check-inert" /></div></div>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-visible" /></div>';
+        document.body.appendChild(root);
+
+        try {
+          expect(focusFirstInvalid(root)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-visible");
+        } finally {
+          root.remove();
+        }
+      });
+
+      it("does not skip a control in a closed expansion panel, whose content is inert only until the panel opens", () => {
+        const panel = document.createElement("div");
+        panel.className = "mat-expansion-panel";
+        panel.innerHTML =
+          '<div class="mat-expansion-panel-content-wrapper" inert>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-panel" /></div></div>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-later" /></div>';
+        document.body.appendChild(panel);
+
+        try {
+          expect(focusFirstInvalid(panel)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-panel");
+        } finally {
+          panel.remove();
+        }
+      });
+
+      it("focuses the tabbable button of an invalid button toggle group", () => {
+        const root = document.createElement("div");
+        root.innerHTML =
+          '<mat-button-toggle-group aria-invalid="true" role="group">' +
+          '<button class="mat-button-toggle-button" tabindex="-1" id="live-check-t1">x</button>' +
+          '<button class="mat-button-toggle-button" tabindex="0" id="live-check-t2">y</button>' +
+          "</mat-button-toggle-group>";
+        document.body.appendChild(root);
+
+        try {
+          expect(focusFirstInvalid(root)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-t2");
+        } finally {
+          root.remove();
+        }
       });
 
       it("focuses a field in an expansion panel that is still opening once the panel has opened", () => {
@@ -303,6 +361,27 @@ describe("form-state.utils", () => {
         expect(host.form.third().touched()).toBe(true);
         expect(callback).toHaveBeenCalledTimes(1);
         expect(document.activeElement).toBe(input("first"));
+      });
+
+      it("shows the common required-fields warning by default", () => {
+        host.reveal(host.form);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      });
+
+      it("shows no warning when the warning is turned off", () => {
+        host.revealSilent(host.form);
+
+        expect(host.form.first().touched()).toBe(true);
+        expect(notification.warning).not.toHaveBeenCalled();
+      });
+
+      it("shows a custom warning text instead of the common one", () => {
+        host.revealCustom(host.form);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Custom warning.");
       });
     });
   });

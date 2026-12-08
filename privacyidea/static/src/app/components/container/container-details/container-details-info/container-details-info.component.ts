@@ -51,7 +51,7 @@ export interface ContainerInfoDetail<T = unknown> {
 export class ContainerDetailsInfoComponent {
   private readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   protected readonly Object = Object;
   protected readonly hasError = hasError;

@@ -72,7 +72,7 @@ export interface SelectableAction {
 })
 export class PolicyActionItemComponent {
   readonly policyService: PolicyServiceInterface = inject(PolicyService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   readonly selectableAction = input.required<SelectableAction>();
   readonly highlight = input<string>("");

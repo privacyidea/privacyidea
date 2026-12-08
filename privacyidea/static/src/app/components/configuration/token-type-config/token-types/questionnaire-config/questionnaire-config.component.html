@@ -75,7 +75,7 @@
               [formField]="config().values[key]"
               matInput />
             @if (hasError(config().values[key], ERR.required)) {
-              <mat-error i18n="@@tokenTypeConfig.questionMustNot">Question is required.</mat-error>
+              <mat-error i18n="@@tokenTypeConfig.questionMustNot">Question is <strong>required</strong>.</mat-error>
             }
             @if (hasError(config().values[key], ERR.duplicate)) {
               <mat-error i18n="@@tokenTypeConfig.questionDuplicate">This question already exists.</mat-error>

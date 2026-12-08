@@ -40,7 +40,6 @@ import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-e
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { UserDetailsEditComponent } from "@components/user/user-details-edit/user-details-edit.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
-import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
 import { ResolverService } from "@services/resolver/resolver.service";
@@ -72,7 +71,6 @@ export class UserCreateComponent implements OnInit, OnDestroy {
   protected readonly userService = inject(UserService);
   protected readonly resolverService = inject(ResolverService);
   protected readonly realmService = inject(RealmService);
-  protected readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly revealInvalid = injectRevealInvalid();
@@ -129,7 +127,6 @@ export class UserCreateComponent implements OnInit, OnDestroy {
   async onSave(): Promise<boolean> {
     if (!this.canSave()) {
       this.revealInvalid(this.userForm);
-      this.notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
       return false;
     }
     const { username, resolver } = this.userModel();

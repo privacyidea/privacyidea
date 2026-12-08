@@ -95,7 +95,7 @@ export class ContainerPickerDialogComponent extends AbstractDialogComponent<unkn
 
   // Set once Add was refused for an unknown serial, so the field shows its error from then on.
   protected readonly addAttempted = signal(false);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   private readonly chosenContainer = computed(() =>
     this.containerService.pickableContainerDetails().find((container) => container.serial === this.trimmedSerial())

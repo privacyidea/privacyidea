@@ -365,26 +365,31 @@ describe("UserNewResolverComponent", () => {
     expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("Detailed error"));
   });
 
-  it("should validate before save", async () => {
+  it("should validate before save and show one warning per refused save", async () => {
     const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
 
     component.resolverNameModel.set({ resolverName: "" });
     let success = await component.onSave();
     expect(success).toBe(false);
-    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("enter a resolver name"));
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith("Please enter a resolver name.");
 
+    notificationService.warning.mockClear();
     component.resolverNameModel.set({ resolverName: "res" });
     setResolverType("" as unknown as ResolverType);
     success = await component.onSave();
     expect(success).toBe(false);
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
     expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"));
 
+    notificationService.warning.mockClear();
     setResolverType("passwdresolver");
     await detectChangesStable();
     component.passwdResolver()?.model.set({ fileName: "" });
     success = await component.onSave();
     expect(success).toBe(false);
-    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("fill in all required fields"));
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
   });
 
   it.each([
@@ -520,18 +525,21 @@ describe("UserNewResolverComponent", () => {
     expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("Network error"));
   });
 
-  it("should validate before test", async () => {
+  it("should validate before test and show one warning per refused test", async () => {
     const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
 
     setResolverType("" as unknown as ResolverType);
     component.onTest();
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
     expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"));
 
+    notificationService.warning.mockClear();
     setResolverType("passwdresolver");
     await detectChangesStable();
     component.passwdResolver()?.model.set({ fileName: "" });
     component.onTest();
-    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("fill in all required fields"));
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
   });
 
   it("should include resolver name in test payload when in edit mode", async () => {

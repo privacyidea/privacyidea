@@ -103,6 +103,7 @@ export class UserNewResolverComponent implements OnDestroy {
   private readonly _dialogService: DialogServiceInterface = inject(DialogService);
   private readonly _pendingChangesService = inject(PendingChangesService);
   private readonly _revealInvalid = injectRevealInvalid();
+  private readonly _revealInvalidSilent = injectRevealInvalid({ warning: false });
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   private _editInitialized = false;
@@ -253,14 +254,15 @@ export class UserNewResolverComponent implements OnDestroy {
   }
 
   // Touches the name and the fields of the active resolver type, so each shows its error, and focuses the first one.
-  private _revealInvalidFields(): void {
-    this._revealInvalid(this.resolverNameForm, () => void this._activeResolver()?.touchAll());
+  // The silent reveal is for a branch that shows its own warning.
+  private _revealInvalidFields(reveal = this._revealInvalid): void {
+    reveal(this.resolverNameForm, () => void this._activeResolver()?.touchAll());
   }
 
   async onSave(): Promise<boolean> {
     const name = this.resolverNameModel().resolverName.trim();
     if (!name) {
-      this._revealInvalidFields();
+      this._revealInvalidFields(this._revealInvalidSilent);
       this._notificationService.warning($localize`:@@resolver.pleaseEnterResolver:Please enter a resolver name.`);
       return false;
     }
@@ -274,7 +276,6 @@ export class UserNewResolverComponent implements OnDestroy {
     }
     if (this.isAdditionalFieldsInvalid) {
       this._revealInvalidFields();
-      this._notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
       return false;
     }
 
@@ -365,7 +366,6 @@ export class UserNewResolverComponent implements OnDestroy {
 
     if (this.isAdditionalFieldsInvalid) {
       this._revealInvalid(() => void this._activeResolver()?.touchAll());
-      this._notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
       return;
     }
 

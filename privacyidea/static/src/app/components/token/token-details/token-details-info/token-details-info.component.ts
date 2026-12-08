@@ -102,7 +102,7 @@ export class TokenDetailsInfoComponent {
     return element ? { ...element, valid: this.canSave } : undefined;
   });
   protected authService: AuthServiceInterface = inject(AuthService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   visibleInfoKeys(value: Record<string, string>): string[] {
     return Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));

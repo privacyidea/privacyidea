@@ -314,7 +314,7 @@ describe("TokenDetailsInfoComponent", () => {
       fixture.detectChanges();
 
       expect(component.canSave()).toBe(false);
-      expect(addRow().textContent).toContain("Value is required.");
+      expect(addRow().textContent).toContain("Info is required.");
     });
 
     it("tells screen readers the key is required once a value is typed", () => {
@@ -328,21 +328,36 @@ describe("TokenDetailsInfoComponent", () => {
       expect(valueInput.getAttribute("aria-required")).toBe("false");
     });
 
-    it("shows a star on the key once a value is typed", () => {
-      startEditing();
-      const stars = () => addRow().querySelectorAll(".required-marker");
-      expect(stars().length).toBe(0);
+    const formFieldOf = (selector: string) => addRow().querySelector(selector)?.closest("mat-form-field");
+    const starOf = (selector: string) =>
+      formFieldOf(selector)?.querySelector("label .mat-mdc-form-field-required-marker");
 
-      type(addRow().querySelector("textarea") as HTMLTextAreaElement, "x");
-      expect(stars().length).toBe(1);
-      expect(stars()[0].getAttribute("aria-hidden")).toBe("true");
+    it("labels the add row fields Key and Info and shows no placeholder", () => {
+      startEditing();
+
+      expect(formFieldOf("input")?.querySelector("mat-label")?.textContent?.trim()).toBe("Key");
+      expect(formFieldOf("textarea")?.querySelector("mat-label")?.textContent?.trim()).toBe("Info");
+      expect(addRow().querySelector("input")?.hasAttribute("placeholder")).toBe(false);
+      expect(addRow().querySelector("textarea")?.hasAttribute("placeholder")).toBe(false);
     });
 
-    it("shows a star on the value once a key is typed", () => {
+    it("shows the star of the key in its label once a value is typed and no star beside the fields", () => {
+      startEditing();
+      expect(starOf("input")).toBeFalsy();
+
+      type(addRow().querySelector("textarea") as HTMLTextAreaElement, "x");
+      expect(starOf("input")).toBeTruthy();
+      expect(starOf("textarea")).toBeFalsy();
+      expect(addRow().querySelectorAll(".required-marker").length).toBe(0);
+    });
+
+    it("shows the star of the value in its label once a key is typed", () => {
       startEditing();
 
       type(addRow().querySelector("input") as HTMLInputElement, "c");
-      expect(addRow().querySelectorAll(".required-marker").length).toBe(1);
+      expect(starOf("textarea")).toBeTruthy();
+      expect(starOf("input")).toBeFalsy();
+      expect(addRow().querySelectorAll(".required-marker").length).toBe(0);
     });
 
     it("rejects a key that already exists", () => {

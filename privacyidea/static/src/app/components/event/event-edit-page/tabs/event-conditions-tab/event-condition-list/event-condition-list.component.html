@@ -59,6 +59,7 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
                 [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
@@ -79,6 +80,7 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
                 [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
@@ -98,6 +100,7 @@
           <mat-form-field
             class="input-width-m"
             subscriptSizing="dynamic">
+            <mat-label i18n="@@common.value">Value</mat-label>
             @switch (conditionDetails?.type) {
               @case ("int") {
                 <input
@@ -136,11 +139,6 @@
             }
             <mat-error i18n="@@event.enterValueRemove">Enter a value or remove the condition.</mat-error>
           </mat-form-field>
-        }
-        @if (inputRequired() && conditionDetails?.value?.length !== 0) {
-          <span
-            class="required-marker"
-            aria-hidden="true">*</span>
         }
         <button
           (click)="onActionButtonClicked(conditionName); $event.stopPropagation()"

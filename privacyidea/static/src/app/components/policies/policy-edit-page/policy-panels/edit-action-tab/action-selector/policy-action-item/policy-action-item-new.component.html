@@ -22,11 +22,6 @@
       <span
         class="detail-label"
         [innerHTML]="selectableAction().label | highlight: highlight()"></span>
-      @if (valueForm().required()) {
-        <span
-          class="required-marker"
-          aria-hidden="true">*</span>
-      }
     </div>
     @if (selectableAction().detail.desc; as description) {
       <span
@@ -54,6 +49,8 @@
         @if (selectableAction().detail.multiple) {
           <app-multi-select-only
             class="flex-2"
+            label="Value"
+            i18n-label="@@common.value"
             [ariaLabel]="valueLabel()"
             subscriptSizing="dynamic"
             i18n-placeholder="@@policy.selectOptions"
@@ -69,6 +66,12 @@
           @if (actionValues.length === 0) {
             <p i18n="@@policy.noValuesAvailable">No values available.</p>
           } @else if (actionValues.length < 3) {
+            @if (valueForm().required()) {
+              <span i18n="@@common.value">Value</span>
+              <span
+                class="required-marker"
+                aria-hidden="true">*</span>
+            }
             <app-toggle-group
               #selectorComponent
               class="flex-1"
@@ -84,6 +87,7 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectElement
                 [appErrorState]="valueForm().touched() && valueForm().invalid()"
@@ -104,6 +108,7 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <input
                 #inputElement
                 matInput
@@ -117,6 +122,7 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <input
                 #inputElement
                 matInput
@@ -130,6 +136,7 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <!-- The autosize measures 15px per line while the field renders 24px lines, so 8 measured rows are 5 rendered rows. -->
               <textarea
                 #inputElement

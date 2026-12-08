@@ -53,7 +53,7 @@ const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 export class MultiSelectOnlyComponent<T = string | number> {
   // Inputs
   readonly label = input<string>("");
-  // The select's name when it has no visible label.
+  // The select's accessible name. Set together with label, it names the select instead of the visible label.
   readonly ariaLabel = input<string>("");
   readonly items = input<T[] | Set<T> | T[] | undefined>([]);
   readonly selectedItems = input<T[]>([]);

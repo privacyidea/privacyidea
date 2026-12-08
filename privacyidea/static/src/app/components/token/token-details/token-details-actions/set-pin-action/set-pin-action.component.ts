@@ -43,7 +43,7 @@ export class SetPinActionComponent {
   private readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
   readonly setPinValue = signal("");

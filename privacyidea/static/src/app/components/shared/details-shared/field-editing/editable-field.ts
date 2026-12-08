@@ -48,7 +48,7 @@ export interface EditableField {
 export function injectEditableField(options: EditableFieldOptions): EditableField {
   const registry = inject(DetailsEditRegistry);
   const destroyRef = inject(DestroyRef);
-  const reveal = injectRevealInvalid();
+  const reveal = injectRevealInvalid({ warning: false });
 
   const isEditing = signal(false);
   const valid = options.valid ?? signal(true).asReadonly();

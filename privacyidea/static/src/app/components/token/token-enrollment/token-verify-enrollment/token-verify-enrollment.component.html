@@ -40,7 +40,7 @@
       [formField]="verifyOTPForm"
       matInput />
     @if (hasError(verifyOTPForm, ERR.required)) {
-      <mat-error i18n="@@token.otpRequired">OTP is required.</mat-error>
+      <mat-error i18n="@@token.otpRequired">OTP is <strong>required</strong>.</mat-error>
     }
   </mat-form-field>
 </div>

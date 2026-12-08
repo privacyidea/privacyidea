@@ -231,6 +231,16 @@ describe("ContainerTemplateEditComponent", () => {
       expect(alerts().length).toBe(1);
     });
 
+    it("shows the missing-token message as a list error, not as a field error", async () => {
+      component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [] } });
+      await touchAll(component.form);
+      fixture.detectChanges();
+
+      const message = alerts()[0];
+      expect(message.classList).toContain("list-error");
+      expect(message.classList).not.toContain("checkbox-error");
+    });
+
     it("shows no message for a touched template with a token", async () => {
       component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [token] } });
       await touchAll(component.form);

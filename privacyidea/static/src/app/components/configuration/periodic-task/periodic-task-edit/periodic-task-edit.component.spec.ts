@@ -29,7 +29,8 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { EMPTY_PERIODIC_TASK, PeriodicTask, PeriodicTaskService } from "@services/periodic-task/periodic-task.service";
 import { SystemService } from "@services/system/system.service";
-import { MockAuthService, MockDialogService, MockPiResponse } from "@testing/mock-services";
+import { MockAuthService, MockDialogService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
+import { NotificationService } from "@services/notification/notification.service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockPeriodicTaskService } from "@testing/mock-services/mock-periodic-task-service";
 import { expectedLocalDateTimeFromInput } from "@testing/expected-local-date-time";
@@ -54,7 +55,8 @@ describe("PeriodicTaskEditComponent", () => {
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
         { provide: AuthService, useClass: MockAuthService },
-        { provide: SystemService, useClass: MockSystemService }
+        { provide: SystemService, useClass: MockSystemService },
+        { provide: NotificationService, useClass: MockNotificationService }
       ]
     }).compileComponents();
 

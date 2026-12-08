@@ -193,14 +193,13 @@ describe("UserCreateComponent", () => {
     expect(component.canSave()).toBe(false);
   });
 
-  it("should call notificationService if form is invalid on save", () => {
+  it("shows the required-fields warning once when Save is refused", () => {
     setUsername("");
     setResolver("");
     fixture.detectChanges();
     component.onSave();
-    expect(mockNotificationService.warning).toHaveBeenCalledWith(
-      expect.stringContaining("Please fill in all required fields")
-    );
+    expect(mockNotificationService.warning).toHaveBeenCalledTimes(1);
+    expect(mockNotificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
   });
 
   it("should call userService.createUser on valid form", async () => {
