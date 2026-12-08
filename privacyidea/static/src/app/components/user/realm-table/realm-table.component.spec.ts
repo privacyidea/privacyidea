@@ -940,6 +940,24 @@ describe("RealmTableComponent", () => {
     });
   });
 
+  it("reports a sort state only on the columns that have a sort button", () => {
+    const realms: Realms = {
+      realmA: { id: 1, default: true, option: "", resolver: [], node: {} } as unknown as Realm
+    } as unknown as Realms;
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    ref.set(MockPiResponse.fromValue<Realms>(realms));
+    fixture.detectChanges();
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("th[mat-header-cell]")
+    );
+    const sortable = headers.filter((th) => th.querySelector("button.sort-button"));
+    const unsortable = headers.filter((th) => !th.querySelector("button.sort-button"));
+    expect(sortable.length).toBeGreaterThan(0);
+    expect(unsortable.length).toBe(2);
+    sortable.forEach((th) => expect(th.getAttribute("aria-sort")).toBe("none"));
+    unsortable.forEach((th) => expect(th.hasAttribute("aria-sort")).toBe(false));
+  });
+
   it(
     "passes the axe accessibility checks",
     async () => {

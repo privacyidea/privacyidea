@@ -945,6 +945,21 @@ describe("EventComponent", () => {
       expect(component.detailedView()).toBe(true);
     });
 
+    it("reports a sort state only on the columns that have a sort button", () => {
+      showRows();
+      setRights(fixture, ["eventhandling_read", "eventhandling_write"]);
+      fixture.detectChanges();
+      const headers = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("th[mat-header-cell]")
+      );
+      const sortable = headers.filter((th) => th.querySelector("button.sort-button"));
+      const unsortable = headers.filter((th) => !th.querySelector("button.sort-button"));
+      expect(sortable.length).toBeGreaterThan(0);
+      expect(unsortable.length).toBeGreaterThan(0);
+      sortable.forEach((th) => expect(th.getAttribute("aria-sort")).toBe("none"));
+      unsortable.forEach((th) => expect(th.hasAttribute("aria-sort")).toBe(false));
+    });
+
     it("renders no create button without the write right", () => {
       showRows();
       setRights(fixture, ["eventhandling_read"]);
