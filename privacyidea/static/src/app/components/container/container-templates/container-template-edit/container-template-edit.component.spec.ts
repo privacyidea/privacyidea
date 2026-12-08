@@ -212,7 +212,7 @@ describe("ContainerTemplateEditComponent", () => {
   describe("missing tokens message", () => {
     const token = { type: "hotp" } as unknown as TokenEnrollmentPayload;
     const alerts = (): HTMLElement[] =>
-      Array.from(fixture.nativeElement.querySelectorAll<HTMLElement>("[role=alert]")).filter((el) =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("[role=alert]")).filter((el) =>
         el.textContent?.includes("Add at least one token.")
       );
 
