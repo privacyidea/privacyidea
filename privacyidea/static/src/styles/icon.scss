@@ -182,6 +182,7 @@ mat-icon.ms--shield-list {
     );
     -webkit-mask-image: var(--svg, linear-gradient(#000 0 0)), var(--icon-badge-hole);
     mask-image: var(--svg, linear-gradient(#000 0 0)), var(--icon-badge-hole);
+    -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
 
@@ -215,13 +216,14 @@ mat-icon.ms--shield-list {
       font-weight: bold;
     }
 
-    // A slightly larger badge set out past the base icon's corner (the actions trigger's tool badge on its menu icon).
+    // Glyph of the badge set out past the base icon's corner (the actions trigger's tool badge on its menu icon); the
+    // wrapper's :has() rule sizes and offsets the badge and its cut-out.
     &.icon-badge-corner.mat-icon {
       font-size: var(--icon-badge-font-size, 12px);
     }
 
-    // Larger glyph for the numeric/graphic count badges (e.g. the tokens
-    // dashboard widget) while keeping the circular badge shape.
+    // Larger glyph for the numeric/graphic count badges (e.g. the tokens dashboard widget); the wrapper's :has() rule
+    // sizes the badge and its cut-out.
     &.icon-badge-icon-large.mat-icon {
       font-size: 17px;
     }
