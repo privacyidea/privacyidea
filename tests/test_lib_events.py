@@ -3310,30 +3310,38 @@ class ContainerEventTestCase(MyTestCase):
         # Stored option values are strings, an unticked checkbox is saved as "False"
         options["handler_def"]["options"] = {"type": "yubikey", "user": "False"}
 
-        ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
-
-        container = get_all_containers(ctype="yubikey")["containers"][0]
+        existing = {container.serial for container in get_all_containers(ctype="yubikey")["containers"]}
         try:
-            self.assertEqual([], container.get_users())
+            ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
+
+            new_containers = [container for container in get_all_containers(ctype="yubikey")["containers"]
+                              if container.serial not in existing]
+            self.assertEqual(1, len(new_containers))
+            self.assertEqual([], new_containers[0].get_users())
         finally:
-            container.delete()
+            for container in get_all_containers(ctype="yubikey")["containers"]:
+                if container.serial not in existing:
+                    container.delete()
 
     def test_15_init_container_ignores_unticked_token(self):
         options = self.setup_request()
         token_serial = "SPASS15"
         token = init_token({"serial": token_serial, "type": "spass"})
-        container = None
+        existing = {container.serial for container in get_all_containers(ctype="generic")["containers"]}
         try:
             options["request"].all_data["serial"] = token_serial
             options["handler_def"]["options"] = {"type": "generic", "token": "False"}
 
             ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
 
-            container = find_container_for_token(token_serial)
-            self.assertIsNone(container)
+            new_containers = [container for container in get_all_containers(ctype="generic")["containers"]
+                              if container.serial not in existing]
+            self.assertEqual(1, len(new_containers))
+            self.assertIsNone(find_container_for_token(token_serial))
         finally:
-            if container:
-                container.delete()
+            for container in get_all_containers(ctype="generic")["containers"]:
+                if container.serial not in existing:
+                    container.delete()
             token.delete_token()
 
     def test_10_unregister(self):
