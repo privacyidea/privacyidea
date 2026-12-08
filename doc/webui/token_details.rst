@@ -257,11 +257,13 @@ the token can be added to a new container.
 Remove from Machine
 -------------------
 
-Each machine assignment of a token has its own card in the token details: *SSH Key Assignment* for an SSH key attached
-to a machine (:ref:`application_ssh`), *Offline Parameter* for an HOTP token used offline
+Each machine assignment of an SSH key or HOTP token has its own card in the token details: *SSH Key Assignment* for an
+SSH key attached to a machine (:ref:`application_ssh`), *Offline Parameter* for an HOTP token used offline
 (:ref:`application_offline`). The delete button in the header of the card removes the assignment after a confirmation.
 It requires the policy action :ref:`policy_manage_machine_tokens`. Removing an offline assignment only stops privacyIDEA
-from providing new offline values; values a machine has already stored stay usable there until it asks for a refill.
+from providing new offline values; values a machine has already stored stay usable there until it asks for a refill. A
+passkey used offline has no such card; the button *Disable Offline* at the top of its token details removes its offline
+assignment.
 
 Enable
 ------
