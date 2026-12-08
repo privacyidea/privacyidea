@@ -1,4 +1,3 @@
-@use "styles-api" as styles;
 @use "@angular/material";
 @use "../edit-conditions-tab.component.scss";
 
@@ -61,25 +60,6 @@ $edit-grid-layout: 60px 1.2fr 2fr 1.2fr 2fr 1.2fr 100px;
   justify-content: flex-start;
   padding-top: 12px;
   width: 100%;
-}
-
-.readonly-conditions-grid {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-// A card inside the conditions card, so one step deeper, at the s step of the card scale.
-.readonly-condition-item {
-  @include styles.card-recessed(5);
-  display: flex;
-  flex: 1 1 var(--card-width-s);
-  flex-direction: column;
-  gap: 8px;
-  max-width: 100%;
-  min-width: var(--card-width-s);
-  padding: 10px 12px;
 }
 
 .status-row {

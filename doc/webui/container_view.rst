@@ -65,10 +65,11 @@ is automatically in the realm of the user. This realm can not be removed without
 User
 ....
 
-To assign a user, click the assign button in the *User* card, select a realm in *Select Realm of User* and start typing
-the user's name in *Enter User*. Select one of the suggested users and save the assignment. The icon button next to the
-name of an assigned user unassigns the user. Clicking on the assigned user's name redirects to the :ref:`user_details`
-page.
+If no user is assigned, the *User* card shows the button *Assign User*. It requires the policy action
+:ref:`policy_container_assign_user`; without it, the card only states that no user is assigned. Click it, select a realm
+in *Select Realm of User* and start typing the user's name in *Enter User*. Select one of the suggested users and save
+the assignment. The unassign icon button in the header of the *User* card unassigns the user. Clicking on the assigned
+user's name redirects to the :ref:`user_details` page.
 
 .. _container_template_comparison:
 
