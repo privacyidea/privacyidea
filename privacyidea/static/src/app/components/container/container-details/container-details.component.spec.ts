@@ -190,6 +190,22 @@ describe("ContainerDetailsComponent", () => {
     expect(reloadSpy).toHaveBeenCalled();
   });
 
+  it("hides the registration state in the Information card, which the Status card shows", () => {
+    component.infoData.set([
+      {
+        keyMap: { key: "info", label: "Info" },
+        value: { registration_state: "registered", custom: "mine" },
+        isEditing: signal(false)
+      }
+    ]);
+    fixture.detectChanges();
+
+    const keys = Array.from(fixture.nativeElement.querySelectorAll("app-details-info-card dt") as HTMLElement[]).map(
+      (dt) => dt.textContent?.trim()
+    );
+    expect(keys).toEqual(["custom:"]);
+  });
+
   it("offers no field and no delete button for an internal info entry while editing", () => {
     component.containerDetails.set({ ...component.containerDetails(), internal_info_keys: ["creation_date"] });
     component.infoData.set([

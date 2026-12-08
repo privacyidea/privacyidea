@@ -521,6 +521,25 @@ describe("TokenDetailsComponent", () => {
     );
   });
 
+  it("hides the timestamps and the certificate data in the Information card, which other cards show", () => {
+    component.infoData.set([
+      {
+        keyMap: { key: "info", label: "Info" },
+        value: {
+          creation_date: "2026-12-01", assignment_date: "2026-12-02", last_auth: "2026-12-03",
+          pkcs12: "p", certificate: "c", privatekey: "k", custom: "mine"
+        },
+        isEditing: signal(false)
+      }
+    ]);
+    fixture.detectChanges();
+
+    const keys = Array.from(fixture.nativeElement.querySelectorAll("app-details-info-card dt") as HTMLElement[]).map(
+      (dt) => dt.textContent?.trim()
+    );
+    expect(keys).toEqual(["custom:"]);
+  });
+
   describe("editing the Information card by right", () => {
     const infoCard = (): DetailsInfoCardComponent =>
       fixture.debugElement.query(By.directive(DetailsInfoCardComponent)).componentInstance;

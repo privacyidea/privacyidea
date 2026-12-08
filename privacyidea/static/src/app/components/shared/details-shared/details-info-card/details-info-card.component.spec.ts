@@ -72,7 +72,7 @@ describe("DetailsInfoCardComponent", () => {
     expect(keys).toEqual(["a:", "maintained:", "settable:"]);
   });
 
-  it("offers Edit in the header of the collapsed card, and not without the right or without entries", () => {
+  it("offers Edit in the header of the collapsed card, and not without the right or before the entries are loaded", () => {
     expect(headerButton("Edit")).not.toBeNull();
 
     set("editable", false);
@@ -81,6 +81,17 @@ describe("DetailsInfoCardComponent", () => {
     set("editable", true);
     set("info", undefined);
     expect(headerButton("Edit")).toBeNull();
+  });
+
+  it("offers Edit for an object without entries, so that a first one can be added", () => {
+    set("info", {});
+    expect(fixture.nativeElement.querySelectorAll("dt")).toHaveLength(0);
+
+    headerButton("Edit")!.click();
+    fixture.detectChanges();
+
+    expect(newKeyField()).not.toBeNull();
+    expect(newValueField()).not.toBeNull();
   });
 
   it("opens a collapsed card when editing starts", () => {
@@ -121,6 +132,56 @@ describe("DetailsInfoCardComponent", () => {
 
     it("offers a field for a maintained entry the server accepts a new value for", () => {
       expect(valueOf("settable").querySelector("textarea")!.value).toBe("s");
+    });
+
+    it("offers only the delete button for a maintained entry the server lets delete, such as refilltoken", () => {
+      set("info", { a: "1", refilltoken: "r" });
+      set("readonlyKeys", ["refilltoken"]);
+      set("settableKeys", []);
+      set("undeletableKeys", []);
+
+      expect(valueOf("refilltoken").querySelector("textarea")).toBeNull();
+      expect(valueOf("refilltoken").textContent).toContain("r");
+      expect(valueOf("refilltoken").querySelector("button[aria-label='Delete refilltoken']")).not.toBeNull();
+    });
+
+    describe("the add row when editing starts again", () => {
+      const errors = (): number => fixture.nativeElement.querySelectorAll(".info-add-row mat-error").length;
+      const reopen = (): void => {
+        headerButton("Edit")!.click();
+        fixture.detectChanges();
+      };
+
+      it("is empty and shows no errors after Cancel", () => {
+        type(newKeyField(), "b");
+        // Save is disabled while the row is incomplete; Ctrl+Enter tries anyway and shows what is missing.
+        newKeyField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
+        fixture.detectChanges();
+        expect(errors()).toBeGreaterThan(0);
+
+        headerButton("Cancel")!.click();
+        fixture.detectChanges();
+        reopen();
+
+        expect(newKeyField().value).toBe("");
+        expect(newValueField().value).toBe("");
+        expect(errors()).toBe(0);
+      });
+
+      it("is empty and shows no errors after the page ended a successful save", () => {
+        type(newKeyField(), "b");
+        type(newValueField(), "3");
+        headerButton("Save")!.click();
+        expect(saved).toHaveBeenCalledWith({ b: "3" });
+
+        component.isEditing.set(false);
+        fixture.detectChanges();
+        reopen();
+
+        expect(newKeyField().value).toBe("");
+        expect(newValueField().value).toBe("");
+        expect(errors()).toBe(0);
+      });
     });
 
     describe("with only the settable entries open to change", () => {
