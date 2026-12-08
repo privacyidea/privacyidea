@@ -72,7 +72,7 @@ describe("DetailsInfoCardComponent", () => {
     expect(keys).toEqual(["a:", "maintained:", "settable:"]);
   });
 
-  it("offers Edit in the header of the collapsed card, and not without the right or before the entries are loaded", () => {
+  it("offers Edit in the collapsed card's header, not without the right or before the entries are loaded", () => {
     expect(headerButton("Edit")).not.toBeNull();
 
     set("editable", false);
@@ -331,7 +331,9 @@ describe("DetailsInfoCardComponent", () => {
     it("cancels on Escape in a field and drops the typed text", () => {
       type(valueOf("a").querySelector("textarea")!, "2");
 
-      valueOf("a").querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      valueOf("a")
+        .querySelector("textarea")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       fixture.detectChanges();
 
       expect(saved).not.toHaveBeenCalled();

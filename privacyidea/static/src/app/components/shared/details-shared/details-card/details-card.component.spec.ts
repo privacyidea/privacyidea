@@ -203,8 +203,14 @@ describe("DetailsCardComponent", () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DetailsCardComponent, HostComponent, CollapsibleWithActionsHostComponent, EditingHostComponent,
-        BodyActionHostComponent, AssignHostComponent],
+      imports: [
+        DetailsCardComponent,
+        HostComponent,
+        CollapsibleWithActionsHostComponent,
+        EditingHostComponent,
+        BodyActionHostComponent,
+        AssignHostComponent
+      ],
       providers: [provideZonelessChangeDetection()]
     }).compileComponents();
 
@@ -383,7 +389,6 @@ describe("DetailsCardComponent", () => {
 
         expect(document.activeElement).toBe(document.body);
       });
-
     });
   });
 

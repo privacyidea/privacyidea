@@ -720,7 +720,14 @@ describe("TokenDetailsComponent", () => {
       jest.spyOn(component["authService"], "actionsAllowed").mockReturnValue(true);
       jest.spyOn(component["authService"], "actionAllowed").mockReturnValue(true);
       const assignment = (id: number) =>
-        ({ serial: "Mock serial", application: "offline", type: "hotp", id, hostname: "", options: {} }) as TokenApplication;
+        ({
+          serial: "Mock serial",
+          application: "offline",
+          type: "hotp",
+          id,
+          hostname: "",
+          options: {}
+        }) as TokenApplication;
       machineSvc.tokenApplications.set([assignment(1), assignment(2)]);
       component.tokenType.set("hotp");
       fixture.detectChanges();
@@ -837,13 +844,13 @@ describe("TokenDetailsComponent", () => {
     component.tokenIsActive.set(!component.tokenIsActive());
     fixture.detectChanges();
 
-    const auditButton = Array.from(fixture.nativeElement.querySelectorAll(".details-header button") as HTMLButtonElement[]).find(
+    const headerButtons = (selector: string): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll(selector) as HTMLButtonElement[]);
+    const auditButton = headerButtons(".details-header button").find(
       (button) => button.querySelector("mat-icon")?.textContent?.trim() === "receipt_long"
     );
     expect(auditButton?.getAttribute("aria-label")).toBe("Show in audit log");
-    const headerLabels = Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).map(
-      (button) => button.textContent ?? ""
-    );
+    const headerLabels = headerButtons(".header-status-actions button").map((button) => button.textContent ?? "");
     expect(headerLabels.some((label) => label.includes("Show in Audit"))).toBe(false);
   });
 

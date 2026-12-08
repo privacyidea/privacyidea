@@ -147,7 +147,9 @@ describe("ContainerDetailsTokenTableComponent", () => {
         } as unknown as ContainerDetails);
         fixture.componentRef.setInput(
           "containerTokenData",
-          new MatTableDataSource([{ serial: "T-1", tokentype: "hotp", active: true, username: "" }] as ContainerDetailToken[])
+          new MatTableDataSource([
+            { serial: "T-1", tokentype: "hotp", active: true, username: "" }
+          ] as ContainerDetailToken[])
         );
         fixture.detectChanges();
       };

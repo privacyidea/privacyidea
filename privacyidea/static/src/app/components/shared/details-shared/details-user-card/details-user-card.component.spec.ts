@@ -46,8 +46,8 @@ describe("DetailsUserCardComponent", () => {
   let realmService: MockRealmService;
 
   const icons = (): (string | undefined)[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".details-card-actions button mat-icon")).map((icon) =>
-      icon.textContent?.trim()
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(".details-card-actions button mat-icon")).map(
+      (icon) => icon.textContent?.trim()
     );
   // Finds a button by its accessible name: the aria-label of an icon button, or the visible label of the others.
   const button = (label: string): HTMLButtonElement | null =>
@@ -133,7 +133,12 @@ describe("DetailsUserCardComponent", () => {
     });
 
     it("shows the owner rows and Unassign User for an owner the user store no longer knows", () => {
-      const unknownOwner = [row("user_realm", "realm1"), row("username", ""), row("resolver", "res1"), row("user_id", "1001")];
+      const unknownOwner = [
+        row("user_realm", "realm1"),
+        row("username", ""),
+        row("resolver", "res1"),
+        row("user_id", "1001")
+      ];
       render({ userData: unknownOwner, assignAllowed: true, unassignAllowed: true });
 
       expect(fixture.nativeElement.querySelector(".user-empty-state")).toBeNull();
@@ -237,7 +242,7 @@ describe("DetailsUserCardComponent", () => {
       expect(button("Save")!.disabled).toBe(false);
     });
 
-    it("can save only an assign form with the realm and the user, and nothing blocks saving without an open form", () => {
+    it("saves an assign form only with the realm and the user, and blocks nothing without an open form", () => {
       render({ userData: noUser, assignAllowed: true, isEditing: false });
       chooseUser("", "");
       expect(component.canSave()).toBe(true);
