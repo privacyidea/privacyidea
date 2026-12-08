@@ -1,3 +1,11 @@
+Version 3.14.2
+
+  Features:
+  * WebUI: The enrollment dialog of HOTP, TOTP, Day Password and Push tokens offers the authenticator apps of the webui
+    policies `show_android_privacyidea_authenticator`, `show_ios_privacyidea_authenticator` and
+    `show_custom_authenticator`. A computer shows their QR codes, a phone shows links to the app stores. The response
+    of `/auth` contains the URLs of the apps (#6419)
+
 Version 3.14.1
 
   Features:
