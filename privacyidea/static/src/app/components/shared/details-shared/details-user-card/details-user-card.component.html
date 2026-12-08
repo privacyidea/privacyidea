@@ -70,7 +70,7 @@
                 <app-copyable [copyText]="element.value">
                   <a
                     [appTruncationTooltip]="element.value"
-                    [queryParams]="{ realm: userRealm() ?? '' }"
+                    [queryParams]="{ realm: userRealm() }"
                     [routerLink]="[ROUTE_PATHS.USERS_DETAILS, element.value]"
                     class="cell-truncate">
                     {{ element.value }}
