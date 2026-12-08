@@ -156,6 +156,7 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   tokenIsActive = this.tokenService.tokenIsActive;
   tokenIsRevoked = this.tokenService.tokenIsRevoked;
   tokenSerial = this.tokenService.tokenSerial;
+  protected readonly userHistoryKeys: readonly string[] = USER_TIMESTAMP_INFO_KEYS;
   isEditingUser = signal(false);
   isEditingInfo = signal(false);
   isAttachedToMachine = computed<boolean>(() => {

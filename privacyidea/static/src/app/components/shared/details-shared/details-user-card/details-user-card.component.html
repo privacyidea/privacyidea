@@ -110,7 +110,7 @@
           [ngClass]="tableUtilsService.getTdClassForKey(element.keyMap.key)"
           mat-cell>
           <div class="value-content">
-            @if (element.keyMap.key === userKey()) {
+            @if (element.keyMap.key === userKey() && element.value) {
               <app-copyable [copyText]="element.value">
                 <a
                   (click)="contentService.userSelected(element.value, userRealm())"

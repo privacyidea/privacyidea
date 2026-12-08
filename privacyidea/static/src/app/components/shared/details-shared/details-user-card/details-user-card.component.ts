@@ -77,6 +77,8 @@ export class DetailsUserCardComponent {
   readonly userData = input.required<EditableElement[]>();
   // The key of the row holding the user name; the realm row is "user_realm" on every page.
   readonly userKey = input.required<string>();
+  // Rows that keep their value after an unassignment, such as the date of the last assignment.
+  readonly historyKeys = input<readonly string[]>([]);
   readonly assignAllowed = input(false);
   readonly unassignAllowed = input(false);
   // True while any field of the page is edited, this card included, or the object is locked.
@@ -90,14 +92,17 @@ export class DetailsUserCardComponent {
   protected readonly userRealm = computed(
     () => (this.userData().find((detail) => detail.keyMap.key === "user_realm")?.value as string) ?? ""
   );
-  protected readonly userRow = computed(() => this.userData().find((detail) => detail.keyMap.key === this.userKey()));
   // Saving needs both: the realm and the user to search in it. Without an open form there is nothing to save.
   readonly canSave = computed(
     () =>
       !this.isEditing() ||
       (this.userService.selectedUserRealm() !== "" && this.userService.selectionUsernameFilter().trim() !== "")
   );
-  protected readonly assigned = computed(() => !!this.userRow()?.value);
+  // Any owner row with a value, not only the user name: an owner the user store no longer knows has no name, but still
+  // its resolver and user ID.
+  protected readonly assigned = computed(() =>
+    this.userData().some((detail) => !this.historyKeys().includes(detail.keyMap.key) && !!detail.value)
+  );
 
   protected startEdit(): void {
     this.isEditing.set(true);

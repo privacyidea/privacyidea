@@ -132,6 +132,29 @@ describe("DetailsUserCardComponent", () => {
       expect(icons()).toEqual([]);
     });
 
+    it("shows the owner rows and Unassign User for an owner the user store no longer knows", () => {
+      const unknownOwner = [row("user_realm", "realm1"), row("username", ""), row("resolver", "res1"), row("user_id", "1001")];
+      render({ userData: unknownOwner, assignAllowed: true, unassignAllowed: true });
+
+      expect(fixture.nativeElement.querySelector(".user-empty-state")).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll("tr[mat-row]")).toHaveLength(4);
+      expect(button("Assign User")).toBeNull();
+      expect(icons()).toEqual(["person_remove"]);
+      // An empty name gets no link, which would be a focusable button without a name.
+      expect(fixture.nativeElement.querySelector("a[role='button']")).toBeNull();
+    });
+
+    it("shows the empty state when only a history row such as the last assignment has a value", () => {
+      render({
+        userData: [...noUser, row("assignment_date", "2026-12-01 10:00")],
+        historyKeys: ["assignment_date"],
+        assignAllowed: true
+      });
+
+      expect(fixture.nativeElement.querySelector(".user-empty-state")).not.toBeNull();
+      expect(button("Assign User")).not.toBeNull();
+    });
+
     it("offers Assign User in the empty state with the assign right alone", () => {
       render({ userData: noUser, assignAllowed: true, unassignAllowed: false });
       expect(button("Assign User")!.closest(".user-empty-state")).not.toBeNull();

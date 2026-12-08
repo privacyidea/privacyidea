@@ -183,6 +183,7 @@
         <app-details-user-card
           class="details-card--user"
           userKey="username"
+          [historyKeys]="userHistoryKeys"
           [userData]="userData()"
           [assignAllowed]="authService.actionAllowed('assign')"
           [unassignAllowed]="authService.actionAllowed('unassign')"
