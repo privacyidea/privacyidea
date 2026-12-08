@@ -55,7 +55,7 @@ import {
   MockUserService
 } from "@testing/mock-services";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 import { axe } from "@testing/axe";
 
 class MockValidateService {
@@ -147,18 +147,36 @@ describe("ContainerDetailsComponent", () => {
     const saveSpy = jest.spyOn(containerService, "setContainerInfos").mockReturnValue([of({}), of({})] as never);
     const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
 
+    component.isEditingInfo.set(true);
+
     component.saveInfo({ a: "1", b: "2" });
 
     expect(saveSpy).toHaveBeenCalledWith("Mock serial", { a: "1", b: "2" });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(component.isEditingInfo()).toBe(false);
   });
 
-  it("saveInfo sends nothing without changed entries", () => {
+  it("saveInfo sends nothing without changed entries and ends the editing", () => {
     jest.spyOn(containerService, "setContainerInfos").mockReturnValue([]);
     const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+    component.isEditingInfo.set(true);
 
     component.saveInfo({});
 
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(component.isEditingInfo()).toBe(false);
+  });
+
+  it("saveInfo keeps the Information card in edit mode when a request fails", () => {
+    jest
+      .spyOn(containerService, "setContainerInfos")
+      .mockReturnValue([of({}), throwError(() => new Error("403"))] as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+    component.isEditingInfo.set(true);
+
+    component.saveInfo({ a: "1", b: "2" });
+
+    expect(component.isEditingInfo()).toBe(true);
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 

@@ -85,7 +85,8 @@ export class DetailsInfoCardComponent {
   readonly blockEditing = input(false);
   readonly isEditing = model(false);
 
-  // The changed and added entries; the page sends them and reloads the object.
+  // The changed and added entries. The page sends them and, once they are stored, ends the editing and reloads the
+  // object; after a failed save the card stays in edit mode with the typed values.
   readonly save = output<Record<string, string>>();
   readonly deleteEntry = output<string>();
 
@@ -205,7 +206,5 @@ export class DetailsInfoCardComponent {
       Object.entries(entries).filter(([entryKey, entryValue]) => entryValue !== stored[entryKey])
     );
     this.save.emit(changed);
-    this.newInfoForm().reset({ key: "", value: "" });
-    this.isEditing.set(false);
   }
 }

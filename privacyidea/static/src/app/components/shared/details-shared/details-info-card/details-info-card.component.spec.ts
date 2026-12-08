@@ -117,7 +117,7 @@ describe("DetailsInfoCardComponent", () => {
       expect(component.info()).toEqual({ a: "1", hidden: "x", maintained: "m", settable: "s" });
     });
 
-    it("emits only the changed and the added entries on save, and leaves edit mode", () => {
+    it("emits only the changed and the added entries on save, and stays in edit mode until the page ends it", () => {
       type(valueOf("a").querySelector("textarea")!, "2");
       type(newKeyField(), " b ");
       type(newValueField(), "3");
@@ -126,7 +126,20 @@ describe("DetailsInfoCardComponent", () => {
       fixture.detectChanges();
 
       expect(saved).toHaveBeenCalledWith({ a: "2", b: "3" });
-      expect(component.isEditing()).toBe(false);
+      expect(component.isEditing()).toBe(true);
+    });
+
+    it("keeps the typed values when the page does not end the editing, as after a failed save", () => {
+      type(valueOf("a").querySelector("textarea")!, "2");
+      type(newKeyField(), "b");
+      type(newValueField(), "3");
+
+      headerButton("Save")!.click();
+      fixture.detectChanges();
+
+      expect(valueOf("a").querySelector("textarea")!.value).toBe("2");
+      expect(newKeyField().value).toBe("b");
+      expect(newValueField().value).toBe("3");
     });
 
     it("emits no entries when nothing was changed", () => {
@@ -220,7 +233,6 @@ describe("DetailsInfoCardComponent", () => {
       newValueField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
 
       expect(saved).toHaveBeenCalledWith({ b: "3" });
-      expect(component.isEditing()).toBe(false);
     });
 
     it("cancels on Escape in a field and drops the typed text", () => {

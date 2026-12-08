@@ -233,11 +233,26 @@ describe("TokenDetailsComponent", () => {
       settable_info_keys: ["hashlib"]
     });
 
+    component.isEditingInfo.set(true);
+
     component.saveInfo({ b: "2" });
 
     expect(tokenSvc.setTokenInfos).toHaveBeenCalledWith("Mock serial", { b: "2" }, ["tokenkind", "hashlib"],
       ["hashlib"]);
     expect(reloadSpy).toHaveBeenCalled();
+    expect(component.isEditingInfo()).toBe(false);
+  });
+
+  it("saveInfo keeps the Information card in edit mode when the save fails", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    (tokenSvc.setTokenInfos as jest.Mock).mockReturnValueOnce(throwError(() => new Error("403")));
+    component.isEditingInfo.set(true);
+
+    component.saveInfo({ b: "2" });
+
+    expect(component.isEditingInfo()).toBe(true);
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("deleteInfo deletes the entry and reloads the details", () => {

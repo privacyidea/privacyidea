@@ -441,8 +441,11 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
       .setTokenInfos(this.tokenSerial(), entries, this.readonlyInfoKeys(), this.settableInfoKeys())
       .subscribe({
         next: () => {
+          this.isEditingInfo.set(false);
           this.tokenDetailResource.reload();
-        }
+        },
+        // The service has shown the error; the card stays in edit mode with the typed values.
+        error: () => undefined
       });
   }
 

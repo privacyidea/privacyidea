@@ -354,12 +354,16 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     // One request per entry; without changed entries there is nothing to send.
     const requests = this.containerService.setContainerInfos(this.containerSerial(), entries);
     if (requests.length === 0) {
+      this.isEditingInfo.set(false);
       return;
     }
     forkJoin(requests).subscribe({
       next: () => {
+        this.isEditingInfo.set(false);
         this.containerDetailResource.reload();
-      }
+      },
+      // The service has shown the error; the card stays in edit mode with the typed values.
+      error: () => undefined
     });
   }
 
