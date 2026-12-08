@@ -370,7 +370,9 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     }
     const currentTokenType = this.tokenService.selectedTokenType();
     if (!currentTokenType) {
-      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`);
+      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`, {
+        persistent: false
+      });
       return false;
     }
 
@@ -385,7 +387,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const strategy: EnrollTokenBase | undefined = this.enrollSwitch()?.currentStrategy();
     if (!strategy) {
       this.notificationService.warning(
-        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`
+        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`,
+        { persistent: false }
       );
       return false;
     }

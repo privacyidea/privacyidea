@@ -102,7 +102,9 @@ describe("ContainerDetailsStatesComponent", () => {
 
     internals.field.commit();
 
-    expect(notificationService.error).toHaveBeenCalledWith("At least one state must be selected.");
+    expect(notificationService.error).toHaveBeenCalledWith("At least one state must be selected.", {
+      persistent: false
+    });
     expect(containerService.setStates).not.toHaveBeenCalled();
   });
 

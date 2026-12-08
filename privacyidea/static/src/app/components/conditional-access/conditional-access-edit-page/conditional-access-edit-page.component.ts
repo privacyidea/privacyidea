@@ -617,7 +617,8 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
     // the policy list revealed since then is caught here.
     if (this.nameConflict()) {
       this.notificationService.error(
-        $localize`:@@conditionalAccess.nameAlreadyUsedBlocker:A policy with this name already exists.`
+        $localize`:@@conditionalAccess.nameAlreadyUsedBlocker:A policy with this name already exists.`,
+        { persistent: false }
       );
       return Promise.resolve(false);
     }

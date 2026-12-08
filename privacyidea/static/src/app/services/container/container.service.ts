@@ -1062,7 +1062,9 @@ export class ContainerService extends FilterableTableService implements Containe
         : data.containers[0].tokens.filter((token) => token.active);
 
     if (tokensForAction.length === 0) {
-      this.notificationService.warning($localize`:@@container.noTokensForAction:No tokens for action.`);
+      this.notificationService.warning($localize`:@@container.noTokensForAction:No tokens for action.`, {
+        persistent: false
+      });
       return of(null);
     }
     return forkJoin(
@@ -1096,7 +1098,9 @@ export class ContainerService extends FilterableTableService implements Containe
 
     if (tokensForAction.length === 0) {
       console.error("No tokens to remove. Returning []");
-      this.notificationService.warning($localize`:@@container.noTokensToRemove:No tokens to remove.`);
+      this.notificationService.warning($localize`:@@container.noTokensToRemove:No tokens to remove.`, {
+        persistent: false
+      });
       return of(null);
     }
 

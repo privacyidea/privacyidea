@@ -366,7 +366,9 @@ describe("PolicyEditPageComponent – create mode", () => {
 
       await component.onSave();
 
-      expect(notificationService.error).toHaveBeenCalledWith("A policy with this name already exists.");
+      expect(notificationService.error).toHaveBeenCalledWith("A policy with this name already exists.", {
+        persistent: false
+      });
     });
 
     it("does not save a name that the policy list reveals as taken after the pending-changes dialog opened", async () => {

@@ -141,7 +141,8 @@ describe("TokenRolloverComponent", () => {
     await component.rolloverToken();
 
     expect(notificationService.warning).toHaveBeenCalledWith(
-      "Please fill in all required fields or correct invalid entries."
+      "Please fill in all required fields or correct invalid entries.",
+      { persistent: false }
     );
     expect(tokenService.enrollToken).not.toHaveBeenCalled();
   });
@@ -254,7 +255,8 @@ describe("TokenRolloverComponent", () => {
     installStrategy(component, undefined);
     await component.rolloverToken();
     expect(notificationService.warning).toHaveBeenCalledWith(
-      "Rollover action is not available for the selected token type."
+      "Rollover action is not available for the selected token type.",
+      { persistent: false }
     );
   });
 

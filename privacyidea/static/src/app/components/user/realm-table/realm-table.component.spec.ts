@@ -601,7 +601,7 @@ describe("RealmTableComponent", () => {
 
     component.saveEditedRealm(row);
 
-    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.");
+    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.", { persistent: false });
     expect(realmService.createRealm).not.toHaveBeenCalled();
     expect(component.isSavingEditedRealm()).toBe(false);
   });

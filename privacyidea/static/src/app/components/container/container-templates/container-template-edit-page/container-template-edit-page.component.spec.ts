@@ -410,7 +410,9 @@ describe("ContainerTemplateEditPageComponent", () => {
     const scrollSpy = jest.spyOn(editComponent(), "scrollToFirstInvalid");
     await component.onAction("save");
 
-    expect(notificationService.warning).toHaveBeenCalledWith("There are invalid token configurations.");
+    expect(notificationService.warning).toHaveBeenCalledWith("There are invalid token configurations.", {
+      persistent: false
+    });
     expect(scrollSpy).toHaveBeenCalled();
     expect(postSpy).not.toHaveBeenCalled();
     expect(navigateSpy).not.toHaveBeenCalled();
