@@ -254,13 +254,40 @@ $button-low-contrast-variant: linear-gradient(
   @extend %action-button-base;
   background-color: $bg;
 
-  // Keyboard focus gets a ring; Material's focus state layer alone is too faint to see. It is drawn inside the button
-  // so a clipping ancestor cannot cut it off: a band of the background, then a ring of the label colour, which the
-  // button already sets apart from its background.
-  &:focus-visible {
-    box-shadow:
-      inset 0 0 0 2px $bg,
-      inset 0 0 0 4px $color;
+  // Keyboard focus gets a mark of its own; Material's focus state layer alone is too faint to see. It is drawn inside
+  // the button so a clipping ancestor cannot cut it off. An outlined button thickens its border to 3px and takes a 16%
+  // tint, twice the hover one; a filled one has no border, so it gets a ring of the label colour 2px inside its edge.
+  // The ring is a pseudo-element with the button's radius: an inset shadow would square off its inner corners.
+  @if $border {
+    @include mat.button-overrides(
+      (
+        outlined-focus-state-layer-opacity: 0.16
+      )
+    );
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px $color;
+    }
+  } @else {
+    // Hover and focus darken a filled button in the light theme and lighten it in the dark one, as on the outlined
+    // buttons, moving the fill away from its label. A layer of the text colour changes a deep fill less than a tint
+    // changes a light one, so it is stronger here: 12% on hover, 20% on focus.
+    @include mat.button-overrides(
+      (
+        outlined-state-layer-color: var(--mat-sys-on-surface),
+        outlined-hover-state-layer-opacity: 0.12,
+        outlined-focus-state-layer-opacity: 0.2
+      )
+    );
+
+    &:focus-visible::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border: 2px solid $color;
+      border-radius: var(--border-radius);
+      pointer-events: none;
+    }
   }
 
   // Material's outlined-button rule (.mat-mdc-outlined-button:not(:disabled) / [disabled]) reads the
@@ -337,8 +364,13 @@ $button-low-contrast-variant: linear-gradient(
     background-color: var(--mat-sys-primary);
   }
 
+  // The badge sits above the state layer, so it takes the hovered fill itself.
   &:hover .icon-badge-overlay {
-    background-color: var(--mat-sys-primary-base-active);
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-on-surface) 12%,
+      var(--mat-sys-primary)
+    );
   }
 }
 
@@ -352,7 +384,6 @@ $button-low-contrast-variant: linear-gradient(
     var(--mat-sys-surface-container-lowest),
     $ripple: var(--red-light-active),
     $ripple-mdc: var(--rose-bg),
-    $layer: var(--rose-bg),
     $border: false,
     $primary: true
   );
@@ -370,7 +401,7 @@ $button-low-contrast-variant: linear-gradient(
 
 .action-button-warn-secondary {
   // The orange of the warning ramp, set deep enough that the label keeps 4.5:1 on the card in both themes, also under
-  // the hover and focus state layer.
+  // the 16% focus tint.
   @include action-button(
     var(--mat-sys-surface-container-lowest),
     var(--warn-base),
