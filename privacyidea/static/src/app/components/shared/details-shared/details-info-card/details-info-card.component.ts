@@ -81,6 +81,9 @@ export class DetailsInfoCardComponent {
   readonly settableKeys = input<readonly string[]>([]);
   readonly undeletableKeys = input<readonly string[]>([]);
   readonly editable = input(false);
+  // Only the settable entries may be changed, e.g. with the right to set them but not to change the info itself: then
+  // the other entries are read only and none can be added or deleted.
+  readonly settableOnly = input(false);
   // True while any field of the page is edited, this card included, or the object is locked.
   readonly blockEditing = input(false);
   readonly isEditing = model(false);
@@ -159,11 +162,14 @@ export class DetailsInfoCardComponent {
   }
 
   protected isKeyEditable(key: string): boolean {
-    return !this.readonlyKeys().includes(key) || this.settableKeys().includes(key);
+    if (this.settableKeys().includes(key)) {
+      return true;
+    }
+    return !this.settableOnly() && !this.readonlyKeys().includes(key);
   }
 
   protected isKeyDeletable(key: string): boolean {
-    return !this.undeletableKeys().includes(key);
+    return !this.settableOnly() && !this.undeletableKeys().includes(key);
   }
 
   protected toggleEdit(): void {

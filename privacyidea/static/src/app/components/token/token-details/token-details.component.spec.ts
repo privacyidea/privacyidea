@@ -128,6 +128,13 @@ describe("TokenDetailsComponent", () => {
     fixture.detectChanges();
   });
 
+  const grantRights = (rights: string[]): void => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights
+    });
+  };
+
   it("creates", () => {
     expect(component).toBeTruthy();
   });
@@ -225,6 +232,7 @@ describe("TokenDetailsComponent", () => {
   });
 
   it("saveInfo sends the entries with the keys the token maintains and reloads the details", () => {
+    grantRights(["set"]);
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
     component.tokenDetails.set({
@@ -434,6 +442,7 @@ describe("TokenDetailsComponent", () => {
   });
 
   it("reports the restricted token info entries of the token, and nothing without one", () => {
+    grantRights(["set"]);
     component.tokenDetails.set({
       ...component.tokenDetails(),
       readonly_info_keys: ["tokenkind", "hashlib"],
@@ -450,6 +459,65 @@ describe("TokenDetailsComponent", () => {
     expect(component.readonlyInfoKeys()).toEqual([]);
     expect(component.undeletableInfoKeys()).toEqual([]);
     expect(component.settableInfoKeys()).toEqual([]);
+  });
+
+  it("keeps the settable entries read only without the set right, which POST /token/set requires", () => {
+    grantRights(["settokeninfo"]);
+    component.tokenDetails.set({
+      ...component.tokenDetails(),
+      readonly_info_keys: ["tokenkind", "hashlib"],
+      settable_info_keys: ["hashlib"]
+    });
+    fixture.detectChanges();
+
+    expect(component.settableInfoKeys()).toEqual([]);
+    const card: DetailsInfoCardComponent = fixture.debugElement.query(
+      By.directive(DetailsInfoCardComponent)
+    ).componentInstance;
+    expect(card.settableKeys()).toEqual([]);
+
+    component.saveInfo({ hashlib: "sha256" });
+    expect(tokenSvc.setTokenInfos).toHaveBeenLastCalledWith(
+      "Mock serial",
+      { hashlib: "sha256" },
+      ["tokenkind", "hashlib"],
+      []
+    );
+  });
+
+  describe("editing the Information card by right", () => {
+    const infoCard = (): DetailsInfoCardComponent =>
+      fixture.debugElement.query(By.directive(DetailsInfoCardComponent)).componentInstance;
+    const showRights = (rights: string[]): void => {
+      grantRights(rights);
+      component.tokenDetails.set({
+        ...component.tokenDetails(),
+        readonly_info_keys: ["tokenkind", "hashlib"],
+        settable_info_keys: ["hashlib"]
+      });
+      fixture.detectChanges();
+    };
+
+    it("lets an administrator with settokeninfo change every entry the server accepts", () => {
+      showRights(["settokeninfo", "set"]);
+
+      expect(infoCard().editable()).toBe(true);
+      expect(infoCard().settableOnly()).toBe(false);
+    });
+
+    it("lets an administrator with only the set right change the settable entries alone", () => {
+      showRights(["set"]);
+
+      expect(infoCard().editable()).toBe(true);
+      expect(infoCard().settableOnly()).toBe(true);
+      expect(infoCard().settableKeys()).toEqual(["hashlib"]);
+    });
+
+    it("offers no editing without either right", () => {
+      showRights([]);
+
+      expect(infoCard().editable()).toBe(false);
+    });
   });
 
   describe("rollover button", () => {

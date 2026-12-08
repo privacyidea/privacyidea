@@ -73,7 +73,7 @@
         </dd>
       }
     </dl>
-    @if (isEditing()) {
+    @if (isEditing() && !settableOnly()) {
       <mat-divider class="info-divider" />
       <div class="info-add-row">
         <mat-form-field

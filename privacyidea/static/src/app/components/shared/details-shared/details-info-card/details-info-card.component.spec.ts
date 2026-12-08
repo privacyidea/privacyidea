@@ -111,6 +111,26 @@ describe("DetailsInfoCardComponent", () => {
       expect(valueOf("settable").querySelector("textarea")!.value).toBe("s");
     });
 
+    describe("with only the settable entries open to change", () => {
+      beforeEach(() => set("settableOnly", true));
+
+      it("offers a field for the settable entries alone, and nothing to add or delete", () => {
+        expect(valueOf("settable").querySelector("textarea")!.value).toBe("s");
+        expect(valueOf("a").querySelector("textarea")).toBeNull();
+        expect(valueOf("a").textContent).toContain("1");
+        expect(fixture.nativeElement.querySelector("button[aria-label='Delete Information']")).toBeNull();
+        expect(newKeyField()).toBeNull();
+      });
+
+      it("saves the changed settable entry", () => {
+        type(valueOf("settable").querySelector("textarea")!, "t");
+
+        headerButton("Save")!.click();
+
+        expect(saved).toHaveBeenCalledWith({ settable: "t" });
+      });
+    });
+
     it("keeps the typed text in the draft and leaves the stored entries alone until saved", () => {
       type(valueOf("a").querySelector("textarea")!, "2");
 
