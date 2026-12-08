@@ -403,6 +403,8 @@ allowed to resynchronize a token.
 
 .. versionadded:: 2.0
 
+.. _policy_assign:
+
 assign
 ~~~~~~
 

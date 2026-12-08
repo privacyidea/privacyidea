@@ -17,11 +17,11 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <app-dialog-wrapper
-  width="l"
+  width="xl"
   (actionTriggered)="rolloverToken()"
   [title]="title()"
   [actions]="dialogActions()">
-  <div class="enroll-sections">
+  <div class="enroll-sections rollover-form">
     <app-enroll-token-type-switch
       [tokenTypeKey]="token()?.type ?? ''"
       [enrollmentData]="token()"

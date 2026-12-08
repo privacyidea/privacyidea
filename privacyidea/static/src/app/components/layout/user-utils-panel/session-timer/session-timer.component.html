@@ -35,7 +35,7 @@
     (click)="toggle()"
     [ngClass]="[
       sessionTimerService.remainingTime()! < 31000
-        ? 'red-light'
+        ? 'red'
         : sessionTimerService.remainingTime()! < 60000
           ? 'yellow-light'
           : 'on-surface-variant'
