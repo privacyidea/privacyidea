@@ -137,10 +137,15 @@ export class NotificationService implements NotificationServiceInterface {
     const queue = this._queue;
     this._queue = [];
 
-    // A message that is still on screen and that nobody closed yet is kept, so a later notification never replaces it.
-    const open = this._persistent?.entries ?? [];
+    // A persistent message that is still on screen and that nobody closed yet is kept, so a later notification never
+    // replaces it. A timed message merged into that snackbar is not kept, so it does not outlive its cause.
+    const shown = this._persistent?.entries ?? [];
+    const open = shown.filter((m) => m.persistent);
     const isOpen = (m: QueuedNotification) => open.some((o) => o.severity === m.severity && o.message === m.message);
-    const entries = [...open, ...queue.filter((m) => !isOpen(m))];
+    const added = queue.filter((m) => !isOpen(m));
+    // Every queued message is already on screen: reopening the same text would animate and announce it again.
+    if (added.length === 0 && open.length === shown.length) return;
+    const entries = [...open, ...added];
 
     if (entries.length === 1) {
       const m = entries[0];
@@ -243,9 +248,9 @@ export class NotificationService implements NotificationServiceInterface {
       const snackBarElement = (snackBarRef.containerInstance as unknown as { _elementRef: ElementRef<HTMLElement> })
         ._elementRef.nativeElement;
       if (persistent) return;
-      snackBarElement.addEventListener("mouseenter", () => this._hold("hover"));
+      snackBarElement.addEventListener("mouseenter", () => this._hold("hover", snackBarRef));
       snackBarElement.addEventListener("mouseleave", () => this._release("hover", snackBarRef));
-      snackBarElement.addEventListener("focusin", () => this._hold("focus"));
+      snackBarElement.addEventListener("focusin", () => this._hold("focus", snackBarRef));
       snackBarElement.addEventListener("focusout", () => this._release("focus", snackBarRef));
     });
   }
@@ -263,7 +268,9 @@ export class NotificationService implements NotificationServiceInterface {
     }
   }
 
-  private _hold(source: "hover" | "focus"): void {
+  // A snackbar that was replaced or closed no longer owns the countdown, so its late events are ignored.
+  private _hold<T>(source: "hover" | "focus", snackBarRef: MatSnackBarRef<T>): void {
+    if (snackBarRef !== this.activeRef) return;
     if (this._holds.size === 0) {
       this._clearTimer();
       const elapsed = Date.now() - this.startTime;
@@ -273,6 +280,7 @@ export class NotificationService implements NotificationServiceInterface {
   }
 
   private _release<T>(source: "hover" | "focus", snackBarRef: MatSnackBarRef<T>): void {
+    if (snackBarRef !== this.activeRef) return;
     this._holds.delete(source);
     if (this._holds.size === 0 && this.remainingTime > 0) {
       this.startTime = Date.now();

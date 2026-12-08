@@ -427,24 +427,54 @@ describe("NotificationService", () => {
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
-    it("is not listed twice when it is reported again", () => {
+    it("is not opened and announced again when it is reported again", () => {
       service.error("Could not save");
       flushDebounce();
       service.error("Could not save");
       flushDebounce();
 
-      expect(snackBar.call(1).message).toBe("Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
-    it("is forgotten once the user has closed it", () => {
+    it("is not listed twice when it is reported again together with a new message", () => {
       service.error("Could not save");
       flushDebounce();
-      snackBar.emitAfterDismissed();
+      service.error("Could not save");
       service.success("Saved");
       flushDebounce();
 
-      expect(snackBar.call(1).message).toBe("Saved");
-      expect(snackBar.call(1).config.panelClass).toEqual(["success-snackbar"]);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message.match(/Could not save/g)).toHaveLength(1);
+    });
+
+    it("drops a merged timed warning when it is reported again", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      service.error("Could not save");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
+      expect(snackBar.call(2).message).toBe("Could not save");
+    });
+
+    it("does not keep a timed warning merged into it for later notifications", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      expect(snackBar.call(1).message).toContain("• Fill in the required fields");
+
+      service.success("Saved");
+      flushDebounce();
+
+      const { message, config } = snackBar.call(2);
+      expect(message).toContain("• Could not save");
+      expect(message).toContain("• Saved");
+      expect(message).not.toContain("Fill in the required fields");
+      expect(config.panelClass).toEqual(["error-snackbar"]);
     });
   });
   describe("a warning with persistent: false", () => {
@@ -471,6 +501,69 @@ describe("NotificationService", () => {
       flushDebounce();
       jest.advanceTimersByTime(60_000);
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a replaced snackbar", () => {
+    type Listeners = Record<string, (() => void)[]>;
+    let refs: { ref: MockRef; listeners: Listeners }[];
+
+    beforeEach(() => {
+      refs = [];
+      snackBar.openFromComponent.mockImplementation(() => {
+        const listeners: Listeners = {};
+        const ref = {
+          afterOpened: jest.fn(() => new Subject<void>()),
+          afterDismissed: jest.fn(() => new Subject<void>()),
+          dismiss: jest.fn(),
+          containerInstance: {
+            _elementRef: {
+              nativeElement: {
+                addEventListener: jest.fn((type: string, cb: () => void) => {
+                  listeners[type] ??= [];
+                  listeners[type].push(cb);
+                })
+              }
+            }
+          }
+        } as unknown as MockRef;
+        refs.push({ ref, listeners });
+        return ref;
+      });
+    });
+
+    const openAndListen = (message: string) => {
+      service.success(message);
+      flushDebounce();
+      const entry = refs[refs.length - 1];
+      (entry.ref.afterOpened as jest.Mock).mock.results[0].value.next();
+      return entry;
+    };
+    const fire = (entry: { listeners: Listeners }, type: string) => (entry.listeners[type] || []).forEach((cb) => cb());
+
+    it.each([
+      { enter: "mouseenter", leave: "mouseleave" },
+      { enter: "focusin", leave: "focusout" }
+    ])("does not stop the countdown of the new one on $leave", ({ enter, leave }) => {
+      const old = openAndListen("First");
+      fire(old, enter);
+      const current = openAndListen("Second");
+
+      fire(old, leave);
+      jest.advanceTimersByTime(totalDuration);
+
+      expect(current.ref.dismiss).toHaveBeenCalledTimes(1);
+      expect(old.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it.each(["mouseenter", "focusin"])("does not pause the countdown of the new one on %s", (enter) => {
+      const old = openAndListen("First");
+      const current = openAndListen("Second");
+
+      fire(old, enter);
+      jest.advanceTimersByTime(totalDuration);
+
+      expect(current.ref.dismiss).toHaveBeenCalledTimes(1);
     });
   });
 
