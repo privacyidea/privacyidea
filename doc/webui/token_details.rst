@@ -179,7 +179,7 @@ In the *Test* card, the administrator can check whether a token works:
 
 * *Test Token* checks the OTP PIN followed by the OTP value, entered in *PIN and/or OTP*, like an authentication
   request.
-* *Verify OTP Value* checks only the OTP value, without the OTP PIN. It requires the admin right
+* *Test OTP Only* checks only the OTP value, without the OTP PIN. It requires the admin right
   :ref:`policy_tokenlist` and is not shown for token types that can not be checked by the OTP value alone, such as
   Simple Pass, push or TiQR tokens.
 * *Trigger Challenge* creates a challenge for the token without the OTP PIN and shows the challenge message. The
