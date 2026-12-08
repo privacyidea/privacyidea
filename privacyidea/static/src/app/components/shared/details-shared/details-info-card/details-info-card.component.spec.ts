@@ -235,6 +235,40 @@ describe("DetailsInfoCardComponent", () => {
       expect(newValueField().value).toBe("3");
     });
 
+    describe("when the entries are reloaded during editing, e.g. after deleting one", () => {
+      beforeEach(() => set("info", { a: "1", b: "2", c: "3" }));
+
+      it("keeps the typed values of the remaining entries and drops the deleted one", () => {
+        type(valueOf("a").querySelector("textarea")!, "typed");
+        type(valueOf("b").querySelector("textarea")!, "typed too");
+
+        set("info", { a: "1", c: "3" });
+
+        expect(valueOf("a").querySelector("textarea")!.value).toBe("typed");
+        expect(fixture.nativeElement.querySelectorAll("dt")).toHaveLength(2);
+        headerButton("Save")!.click();
+        expect(saved).toHaveBeenCalledWith({ a: "typed" });
+      });
+
+      it("shows the reloaded value of an entry that was not changed", () => {
+        type(valueOf("a").querySelector("textarea")!, "typed");
+
+        set("info", { a: "1", c: "changed elsewhere" });
+
+        expect(valueOf("c").querySelector("textarea")!.value).toBe("changed elsewhere");
+      });
+
+      it("keeps the add row", () => {
+        type(newKeyField(), "new");
+        type(newValueField(), "value");
+
+        set("info", { a: "1", c: "3" });
+
+        expect(newKeyField().value).toBe("new");
+        expect(newValueField().value).toBe("value");
+      });
+    });
+
     it("emits no entries when nothing was changed", () => {
       component.saveInfo();
 

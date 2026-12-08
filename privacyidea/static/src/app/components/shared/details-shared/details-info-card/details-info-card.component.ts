@@ -106,11 +106,24 @@ export class DetailsInfoCardComponent {
     source: () => this.isEditing(),
     computation: () => ({ key: "", value: "" })
   });
-  // The entries as they are edited. It starts from the stored values and is taken from them again when the editing
-  // starts and when they are reloaded, so the shown values stay untouched until a save has been reloaded.
+  // The entries as they are edited. It starts from the stored values when the editing starts. A reload during the
+  // editing, e.g. after deleting an entry, keeps the typed values of the entries that are still there and takes the
+  // reloaded value of the others.
   protected readonly infoDraft: WritableSignal<Record<string, string>> = linkedSignal({
     source: () => ({ editing: this.isEditing(), info: this.info() ?? {} }),
-    computation: ({ info }) => ({ ...info })
+    computation: ({ editing, info }, previous) => {
+      const draft = { ...info };
+      if (!editing || !previous?.source.editing) {
+        return draft;
+      }
+      const storedBefore = previous.source.info;
+      for (const [key, value] of Object.entries(previous.value)) {
+        if (key in info && value !== storedBefore[key]) {
+          draft[key] = value;
+        }
+      }
+      return draft;
+    }
   });
   protected readonly infoForm = form(this.infoDraft);
   protected readonly newInfoForm = form(this.newInfo, (path) => {
