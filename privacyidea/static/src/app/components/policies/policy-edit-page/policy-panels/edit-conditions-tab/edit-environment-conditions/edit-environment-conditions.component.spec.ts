@@ -19,6 +19,7 @@
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
@@ -435,6 +436,20 @@ describe("EditEnvironmentConditionsComponent", () => {
       hint.click();
       fixture.detectChanges();
       expect(select.panelOpen).toBe(false);
+    });
+
+    it("does not open the client suggestions or focus the client input when its hint is clicked", async () => {
+      const triggerElement = fixture.debugElement.query(By.directive(MatAutocompleteTrigger));
+      const trigger = triggerElement.injector.get(MatAutocompleteTrigger);
+      const input = triggerElement.nativeElement as HTMLInputElement;
+      const hint = input.closest("mat-form-field")!.querySelector<HTMLElement>("app-info-hint button")!;
+
+      hint.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(trigger.panelOpen).toBe(false);
+      expect(document.activeElement).not.toBe(input);
     });
   });
 });

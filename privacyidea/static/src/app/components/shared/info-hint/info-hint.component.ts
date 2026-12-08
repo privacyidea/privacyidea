@@ -25,13 +25,15 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 /**
  * A muted info icon that reveals a longer explanation in a tooltip on hover/focus,
  * so extra guidance is available on demand without cluttering the layout. Place it
- * next to a field (e.g. as a `matSuffix`) or a section heading.
+ * next to a field (e.g. as a `matSuffix`) or a section heading. A click on the icon
+ * stays inside it, so the form field around it does not open its select or focus its input.
  */
 @Component({
   selector: "app-info-hint",
   templateUrl: "./info-hint.component.html",
   styleUrls: ["./info-hint.component.scss"],
-  imports: [TooltipAriaLabelDirective, MatIcon, MatIconButton, MatTooltip]
+  imports: [TooltipAriaLabelDirective, MatIcon, MatIconButton, MatTooltip],
+  host: { "(click)": "$event.stopPropagation()" }
 })
 export class InfoHintComponent {
   readonly text = input.required<string>();

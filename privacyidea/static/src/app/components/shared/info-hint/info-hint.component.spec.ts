@@ -55,6 +55,17 @@ describe("InfoHintComponent", () => {
     expect(button.nativeElement.getAttribute("aria-label")).toBe("About priority");
   });
 
+  it("does not pass a click on to its container", () => {
+    const parent = (fixture.nativeElement as HTMLElement).parentElement!;
+    const parentListener = jest.fn();
+    parent.addEventListener("click", parentListener);
+
+    fixture.debugElement.query(By.css("button")).nativeElement.click();
+
+    parent.removeEventListener("click", parentListener);
+    expect(parentListener).not.toHaveBeenCalled();
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

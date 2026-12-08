@@ -257,10 +257,17 @@ describe("EditUserConditionsComponent", () => {
     });
 
     it("places the check-all hint next to the checkbox and keeps its description", () => {
-      const wrapper = (fixture.nativeElement as HTMLElement).querySelector(".check-all-resolvers")!;
-      expect(wrapper.querySelector("mat-checkbox")).not.toBeNull();
-      expect(wrapper.querySelector("app-info-hint")).not.toBeNull();
-      expect(wrapper.querySelector("#check-all-resolvers-description")).not.toBeNull();
+      const root = fixture.nativeElement as HTMLElement;
+      const wrapper = root.querySelector(".check-all-resolvers")!;
+      const checkbox = wrapper.querySelector("mat-checkbox")!;
+      const hint = wrapper.querySelector("app-info-hint")!;
+      const description = wrapper.querySelector("#check-all-resolvers-description")!;
+      expect(checkbox).not.toBeNull();
+      expect(hint).not.toBeNull();
+      expect(hint.parentElement).toBe(checkbox.parentElement);
+      expect(hint.parentElement!.classList).toContain("check-all-row");
+      expect(description).not.toBeNull();
+      expect(description.closest(".check-all-row")).toBeNull();
     });
   });
 });

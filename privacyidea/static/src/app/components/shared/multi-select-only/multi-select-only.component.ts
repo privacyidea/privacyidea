@@ -32,13 +32,13 @@ import {
 } from "@angular/core";
 
 import { LiveAnnouncer } from "@angular/cdk/a11y";
-import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { MatButtonModule } from "@angular/material/button";
 import { MatOption } from "@angular/material/core";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSelect, MatSelectChange, MatSelectModule } from "@angular/material/select";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 
 /** Keys that carry nothing but a modifier: they never move the highlight, so the marker stays put. */
 const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);

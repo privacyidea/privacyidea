@@ -73,8 +73,7 @@
   @if (infoText(); as text) {
     <app-info-hint
       matSuffix
-      [text]="text"
-      (click)="$event.stopPropagation()" />
+      [text]="text" />
   }
   @if (errorText(); as text) {
     <mat-hint

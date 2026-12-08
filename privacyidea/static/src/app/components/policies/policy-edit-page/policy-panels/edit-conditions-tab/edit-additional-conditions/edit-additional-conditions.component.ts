@@ -30,8 +30,8 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
-import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import {
   AdditionalCondition,
@@ -165,16 +165,16 @@ export class EditAdditionalConditionsComponent {
     return [];
   });
 
-  /** What the selected section reads, or the general text while none is selected. */
+  /** What the selected section reads, or the general text while none or an unknown one is selected. */
   readonly sectionInfo = computed(() => {
     const section = this.condition().section;
-    return section ? SECTION_INFO[section] : GENERAL_SECTION_INFO;
+    return (section && SECTION_INFO[section]) || GENERAL_SECTION_INFO;
   });
 
-  /** What the selected comparator does, or the general text while none is selected. */
+  /** What the selected comparator does, or the general text while none or an unknown one is selected. */
   readonly comparatorInfo = computed(() => {
     const comparator = this.condition().comparator;
-    return comparator ? COMPARATOR_INFO[comparator] : GENERAL_COMPARATOR_INFO;
+    return (comparator && COMPARATOR_INFO[comparator]) || GENERAL_COMPARATOR_INFO;
   });
 
   readonly additionalConditions = computed<AdditionalCondition[]>(() => this.policy().conditions || []);

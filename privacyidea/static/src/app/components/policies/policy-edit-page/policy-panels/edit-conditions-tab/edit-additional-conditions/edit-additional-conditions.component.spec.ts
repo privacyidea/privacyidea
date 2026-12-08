@@ -18,6 +18,7 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
@@ -556,7 +557,6 @@ describe("EditAdditionalConditionsComponent", () => {
 
   describe("info hints", () => {
     const hints = () => fixture.debugElement.queryAll(By.directive(InfoHintComponent));
-    /** The hint inside the form field that holds the given label. */
     const hintOf = (label: string): InfoHintComponent => {
       const field = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
         (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === label
@@ -592,6 +592,14 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
     });
 
+    it("explains the token type of an enrollment in the Request Data section", async () => {
+      setCondition({ section: "Request Data" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
+      expect(hintOf("Section").text()).toContain("hotp");
+      expect(hintOf("Section").text()).toContain("existing token");
+    });
+
     it("follows the selected comparator and shares the text of a pair", async () => {
       setCondition({ comparator: "matches" });
       await flush();
@@ -602,10 +610,26 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["matches"]);
     });
 
+    it("says that a future date is not within the time span for both within-last comparators", async () => {
+      for (const comparator of ["!date_within_last", "date_within_last"]) {
+        setCondition({ comparator });
+        await flush();
+        expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["!date_within_last"]);
+        expect(hintOf("Comparator").text()).toContain("Not within last is true");
+      }
+    });
+
     it("falls back to the general text when the selection is cleared", async () => {
       setCondition({ section: "token", comparator: "equals" });
       await flush();
       setCondition({ section: "", comparator: "" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("shows the general text for a section or comparator it has no text for", async () => {
+      setCondition({ section: "live-check-section", comparator: "live-check-comparator" });
       await flush();
       expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
       expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
@@ -620,6 +644,22 @@ describe("EditAdditionalConditionsComponent", () => {
         await flush();
         expect((select.componentInstance as MatSelect).panelOpen).toBe(false);
       }
+    });
+
+    it("does not open the key suggestions or focus the key input when its hint is clicked", async () => {
+      const field = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Key"
+      )!;
+      const input = field.querySelector<HTMLInputElement>("input")!;
+      const trigger = fixture.debugElement
+        .queryAll(By.directive(MatAutocompleteTrigger))
+        .find((debugElement) => debugElement.nativeElement === input)!.injector.get(MatAutocompleteTrigger);
+
+      field.querySelector<HTMLElement>("app-info-hint button")!.click();
+      await flush();
+
+      expect(trigger.panelOpen).toBe(false);
+      expect(document.activeElement).not.toBe(input);
     });
 
     it("has no hint on the Active column header", async () => {

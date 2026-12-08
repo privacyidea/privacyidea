@@ -19,10 +19,10 @@
 import { COMMA, ENTER } from "@angular/cdk/keycodes";
 import { Component, effect, input, output, signal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
-import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { MatChipInputEvent, MatChipsModule } from "@angular/material/chips";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 
 /**
  * An editable list of strings, shown as removable chips in front of the input that adds them. Enter and comma add the

@@ -99,8 +99,7 @@
           </mat-select>
           <app-info-hint
             matSuffix
-            [text]="sectionInfo()"
-            (click)="$event.stopPropagation()" />
+            [text]="sectionInfo()" />
           @if (hasError(conditionForm.section, ERR.required)) {
             <mat-error i18n="@@policy.conditionSectionRequired">Section is <strong>required</strong>.</mat-error>
           }
@@ -116,8 +115,7 @@
           <app-info-hint
             matSuffix
             text="What happens if the request has no data for the condition. Raise error stops the request with a policy error where the section is checked. For a policy that gives a right, select Condition is false. For one that restricts, select Condition is true."
-            i18n-text="@@policy.conditionInfo.ifDataMissing"
-            (click)="$event.stopPropagation()" />
+            i18n-text="@@policy.conditionInfo.ifDataMissing" />
           @if (hasError(conditionForm.handleMissingData, ERR.required)) {
             <mat-error i18n="@@policy.conditionMissingDataRequired"
               >If Data Missing is <strong>required</strong>.</mat-error
@@ -156,8 +154,7 @@
           </mat-select>
           <app-info-hint
             matSuffix
-            [text]="comparatorInfo()"
-            (click)="$event.stopPropagation()" />
+            [text]="comparatorInfo()" />
           @if (hasError(conditionForm.comparator, ERR.required)) {
             <mat-error i18n="@@policy.conditionComparatorRequired">Comparator is <strong>required</strong>.</mat-error>
           }
