@@ -265,6 +265,20 @@ describe("DetailsUserCardComponent", () => {
       expect(component.isEditing()).toBe(true);
     });
 
+    it("keeps Save focusable but inert while the page assigns the user", () => {
+      render({ userData: noUser, assignAllowed: true, blockEditing: true, isEditing: true, saving: true });
+      chooseUser("realm1", "alice");
+      const assign = jest.fn();
+      component.assign.subscribe(assign);
+
+      const save = button("Save")!;
+      save.click();
+
+      expect(save.disabled).toBe(false);
+      expect(save.getAttribute("aria-disabled")).toBe("true");
+      expect(assign).not.toHaveBeenCalled();
+    });
+
     describe("keys in the user field", () => {
       const userInput = (): HTMLInputElement => fixture.nativeElement.querySelector("input[matInput]");
       const press = (key: string): KeyboardEvent => {
@@ -302,6 +316,16 @@ describe("DetailsUserCardComponent", () => {
 
         expect(press("Enter").defaultPrevented).toBe(true);
         expect(assign).toHaveBeenCalledTimes(1);
+      });
+
+      it("does not save on Enter while the page assigns the user", () => {
+        const assign = jest.fn();
+        component.assign.subscribe(assign);
+        fixture.componentRef.setInput("saving", true);
+        fixture.detectChanges();
+
+        expect(press("Enter").defaultPrevented).toBe(true);
+        expect(assign).not.toHaveBeenCalled();
       });
 
       it("leaves Enter to the open user list while an option is highlighted", () => {

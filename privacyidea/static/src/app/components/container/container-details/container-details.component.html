@@ -110,6 +110,7 @@
         [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
         [blockEditing]="isAnyEditing()"
         [(isEditing)]="isEditingUser"
+        [saving]="isAssigningUser()"
         (assign)="saveUser()"
         (unassign)="unassignUser()" />
 

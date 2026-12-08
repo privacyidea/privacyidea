@@ -160,8 +160,11 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   tokenSerial = this.tokenService.tokenSerial;
   protected readonly userHistoryKeys: readonly string[] = USER_TIMESTAMP_INFO_KEYS;
   isEditingUser = signal(false);
-  // The token details loaded when an assignment succeeded; the form stays open until the reloaded ones arrive.
+  // The token details loaded when an assignment succeeded, null if none were; the form stays open until
+  // the reloaded ones arrive.
   private readonly detailsBeforeAssignment = signal<unknown>(undefined);
+  // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
+  readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
   isAttachedToMachine = computed<boolean>(() => {
     const tokenApplications = this.machineService.tokenApplications();
@@ -337,9 +340,11 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
     effect(() => {
       const before = this.detailsBeforeAssignment();
       if (before === undefined) return;
-      if (this.tokenDetailResource.value() === before && !this.tokenDetailResource.error()) return;
+      // The value of a failed load throws when read, so the error is checked first.
+      if (!this.tokenDetailResource.error() && this.tokenDetailResource.value() === before) return;
       untracked(() => {
         this.detailsBeforeAssignment.set(undefined);
+        this.isAssigningUser.set(false);
         this.userService.selectionFilter.set("");
         this.userService.selectedUserRealm.set("");
         this.isEditingUser.set(false);
@@ -444,6 +449,10 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   }
 
   saveUser(): void {
+    if (this.isAssigningUser()) {
+      return;
+    }
+    this.isAssigningUser.set(true);
     this.tokenService
       .assignUser({
         tokenSerial: this.tokenSerial(),
@@ -452,11 +461,12 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.detailsBeforeAssignment.set(this.tokenDetailResource.value());
+          const loaded = this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : null;
+          this.detailsBeforeAssignment.set(loaded);
           this.tokenDetailResource.reload();
         },
         // The service has shown the error; the form stays open with the chosen user.
-        error: () => undefined
+        error: () => this.isAssigningUser.set(false)
       });
   }
 

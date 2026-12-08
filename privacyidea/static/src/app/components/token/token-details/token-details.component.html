@@ -189,6 +189,7 @@
           [unassignAllowed]="authService.actionAllowed('unassign')"
           [blockEditing]="isAnyEditingOrRevoked()"
           [(isEditing)]="isEditingUser"
+          [saving]="isAssigningUser()"
           (assign)="saveUser()"
           (unassign)="unassignUser()" />
 

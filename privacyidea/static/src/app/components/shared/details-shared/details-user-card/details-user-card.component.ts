@@ -95,6 +95,8 @@ export class DetailsUserCardComponent {
   // True while any field of the page is edited, this card included, or the object is locked.
   readonly blockEditing = input(false);
   readonly isEditing = model(false);
+  // True while the page assigns the chosen user, until the form closes; Save then does nothing.
+  readonly saving = input(false);
 
   // The page assigns the user from UserService.selectionUsernameFilter and selectedUserRealm.
   readonly assign = output<void>();
@@ -130,6 +132,9 @@ export class DetailsUserCardComponent {
   }
 
   protected saveEdit(): void {
+    if (this.saving()) {
+      return;
+    }
     this.assign.emit();
   }
 

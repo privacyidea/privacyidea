@@ -24,6 +24,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import { By } from "@angular/platform-browser";
 import {
   ContainerDetailsComponent,
   formatContainerTimestamp
@@ -45,9 +46,11 @@ import { TokenService } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { ValidateService } from "@services/validate/validate.service";
 import {
+  failResourceLoad,
   MockAuditService,
   MockContainerService,
   MockContentService,
+  MockHttpResourceRef,
   MockNotificationService,
   MockRealmService,
   MockTableUtilsService,
@@ -333,6 +336,45 @@ describe("ContainerDetailsComponent", () => {
     expect(component.isEditingUser()).toBe(false);
   });
 
+  it("closes the assign form when the reload after the assignment fails", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
+    userService.selectedUserRealm.set("realmUser");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+    expect(component.isEditingUser()).toBe(true);
+
+    const resource = containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>;
+    failResourceLoad(resource, new Error("network"));
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(false);
+    expect(userService.selectedUserRealm()).toBe("");
+  });
+
+  it("sends no second assignment while the first one is being reloaded", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
+    userService.selectedUserRealm.set("realmUser");
+    component.isEditingUser.set(true);
+    fixture.detectChanges();
+    const userCard = (): DetailsUserCardComponent =>
+      fixture.debugElement.query(By.directive(DetailsUserCardComponent)).componentInstance;
+
+    component.saveUser();
+    fixture.detectChanges();
+    component.saveUser();
+
+    expect(containerService.assignUser).toHaveBeenCalledTimes(1);
+    expect(userCard().saving()).toBe(true);
+
+    const resource = containerService.containerDetailsResource;
+    resource.value.set({ ...resource.value() } as never);
+    fixture.detectChanges();
+
+    expect(component.isAssigningUser()).toBe(false);
+  });
+
   it("keeps the assign form open when assigning the user fails", () => {
     jest.spyOn(containerService, "assignUser").mockReturnValue(throwError(() => new Error("403")) as never);
     component.isEditingUser.set(true);
@@ -341,6 +383,7 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     expect(component.isEditingUser()).toBe(true);
+    expect(component.isAssigningUser()).toBe(false);
   });
 
   it("selectedStates linkedSignal defaults to [] when containerDetails has no states", () => {

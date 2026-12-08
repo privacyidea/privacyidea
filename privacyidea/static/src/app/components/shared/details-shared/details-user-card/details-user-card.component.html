@@ -75,7 +75,8 @@
       <div class="user-assign-actions">
         <button
           (click)="saveEdit()"
-          [disabled]="!canSave()"
+          [disabled]="!canSave() || saving()"
+          [disabledInteractive]="saving()"
           class="action-button-primary button-width-s"
           mat-stroked-button>
           <mat-icon>save</mat-icon>

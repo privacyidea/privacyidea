@@ -126,8 +126,11 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   states = this.containerService.states;
   isEditingUser = signal(false);
-  // The container details loaded when an assignment succeeded; the form stays open until the reloaded ones arrive.
+  // The container details loaded when an assignment succeeded, null if none were; the form stays open until
+  // the reloaded ones arrive.
   private readonly detailsBeforeAssignment = signal<unknown>(undefined);
+  // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
+  readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
   tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
@@ -188,9 +191,11 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     effect(() => {
       const before = this.detailsBeforeAssignment();
       if (before === undefined) return;
-      if (this.containerDetailResource.value() === before && !this.containerDetailResource.error()) return;
+      // The value of a failed load throws when read, so the error is checked first.
+      if (!this.containerDetailResource.error() && this.containerDetailResource.value() === before) return;
       untracked(() => {
         this.detailsBeforeAssignment.set(undefined);
+        this.isAssigningUser.set(false);
         this.userService.selectionFilter.set("");
         this.userService.selectedUserRealm.set("");
         this.isEditingUser.set(false);
@@ -301,6 +306,10 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     );
   });
   saveUser() {
+    if (this.isAssigningUser()) {
+      return;
+    }
+    this.isAssigningUser.set(true);
     this.containerService
       .assignUser({
         containerSerial: this.containerSerial(),
@@ -309,11 +318,12 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.detailsBeforeAssignment.set(this.containerDetailResource.value());
+          const loaded = this.containerDetailResource.hasValue() ? this.containerDetailResource.value() : null;
+          this.detailsBeforeAssignment.set(loaded);
           this.containerDetailResource.reload();
         },
         // The service has shown the error; the form stays open with the chosen user.
-        error: () => undefined
+        error: () => this.isAssigningUser.set(false)
       });
   }
 

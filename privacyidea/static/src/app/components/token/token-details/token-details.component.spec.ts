@@ -36,6 +36,7 @@ import { TokenDetails, TokenInfo, TokenService, TokenTypeKey } from "@services/t
 import { UserService } from "@services/user/user.service";
 import { ValidateService } from "@services/validate/validate.service";
 import {
+  failResourceLoad,
   MockAuditService,
   MockContainerService,
   MockContentService,
@@ -51,6 +52,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { TokenDetailsComponent } from "./token-details.component";
 import { By } from "@angular/platform-browser";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -239,6 +241,44 @@ describe("TokenDetailsComponent", () => {
     expect(userSvc.selectedUserRealm()).toBe("");
   });
 
+  it("saveUser leaves edit mode when the reload after the assignment fails", () => {
+    const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
+    userSvc.selectedUserRealm.set("realmA");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+    expect(component.isEditingUser()).toBe(true);
+
+    failResourceLoad(tokenSvc.tokenDetailResource, new Error("network"));
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(false);
+    expect(userSvc.selectedUserRealm()).toBe("");
+  });
+
+  it("saveUser sends no second assignment while the first one is being reloaded, and the card shows it", () => {
+    const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
+    userSvc.selectedUserRealm.set("realmA");
+    component.isEditingUser.set(true);
+    fixture.detectChanges();
+    const userCard = (): DetailsUserCardComponent =>
+      fixture.debugElement.query(By.directive(DetailsUserCardComponent)).componentInstance;
+    expect(userCard().saving()).toBe(false);
+
+    component.saveUser();
+    fixture.detectChanges();
+    component.saveUser();
+
+    expect(tokenSvc.assignUser).toHaveBeenCalledTimes(1);
+    expect(userCard().saving()).toBe(true);
+
+    tokenSvc.tokenDetailResource.value.set({ ...tokenSvc.tokenDetailResource.value() });
+    fixture.detectChanges();
+
+    expect(component.isAssigningUser()).toBe(false);
+  });
+
   it("saveUser keeps the form open with the chosen user when the assignment fails", () => {
     const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
@@ -253,6 +293,7 @@ describe("TokenDetailsComponent", () => {
     expect(component.isEditingUser()).toBe(true);
     expect(userSvc.selectedUserRealm()).toBe("realmA");
     expect(reloadSpy).not.toHaveBeenCalled();
+    expect(component.isAssigningUser()).toBe(false);
   });
 
   it("saveInfo sends the entries with the keys the token maintains and reloads the details", () => {
