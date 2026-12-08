@@ -308,9 +308,7 @@ describe("AuthService", () => {
       authService.logout();
 
       expect(redirectSpy).toHaveBeenCalledWith("https://sso.example.org/logout");
-      expect(mockLocal.clearSession.mock.invocationCallOrder[0]).toBeLessThan(
-        redirectSpy.mock.invocationCallOrder[0]
-      );
+      expect(mockLocal.clearSession.mock.invocationCallOrder[0]).toBeLessThan(redirectSpy.mock.invocationCallOrder[0]);
     });
 
     it("stays in the WebUI when no logout redirect URL is set", () => {
@@ -378,6 +376,41 @@ describe("AuthService", () => {
   it("decodeJwtPayload returns null without logging when there is no token", () => {
     expect(authService.decodeJwtPayload("")).toBeNull();
     expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("authenticate(): clears a notification left from the previous session once the login succeeds", () => {
+    const notification = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+    const jwt = [
+      "hdr",
+      b64url({
+        username: "a",
+        realm: "r",
+        nonce: "n",
+        role: "user",
+        authtype: "cookie",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        rights: []
+      }),
+      "sig"
+    ].join(".");
+    authService.authenticate({ username: "a", password: "x" }).subscribe();
+    const req = httpMock.expectOne((r) => r.method === "POST" && r.url.includes("/auth"));
+    expect(notification.clear).not.toHaveBeenCalled();
+    req.flush({
+      id: 0,
+      jsonrpc: "2.0",
+      result: { status: true, value: { token: jwt, menus: [], logout_time: 1800 } },
+      time: 0,
+      version: "x"
+    });
+    expect(notification.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("authenticate(): a failed login keeps the notification of the ended session", () => {
+    const notification = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+    authService.authenticate({ username: "a", password: "bad" }).subscribe({ error: () => undefined });
+    httpMock.expectOne((r) => r.url.includes("/auth")).flush({}, { status: 401, statusText: "Unauthorized" });
+    expect(notification.clear).not.toHaveBeenCalled();
   });
 
   it("authenticate(): saves token, decodes jwt, sets isAuthenticated", () => {

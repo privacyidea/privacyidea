@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { computed, inject, Injectable, Injector, Signal, signal, WritableSignal } from "@angular/core";
 import { MatDialog } from "@angular/material/dialog";
@@ -410,6 +411,9 @@ export class AuthService implements AuthServiceInterface {
           const value = response.result?.value;
           if (response?.result?.status && value) {
             this.serverClockOffsetMs.set(this.clockOffsetOf(response));
+            // A warning left from the previous session (it expired, it was no longer valid) has served its
+            // purpose on the login page and must not be merged into the notifications of the new session.
+            this.notificationService.clear();
             this.acceptAuthentication();
             this.authData.set(value);
             this.jwtData.set(this.decodeJwtPayload(value.token));
@@ -527,6 +531,7 @@ export class AuthService implements AuthServiceInterface {
   }
 
   private readonly router = inject(Router);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly localService: LocalServiceInterface = inject(LocalService);
   private readonly http = inject(HttpClient);

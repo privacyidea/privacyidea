@@ -447,4 +447,51 @@ describe("NotificationService", () => {
       expect(snackBar.call(1).config.panelClass).toEqual(["success-snackbar"]);
     });
   });
+  describe("a warning with persistent: false", () => {
+    it("times out, is announced assertively and is not merged into a later success", () => {
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      const first = snackBar.call(0);
+      expect(first.config.politeness).toBe("assertive");
+      jest.advanceTimersByTime(5000);
+      expect(snackBar.ref.dismiss).toHaveBeenCalled();
+
+      (snackBar.ref.dismiss as jest.Mock).mockClear();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      service.success("Saved");
+      flushDebounce();
+      const second = snackBar.call(2);
+      expect(second.message).toBe("Saved");
+      expect(second.config.panelClass).toEqual(["success-snackbar"]);
+    });
+
+    it("keeps persistent behaviour when no option is passed", () => {
+      service.warning("Careful");
+      flushDebounce();
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("clear", () => {
+    it("closes an open persistent error and stops it from merging into the next notification", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.clear();
+      expect(snackBar.ref.dismiss).toHaveBeenCalled();
+      service.success("Saved");
+      flushDebounce();
+
+      expect(snackBar.call(1).message).toBe("Saved");
+    });
+
+    it("drops notifications still waiting for the debounce", () => {
+      service.warning("Session expired");
+      service.clear();
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+    });
+  });
 });
