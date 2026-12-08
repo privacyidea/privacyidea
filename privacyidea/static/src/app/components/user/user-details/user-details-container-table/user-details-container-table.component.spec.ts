@@ -255,6 +255,26 @@ describe("UserDetailsContainerTableComponent", () => {
     expect(containerServiceMock.userContainersResource.reload).toHaveBeenCalledTimes(1);
   });
 
+  it("toggleActiveSelected announces the bulk result", () => {
+    const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "containersActiveToggled").mockImplementation();
+    showContainers(
+      { serial: "C-1", states: ["active"] } as unknown as ContainerDetailData,
+      { serial: "C-2", states: ["disabled"] } as unknown as ContainerDetailData
+    );
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith(2);
+  });
+
+  it("keys its rows by serial and keeps the focus in the table when a row goes", () => {
+    showContainers({ serial: "C-1", states: ["active"] } as unknown as ContainerDetailData);
+    const table = fixture.nativeElement.querySelector("table") as HTMLElement;
+    expect(table.getAttribute("tabindex")).toBe("-1");
+    expect((component as any).trackBySerial(0, { serial: "C-1" })).toBe("C-1");
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

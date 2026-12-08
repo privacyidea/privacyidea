@@ -120,6 +120,22 @@ describe("UserDetailsTokenTableComponent", () => {
     });
   });
 
+  it("keys its rows by serial and keeps the focus in the table when a row goes", () => {
+    const authServiceMock = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["tokenlist"] });
+    tokenServiceMock.userTokenResource.value.set(
+      MockPiResponse.fromValue<Tokens>({
+        count: 1,
+        current: 1,
+        tokens: [{ serial: "T-1", tokentype: "hotp", active: true } as TokenDetails]
+      })
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("table").getAttribute("tabindex")).toBe("-1");
+    expect((component as any).trackBySerial(0, { serial: "T-1" })).toBe("T-1");
+  });
+
   it("announces that the fail counter was reset", () => {
     const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "failCountReset").mockImplementation();
     const authServiceMock = TestBed.inject(AuthService) as unknown as MockAuthService;

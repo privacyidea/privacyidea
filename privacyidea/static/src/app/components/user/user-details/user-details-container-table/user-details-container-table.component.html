@@ -65,6 +65,8 @@
         [dataSource]="dataSource"
         aria-label="Containers for Selected User"
         class="user-details-container-table"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         i18n-aria-label="@@user.containersSelected"
         mat-table>
         <ng-container matColumnDef="select">

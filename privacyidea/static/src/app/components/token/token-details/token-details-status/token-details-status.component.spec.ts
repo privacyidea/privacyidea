@@ -22,6 +22,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { AuthService } from "@services/auth/auth.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TokenService } from "@services/token/token.service";
 import { MockTableUtilsService, MockTokenService } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
@@ -122,6 +123,31 @@ describe("TokenDetailsStatusComponent", () => {
 
       expect(description()).toBe("Deactivate Token");
       expect(tableUtils.getTooltipForColumn).toHaveBeenCalledWith("active", { active: true });
+    });
+  });
+
+  describe("announcements", () => {
+    let announcer: StateAnnouncerService;
+    let tokenServiceMock: MockTokenService;
+
+    beforeEach(() => {
+      announcer = TestBed.inject(StateAnnouncerService);
+      tokenServiceMock = TestBed.inject(TokenService) as unknown as MockTokenService;
+      tokenServiceMock.tokenSerial.set("SER-1");
+      tokenServiceMock.tokenIsActive.set(true);
+      jest.spyOn(announcer, "tokenActiveChanged").mockImplementation();
+      jest.spyOn(announcer, "failCountReset").mockImplementation();
+    });
+
+    it("announces the new state after the status toggle", () => {
+      (component as any).toggleActive();
+      expect(tokenServiceMock.toggleActive).toHaveBeenCalledWith("SER-1", true);
+      expect(announcer.tokenActiveChanged).toHaveBeenCalledWith("SER-1", false);
+    });
+
+    it("announces the reset of the fail counter", () => {
+      (component as any).resetFailCount();
+      expect(announcer.failCountReset).toHaveBeenCalledWith("SER-1");
     });
   });
 });

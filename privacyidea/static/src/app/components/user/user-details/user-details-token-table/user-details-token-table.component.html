@@ -86,6 +86,8 @@
           [dataSource]="dataSource"
           aria-label="Token Table of the User"
           class="user-details-token-table"
+          appFocusAfterRowRemoval
+          [trackBy]="trackBySerial"
           i18n-aria-label="@@user.tokenTableUser"
           mat-table>
           <ng-container matColumnDef="select">

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
@@ -66,7 +67,7 @@ import {
   ContainerPickerResult
 } from "@components/shared/dialog/container-picker-dialog/container-picker-dialog.component";
 import { RowSelector } from "@services/table-utils/row-selector";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import { TableUtilsService, TableUtilsServiceInterface, trackBySerial } from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { catchError, forkJoin, map, Observable, of, switchMap } from "rxjs";
@@ -95,6 +96,7 @@ type BulkAction = "unassign" | "toggleActive" | "resetFailCount" | "addToContain
 @Component({
   selector: "app-user-details-token-table",
   imports: [
+    FocusAfterRowRemovalDirective,
     TokenActiveToggleComponent,
     ScrollFocusableDirective,
     SortByLabelPipe,
@@ -137,6 +139,7 @@ export class UserDetailsTokenTableComponent {
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   private readonly stateAnnouncer = inject(StateAnnouncerService);
+  protected readonly trackBySerial = trackBySerial;
   protected readonly userService: UserServiceInterface = inject(UserService);
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   readonly columnsKeyMap = this.tableUtilsService.pickColumns(

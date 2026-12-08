@@ -43,6 +43,10 @@ export class StateAnnouncerService {
     );
   }
 
+  containersActiveToggled(count: number): void {
+    this.announce($localize`:@@container.bulkActiveToggled:The active state of ${count}:COUNT: containers was toggled.`);
+  }
+
   failCountReset(serial: string): void {
     this.announce($localize`:@@token.failCountReset:Fail counter of token ${serial}:SERIAL: reset.`);
   }
