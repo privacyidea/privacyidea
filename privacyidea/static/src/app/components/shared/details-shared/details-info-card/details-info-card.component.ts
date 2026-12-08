@@ -67,6 +67,8 @@ import { hasError } from "@utils/form-state.utils";
   styleUrl: "./details-info-card.component.scss"
 })
 export class DetailsInfoCardComponent {
+  private static nextId = 0;
+
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
   protected readonly INFO_KEY_EXISTS = INFO_KEY_EXISTS;
@@ -155,6 +157,18 @@ export class DetailsInfoCardComponent {
   protected deleteEntryAt(key: string, index: number): void {
     this.deletedEntry.set({ key, index });
     this.deleteEntry.emit(key);
+  }
+
+  // The key labels its field; keys are free text, so the id is built from the position instead.
+  private readonly idPrefix = `details-info-${DetailsInfoCardComponent.nextId++}`;
+
+  protected keyId(index: number): string {
+    return `${this.idPrefix}-key-${index}`;
+  }
+
+  // Every entry has a delete button, so each names the entry it removes.
+  protected deleteLabel(key: string): string {
+    return $localize`:@@common.deleteInfoEntry:Delete ${key}:KEY:`;
   }
 
   protected visibleKeys(info: Record<string, string>): string[] {

@@ -36,7 +36,11 @@
   @if (info(); as info) {
     <dl class="info-grid">
       @for (key of visibleKeys(info); track key; let index = $index) {
-        <dt class="info-key">{{ key }}:</dt>
+        <dt
+          [id]="keyId(index)"
+          class="info-key"
+          >{{ key }}:</dt
+        >
         <dd class="info-value">
           @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
             <div class="info-edit-row">
@@ -46,6 +50,7 @@
                   subscriptSizing="dynamic">
                   @if (infoForm[key]; as entry) {
                     <textarea
+                      [attr.aria-labelledby]="keyId(index)"
                       (keydown.control.enter)="saveByKeys()"
                       (keydown.meta.enter)="saveByKeys()"
                       (keydown.escape)="cancelByKeys()"
@@ -60,8 +65,7 @@
               @if (isKeyDeletable(key)) {
                 <button
                   (click)="deleteEntryAt(key, index)"
-                  aria-label="Delete Information"
-                  i18n-aria-label="@@container.deleteInformation"
+                  [attr.aria-label]="deleteLabel(key)"
                   mat-icon-button>
                   <mat-icon>delete</mat-icon>
                 </button>

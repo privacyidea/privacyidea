@@ -207,10 +207,10 @@ describe("ContainerDetailsComponent", () => {
         (dt) => dt.textContent?.trim() === `${key}:`
       )!.nextElementSibling as HTMLElement;
     expect(valueOf("creation_date").querySelector("textarea")).toBeNull();
-    expect(valueOf("creation_date").querySelector("button[aria-label='Delete Information']")).toBeNull();
+    expect(valueOf("creation_date").querySelector("button[aria-label='Delete creation_date']")).toBeNull();
     expect(valueOf("creation_date").textContent).toContain("2026-12-01");
     expect(valueOf("custom").querySelector("textarea")).not.toBeNull();
-    expect(valueOf("custom").querySelector("button[aria-label='Delete Information']")).not.toBeNull();
+    expect(valueOf("custom").querySelector("button[aria-label='Delete custom']")).not.toBeNull();
   });
 
   it("saveDescription saves the description, reloads the container and reports the success", async () => {

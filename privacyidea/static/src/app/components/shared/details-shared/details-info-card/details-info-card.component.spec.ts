@@ -96,9 +96,21 @@ describe("DetailsInfoCardComponent", () => {
   describe("editing", () => {
     beforeEach(startEditing);
 
+    it("names each field by its key and each delete button by the entry it removes", () => {
+      const keyLabel = Array.from(fixture.nativeElement.querySelectorAll("dt") as HTMLElement[]).find(
+        (dt) => dt.textContent?.trim() === "a:"
+      )!;
+      const field = valueOf("a").querySelector("textarea")!;
+
+      expect(keyLabel.id).not.toBe("");
+      expect(field.getAttribute("aria-labelledby")).toBe(keyLabel.id);
+      expect(valueOf("a").querySelector("button")!.getAttribute("aria-label")).toBe("Delete a");
+      expect(valueOf("settable").querySelector("textarea")!.getAttribute("aria-labelledby")).not.toBe(keyLabel.id);
+    });
+
     it("offers a field for a normal entry, with its value, and a delete button", () => {
       expect(valueOf("a").querySelector("textarea")!.value).toBe("1");
-      expect(valueOf("a").querySelector("button[aria-label='Delete Information']")).not.toBeNull();
+      expect(valueOf("a").querySelector("button[aria-label='Delete a']")).not.toBeNull();
     });
 
     it("shows an entry the server maintains as text, without a field or delete button", () => {
@@ -118,7 +130,7 @@ describe("DetailsInfoCardComponent", () => {
         expect(valueOf("settable").querySelector("textarea")!.value).toBe("s");
         expect(valueOf("a").querySelector("textarea")).toBeNull();
         expect(valueOf("a").textContent).toContain("1");
-        expect(fixture.nativeElement.querySelector("button[aria-label='Delete Information']")).toBeNull();
+        expect(fixture.nativeElement.querySelector(".info-grid button")).toBeNull();
         expect(newKeyField()).toBeNull();
       });
 
@@ -192,14 +204,14 @@ describe("DetailsInfoCardComponent", () => {
     });
 
     it("emits the key of an entry to delete", () => {
-      valueOf("a").querySelector<HTMLButtonElement>("button[aria-label='Delete Information']")!.click();
+      valueOf("a").querySelector<HTMLButtonElement>("button[aria-label='Delete a']")!.click();
 
       expect(deleted).toHaveBeenCalledWith("a");
     });
 
     describe("focus after deleting an entry", () => {
       const deleteButton = (key: string): HTMLButtonElement =>
-        valueOf(key).querySelector<HTMLButtonElement>("button[aria-label='Delete Information']")!;
+        valueOf(key).querySelector<HTMLButtonElement>(`button[aria-label='Delete ${key}']`)!;
       const deleteWithKeyboard = (key: string): void => {
         deleteButton(key).focus();
         deleteButton(key).click();
