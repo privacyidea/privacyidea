@@ -24,6 +24,7 @@ import { FocusAfterRowRemovalDirective } from "./focus-after-row-removal.directi
   selector: "app-host",
   imports: [FocusAfterRowRemovalDirective],
   template: `
+    <span id="tick">{{ tick() }}</span>
     <button
       id="outside"
       type="button"
@@ -39,6 +40,7 @@ import { FocusAfterRowRemovalDirective } from "./focus-after-row-removal.directi
         @for (row of rows(); track row) {
           <tr mat-row>
             <td
+              ><span [id]="'text-' + row">Text {{ row }}</span
               ><button
                 type="button"
                 [id]="'remove-' + row"
@@ -54,6 +56,7 @@ import { FocusAfterRowRemovalDirective } from "./focus-after-row-removal.directi
 })
 class HostComponent {
   rows = signal(["A", "B", "C"]);
+  tick = signal(0);
   remove(row: string) {
     this.rows.update((rows) => rows.filter((r) => r !== row));
   }
@@ -126,6 +129,36 @@ describe("FocusAfterRowRemovalDirective", () => {
 
     expect(document.activeElement).toBe(document.body);
     now.mockRestore();
+  });
+
+  it("leaves the focus alone after a click on plain cell text that removes no row", () => {
+    button("outside").focus();
+    host().querySelector<HTMLElement>("#text-B")!.click();
+    button("outside").blur();
+    fixture.componentInstance.tick.set(1);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves the focus alone when an unrelated render follows a click in a row that stays", () => {
+    host().querySelector<HTMLElement>("#text-B")!.click();
+    fixture.componentInstance.tick.set(1);
+    fixture.detectChanges();
+    fixture.componentInstance.tick.set(2);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("restores the focus once the clicked row is removed by a later render", () => {
+    host().querySelector<HTMLElement>("#text-B")!.click();
+    fixture.componentInstance.tick.set(1);
+    fixture.detectChanges();
+    fixture.componentInstance.rows.set(["A", "C"]);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(button("remove-C"));
   });
 
   it("keeps the remembered row when the click lands outside of the table", () => {

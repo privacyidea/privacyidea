@@ -29,8 +29,9 @@ const REMEMBER_MS = 30_000;
  * the row that took the removed row's place, or of the last row when the removed row was the last one.
  *
  * It remembers the row of the control the user last activated in the table. Focus is only moved when
- * the focus is lost after a render, so a cancelled dialog or a reload that keeps
- * the focused control (trackBy) never moves it.
+ * the focus is lost after a render and the remembered row is no longer in the document, so a click
+ * that removes nothing, a cancelled dialog or a reload that keeps the focused control (trackBy) never
+ * moves it.
  */
 @Directive({
   selector: "table[appFocusAfterRowRemoval]",
@@ -39,6 +40,7 @@ const REMEMBER_MS = 30_000;
 export class FocusAfterRowRemovalDirective implements OnInit, OnDestroy {
   private readonly table: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
   private rowIndex: number | null = null;
+  private rememberedRow: HTMLElement | null = null;
   private rememberedAt = 0;
 
   private readonly onClick = (event: Event): void => {
@@ -49,6 +51,7 @@ export class FocusAfterRowRemovalDirective implements OnInit, OnDestroy {
     }
     const index = this.rows().indexOf(row);
     this.rowIndex = index < 0 ? null : index;
+    this.rememberedRow = index < 0 ? null : row;
     this.rememberedAt = Date.now();
   };
 
@@ -73,12 +76,14 @@ export class FocusAfterRowRemovalDirective implements OnInit, OnDestroy {
     const active = document.activeElement;
     if (
       index === null ||
+      this.rememberedRow?.isConnected ||
       Date.now() - this.rememberedAt > REMEMBER_MS ||
       (active && active !== document.body && active.isConnected)
     ) {
       return;
     }
     this.rowIndex = null;
+    this.rememberedRow = null;
     const rows = this.rows();
     if (rows.length === 0) {
       return;
