@@ -234,6 +234,18 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
     expect(component.title()).toEqual("Edit Conditional-Access Policy");
   });
 
+  it("loads an existing filter without allowing conversion to a counter policy", () => {
+    policyServiceMock.policies.set([{ ...mockPolicy, target: "token_filter", stages: [], counter_types_to_track: [],
+      token_filter: { mode: "exclude", token_types: ["totp"] } }]);
+    fixture.detectChanges();
+    expect(component.targetOptions()).toEqual(["token_filter"]);
+    expect(component.policyForm.token_filter.mode().value()).toBe("exclude");
+    expect(component.tokenTypeOptions()).toContain("totp");
+    expect(component.canSave()).toBe(true);
+    component.policyForm.token_filter.mode().value.set("allow");
+    expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
+  });
+
   it("should register hasChanges/save/validChanges with PendingChangesService", () => {
     expect(pendingChangesServiceMock.registerHasChanges).toHaveBeenCalled();
     expect(pendingChangesServiceMock.registerSave).toHaveBeenCalled();
@@ -1541,6 +1553,22 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.isNewPolicy()).toBe(true);
     expect(component.editPolicy().name).toBe("");
     expect(component.canSave()).toBe(false);
+  });
+
+  it("requires token types instead of event fields when creating a filter", () => {
+    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
+    helpers.setTarget("token_filter");
+    component.policyForm.name().value.set("Allow TOTP");
+    helpers.setPriority("4");
+    expect(component.canSave()).toBe(false);
+    expect(component.saveBlockers()).toEqual(["Select at least one token type."]);
+    expect(fixture.nativeElement.textContent).not.toContain("Stages & Actions");
+    component.policyForm.token_filter.token_types().value.set(["totp"]);
+    expect(component.canSave()).toBe(true);
+    expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
+    helpers.setTarget("user");
+    expect(component.canSave()).toBe(false);
+    expect(component.editPolicy().token_filter).toBeUndefined();
   });
 
   it("should show the missing-name hint immediately, without the field being touched first", () => {

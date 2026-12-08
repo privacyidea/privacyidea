@@ -4,10 +4,27 @@
 Conditional access policies
 ===========================
 
-A conditional access policy counts authentication log entries for one subject
-over a time window and runs actions when a threshold is reached. These policies
-are managed under *Policies → Conditional Access* and are independent of the
-policies described in :ref:`policies`.
+Under *Policies → Conditional Access* you can configure a request-time token
+filter or a policy that counts authentication log entries and runs actions when
+a threshold is reached. These are independent of the policies described in
+:ref:`policies`.
+
+.. _conditional_access_token_filter:
+
+Token type filters
+------------------
+
+Select the ``token_filter`` target to restrict the tokens considered for
+authentication. Choose **allow** to keep only the listed types, or **exclude**
+to leave the listed types out. For example, to allow only passkeys for the
+``sales`` realm on ``/validate/check``, allow ``passkey`` and set both
+``USER_REALM IN ["sales"]`` and ``ENDPOINT IN ["/validate/check"]``.
+
+Every matching, enabled filter must permit the token, regardless of priority.
+A token left out cannot trigger a challenge or consume an OTP. When all tokens
+are left out, authentication fails as it would without a usable token. The
+filter itself does not count events, run stages or create a lock. A disabled
+or dry-run filter does not restrict token selection.
 
 Policy settings
 ---------------
@@ -50,6 +67,8 @@ Policy settings
     are ignored by these policies.
   * ``source_ip`` - the client address. These policies also apply when no user
     could be resolved, which is what makes spraying and enumeration visible.
+  * ``token_filter`` - restrict the participating token types instead of
+    counting events, see :ref:`conditional_access_token_filter`.
 
   The target restricts the available count modes and actions.
 

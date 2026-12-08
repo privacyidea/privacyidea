@@ -47,6 +47,16 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class TokenTypeFilter:
+    """One matching rule. A candidate must pass every rule on the request."""
+    token_types: frozenset[str]
+    exclude: bool
+
+    def permits(self, token_type: str) -> bool:
+        return (token_type in self.token_types) != self.exclude
+
+
+@dataclass(frozen=True)
 class CAContext:
     """
     What the conditional-access engine knows about the request being evaluated.

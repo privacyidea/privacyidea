@@ -13,7 +13,7 @@ from privacyidea.lib import _
 from privacyidea.lib.challengeresponsedecorators import (generic_challenge_response_reset_pin,
                                                          generic_challenge_response_resync,
                                                          pin_change_via_validate_follows, PIN_CHANGE_FOLLOWS_KEY)
-from privacyidea.lib.conditional_access.request_context import confirm_attempt_for_serials
+from privacyidea.lib.conditional_access.request_context import confirm_attempt_for_serials, filter_authentication_tokens
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AUTH_EVENT_TYPE_KEY,
                                                                            AuthEventReason, AUTH_EVENT_REASON_KEY,
                                                                            AUTH_EVENT_REASON_DETAIL_KEY,
@@ -82,7 +82,7 @@ def check_realm_pass(realm: str, passw: str, options: dict | None = None,
     # since an attacker does not know, which token is tested, we restrict to
     # only active tokens. He would not guess that the given OTP value is that
     #  of an inactive token.
-    tokenobject_list = get_tokens(realm=realm, assigned=True, active=True)
+    tokenobject_list = filter_authentication_tokens(get_tokens(realm=realm, assigned=True, active=True))
     if not tokenobject_list:
         reply_dict["message"] = _("There is no active and assigned token in this realm")
         return False, reply_dict
@@ -149,6 +149,8 @@ def check_otp(serial: str, otpval: str) -> tuple[bool, dict]:
     """
     reply_dict = {}
     token_object = get_one_token(serial=serial)
+    if not filter_authentication_tokens([token_object]):
+        return False, _no_token_reply()
     if token_object.is_revoked():
         raise TokenAdminError(_("This action is not possible, since the token is locked"), id=Error.TOKEN_LOCKED)
     increase_auth_counters = not is_true(get_from_config(key="no_auth_counter"))
@@ -201,22 +203,16 @@ def check_user_pass(user: User, passw: str, options: dict | None = None) -> tupl
     """
     options = dict(options) if options else {}
     token_type = options.pop("token_type", None)
-    token_objects = get_tokens(user=user, tokentype=token_type)
-    reply_dict = {}
+    token_objects = filter_authentication_tokens(get_tokens(user=user, tokentype=token_type))
     if not token_objects:
-        # The user has no tokens assigned
-        res = False
-        reply_dict["message"] = _("The user has no tokens assigned")
-        reply_dict[AUTH_EVENT_TYPE_KEY] = (
-            AuthEventType.USER_UNKNOWN if not user or user.is_empty() else AuthEventType.NO_TOKEN)
-    else:
-        token_object = token_objects[0]
-        res, reply_dict = check_token_list(token_objects, passw,
-                                           user=token_object.user,
-                                           options=options,
-                                           allow_reset_all_tokens=True)
+        return False, _no_token_reply(AuthEventType.USER_UNKNOWN if not user or user.is_empty() else AuthEventType.NO_TOKEN)
 
-    return res, reply_dict
+    return check_token_list(token_objects, passw, user=token_objects[0].user, options=options,
+                            allow_reset_all_tokens=True)
+
+
+def _no_token_reply(event: AuthEventType = AuthEventType.NO_TOKEN) -> dict:
+    return {"message": _("The user has no tokens assigned"), AUTH_EVENT_TYPE_KEY: event}
 
 
 def create_challenges_from_tokens(token_list: list[TokenClass], reply_dict: dict,
@@ -504,6 +500,7 @@ def trigger_challenges(token_list: list[TokenClass], reply_dict: dict, options: 
     :param options: The request options passed to the tokens, with the disabled token types
     :return: The event, serials and reasons for the authentication log
     """
+    token_list = filter_authentication_tokens(token_list)
     token_reasons: dict[str, str] = {}
     # The token type decides first: the state of a token that can not be triggered at all does not matter here
     tokens = _keep_usable(token_list, token_reasons,
@@ -550,9 +547,6 @@ def trigger_challenges(token_list: list[TokenClass], reply_dict: dict, options: 
 
 
 @log_with(log, hide_args=[1])
-@libpolicy(reset_all_user_tokens)
-@libpolicy(generic_challenge_response_reset_pin)
-@libpolicy(generic_challenge_response_resync)
 def check_token_list(token_object_list: list[TokenClass], passw: str, user: User | None = None,
                      options: dict | None = None, allow_reset_all_tokens: bool = False) -> tuple[bool, dict]:
     """
@@ -574,6 +568,18 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
     :return: tuple of success and optional response
     :rtype: (bool, dict)
     """
+    # The PIN-reset and resync decorators act on candidates themselves, so selection must precede them too.
+    candidates = filter_authentication_tokens(token_object_list)
+    if token_object_list and not candidates:
+        return False, _no_token_reply()
+    return _check_token_list(candidates, passw, user=user, options=options, allow_reset_all_tokens=allow_reset_all_tokens)
+
+
+@libpolicy(reset_all_user_tokens)
+@libpolicy(generic_challenge_response_reset_pin)
+@libpolicy(generic_challenge_response_resync)
+def _check_token_list(token_object_list: list[TokenClass], passw: str, user: User | None = None,
+                      options: dict | None = None, allow_reset_all_tokens: bool = False) -> tuple[bool, dict]:
     res = False
     reply_dict = {}
     increase_auth_counters = not is_true(get_from_config(key="no_auth_counter"))

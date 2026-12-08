@@ -127,6 +127,47 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         # retrigger_above_threshold defaults to False on a lock action (fire once).
         self.assertFalse(policy["stages"][0]["actions"][0]["retrigger_above_threshold"])
 
+    def test_token_filter_is_stateless(self):
+        config = {"mode": "allow", "token_types": ["passkey", "hotp"]}
+        policy_id = create_conditional_access_policy("Allowed", priority=1, target="token_filter",
+                                                     token_filter=config, dry_run=True)
+        db.session.expunge_all()
+        policy = get_conditional_access_policy(policy_id)
+        self.assertEqual(config, policy["token_filter"])
+        self.assertEqual(0, policy["time_window_seconds"])
+        self.assertIsNone(policy["count_mode"])
+        self.assertFalse(policy["reset_on_success"])
+        self.assertEqual([], policy["stages"])
+        self.assertEqual([], policy["counter_types_to_track"])
+        self.assertEqual(0, db.session.query(ConditionalAccessPolicyStage).count())
+        self.assertEqual(0, db.session.query(ConditionalAccessPolicyCounterType).count())
+        update_conditional_access_policy(policy_id, dry_run=False)
+        self.assertIsNone(get_conditional_access_policy(policy_id)["enforced_since"])
+
+    def test_token_filter_config_validation(self):
+        base = {"target": "token_filter", "priority": 1}
+        config = {"mode": "allow", "token_types": ["passkey"]}
+        for value in (None, {}, [], "allow", {**config, "additional": True}, {"mode": "allow"},
+                      {**config, "mode": "deny"}, {**config, "token_types": []},
+                      {**config, "token_types": "passkey"}, {**config, "token_types": ["unknown-type"]},
+                      {**config, "token_types": [{}]}, {**config, "token_types": ["hotp", "hotp"]}):
+            with self.subTest(value=value), self.assertRaises(ParameterError):
+                create_conditional_access_policy("Invalid", token_filter=value, **base)
+        for fields in ({"stages": [_stage()]}, {"counter_types_to_track": ["PIN_FAIL"]},
+                       {"time_window_seconds": 1}, {"time_window_seconds": False},
+                       {"count_mode": "PER_REQUEST"}, {"reset_on_success": True}):
+            with self.subTest(fields=fields), self.assertRaises(ParameterError):
+                create_conditional_access_policy("Invalid", token_filter=config, **base, **fields)
+        self.assertFalse(list_conditional_access_policies())
+        filter_id = create_conditional_access_policy("Filter", token_filter=config, **base)
+        counter_id = create_conditional_access_policy("Counter", 60, ["PIN_FAIL"], [_stage()], "user", 2)
+        for policy_id, fields in ((filter_id, {"target": "user"}), (counter_id, {"target": "token_filter"}),
+                                  (filter_id, {"stages": [_stage()]}), (counter_id, {"token_filter": config})):
+            with self.subTest(fields=fields), self.assertRaises(ParameterError):
+                update_conditional_access_policy(policy_id, name="Invalid", **fields)
+        self.assertEqual("Filter", get_conditional_access_policy(filter_id)["name"])
+        self.assertEqual("Counter", get_conditional_access_policy(counter_id)["name"])
+
     def test_action_retrigger_flag_round_trips(self):
         # The per-action retrigger_above_threshold checkbox round-trips within one
         # stage: the lock action re-triggers while the email fires once.
@@ -879,15 +920,14 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
 
     def test_count_modes_by_target_is_exhaustive(self):
         # Guards the per-target count-mode registration like test_actions_by_target_is_exhaustive does for
-        # actions: every target needs an entry in
-        # both maps (a missing key KeyErrors at validation), each target's default must be one of its allowed modes, and
+        # actions: only counter-based targets need a default. Each default must be one of its allowed modes, and
         # every CountMode must be usable on some target, or it is dead.
         self.assertSetEqual(
             set(ConditionalAccessTarget), set(_COUNT_MODES_BY_TARGET),
             "a ConditionalAccessTarget is missing from _COUNT_MODES_BY_TARGET"
         )
         self.assertSetEqual(
-            set(ConditionalAccessTarget),
+            set(ConditionalAccessTarget) - {ConditionalAccessTarget.TOKEN_FILTER},
             set(_DEFAULT_COUNT_MODE_BY_TARGET),
             "a ConditionalAccessTarget is missing from _DEFAULT_COUNT_MODE_BY_TARGET",
         )
@@ -904,8 +944,10 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         constraints = get_target_constraints()
         self.assertSetEqual({t.value for t in ConditionalAccessTarget}, set(constraints))
         for target, entry in constraints.items():
-            self.assertSetEqual({"actions", "count_modes", "repeatable_actions", "exclusive_action_groups",
-                                 "reporting_actions"}, set(entry))
+            keys = {"actions", "count_modes", "repeatable_actions", "exclusive_action_groups", "reporting_actions"}
+            if target == "token_filter":
+                keys.add("token_types")
+            self.assertSetEqual(keys, set(entry))
             self.assertListEqual(sorted(entry["actions"]), entry["actions"])
             self.assertListEqual(sorted(entry["count_modes"]), entry["count_modes"])
             self.assertListEqual(sorted(entry["repeatable_actions"]), entry["repeatable_actions"])

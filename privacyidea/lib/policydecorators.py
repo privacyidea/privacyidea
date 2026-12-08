@@ -56,7 +56,8 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            AUTH_EVENT_REASON_DETAIL_KEY,
                                                                            build_reason_detail,
                                                                            NO_FIRST_FACTOR_KEY)
-from privacyidea.lib.conditional_access.request_context import confirm_attempt_for_serials
+from privacyidea.lib.conditional_access.request_context import (authentication_token_filter_active,
+                                                               confirm_attempt_for_serials, filter_authentication_tokens)
 from privacyidea.lib.error import PolicyError, UserError, AuthError, Error
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policies.helper import check_auth_time_limit
@@ -214,7 +215,9 @@ def auth_cache(wrapped_function, user_object, passw, options=None):
     auth_cache_policy = None
     answers_challenge = bool(options.get("transaction_id") or options.get("state"))
 
-    if g and passw and not answers_challenge:
+    # Cache entries are bound to a credential, not to the token that verified it. A hit cannot attest
+    # that the corresponding token is still among the candidates for this request.
+    if g and passw and not answers_challenge and not authentication_token_filter_active():
         auth_cache_policy = (Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.AUTH_CACHE, user_object=user_object)
                              .action_values(unique=True, write_to_audit_log=False))
         if auth_cache_policy:
@@ -393,7 +396,7 @@ def auth_user_passthru(wrapped_function, user_object, passw, options=None):
                             window = 100
                             if len(components) == 3:
                                 window = int(components[2])
-                            for token_obj in realm_tokens:
+                            for token_obj in filter_authentication_tokens(realm_tokens):
                                 otp_check = token_obj.check_otp(otp, window=window)
                                 if otp_check >= 0:
                                     # We do not check any max tokens per realm or user,
@@ -441,7 +444,7 @@ def auth_user_timelimit(wrapped_function: Callable, user: User, password: str,
             if options.get("transaction_id") or options.get("state"):
                 # A refused answer is still a step of the attempt of the challenge it answers, as in the token layer
                 from privacyidea.lib.token import get_tokens
-                confirm_attempt_for_serials(token.token.serial for token in get_tokens(user=user))
+                confirm_attempt_for_serials(token.token.serial for token in filter_authentication_tokens(get_tokens(user=user)))
             # Set on the lib-to-api channel every classification uses (see AUTH_EVENT_TYPE_KEY), which the view pops
             # to read and the response boundary strips whatever is left.
             reply_dict = dict(time_limit.reply_dict)

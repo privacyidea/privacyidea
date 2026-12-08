@@ -20,7 +20,7 @@
 import { DatePipe } from "@angular/common";
 import { Component, computed, effect, inject, OnDestroy, signal, untracked } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { apply, applyEach, disabled, FieldTree, form, FormField, validate } from "@angular/forms/signals";
+import { apply, applyEach, applyWhen, disabled, FieldTree, form, FormField, validate } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
@@ -79,7 +79,8 @@ const COPY_DRAFT_STATE_KEY = "copyOf";
 // to its raw value.
 const TARGET_LABELS: Record<string, string> = {
   user: $localize`:@@common.user:User`,
-  source_ip: $localize`:@@common.sourceIp:Source IP`
+  source_ip: $localize`:@@common.sourceIp:Source IP`,
+  token_filter: $localize`:@@conditionalAccess.tokenFilter:Token filter`
 };
 
 // Human-readable labels for the count modes served by /conditionalaccess/targets; a mode missing here falls back to its
@@ -165,49 +166,62 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
     validate(p.name, (ctx) => (ctx.value().trim().length > MAX_POLICY_NAME_LENGTH ? [{ kind: ERR.maxLength }] : []));
     validate(p.name, () => (this.nameConflict() ? [{ kind: ERR.nameTaken }] : []));
 
-    requiredPositiveWholeNumber(p.time_window_value);
-
     // Priority is required with no default, so the field starts empty and the admin must deliberately pick a value.
     requiredPositiveWholeNumber(p.priority);
     validate(p.priority, () => (this.priorityConflict() ? [{ kind: CA_ERR.priorityTaken }] : []));
 
-    // Tracked event types are required and have no default: a policy that counts nothing would never trip, so the
-    // backend rejects an empty list too.
-    requiredNonEmptyArray(p.counter_types_to_track);
-
-    // The count mode must be one the selected target supports, matching the backend's _COUNT_MODES_BY_TARGET check;
-    // switching an existing policy's target can leave a stale, now-incompatible mode behind, surfaced as an error
-    // rather than silently rewritten.
-    markRequired(p.count_mode);
-    validate(p.count_mode, (ctx) => {
-      if (!ctx.value()) {
-        return [{ kind: ERR.required }];
+    applyWhen(
+      p,
+      (ctx) => ctx.value().target === "token_filter",
+      (filter) => {
+        requiredNonEmptyArray(filter.token_filter.token_types);
       }
-      const allowed = this.policyService.countModesForTarget(ctx.valueOf(p.target));
-      return allowed.length === 0 || allowed.includes(ctx.value()) ? [] : [{ kind: CA_ERR.countModeNotAllowed }];
-    });
+    );
 
-    // Only a user policy resets on a successful login: a source-IP policy aggregates a signal across accounts, where
-    // one account's legitimate login must not clear it, and the backend rejects the flag on that target. The checkbox
-    // is therefore shown but disabled there rather than disappearing when the target changes.
-    disabled(p.reset_on_success, (ctx) => ctx.valueOf(p.target) !== "user");
+    applyWhen(
+      p,
+      (ctx) => ctx.value().target !== "token_filter",
+      (p) => {
+        requiredPositiveWholeNumber(p.time_window_value);
+        // Tracked event types are required and have no default: a policy that counts nothing would never trip, so the
+        // backend rejects an empty list too.
+        requiredNonEmptyArray(p.counter_types_to_track);
 
-    // Stages need at least one entry. The rules of one stage (the failure threshold and the specific error message)
-    // are in stageSchema; the engine evaluates by descending failure_threshold, so a threshold of 0 is reserved for a
-    // stage carrying only a standing verdict (see stageThresholdAllowed).
-    requiredNonEmptyArray(p.stages);
-    // Only the highest matching threshold ever fires, so two stages sharing a threshold would leave one permanently
-    // dead; the backend also rejects this (uq_ca_stage_policy_threshold).
-    validate(p.stages, (ctx) => {
-      const thresholds = ctx
-        .value()
-        .flatMap((stage) => (stage.failure_threshold === null ? [] : [stage.failure_threshold]));
-      return new Set(thresholds).size === thresholds.length ? [] : [{ kind: CA_ERR.stageThresholdDuplicate }];
-    });
-    applyEach(p.stages, (stage) => {
-      apply(stage, stageSchema);
-      applyActionRules(stage.actions, p.target, this.policyService);
-    });
+        // The count mode must be one the selected target supports, matching the backend's _COUNT_MODES_BY_TARGET check;
+        // switching an existing policy's target can leave a stale, now-incompatible mode behind, surfaced as an error
+        // rather than silently rewritten.
+        markRequired(p.count_mode);
+        validate(p.count_mode, (ctx) => {
+          if (!ctx.value()) {
+            return [{ kind: ERR.required }];
+          }
+          const allowed = this.policyService.countModesForTarget(ctx.valueOf(p.target));
+          return allowed.length === 0 || allowed.includes(ctx.value()) ? [] : [{ kind: CA_ERR.countModeNotAllowed }];
+        });
+
+        // Only a user policy resets on a successful login: a source-IP policy aggregates a signal across accounts, where
+        // one account's legitimate login must not clear it, and the backend rejects the flag on that target. The checkbox
+        // is therefore shown but disabled there rather than disappearing when the target changes.
+        disabled(p.reset_on_success, (ctx) => ctx.valueOf(p.target) !== "user");
+
+        // Stages need at least one entry. The rules of one stage (the failure threshold and the specific error message)
+        // are in stageSchema; the engine evaluates by descending failure_threshold, so a threshold of 0 is reserved for a
+        // stage carrying only a standing verdict (see stageThresholdAllowed).
+        requiredNonEmptyArray(p.stages);
+        // Only the highest matching threshold ever fires, so two stages sharing a threshold would leave one permanently
+        // dead; the backend also rejects this (uq_ca_stage_policy_threshold).
+        validate(p.stages, (ctx) => {
+          const thresholds = ctx
+            .value()
+            .flatMap((stage) => (stage.failure_threshold === null ? [] : [stage.failure_threshold]));
+          return new Set(thresholds).size === thresholds.length ? [] : [{ kind: CA_ERR.stageThresholdDuplicate }];
+        });
+        applyEach(p.stages, (stage) => {
+          apply(stage, stageSchema);
+          applyActionRules(stage.actions, p.target, this.policyService);
+        });
+      }
+    );
 
     // Every condition value must still be one the backend accepts (_validate_condition_value rejects values outside
     // the type's current vocabulary); since the editor PATCHes the whole policy, a stale value like a deleted realm
@@ -221,7 +235,15 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
   // required field is never empty.
   readonly targetOptions = computed<ConditionalAccessTarget[]>(() => {
     const fromBackend = this.policyService.targets();
-    return fromBackend.length ? fromBackend : (["user", "source_ip"] as ConditionalAccessTarget[]);
+    const targets: ConditionalAccessTarget[] = fromBackend.length ? fromBackend : ["user", "source_ip"];
+    if (this.isNewPolicy()) {
+      return targets;
+    }
+    return this.policy().target === "token_filter" ? ["token_filter"] : targets.filter((t) => t !== "token_filter");
+  });
+  readonly tokenTypeOptions = computed(() => {
+    const registered = this.policyService.targetsResource.value()?.result?.value?.["token_filter"]?.token_types ?? [];
+    return [...new Set([...registered, ...this.policyModel().token_filter.token_types])];
   });
   targetLabel(target: string): string {
     return TARGET_LABELS[target] ?? target;
@@ -361,6 +383,9 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
         messageByKind
       );
     const f = this.policyForm;
+    collect(f.token_filter.token_types, {
+      [ERR.required]: $localize`:@@conditionalAccess.tokenTypesRequired:Select at least one token type.`
+    });
     collect(f.name, {
       [ERR.required]: $localize`:@@conditionalAccess.nameRequired:Name is required.`,
       [ERR.maxLength]: $localize`:@@conditionalAccess.nameMustNotExceed:Name must not exceed 255 characters.`,
@@ -577,7 +602,7 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
     // The question is what to do with the events a trial accumulated, so the *stored* state decides
     // whether there is anything to ask about: a policy being created has no trial, and neither has
     // a stored enforcing policy that was switched to dry run and back without ever being saved.
-    if (checked || !this.policy().dry_run) {
+    if (checked || !this.policy().dry_run || this.editPolicy().target === "token_filter") {
       this.updateModel({ dry_run: checked, reset_counters_on_enforce: null });
       return;
     }

@@ -92,6 +92,15 @@ def _get_json_param(params: dict, name: str, required: bool = False):
     return value
 
 
+def _token_filter_param(params: dict):
+    if "token_filter" not in params:
+        return None
+    value = _get_json_param(params, "token_filter", required=True)
+    if not isinstance(value, dict):
+        raise ParameterError("'token_filter' must be a JSON object.")
+    return value
+
+
 def _duration_param(params: dict) -> int | None:
     """
     Parse the optional ``duration_seconds`` of a manual lock or block, or ``None`` when it is absent.
@@ -396,13 +405,18 @@ def list_templates():
 @log_with(log)
 def create_policy():
     """
-    Create a conditional-access policy with its stages and actions.
+    Create a counter-based policy with stages and actions, or a stateless token filter.
+
+    :jsonparam token_filter: required for ``target="token_filter"`` and not valid on other targets.
+        An object such as ``{"mode": "allow", "token_types": ["passkey"]}``; mode may also be
+        ``"exclude"``. For this target omit the counter fields: the window is zero and there
+        are no tracked types or stages. Conditions, priority, enabled and dry_run work as usual.
 
     Requires the admin policy action :ref:`policy_conditional_access_policy_write`.
 
     :jsonparam name: unique policy name. Required.
     :jsonparam time_window_seconds: sliding window (in seconds) over which the
-        tracked failures are counted. Required, positive integer.
+        tracked failures are counted. Required and positive on counter-based policies.
     :jsonparam count_mode: how the tracked counters are counted against the
         thresholds; valid values depend on ``target`` - a ``user`` policy uses
         ``PER_REQUEST`` (per authentication_log row) or ``PER_ATTEMPT`` (per whole
@@ -437,7 +451,8 @@ def create_policy():
         Required and must be unique across policies (no default), between 1 and
         1000000.
     :jsonparam target: the identity the policy counts and acts on - ``user``
-        (per-user brute force) or ``source_ip`` (password spraying). Required.
+        (per-user brute force), ``source_ip`` (password spraying), or ``token_filter``
+        (stateless token-type selection). Required.
     :jsonparam conditions: list of conditions restricting which requests the
         policy applies to, each ``{"condition_type": <ConditionType>,
         "operator": "IN"|"NOT_IN", "value": [<str>, ...]}``. All of them must
@@ -455,9 +470,10 @@ def create_policy():
     reset_on_success = get_optional(params, "reset_on_success")
     policy_id = create_conditional_access_policy(
         name=name,
-        time_window_seconds=get_required(params, "time_window_seconds"),
-        counter_types_to_track=_get_json_param(params, "counter_types_to_track", required=True),
-        stages=_get_json_param(params, "stages", required=True),
+        time_window_seconds=get_optional(params, "time_window_seconds"),
+        counter_types_to_track=_get_json_param(params, "counter_types_to_track"),
+        stages=_get_json_param(params, "stages"),
+        token_filter=_token_filter_param(params),
         conditions=_get_json_param(params, "conditions"),
         enabled=is_true(enabled) if enabled is not None else True,
         dry_run=is_true(dry_run) if dry_run is not None else False,
@@ -509,6 +525,7 @@ def update_policy(policy_id):
         time_window_seconds=get_optional(params, "time_window_seconds"),
         counter_types_to_track=_get_json_param(params, "counter_types_to_track"),
         stages=_get_json_param(params, "stages"),
+        token_filter=_token_filter_param(params),
         conditions=_get_json_param(params, "conditions"),
         enabled=is_true(enabled) if enabled is not None else None,
         dry_run=is_true(dry_run) if dry_run is not None else None,

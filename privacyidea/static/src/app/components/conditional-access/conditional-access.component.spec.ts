@@ -137,6 +137,20 @@ describe("ConditionalAccessComponent", () => {
     expect(component.policyDataSource().filterPredicate(samplePolicy, "no_such_thing")).toBe(false);
   });
 
+  it("displays the filter mode and token types in a searchable row", () => {
+    const policy: ConditionalAccessPolicy = {
+      ...samplePolicy, target: "token_filter", stages: [], counter_types_to_track: [],
+      token_filter: { mode: "exclude", token_types: ["hotp", "totp"] }
+    };
+    policyServiceMock.policies.set([policy]);
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector("tr.mat-mdc-row").textContent;
+    expect(row).toContain("Token filter");
+    expect(row).toContain("hotp, totp");
+    expect(row).toContain("Exclude selected types");
+    expect(component.policyDataSource().filterPredicate(policy, "hotp")).toBe(true);
+  });
+
   it("reports and clears its own filter through the shared table state", () => {
     component.onFilterInput("brute");
     expect(component.tableState.isFiltered()).toBe(true);

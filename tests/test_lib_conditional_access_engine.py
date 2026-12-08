@@ -71,8 +71,9 @@ from privacyidea.lib.conditional_access.engine import (
 )
 from privacyidea.lib.conditional_access.session import release_ca_connection
 from privacyidea.lib.conditional_access.state import lock_user
-from privacyidea.lib.conditional_access.policy import (StageDefinition, StageActionDefinition,
-                                                               _build_stages, update_conditional_access_policy)
+from privacyidea.lib.conditional_access.policy import (StageDefinition, StageActionDefinition, _build_stages,
+                                                       create_conditional_access_policy,
+                                                       update_conditional_access_policy)
 from privacyidea.lib.framework import get_app_config
 from privacyidea.lib.smtpserver import add_smtpserver, delete_smtpserver
 from privacyidea.lib.user import User
@@ -1962,6 +1963,19 @@ class ConditionalAccessEngineTestCase(ConditionalAccessTestCase):
 
     def test_access_decision_no_policies_is_continue(self):
         self.assertEqual(AccessDecision.CONTINUE, evaluate_access_decision(CAContext(self.user)).decision)
+
+    def test_token_filter_never_consults_or_reacts_to_failure_history(self):
+        create_conditional_access_policy(name="passkeys", priority=1, target="token_filter",
+                                         token_filter={"mode": "allow", "token_types": ["passkey"]})
+        context = CAContext(self.user)
+        with mock.patch.object(engine, "_policy_count", side_effect=AssertionError("unexpected event count")):
+            decision = evaluate_access_decision(context)
+            self.assertEqual(AccessDecision.CONTINUE, decision.decision)
+            self.assertEqual([], decision.outcomes)
+            rule, = decision.token_filters
+            self.assertTrue(rule.permits("passkey"))
+            self.assertFalse(rule.permits("hotp"))
+            self.assertEqual([], evaluate_conditional_access_policies(context, AuthEventType.PIN_FAIL))
 
     def test_access_decision_deny_when_threshold_met(self):
         self._make_policy(name="deny", counter_type=AuthEventType.PASSWORD_FAIL,

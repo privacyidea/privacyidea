@@ -41,6 +41,7 @@ import {
   ConditionalAccessStageAction,
   ConditionalAccessTarget,
   CountMode,
+  TokenFilter,
   STANDING_DECISION_ACTIONS,
   actionValueError
 } from "./conditional-access-policy.service";
@@ -93,6 +94,7 @@ export interface ConditionalAccessPolicyFormModel {
   enforced_since: string | null;
   priority: string;
   target: ConditionalAccessTarget;
+  token_filter: TokenFilter;
   count_mode: CountMode;
   reset_on_success: boolean;
   counter_types_to_track: AuthEventType[];
@@ -144,21 +146,23 @@ export function toStageSaveParams(stage: ConditionalAccessStageFormModel): Condi
 // The form model of a policy. A saved window shows in the coarsest unit that divides it evenly, e.g. "10 minutes"
 // rather than "600 seconds".
 export function toPolicyFormModel(policy: ConditionalAccessPolicySaveParams): ConditionalAccessPolicyFormModel {
-  const unit = largestWholeDurationUnit(policy.time_window_seconds);
+  const window = policy.time_window_seconds ?? 0;
+  const unit = largestWholeDurationUnit(window);
   return {
     id: policy.id ?? null,
     name: policy.name,
-    time_window_value: String(policy.time_window_seconds / DURATION_UNIT_FACTORS[unit]),
+    time_window_value: String(window / DURATION_UNIT_FACTORS[unit]),
     time_window_unit: unit,
     enabled: policy.enabled,
     dry_run: policy.dry_run,
     enforced_since: policy.enforced_since ?? null,
     priority: policy.priority == null ? "" : String(policy.priority),
     target: policy.target,
-    count_mode: policy.count_mode,
-    reset_on_success: policy.reset_on_success,
-    counter_types_to_track: deepCopy(policy.counter_types_to_track),
-    stages: policy.stages.map(toStageFormModel),
+    token_filter: deepCopy(policy.token_filter ?? { mode: "allow", token_types: [] }),
+    count_mode: policy.count_mode ?? "PER_REQUEST",
+    reset_on_success: policy.reset_on_success ?? false,
+    counter_types_to_track: deepCopy(policy.counter_types_to_track ?? []),
+    stages: (policy.stages ?? []).map(toStageFormModel),
     conditions: deepCopy(policy.conditions ?? []),
     reset_counters_on_enforce: policy.reset_counters_on_enforce ?? null
   };
@@ -177,6 +181,7 @@ export function toPolicySaveParams(model: ConditionalAccessPolicyFormModel): Con
     enforced_since: model.enforced_since,
     priority: parseWholeNumber(model.priority),
     target: model.target,
+    ...(model.target === "token_filter" ? { token_filter: model.token_filter } : {}),
     count_mode: model.count_mode,
     reset_on_success: model.reset_on_success,
     counter_types_to_track: model.counter_types_to_track,

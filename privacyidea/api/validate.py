@@ -164,8 +164,9 @@ from ..lib.conditional_access.authentication_event_types import (AuthEventType, 
                                                                 AUTH_EVENT_SERIALS_KEY, build_reason_detail,
                                                                 LOG_TRANSACTION_ID_KEY)
 from ..lib.autoresync import LOG_AUTORESYNC_KEY
-from ..lib.conditional_access.request_context import (continue_attempt, confirm_attempt,
-                                                      confirm_attempt_for_serials, get_ca_context)
+from ..lib.conditional_access.request_context import (authentication_token_type_permitted, continue_attempt, confirm_attempt,
+                                                      confirm_attempt_for_serials, filter_authentication_tokens,
+                                                      get_ca_context)
 from ..lib.decorators import (check_user_serial_or_cred_id_in_request)
 from ..lib.fido2.challenge import (create_fido2_challenge, verify_fido2_challenge, ChallengeExpiredError,
                                    record_fido2_login_success)
@@ -337,7 +338,7 @@ def offlinerefill():
     password = get_required(request.all_data, "pass", allow_empty=True)
     reason = None
     try:
-        tokens = get_tokens(serial=serial)
+        tokens = filter_authentication_tokens(get_tokens(serial=serial))
         if len(tokens) != 1:
             raise ParameterError(_("The token does not exist"))
 
@@ -771,7 +772,8 @@ def _handle_fido2_auth(context: dict, credential_id: str):
     if serial:
         try:
             token = get_one_token(serial=serial)
-            if token.get_type() not in (PasskeyTokenClass.get_class_type(), WebAuthnTokenClass.get_class_type()):
+            if (not filter_authentication_tokens([token]) or
+                    token.get_type() not in (PasskeyTokenClass.get_class_type(), WebAuthnTokenClass.get_class_type())):
                 # Only a FIDO2 token answers on this path, so any other token counts as not found
                 raise ResourceNotFoundError(_("The requested token could not be found."))
         except ResourceNotFoundError:
@@ -784,11 +786,11 @@ def _handle_fido2_auth(context: dict, credential_id: str):
     if not token:
         log.debug(f"No token found for credential id {credential_id}. Checking transaction id...")
         token = get_fido2_token_by_transaction_id(transaction_id, credential_id)
-        if not token:
-            log.debug(f"No token found for transaction id {transaction_id}.")
-            context["details"]["message"] = "No token found for the given credential ID or transaction ID!"
-            context[AUTH_EVENT_TYPE_KEY] = AuthEventType.NO_TOKEN
-            return  # Result remains False
+
+    if not token or not filter_authentication_tokens([token]):
+        context["details"]["message"] = "No token found for the given credential ID or transaction ID!"
+        context[AUTH_EVENT_TYPE_KEY] = AuthEventType.NO_TOKEN
+        return  # Result remains False
 
     if not token.user:
         context["details"]["message"] = "No user found for the token with the given credential ID!"
@@ -957,7 +959,7 @@ def _handle_fido2_auth(context: dict, credential_id: str):
         # must only happen for actual authentication, not for enrollment via
         # multichallenge (attestation_object present), which also ends up here.
         if not attestation_object and reset_all_user_tokens_active(g, user):
-            reset_token_failcounters(get_tokens(user=user))
+            reset_token_failcounters(filter_authentication_tokens(get_tokens(user=user)))
     else:
         context["details"]["message"] = _("Authentication failed.")
 
@@ -1179,7 +1181,7 @@ def _challenged_token_serials(transaction_id: str, user: User) -> list[str]:
                       if challenge.get_data().get("type", "token") != "container"}
         if not challenged:
             return []
-        owned = {token.get_serial() for token in get_tokens(user=user)}
+        owned = {token.get_serial() for token in filter_authentication_tokens(get_tokens(user=user))}
     except Exception as exx:  # noqa: BLE001 - naming the tokens must not fail the request
         # The authentication result is already decided at this point, only the audit entry
         # is still being filled in. A challenge or token store that can not be read must
@@ -1948,7 +1950,8 @@ def initialize():
     event_type = AuthEventType.INVALID_TOKEN_TYPE
     try:
         token_type = get_required(request.all_data, "type")
-        if token_type in request.all_data.get(PolicyAction.DISABLED_TOKEN_TYPES, []):
+        if (token_type in request.all_data.get(PolicyAction.DISABLED_TOKEN_TYPES, [])
+                or not authentication_token_type_permitted(token_type.lower())):
             event_type = AuthEventType.NO_USABLE_TOKEN
             raise PolicyError(_("The authentication method is not available."))
         if token_type.lower() != "passkey":

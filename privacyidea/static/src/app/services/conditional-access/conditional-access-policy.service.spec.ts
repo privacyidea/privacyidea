@@ -454,6 +454,20 @@ describe("ConditionalAccessPolicyService", () => {
   });
 
   describe("savePolicy", () => {
+    it.each(["POST", "PATCH"])("sends a filter-only %s body", async (method) => {
+      const rule = {
+        target: "token_filter" as const,
+        token_filter: { mode: "exclude" as const, token_types: ["hotp"] },
+        conditions: [], name: "No HOTP", enabled: false, dry_run: true, priority: 12
+      };
+      const promise = service.savePolicy({ ...samplePolicy, ...rule, id: method === "POST" ? undefined : 1 });
+      const req = httpMock.expectOne(method === "POST" ? service.baseUrl : `${service.baseUrl}/1`);
+      expect(req.request.method).toBe(method);
+      expect(req.request.body).toStrictEqual(rule);
+      req.flush(MockPiResponse.fromValue(1));
+      expect(await promise).toBe(1);
+    });
+
     it("should POST to the base URL when creating (no id)", async () => {
       const promise = service.savePolicy({
         name: "New",

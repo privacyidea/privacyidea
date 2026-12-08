@@ -41,7 +41,7 @@ from privacyidea.lib.conditional_access.conditions import (condition_sql_filters
                                                            conditions_match_row,
                                                            policy_conditions_are_scopable,
                                                            policy_matches_context)
-from privacyidea.lib.conditional_access.context import CAContext
+from privacyidea.lib.conditional_access.context import CAContext, TokenTypeFilter
 from privacyidea.lib.conditional_access.outcome_log import outcome_for_stage
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ResourceNotFoundError
@@ -181,6 +181,7 @@ class ConditionalAccessTarget(StrEnum):
     """
     USER = "user"
     SOURCE_IP = "source_ip"
+    TOKEN_FILTER = "token_filter"
 
 
 # The ``recipient_group`` values of an EMAIL_ADMIN action that mean "every internal DB admin with an email
@@ -416,6 +417,7 @@ class AccessDecisionResult:
     # persists nothing, so unlike a lock there is no state row to copy it to and nothing to go stale.
     # None for CONTINUE, which turns no request away.
     error_message: "str | None" = None
+    token_filters: tuple[TokenTypeFilter, ...] = ()
 
 
 def _resolved(user: "User") -> bool:
@@ -1421,6 +1423,22 @@ def is_ip_blocked(source_ip: str | None, now: datetime | None = None, *, clear_e
     return get_ip_block(source_ip, now=now, clear_expired=clear_expired) is not None
 
 
+def _matching_token_filters(policies, context: CAContext) -> tuple[TokenTypeFilter, ...]:
+    return tuple(TokenTypeFilter(frozenset(policy.token_filter["token_types"]),
+                                 exclude=policy.token_filter["mode"] == "exclude")
+                 for policy in policies if policy.target == ConditionalAccessTarget.TOKEN_FILTER
+                 and not policy.dry_run and policy_matches_context(policy, context))
+
+
+def evaluate_token_filters(context: CAContext) -> tuple[TokenTypeFilter, ...]:
+    """Refresh token selection when /auth resolves an admin login to a namesake user."""
+    policies = get_ca_session().scalars(
+        select(ConditionalAccessPolicy).options(selectinload(ConditionalAccessPolicy.conditions))
+        .where(ConditionalAccessPolicy.enabled == true(),
+               ConditionalAccessPolicy.target == ConditionalAccessTarget.TOKEN_FILTER))
+    return _matching_token_filters(policies, context)
+
+
 def evaluate_access_decision(context: CAContext, now: datetime | None = None) -> "AccessDecisionResult":
     """
     Pre-auth conditional-access decision for the current request: should it be
@@ -1480,13 +1498,16 @@ def evaluate_access_decision(context: CAContext, now: datetime | None = None) ->
     ).all()
     outcomes: list[ConditionalAccessOutcome] = []
     for policy in policies:
+        if policy.target == ConditionalAccessTarget.TOKEN_FILTER:
+            # Token selection does not consult the subject's event history.
+            continue
         contribution = _policy_access_decision(policy, context, now)
         outcomes.extend(contribution.outcomes)
         if contribution.decision != AccessDecision.CONTINUE:
             # The first policy that decides wins, so no lower-priority policy is even consulted - and the outcomes
             # collected so far are exactly those of the policies that had something to say.
             return AccessDecisionResult(contribution.decision, outcomes, contribution.error_message)
-    return AccessDecisionResult(outcomes=outcomes)
+    return AccessDecisionResult(outcomes=outcomes, token_filters=_matching_token_filters(policies, context))
 
 
 def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,

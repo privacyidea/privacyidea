@@ -29,7 +29,7 @@ import logging
 import secrets
 from dataclasses import dataclass, field
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from flask import has_request_context
 
@@ -39,11 +39,14 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            REASON_DETAIL_INFO_KEY)
 from privacyidea.lib.conditional_access.authentication_log import (PendingAuthEvent, update_authentication_events,
                                                                    write_authentication_events)
-from privacyidea.lib.conditional_access.context import CAContext
+from privacyidea.lib.conditional_access.context import CAContext, TokenTypeFilter
 from privacyidea.lib.conditional_access.outcome_log import record_outcomes
 from privacyidea.lib.framework import get_request_local_store
 from privacyidea.lib.user import User
 from privacyidea.models import ConditionalAccessOutcome
+
+if TYPE_CHECKING:
+    from privacyidea.lib.tokenclass import TokenClass
 
 log = logging.getLogger(__name__)
 
@@ -138,6 +141,7 @@ class ConditionalAccessContext:
         # The gate this request passed, kept so it can be run again when a pre-event handler changes who the request
         # is for (see recheck_conditional_access_gate).
         self.gate_check: GateCheck | None = None
+        self.token_filters: tuple[TokenTypeFilter, ...] = ()
 
     def claim_message(self, message: str) -> None:
         """
@@ -563,6 +567,29 @@ def get_ca_context() -> ConditionalAccessContext:
         context = ConditionalAccessContext()
         store[_CONTEXT_KEY] = context
     return context
+
+
+def _request_token_filters() -> tuple[TokenTypeFilter, ...]:
+    context = peek_ca_context() if has_request_context() else None
+    return context.token_filters if context else ()
+
+
+def authentication_token_filter_active() -> bool:
+    """Whether a credential shortcut would bypass a matching token restriction."""
+    return bool(_request_token_filters())
+
+
+def authentication_token_type_permitted(token_type: str) -> bool:
+    """Check a challenge type when there is no individual token to select yet."""
+    return all(rule.permits(token_type) for rule in _request_token_filters())
+
+
+def filter_authentication_tokens(tokens: list["TokenClass"]) -> list["TokenClass"]:
+    """Apply the gate's server-side filters, preserving the candidate order."""
+    filters = _request_token_filters()
+    if not filters:
+        return tokens
+    return [token for token in tokens if all(rule.permits(token.get_type()) for rule in filters)]
 
 
 def continue_attempt(transaction_id: str | None) -> None:

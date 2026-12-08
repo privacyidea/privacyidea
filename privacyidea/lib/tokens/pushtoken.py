@@ -60,6 +60,7 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            AUTH_EVENT_TYPE_KEY,
                                                                            SUPPRESS_TERMINAL_EVENT_KEY,
                                                                            LOG_TRANSACTION_ID_KEY)
+from privacyidea.lib.conditional_access.request_context import filter_authentication_tokens
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.crypto import geturandom, generate_keypair, safe_compare
 from privacyidea.lib.decorators import check_token_locked
@@ -1012,6 +1013,10 @@ class PushTokenClass(TokenClass):
         presence_answer = get_optional(request_data, "presence_answer")
 
         token = get_one_token(serial=serial, tokentype="push")
+        if not filter_authentication_tokens([token]):
+            from privacyidea.api.lib.utils import log_authentication
+            log_authentication(AuthEventType.NO_TOKEN, flask_request, serial=serial)
+            return False, {}
         public_key = _load_public_key(token.get_tokeninfo(PUBLIC_KEY_SMARTPHONE))
         challenges = get_challenges(serial=serial)
         result = False

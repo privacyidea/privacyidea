@@ -71,7 +71,12 @@ export type ConditionalAccessActionType =
   | "WEBHOOK";
 
 // The identity a policy counts and acts on.
-export type ConditionalAccessTarget = "user" | "source_ip";
+export type ConditionalAccessTarget = "user" | "source_ip" | "token_filter";
+
+export interface TokenFilter {
+  mode: "allow" | "exclude";
+  token_types: string[];
+}
 
 // How tracked counters are compared to the stage thresholds; valid values depend on the target
 // (see /conditionalaccess/targets) and mirror CountMode in the Python backend.
@@ -107,6 +112,7 @@ export const REDUNDANT_RESTRICTION_PAIRS: readonly (readonly [
 // Per-target constraints served by /conditionalaccess/targets: the stage actions it allows and the
 // count modes it supports (both sorted; the UI treats the first count mode as the default).
 export interface TargetConstraints {
+  token_types?: string[];
   actions: ConditionalAccessActionType[];
   count_modes: CountMode[];
   // Which of this target's actions may appear more than once within one stage, which of them
@@ -195,7 +201,8 @@ export interface ConditionalAccessPolicy {
   dry_run: boolean;
   priority: number;
   target: ConditionalAccessTarget;
-  count_mode: CountMode;
+  token_filter?: TokenFilter;
+  count_mode: CountMode | null;
   // Whether a completed login clears this policy's counted events, so the thresholds apply to consecutive
   // failures since that login. Only a "user" target resets: a "source_ip" policy aggregates a signal across
   // accounts and never does, and the pre-auth allow/deny decision never does either.
@@ -703,9 +710,23 @@ export class ConditionalAccessPolicyService implements ConditionalAccessPolicySe
   async savePolicy(policy: ConditionalAccessPolicySaveParams): Promise<number | undefined> {
     const headers = this.authService.getHeaders();
     const isUpdate = policy.id != null;
+    // Filter rules have no event history or stages. Never send counter settings left in
+    // the form after the admin switched targets (including when starting from a template).
+    const body =
+      policy.target === "token_filter"
+        ? {
+            name: policy.name,
+            target: policy.target,
+            token_filter: policy.token_filter,
+            priority: policy.priority,
+            enabled: policy.enabled,
+            dry_run: policy.dry_run,
+            conditions: policy.conditions
+          }
+        : policy;
     const request = isUpdate
-      ? this.http.patch<PiResponse<number>>(`${this.baseUrl}/${policy.id}`, policy, { headers })
-      : this.http.post<PiResponse<number>>(this.baseUrl, policy, { headers });
+      ? this.http.patch<PiResponse<number>>(`${this.baseUrl}/${policy.id}`, body, { headers })
+      : this.http.post<PiResponse<number>>(this.baseUrl, body, { headers });
 
     try {
       const response = await lastValueFrom(request);
