@@ -18,6 +18,7 @@
  **/
 import { Component, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { FocusAfterRowRemovalDirective } from "./focus-after-row-removal.directive";
 
 @Component({
@@ -168,5 +169,128 @@ describe("FocusAfterRowRemovalDirective", () => {
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(button("remove-C"));
+  });
+
+  it("leaves the focus alone when a page change replaces all rows", () => {
+    host().querySelector<HTMLElement>("#text-B")!.click();
+    fixture.componentInstance.rows.set(["D", "E", "F"]);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+interface Row {
+  serial: string;
+}
+
+@Component({
+  selector: "app-mat-host",
+  imports: [FocusAfterRowRemovalDirective, MatTableModule],
+  template: `
+    <input
+      id="filter"
+      aria-label="Filter" />
+    <table
+      mat-table
+      appFocusAfterRowRemoval
+      [dataSource]="dataSource()"
+      [trackBy]="trackBySerial">
+      <ng-container matColumnDef="serial">
+        <th
+          mat-header-cell
+          *matHeaderCellDef
+          >Serial</th
+        >
+        <td
+          mat-cell
+          *matCellDef="let row"
+          ><span [id]="'text-' + row.serial">Text {{ row.serial }}</span
+          ><button
+            type="button"
+            [id]="'remove-' + row.serial"
+            >Remove {{ row.serial }}</button
+          ></td
+        >
+      </ng-container>
+      <tr
+        mat-header-row
+        *matHeaderRowDef="['serial']"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: ['serial']"></tr>
+    </table>
+  `
+})
+class MatHostComponent {
+  dataSource = signal(new MatTableDataSource<Row>([]));
+  readonly trackBySerial = (_index: number, row: Row): string => row.serial;
+
+  // Every reload builds a new data source from new row objects, as the token and container tables do.
+  load(serials: string[]) {
+    this.dataSource.set(new MatTableDataSource(serials.map((serial) => ({ serial }))));
+  }
+}
+
+describe("FocusAfterRowRemovalDirective in a mat-table reloaded with new data sources", () => {
+  let fixture: ComponentFixture<MatHostComponent>;
+  const host = (): HTMLElement => fixture.nativeElement;
+  const element = (id: string): HTMLElement => host().querySelector(`#${id}`) as HTMLElement;
+  const load = (serials: string[]) => {
+    fixture.componentInstance.load(serials);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [MatHostComponent] });
+    fixture = TestBed.createComponent(MatHostComponent);
+    document.body.appendChild(fixture.nativeElement);
+    load(["A", "B", "C", "D", "E", "F"]);
+  });
+
+  afterEach(() => fixture.nativeElement.remove());
+
+  it("moves the focus to the neighbour that took the removed row's place", () => {
+    element("text-C").click();
+    load(["A", "B", "D", "E", "F", "G"]);
+
+    expect(document.activeElement).toBe(element("remove-D"));
+  });
+
+  it("moves the focus to the row that took the place of a removed row clicked with keyboard focus", () => {
+    element("remove-C").focus();
+    element("remove-C").click();
+    load(["A", "B", "D", "E", "F"]);
+
+    expect(document.activeElement).toBe(element("remove-D"));
+  });
+
+  it("leaves the focus alone when a page change replaces all rows", () => {
+    element("text-C").click();
+    load(["G", "H", "I", "J", "K", "L"]);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves the focus alone when a sort keeps the clicked row", () => {
+    element("text-C").click();
+    load(["F", "E", "D", "C", "B", "A"]);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("leaves the focus in the filter when a filter hides the clicked row and others", () => {
+    element("text-C").click();
+    element("filter").focus();
+    load(["A", "F"]);
+
+    expect(document.activeElement).toBe(element("filter"));
+  });
+
+  it("treats a filter that hides the clicked row and others as a removal once the focus is lost", () => {
+    element("text-C").click();
+    load(["A", "F"]);
+
+    expect(document.activeElement).toBe(element("remove-F"));
   });
 });
