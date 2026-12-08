@@ -142,7 +142,11 @@ export class NotificationService implements NotificationServiceInterface {
     const shown = this._persistent?.entries ?? [];
     const open = shown.filter((m) => m.persistent);
     const isOpen = (m: QueuedNotification) => open.some((o) => o.severity === m.severity && o.message === m.message);
-    const added = queue.filter((m) => !isOpen(m));
+    // The same message reported more than once within the batch is listed once.
+    const added: QueuedNotification[] = [];
+    for (const m of queue) {
+      if (!isOpen(m) && !added.some((a) => a.severity === m.severity && a.message === m.message)) added.push(m);
+    }
     // Every queued message is already on screen: reopening the same text would animate and announce it again.
     if (added.length === 0 && open.length === shown.length) return;
     const entries = [...open, ...added];
@@ -229,6 +233,13 @@ export class NotificationService implements NotificationServiceInterface {
     this._holds.clear();
     this._persistent = persistent ? { ref: snackBarRef, entries } : undefined;
     this.activeRef = snackBarRef;
+    // The close action drops the persistent entries at once: a flush that runs while the exit animation is still
+    // playing must not reuse them and reopen the message the user just closed.
+    snackBarRef.onAction().subscribe(() => {
+      if (this._persistent?.ref === snackBarRef) {
+        this._persistent = undefined;
+      }
+    });
     snackBarRef.afterDismissed().subscribe(() => {
       if (this.activeRef === snackBarRef) {
         this.activeRef = undefined;

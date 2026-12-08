@@ -23,18 +23,20 @@ import { Subject } from "rxjs";
 import { NotificationSnackbarComponent } from "@components/shared/notification-snackbar/notification-snackbar.component";
 import { NotificationService } from "./notification.service";
 
-type MockRef = Pick<MatSnackBarRef<unknown>, "afterOpened" | "afterDismissed" | "dismiss"> & {
+type MockRef = Pick<MatSnackBarRef<unknown>, "afterOpened" | "afterDismissed" | "onAction" | "dismiss"> & {
   containerInstance: { _elementRef: { nativeElement: { addEventListener: jest.Mock } } };
 };
 
 class MockMatSnackBar {
   private afterOpened$ = new Subject<void>();
   private afterDismissed$ = new Subject<void>();
+  private onAction$ = new Subject<void>();
   private listeners: Record<string, (() => void)[]> = {};
 
   ref: MockRef = {
     afterOpened: jest.fn(() => this.afterOpened$.asObservable()),
     afterDismissed: jest.fn(() => this.afterDismissed$.asObservable()),
+    onAction: jest.fn(() => this.onAction$.asObservable()),
     dismiss: jest.fn(),
     containerInstance: {
       _elementRef: {
@@ -52,6 +54,10 @@ class MockMatSnackBar {
 
   emitAfterOpened() {
     this.afterOpened$.next();
+  }
+
+  emitAction() {
+    this.onAction$.next();
   }
 
   emitAfterDismissed() {
@@ -448,6 +454,24 @@ describe("NotificationService", () => {
       expect(snackBar.call(1).message.match(/Could not save/g)).toHaveLength(1);
     });
 
+    it("is listed once when it is reported twice in one batch", () => {
+      service.error("Could not save");
+      service.error("Could not save");
+      service.success("Saved");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.call(0).message.match(/Could not save/g)).toHaveLength(1);
+    });
+
+    it("is opened as a single message when a batch only holds the same error", () => {
+      service.error("Could not save");
+      service.error("Could not save");
+      flushDebounce();
+
+      expect(snackBar.call(0).message).toBe("Could not save");
+    });
+
     it("drops a merged timed warning when it is reported again", () => {
       service.error("Could not save");
       flushDebounce();
@@ -515,6 +539,7 @@ describe("NotificationService", () => {
         const ref = {
           afterOpened: jest.fn(() => new Subject<void>()),
           afterDismissed: jest.fn(() => new Subject<void>()),
+          onAction: jest.fn(() => new Subject<void>()),
           dismiss: jest.fn(),
           containerInstance: {
             _elementRef: {
@@ -564,6 +589,65 @@ describe("NotificationService", () => {
       jest.advanceTimersByTime(totalDuration);
 
       expect(current.ref.dismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("closing an error with the close action", () => {
+    type Entry = { ref: MockRef; action$: Subject<void>; dismissed$: Subject<void> };
+    let refs: Entry[];
+
+    beforeEach(() => {
+      refs = [];
+      snackBar.openFromComponent.mockImplementation(() => {
+        const action$ = new Subject<void>();
+        const dismissed$ = new Subject<void>();
+        const ref = {
+          afterOpened: jest.fn(() => new Subject<void>()),
+          afterDismissed: jest.fn(() => dismissed$.asObservable()),
+          onAction: jest.fn(() => action$.asObservable()),
+          dismiss: jest.fn(),
+          containerInstance: { _elementRef: { nativeElement: { addEventListener: jest.fn() } } }
+        } as unknown as MockRef;
+        refs.push({ ref, action$, dismissed$ });
+        return ref;
+      });
+    });
+
+    it("does not bring the closed error back when another notification is still in its debounce", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved");
+      refs[0].action$.next();
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("Saved");
+    });
+
+    it("opens a new notification normally after the close", () => {
+      service.error("Could not save");
+      flushDebounce();
+      refs[0].action$.next();
+      refs[0].dismissed$.next();
+      service.warning("Check the input");
+      flushDebounce();
+
+      expect(snackBar.call(1).message).toBe("Check the input");
+    });
+
+    it("does not clear the entries of a newer snackbar when the old one finishes dismissing", () => {
+      service.error("Could not save");
+      flushDebounce();
+      refs[0].action$.next();
+      service.error("Another problem");
+      flushDebounce();
+      refs[0].dismissed$.next();
+      service.success("Saved");
+      flushDebounce();
+
+      const message = snackBar.call(2).message;
+      expect(message).toContain("• Another problem");
+      expect(message).toContain("• Saved");
     });
   });
 
