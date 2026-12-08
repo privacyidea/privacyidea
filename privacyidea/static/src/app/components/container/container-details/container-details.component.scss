@@ -51,8 +51,7 @@
   @include table.card-width(m);
 }
 
-// The Status and Container cards: a pair of compact fact groups, sized like the token cards' own single-fact cards
-// (details-card--identity) rather than the wider description/table ones.
+// The Status and Container cards: a pair of compact fact groups, narrower than the description and table cards.
 .details-grid > .details-card--group {
   @include table.card-width(s);
 }
