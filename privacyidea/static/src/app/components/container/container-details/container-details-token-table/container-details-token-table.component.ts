@@ -23,12 +23,14 @@ import {
   AfterViewInit,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
   linkedSignal,
   signal,
   ViewChild,
+  viewChild,
   WritableSignal
 } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
@@ -157,7 +159,8 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
       }
   });
   tokenSerial = this.tokenService.tokenSerial;
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  // The paginator shows only while there is more than one row, so it comes and goes with the rows.
+  readonly paginator = viewChild(MatPaginator);
   sort = signal({ active: "serial", direction: "asc" } as Sort);
   apiFilterKeys = this.tokenService.apiFilterKeys;
   @ViewChild("filterInput", { static: false }) filterInput!: ElementRef<HTMLInputElement>;
@@ -265,13 +268,18 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     () => this.containerService.containerDetails().containers.at(0)?.users.length === 1
   );
 
+  constructor() {
+    // Both data sources page with the paginator that is currently shown, and with none while it is hidden, instead of
+    // keeping the one of the first render: added rows are then paged, and a paginator that went away does not stay.
+    effect(() => {
+      const paginator = this.paginator() ?? null;
+      this.dataSource().paginator = paginator;
+      this.containerTokenData().paginator = paginator;
+    });
+  }
+
   ngAfterViewInit(): void {
     const dataSource = this.dataSource();
-    dataSource.paginator = this.paginator;
-
-    const externalDataSource = this.containerTokenData();
-    externalDataSource.paginator = this.paginator;
-
     dataSource.filterPredicate = (data: ContainerDetailTokenData, filter: string) => {
       const row = data.token;
       const haystack = [row.serial, row.tokentype, row.username, String(row.active)].join(" ").toLowerCase();

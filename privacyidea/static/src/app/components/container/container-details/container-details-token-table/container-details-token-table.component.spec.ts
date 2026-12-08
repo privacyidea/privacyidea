@@ -233,9 +233,60 @@ describe("ContainerDetailsTokenTableComponent", () => {
     // leaves the data source unable to render. Ordering is done by this component, not by the
     // data source, so the seat stays empty.
     const ds = component.containerTokenData();
-    expect(ds.paginator).toBe(component.paginator);
+    expect(ds.paginator).toBe(component.paginator() ?? null);
     expect(ds.sort).toBeFalsy();
     expect(component.dataSource().sort).toBeFalsy();
+  });
+
+  describe("paging", () => {
+    beforeEach(() => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["container_list"]
+      });
+    });
+
+    const showTokenCount = async (count: number): Promise<void> => {
+      fixture.componentRef.setInput(
+        "containerTokenData",
+        new MatTableDataSource(
+          Array.from({ length: count }, (_, index) => ({
+            serial: `T-${index}`,
+            tokentype: "hotp",
+            active: true,
+            username: ""
+          })) as ContainerDetailToken[]
+        )
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    // The rows the data source hands the table for the current page.
+    const shownRows = (): number => component.dataSource().connect().value.length;
+
+    it("pages the rows added to a container that showed a single token", async () => {
+      await showTokenCount(1);
+      expect(component.paginator()).toBeUndefined();
+
+      await showTokenCount(7);
+
+      expect(component.paginator()).toBeDefined();
+      expect(component.dataSource().paginator).toBe(component.paginator());
+      expect(shownRows()).toBe(5);
+    });
+
+    it("pages with the current paginator after it went away and came back", async () => {
+      await showTokenCount(6);
+      const first = component.paginator();
+
+      await showTokenCount(1);
+      expect(component.dataSource().paginator).toBeNull();
+      await showTokenCount(6);
+
+      expect(component.paginator()).not.toBe(first);
+      expect(component.dataSource().paginator).toBe(component.paginator());
+      expect(shownRows()).toBe(5);
+    });
   });
 
   it("updates filterValue & sets filter on both internal and external data sources", () => {
