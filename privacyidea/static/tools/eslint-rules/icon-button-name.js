@@ -22,9 +22,10 @@
  * An icon button shows only an icon, so a screen reader has no name to read for it unless the template gives one
  * (WCAG 4.1.2, 1.1.1). A matTooltip does not count: it describes the button but does not name it.
  *
- * A button counts as named when it has aria-label or aria-labelledby (static, bound or [attr.]), text outside its
+ * A button counts as named when it has aria-label or aria-labelledby (static with a non-blank value, bound or [attr.]), text outside its
  * mat-icon, such as a visually-hidden span, or a mat-icon with aria-hidden="false" and an aria-label. Projected
- * content (<ng-content>) counts as named, since the template cannot know it.
+ * content (<ng-content>) counts as named, since the template cannot know it. Text inside an element with a static
+ * hidden or aria-hidden="true" attribute does not count.
  */
 const { getTemplateParserServices } = require("@angular-eslint/utils");
 
@@ -34,8 +35,17 @@ const NAME_ATTRIBUTES = new Set(["aria-label", "aria-labelledby"]);
 const attributeNames = (node) =>
   [...(node.attributes ?? []), ...(node.inputs ?? [])].map((attribute) => String(attribute.name).toLowerCase());
 
+/** The names of the attributes that give a name: a static empty or whitespace-only value gives none. */
+const nameAttributeNames = (node) => [
+  ...(node.attributes ?? [])
+    .filter((a) => NAME_ATTRIBUTES.has(String(a.name).toLowerCase()) && String(a.value ?? "").trim())
+    .map((a) => String(a.name).toLowerCase()),
+  ...(node.inputs ?? []).map((a) => String(a.name).toLowerCase()).filter((name) => NAME_ATTRIBUTES.has(name))
+];
+
+// A static hidden attribute removes the element from the accessibility tree, like aria-hidden="true".
 const isHidden = (node) =>
-  (node.attributes ?? []).some((a) => a.name === "aria-hidden" && a.value === "true") ||
+  (node.attributes ?? []).some((a) => (a.name === "aria-hidden" && a.value === "true") || a.name === "hidden") ||
   (node.inputs ?? []).some((a) => a.name === "aria-hidden");
 
 /** Whether a template subtree holds content a screen reader reads as the button's name. */
@@ -47,7 +57,7 @@ const hasNameContent = (node) => {
     if (node.name === "mat-icon") {
       return (
         (node.attributes ?? []).some((a) => a.name === "aria-hidden" && a.value === "false") &&
-        attributeNames(node).some((name) => NAME_ATTRIBUTES.has(name))
+        nameAttributeNames(node).length > 0
       );
     }
     if (node.name === "ng-content") return true;
@@ -81,7 +91,7 @@ const rule = {
       "Element[name=/^(button|a)$/]"(node) {
         const names = attributeNames(node);
         if (!names.some((name) => ICON_BUTTON_ATTRIBUTES.has(name))) return;
-        if (names.some((name) => NAME_ATTRIBUTES.has(name))) return;
+        if (nameAttributeNames(node).length > 0) return;
         if ((node.children ?? []).some(hasNameContent)) return;
         context.report({
           loc: parserServices.convertNodeSourceSpanToLoc(node.startSourceSpan ?? node.sourceSpan),

@@ -35,11 +35,21 @@ ruleTester.run("icon-button-name", plugin.rules["icon-button-name"], {
     `<button mat-icon-button><mat-icon>delete</mat-icon><span class="cdk-visually-hidden">Delete</span></button>`,
     `<button mat-icon-button>@if (a) {<span>{{ label }}</span>}</button>`,
     `<button mat-icon-button><mat-icon aria-hidden="false" aria-label="Show PIN">visibility</mat-icon></button>`,
+    `<button mat-icon-button [attr.aria-label]="label"><mat-icon>delete</mat-icon></button>`,
+    `<button mat-icon-button aria-label="Delete" aria-labelledby=""><mat-icon>delete</mat-icon></button>`,
+    `<button mat-icon-button><mat-icon>delete</mat-icon><span [hidden]="x">Delete</span></button>`,
     `<button mat-icon-button><ng-content /></button>`,
     `<button mat-flat-button><mat-icon>add</mat-icon></button>`,
     `<button mat-icon-button>Close</button>`
   ],
   invalid: [
+    {
+      code: `<button mat-icon-button><mat-icon>x</mat-icon><span hidden>Delete</span></button>`,
+      errors: missingName
+    },
+    { code: `<button mat-icon-button aria-label=""><mat-icon>x</mat-icon></button>`, errors: missingName },
+    { code: `<button mat-icon-button aria-label="  "><mat-icon>x</mat-icon></button>`, errors: missingName },
+    { code: `<button mat-icon-button aria-labelledby=""><mat-icon>x</mat-icon></button>`, errors: missingName },
     { code: `<button mat-icon-button matTooltip="Delete"><mat-icon>delete</mat-icon></button>`, errors: missingName },
     { code: `<a mat-mini-fab routerLink="/x"><mat-icon>add</mat-icon></a>`, errors: missingName },
     { code: `<button matMiniFab><mat-icon>add</mat-icon></button>`, errors: missingName },
