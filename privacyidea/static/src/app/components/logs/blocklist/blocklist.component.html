@@ -94,7 +94,7 @@
         <!-- Identifier (IP) column -->
         <ng-container matColumnDef="identifier">
           <th
-            [attr.aria-sort]="ariaSort('identifier')"
+            [attr.aria-sort]="tableUtilsService.ariaSort('identifier', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -137,7 +137,7 @@
         <!-- State column -->
         <ng-container matColumnDef="state">
           <th
-            [attr.aria-sort]="ariaSort('state')"
+            [attr.aria-sort]="tableUtilsService.ariaSort('state', sort())"
             *matHeaderCellDef
             class="col-width-s"
             mat-header-cell>
@@ -167,7 +167,7 @@
         <!-- Cause column -->
         <ng-container matColumnDef="cause">
           <th
-            [attr.aria-sort]="ariaSort('cause')"
+            [attr.aria-sort]="tableUtilsService.ariaSort('cause', sort())"
             *matHeaderCellDef
             class="col-width-s"
             mat-header-cell>
@@ -195,7 +195,7 @@
         <!-- Expiry column -->
         <ng-container matColumnDef="block_expires_at">
           <th
-            [attr.aria-sort]="ariaSort('block_expires_at')"
+            [attr.aria-sort]="tableUtilsService.ariaSort('block_expires_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -229,7 +229,7 @@
         <!-- Blocked at column -->
         <ng-container matColumnDef="blocked_at">
           <th
-            [attr.aria-sort]="ariaSort('blocked_at')"
+            [attr.aria-sort]="tableUtilsService.ariaSort('blocked_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>

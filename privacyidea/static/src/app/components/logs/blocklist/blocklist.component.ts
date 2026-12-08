@@ -56,7 +56,7 @@ import { BlocklistBlockDialogComponent } from "./blocklist-block-dialog/blocklis
 import { from } from "rxjs";
 import { concatMap, reduce } from "rxjs/operators";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
-import { AriaSort } from "@services/table-utils/table-utils.service";
+import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 
 @Component({
   selector: "app-blocklist",
@@ -89,6 +89,7 @@ import { AriaSort } from "@services/table-utils/table-utils.service";
 })
 export class BlocklistComponent {
   protected readonly casService: ConditionalAccessStateServiceInterface = inject(ConditionalAccessStateService);
+  protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly authenticationLogService: AuthenticationLogServiceInterface = inject(AuthenticationLogService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
@@ -254,14 +255,6 @@ export class BlocklistComponent {
     const ds = this.dataSource();
     ds.data = this.sortRows([...ds.data]);
     ds.filter = this.normalizedFilter();
-  }
-
-  ariaSort(columnKey: string): AriaSort {
-    const current = this.sort();
-    if (current.active !== columnKey || !current.direction) {
-      return "none";
-    }
-    return current.direction === "asc" ? "ascending" : "descending";
   }
 
   getSortIcon(columnKey: string): string {

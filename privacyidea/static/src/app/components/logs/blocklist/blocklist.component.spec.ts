@@ -37,6 +37,7 @@ import {
 import { MockConditionalAccessStateService } from "@testing/mock-services/mock-conditional-access-state-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { of } from "rxjs";
+import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { provideHttpClient } from "@angular/common/http";
 import { BlocklistEntry } from "@services/conditional-access-state/conditional-access-state.service";
 import { grantRights, toolbarAction, toolbarActions, toolbarButton } from "@testing/toolbar-actions";
@@ -86,6 +87,7 @@ describe("BlocklistComponent", () => {
     await TestBed.configureTestingModule({
       imports: [BlocklistComponent],
       providers: [
+        TableUtilsService,
         { provide: AuthService, useClass: MockAuthService },
         { provide: DialogService, useClass: MockDialogService },
         { provide: NotificationService, useClass: MockNotificationService },
@@ -388,13 +390,15 @@ describe("BlocklistComponent", () => {
     expect(component.getSortIcon("identifier")).toBe("keyboard_arrow_downward");
   });
 
-  it("ariaSort reports the sort state of a column for assistive technology", () => {
-    expect(component.ariaSort("identifier")).toBe("ascending");
-    expect(component.ariaSort("blocked_at")).toBe("none");
+  it("renders aria-sort from the shared table utils for the sorted column", () => {
+    casService.setBlocklistEntries([activeEntry]);
+    fixture.detectChanges();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll("th[aria-sort]")) as HTMLElement[];
+    expect(headers.length).toBeGreaterThan(0);
+    expect(headers.filter((th) => th.getAttribute("aria-sort") === "ascending").length).toBe(1);
     component.onSortEvent("identifier");
-    expect(component.ariaSort("identifier")).toBe("descending");
-    component.sort.set({ active: "identifier", direction: "" });
-    expect(component.ariaSort("identifier")).toBe("none");
+    fixture.detectChanges();
+    expect(headers.filter((th) => th.getAttribute("aria-sort") === "descending").length).toBe(1);
   });
 
   describe("toolbar actions", () => {
