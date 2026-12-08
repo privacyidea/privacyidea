@@ -225,9 +225,10 @@ token type other necessary information. For more information on the different to
 Assign
 -------
 
-If no user is assigned to the token, the *User* card of the token details shows the button *Assign User*. Select a
-realm in *Select Realm of User* and start typing a username in *Enter User* to find the user, to whom the token should
-be assigned.
+If no user is assigned to the token, the *User* card of the token details shows the button *Assign User*. It requires
+the policy action :ref:`policy_assign`; without it, the card only states that no user is assigned. Select a realm in
+*Select Realm of User* and start typing a username in *Enter User* to find the user, to whom the token should be
+assigned.
 
 Unassign
 ---------
