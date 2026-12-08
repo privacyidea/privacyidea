@@ -320,12 +320,15 @@ class PolicyConditionClass:
         data = ConditionSectionData("token")
         token = None
         if serial:
-            try:
-                from privacyidea.lib.token import get_one_token
-                token = get_one_token(serial=serial)
-            except ResourceNotFoundError:
-                # The error for a missing token will be handled later
-                log.debug(f"Token with serial '{serial}' not found.")
+            from privacyidea.lib.token import get_tokens
+            # A list of serials, for example "A,B" in a token list request, can match more than one token. Like a
+            # serial without a token, it then gives no single token, and the missing-data handling of the condition
+            # decides. A list with only one existing token gives this token. A serial with "*" matches exactly.
+            tokens = get_tokens(serial=serial)
+            if len(tokens) == 1:
+                token = tokens[0]
+            else:
+                log.debug(f"No single token found for the serial '{serial}', but {len(tokens)} tokens.")
         data.object_available = token is not None
 
         if data.object_available:

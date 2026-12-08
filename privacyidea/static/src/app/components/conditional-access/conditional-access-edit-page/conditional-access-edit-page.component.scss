@@ -78,8 +78,13 @@
 // above them and by the height of that subscript area below, and centring the result, puts the checkbox on the
 // inputs' centre line. (.ca-condition-subject does the same for the conditions row, where the single-line hint
 // there needs a smaller offset.)
+// The row wraps by each item's basis, so the label's full length would push the checkbox onto a row of its own in a
+// language with a longer label. The basis of a large input keeps it on the row, where it grows up to its label's
+// length and wraps the label onto further lines once the row has no more room.
 .ca-reset-on-success {
   display: flex;
+  flex: 1 1 var(--input-width-l);
+  max-width: max-content;
   align-items: center;
   gap: 4px;
   align-self: center;

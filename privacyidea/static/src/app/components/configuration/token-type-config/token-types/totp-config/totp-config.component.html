@@ -42,8 +42,8 @@
 
     <div class="flex-row gap-16">
       <mat-form-field
-        class="input-width-s">
-        <mat-label i18n="@@tokenTypeConfig.defaultTimeStep">Default Time Step</mat-label>
+        class="input-width-m">
+        <mat-label i18n="@@token.timestep">Timestep</mat-label>
         <mat-select [formField]="config().values[TOTP_TIME_STEP]">
           @for (step of totpSteps(); track step) {
             <mat-option [value]="step">{{ step }}</mat-option>
@@ -55,8 +55,8 @@
       </mat-form-field>
 
       <mat-form-field
-        class="input-width-s">
-        <mat-label i18n="@@tokenTypeConfig.defaultTimeWindow">Default Time Window</mat-label>
+        class="input-width-m">
+        <mat-label i18n="@@tokenTypeConfig.defaultTimeWindow">Time Window</mat-label>
         <input
           [formField]="config().values[TOTP_TIME_WINDOW]"
           matInput
@@ -70,8 +70,8 @@
 
     <div class="flex-row gap-16">
       <mat-form-field
-        class="input-width-s">
-        <mat-label i18n="@@tokenTypeConfig.defaultHashlib">Default Hashlib</mat-label>
+        class="input-width-m">
+        <mat-label i18n="@@token.hashAlgorithm">Hash Algorithm</mat-label>
         <mat-select [formField]="config().values[TOTP_HASHLIB]">
           @for (hashlib of hashLibOptions(); track hashlib.value) {
             <mat-option [value]="hashlib.value">{{ hashlib.label }}</mat-option>
@@ -83,8 +83,8 @@
       </mat-form-field>
 
       <mat-form-field
-        class="input-width-s">
-        <mat-label i18n="@@tokenTypeConfig.defaultTimeShift">Default Time Shift</mat-label>
+        class="input-width-m">
+        <mat-label i18n="@@tokenTypeConfig.defaultTimeShift">Time Shift</mat-label>
         <input
           [formField]="config().values[TOTP_TIME_SHIFT]"
           matInput

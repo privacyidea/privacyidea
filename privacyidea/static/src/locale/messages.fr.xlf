@@ -3016,7 +3016,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeWindow" datatype="html">
         <source>Default Time Window</source>
-        <target>Fenêtre de temps par défaut</target>
+        <target>Fenêtre de temps</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">57</context>
@@ -3024,7 +3024,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeShift" datatype="html">
         <source>Default Time Shift</source>
-        <target>Décalage temporel par défaut</target>
+        <target>Décalage temporel</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">85</context>
@@ -4800,7 +4800,7 @@
       </trans-unit>
       <trans-unit id="event.createNewEvent" datatype="html">
         <source>Create New Event Handler</source>
-        <target>Créer un nouveau gestionnaire d&apos;événements</target>
+        <target>Créer un gestionnaire d&apos;événements</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/event/event-edit-page/event-edit-page.component.ts</context>
           <context context-type="linenumber">138</context>
@@ -5716,7 +5716,7 @@
       </trans-unit>
       <trans-unit id="piServer.sendTestRequest" datatype="html">
         <source>Send Test Request</source>
-        <target>Envoyer une requête de test</target>
+        <target>Tester la connexion</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/external-services/privacyidea-servers/new-privacyidea-server/new-privacyidea-server.component.html</context>
           <context context-type="linenumber">179</context>
@@ -15092,7 +15092,7 @@
       </trans-unit>
       <trans-unit id="common.resetFailcounters" datatype="html">
         <source>Reset Failcounters</source>
-        <target>Réinitialiser les compteurs d&apos;échecs</target>
+        <target>Réinitialiser les échecs</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/token/token-table/token-table-actions/token-table-actions.component.ts</context>
           <context context-type="linenumber">134</context>

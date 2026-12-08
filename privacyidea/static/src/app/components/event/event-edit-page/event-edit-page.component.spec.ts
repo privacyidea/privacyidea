@@ -672,7 +672,7 @@ describe("EventEditPageComponent — create new mode", () => {
     expect(component.isNewEvent()).toBe(true);
   });
 
-  it("should show 'Create New Event Handler' as title", () => {
+  it("should show 'Create Event Handler' as title", () => {
     expect(component.title()).toContain("Create");
   });
 

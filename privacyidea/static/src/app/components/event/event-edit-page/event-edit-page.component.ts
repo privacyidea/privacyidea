@@ -142,7 +142,7 @@ export class EventEditPageComponent implements OnDestroy {
   isNewEvent = signal(false);
   readonly title = computed(() =>
     this.isNewEvent()
-      ? $localize`:@@event.createNewEvent:Create New Event Handler`
+      ? $localize`:@@event.createNewEvent:Create Event Handler`
       : $localize`:@@event.editEventHandler:Edit Event Handler`
   );
   eventLoaded = computed(() => this.isNewEvent() || this.editEvent() !== EMPTY_EVENT);

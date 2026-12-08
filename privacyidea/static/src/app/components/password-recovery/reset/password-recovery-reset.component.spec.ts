@@ -185,6 +185,24 @@ describe("PasswordRecoveryResetComponent", () => {
     expect(component.submitting()).toBe(false);
   });
 
+  it("shows an error in an alert that is present before the error arrives", () => {
+    fixture.detectChanges();
+    const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+    expect(alert).not.toBeNull();
+    expect(alert.textContent?.trim()).toBe("");
+    recoverService.resetPassword.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { result: { error: { message: "Not allowed" } } } }))
+    );
+    component.password.set("secret");
+    component.repeatPassword.set("secret");
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".error-message[role=alert]")).toBe(alert);
+    expect(alert.textContent).toContain("Not allowed");
+  });
+
   it("shows the generic message when the server sends no message", () => {
     recoverService.resetPassword.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 0 }))
