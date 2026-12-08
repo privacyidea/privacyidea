@@ -116,7 +116,7 @@ interface ContainerDetailTokenData {
   styleUrl: "./container-details-token-table.component.scss"
 })
 export class ContainerDetailsTokenTableComponent implements AfterViewInit {
-  protected readonly trackByTokenSerial = (_index: number, row: ContainerDetailTokenData): string => row.token.serial;
+  protected readonly trackByTokenSerial = (_index: number, row: ContainerDetailTokenData): string => row.columnKey;
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
@@ -225,10 +225,14 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
         return { token, columnKey: token.serial, status };
       });
 
+      // A missing row has no serial, so its row key is the missing type and its position among the missing rows.
+      const missingCounts = new Map<string, number>();
       comp.tokens.missing.forEach((missingType) => {
+        const position = missingCounts.get(missingType) ?? 0;
+        missingCounts.set(missingType, position + 1);
         mappedData.push({
           token: { tokentype: missingType, serial: "MISSING" } as ContainerDetailToken,
-          columnKey: missingType,
+          columnKey: `missing:${missingType}:${position}`,
           status: "missing"
         });
       });
