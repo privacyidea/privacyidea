@@ -4,14 +4,14 @@ from datetime import datetime, timedelta, timezone
 from mock.mock import patch
 from webauthn.helpers import bytes_to_base64url
 
-from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
+from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
 from privacyidea.lib.crypto import CENSORED
 from privacyidea.lib.error import ResourceNotFoundError
 from privacyidea.lib.fido2.policy_action import FIDO2PolicyAction
 from privacyidea.lib.fido2.util import hash_credential_id
 from privacyidea.lib.machine import attach_token, detach_token
 from privacyidea.lib.policies.actions import PolicyAction
-from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, delete_policies
+from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, delete_policies, LOGINMODE
 from privacyidea.lib.token import (get_tokens, init_token, remove_token,
                                    get_one_token)
 from privacyidea.lib.tokenrolloutstate import RolloutState
@@ -1095,6 +1095,20 @@ class WebAuthn(MyApiTestCase):
             "username": "hans"
         }
 
+    def _assert_failed_answer_reasons(self, transaction_id: str, webauthn_serial: str,
+                                      expected_reasons: list[AuthEventReason]) -> None:
+        """
+        The challenge has one failed answer for each expected reason, in this order. The event type of each answer is
+        CHALLENGE_ANSWERED_FAIL, also when the user verification is missing.
+        """
+        entries = assert_authentication_log(
+            [AuthEventType.CHALLENGE_TRIGGERED] + [AuthEventType.CHALLENGE_ANSWERED_FAIL] * len(expected_reasons),
+            transaction_id=transaction_id, same_attempt=False)
+        for failed_answer, expected_reason in zip(entries.all[1:], expected_reasons):
+            self.assertEqual([str(expected_reason)], [row.reason for row in failed_answer.reasons])
+            self.assertEqual({webauthn_serial: str(expected_reason)},
+                             failed_answer.other_info["reason_detail"]["reasons"])
+
     def test_32_authenticate_wrong_uv(self):
         """
         Test that authentication fails if UV is required but not provided in authenticator data.
@@ -1123,6 +1137,13 @@ class WebAuthn(MyApiTestCase):
             sign_req = detail.get("attributes", {}).get("webAuthnSignRequest", {})
             self.assertEqual("required", sign_req.get("userVerification"))
 
+        # A forged answer without user verification is a wrong answer. The signature is checked first.
+        forged_data = {**self._uv_answer(webauthn_serial, transaction_id), "signaturedata": "wrong_signature"}
+        with self.app.test_request_context('/validate/check', method='POST', data=forged_data, headers=headers):
+            res = self.app.full_dispatch_request()
+            self.assertEqual(200, res.status_code, res.json)
+            self.assertEqual("REJECT", res.json.get("result").get("authentication"), res.json)
+
         data = self._uv_answer(webauthn_serial, transaction_id)
         with self.app.test_request_context('/validate/check', method='POST', data=data, headers=headers):
             res = self.app.full_dispatch_request()
@@ -1131,6 +1152,9 @@ class WebAuthn(MyApiTestCase):
             self.assertTrue(j.get("result").get("status"))
             self.assertFalse(j.get("result").get("value"))
             self.assertEqual("REJECT", j.get("result").get("authentication"))
+        self._assert_failed_answer_reasons(transaction_id, webauthn_serial,
+                                           [AuthEventReason.CHALLENGE_WRONG_RESPONSE,
+                                            AuthEventReason.USER_VERIFICATION_MISSING])
 
         delete_policies(["wan1", "wan2", "uv_req"])
         remove_token(webauthn_serial)
@@ -1164,9 +1188,62 @@ class WebAuthn(MyApiTestCase):
             res = self.app.full_dispatch_request()
             self.assertEqual(200, res.status_code, res.json)
             self.assertEqual("REJECT", res.json.get("result").get("authentication"), res.json)
+        self._assert_failed_answer_reasons(transaction_id, webauthn_serial,
+                                           [AuthEventReason.USER_VERIFICATION_MISSING])
 
         delete_policies(["wan1", "wan2", "uv_req"])
         remove_token(webauthn_serial)
+
+    def test_32b_auth_reason_of_a_missing_user_verification(self):
+        """
+        At /auth, a valid WebAuthn answer without the required user verification gets the reason
+        USER_VERIFICATION_MISSING. A forged answer without the user verification keeps CHALLENGE_WRONG_RESPONSE. The
+        current WebUI sends the answer with credential_id, the old WebUI with credentialid and the username, which
+        /auth checks like a password.
+        """
+        delete_policies(["wan1", "wan2", "wan3", "uv_req"])
+        set_policy("wan1", scope=SCOPE.ENROLL, action="webauthn_relying_party_id=fritz.box")
+        set_policy("wan2", scope=SCOPE.ENROLL, action="webauthn_relying_party_name=fritz box")
+        set_policy("uv_req", scope=SCOPE.AUTH, action="webauthn_user_verification_requirement=required")
+        set_policy("webui_login", scope=SCOPE.WEBUI, action=f"{PolicyAction.LOGINMODE}={LOGINMODE.PRIVACYIDEA}")
+        webauthn_serial, headers = self._enroll_uv_token()
+        self.addCleanup(remove_token, webauthn_serial)
+        self.addCleanup(delete_policies, ["wan1", "wan2", "uv_req", "webui_login"])
+
+        def current_webui_answer(answer: dict) -> dict:
+            return {"authenticatorData": answer["authenticatordata"], "clientDataJSON": answer["clientdata"],
+                    "credential_id": answer["credentialid"], "signature": answer["signaturedata"],
+                    "userHandle": answer["userHandle"], "transaction_id": answer["transaction_id"]}
+
+        def old_webui_answer(answer: dict) -> dict:
+            return {**answer, "password": ""}
+
+        # The WebUI, its answer format, a forged signature, the expected reason
+        cases = [
+            ("current", current_webui_answer, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("current", current_webui_answer, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+            ("old", old_webui_answer, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("old", old_webui_answer, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+        ]
+        for webui, build_answer, forged, expected_reason in cases:
+            with self.subTest(webui=webui, forged=forged):
+                with self.app.test_request_context('/validate/check', method='POST',
+                                                   data={"user": "hans", "pass": "12"}, headers=headers), patch(
+                        'privacyidea.lib.tokens.webauthntoken.WebAuthnTokenClass._get_nonce') as mock_nonce:
+                    mock_nonce.return_value = webauthn_b64_decode("Z1osHXV_kbmE0Jg5S2zkBWUKI3ZO6UYO-hkzBv-YypA")
+                    res = self.app.full_dispatch_request()
+                    self.assertEqual("CHALLENGE", res.json["result"]["authentication"], res.json)
+                    transaction_id = res.json["detail"]["transaction_id"]
+
+                answer = self._uv_answer(webauthn_serial, transaction_id)
+                if forged:
+                    answer["signaturedata"] = "wrong_signature"
+                with self.app.test_request_context('/auth', method='POST', data=build_answer(answer),
+                                                   headers={key: value for key, value in headers.items()
+                                                            if key != "authorization"}):
+                    res = self.app.full_dispatch_request()
+                    self.assertEqual(401, res.status_code, res.json)
+                self._assert_failed_answer_reasons(transaction_id, webauthn_serial, [expected_reason])
 
     def test_33_enroll_wrong_uv(self):
         """

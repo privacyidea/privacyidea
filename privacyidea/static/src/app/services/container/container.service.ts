@@ -217,6 +217,7 @@ export interface ContainerUnregisterData {
 }
 
 export interface ContainerServiceInterface extends FilterableTableServiceInterface {
+  readonly maxDescriptionLength: number;
   compatibleWithSelectedTokenType: WritableSignal<string | null>;
   filterContainersByTokenOwner: WritableSignal<boolean>;
   isPollingActive: Signal<boolean>;
@@ -300,6 +301,8 @@ export class ContainerService extends FilterableTableService implements Containe
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly authService: AuthServiceInterface = inject(AuthService);
+  // The length of the description column of the container table.
+  readonly maxDescriptionLength = 1024;
   private readonly userService: UserServiceInterface = inject(UserService);
   private readonly realmService: RealmServiceInterface = inject(RealmService);
   private readonly http = inject(HttpClient);

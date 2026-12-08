@@ -47,7 +47,8 @@ describe("ConfigService", () => {
     login_text: "Welcome",
     gdpr_link: "http://gdpr",
     translation_warning: true,
-    passkey_login: "hide"
+    passkey_login: "hide",
+    passkey_autofill: true
   };
 
   beforeEach(() => {
@@ -87,7 +88,8 @@ describe("ConfigService", () => {
       login_text: "",
       gdpr_link: "",
       translation_warning: false,
-      passkey_login: "show"
+      passkey_login: "show",
+      passkey_autofill: false
     });
   });
 
@@ -168,7 +170,8 @@ describe("ConfigService", () => {
       login_text: "",
       gdpr_link: "",
       translation_warning: false,
-      passkey_login: "show"
+      passkey_login: "show",
+      passkey_autofill: false
     });
   });
 });

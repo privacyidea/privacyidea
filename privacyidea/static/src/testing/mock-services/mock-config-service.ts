@@ -34,7 +34,8 @@ export class MockConfigService implements ConfigServiceInterface {
     login_text: "",
     gdpr_link: "",
     translation_warning: false,
-    passkey_login: "show"
+    passkey_login: "show",
+    passkey_autofill: false
   });
 
   configLoaded = signal(true);
