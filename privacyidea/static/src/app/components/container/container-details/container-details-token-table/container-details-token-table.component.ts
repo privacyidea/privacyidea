@@ -71,6 +71,7 @@ import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 import { TokenActiveToggleComponent } from "@components/token/token-active-toggle/token-active-toggle.component";
+import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 
 type ComparisonStatus = "excess" | "missing" | "correct";
 
@@ -84,6 +85,7 @@ interface ContainerDetailTokenData {
   selector: "app-container-details-token-table",
   imports: [
     FocusAfterRowRemovalDirective,
+    DetailsCardComponent,
     TruncationTooltipDirective,
     TokenActiveToggleComponent,
     RouterLink,
@@ -124,9 +126,8 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
 
   readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "tokentype", "active", "username");
-  // Width tier of each data column (see the col-width-* classes in styles.scss). The card is
-  // card-width(l) = 696px, 680px of it table, so the four data columns stay on the s tier (4 * 140px)
-  // and the actions column takes the remaining 118px (.col-actions in the stylesheet).
+  // Width tier of each data column (see the col-width-* classes in styles.scss). In this table the stylesheet narrows
+  // the s columns, so that they and the 118px actions column fill the l card.
   readonly columnWidths: Record<string, "s" | "m" | "l" | "xl"> = {
     serial: "s",
     tokentype: "s",
@@ -159,7 +160,13 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
       }
   });
   tokenSerial = this.tokenService.tokenSerial;
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  // The paginator shows only while there is more than one row, so it comes and goes with the rows. The table pages
+  // with the one currently shown, and with none while it is hidden: added rows are then paged, and a paginator that
+  // went away does not stay. A decorator query on purpose: the table renders its rows while the data source is
+  // computed, and a signal query would then be marked as changed inside that computation, which Angular refuses.
+  @ViewChild(MatPaginator) set paginator(paginator: MatPaginator | undefined) {
+    this.tableDataSource.paginator = paginator ?? null;
+  }
   sort = signal({ active: "serial", direction: "asc" } as Sort);
   apiFilterKeys = this.tokenService.apiFilterKeys;
   @ViewChild("filterInput", { static: false }) filterInput!: ElementRef<HTMLInputElement>;
@@ -170,6 +177,8 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     return this.tableUtilsService.clientsideSortTokenData([...data], this.sort());
   });
 
+  // The one data source of the table, which the computation below fills with the current rows.
+  private readonly tableDataSource = new MatTableDataSource<ContainerDetailTokenData>([]);
   dataSource: WritableSignal<MatTableDataSource<ContainerDetailTokenData>> = linkedSignal({
     source: () => {
       return {
@@ -181,9 +190,9 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     // The rows are mutated on the kept data source rather than a new one being handed back, so the
     // default reference equality would report "unchanged" and leave the table state on a stale count.
     equal: () => false,
-    computation: (source, previous) => {
+    computation: (source) => {
       const { sortedData, comparison, containerSerial } = source;
-      const ds = previous?.value ?? new MatTableDataSource<ContainerDetailTokenData>([]);
+      const ds = this.tableDataSource;
 
       if (!this.containerService.containerDetailsResource.hasValue()) {
         ds.data = [];
@@ -269,11 +278,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     const dataSource = this.dataSource();
-    dataSource.paginator = this.paginator;
-
-    const externalDataSource = this.containerTokenData();
-    externalDataSource.paginator = this.paginator;
-
     dataSource.filterPredicate = (data: ContainerDetailTokenData, filter: string) => {
       const row = data.token;
       const haystack = [row.serial, row.tokentype, row.username, String(row.active)].join(" ").toLowerCase();

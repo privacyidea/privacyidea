@@ -568,6 +568,14 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         self.assertRaises(PolicyError,
                           check_max_token_realm, req)
 
+        # A request for a token that is already in the realm does not add a token to the realm, for example the
+        # second step of an enrollment
+        req.all_data = {"user": f"cornelius@{self.realm1}", "serial": "NEW002"}
+        self.assertTrue(check_max_token_realm(req))
+        # A new serial still counts
+        req.all_data = {"user": f"cornelius@{self.realm1}", "serial": "NEW003"}
+        self.assertRaises(PolicyError, check_max_token_realm, req)
+
         # finally delete policy
         delete_policy("pol1")
         remove_token("NEW001")

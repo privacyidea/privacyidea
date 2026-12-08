@@ -106,7 +106,7 @@ export class PoliciesTableComponent {
   readonly columns = {
     priority: { label: $localize`:@@policy.priority:Priority`, filterable: true, sortable: true, width: "s" },
     name: { label: $localize`:@@common.name:Name`, filterable: true, sortable: true, width: "l" },
-    scope: { label: $localize`:@@common.scope:Scope`, filterable: true, sortable: true, width: "s" },
+    scope: { label: $localize`:@@common.scope:Scope`, filterable: true, sortable: true, width: "m" },
     description: {
       label: $localize`:@@common.description:Description`,
       filterable: true,

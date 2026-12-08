@@ -129,9 +129,11 @@ log = logging.getLogger(__name__)
 
 # The fields POST /token/set writes through their own setter. Some of them are token info entries a token class
 # maintains, so they would otherwise be written a second time as a settable token info entry.
-HANDLED_SET_FIELDS = frozenset({"serial", "user", "realm", "resolver", "description", "count_window",
-                                "sync_window", "hashlib", "max_failcount", "count_auth_max",
-                                "count_auth_success_max", "validity_period_start", "validity_period_end"})
+WRITTEN_SET_FIELDS = frozenset({"description", "count_window", "sync_window", "hashlib", "max_failcount",
+                                "count_auth_max", "count_auth_success_max", "validity_period_start",
+                                "validity_period_end"})
+# The written fields and the fields that select the token
+HANDLED_SET_FIELDS = WRITTEN_SET_FIELDS | {"serial", "user", "realm", "resolver"}
 
 __doc__ = """
 The token REST API manages the lifecycle of authentication tokens -
@@ -151,11 +153,16 @@ by the token-scope policies (``enroll<TOKENTYPE>``, ``assign``,
 ``getserial``, ``getchallenges``, ``settokeninfo``, ``tokengroups``,
 ``copytokenpin``, ``copytokenuser``, ``import``).
 
-Many endpoints operate on either a single token (via ``serial``) or
-on a user's full set of tokens (when ``user`` and ``realm`` are
-supplied without a serial); the
+Most endpoints act on the token that ``serial`` names. With ``user`` and
+``realm`` and without a serial, the
 :func:`~privacyidea.api.lib.prepolicy.check_token_action` decorator
-expands the user-only call to every token the user owns.
+puts the serials of the user's tokens that the caller may act on into
+the request. :http:post:`/token/unassign` and :http:delete:`/token/`
+then act on each of these tokens. Revoke, enable, disable, reset and
+:http:post:`/token/set` act on one token. If the request names more
+than one token that the caller may act on, they fail and ask for the
+serial. A :http:post:`/token/set` request without a field changes no
+token, so it does not fail.
 
 See :ref:`rest_auth` for authentication and :ref:`policies` for the
 overall policy concept.
@@ -926,6 +933,23 @@ def unassign_api():
     return send_result(res)
 
 
+def _get_single_serial(params: dict) -> str | None:
+    """
+    Return the serial of the one token that an action on a single token acts on.
+
+    ``check_token_action`` writes the serials that the caller may act on to ``serials``. For a request with a user and
+    without a serial, these are the tokens of the user. The actions revoke, enable, disable, reset and set act on one
+    token, so a request that names more than one token has to give the serial.
+
+    :param params: The request data, after ``check_token_action``
+    :return: The serial or None
+    """
+    if len(params.get("serials") or []) > 1:
+        raise ParameterError(_("The action works on one token, but the request names more than one token, for "
+                               "example all tokens of a user. Give the serial of the token."))
+    return get_optional(params, "serial")
+
+
 @token_blueprint.route('/revoke', methods=['POST'])
 @token_blueprint.route('/revoke/<serial>', methods=['POST'])
 @prepolicy(check_token_action, request, action=PolicyAction.REVOKE)
@@ -938,8 +962,9 @@ def revoke_api(serial=None):
     (e.g. push tokens unsubscribe, certificate tokens revoke their
     cert).
 
-    Without ``serial`` and with ``user`` set, every token of that
-    user is revoked.
+    Without ``serial`` and with ``user`` set, the token of the user is
+    revoked. If the request names more than one token that the caller may
+    act on, the request fails and asks for the serial.
 
     Requires authentication and the policy action ``revoke``.
 
@@ -947,13 +972,15 @@ def revoke_api(serial=None):
     :jsonparam serial: token serial (alternative to the path
         component).
     :jsonparam user: login name (only when no serial is given -
-        revokes every token of the user).
+        revokes the one token of the user that the
+        caller may act on).
     :jsonparam realm: realm of the user.
     :status 200: number of revoked tokens in ``result.value``.
+    :status 400: the request names more than one token.
     """
     user = request.User
     if not serial:
-        serial = get_optional(request.all_data, "serial")
+        serial = _get_single_serial(request.all_data)
     g.audit_object.log({"serial": serial})
 
     res = revoke_token(serial, user=user)
@@ -969,8 +996,10 @@ def revoke_api(serial=None):
 @log_with(log)
 def enable_api(serial=None):
     """
-    Enable a token. Without ``serial`` and with ``user`` set, every
-    token of that user is enabled.
+    Enable a token. Without ``serial`` and with ``user`` set, the token
+    of the user is enabled. If the request names more than one token
+    that the caller may act on, the request fails and asks for the
+    serial.
 
     Requires authentication and the policy action ``enable``. Subject
     to the per-user token-count limit (``check_max_token_user``).
@@ -979,13 +1008,15 @@ def enable_api(serial=None):
     :jsonparam serial: token serial (alternative to the path
         component).
     :jsonparam user: login name (only when no serial is given -
-        enables every token of the user).
+        enables the one token of the user that the
+        caller may act on).
     :jsonparam realm: realm of the user.
     :status 200: number of enabled tokens in ``result.value``.
+    :status 400: the request names more than one token.
     """
     user = request.User
     if not serial:
-        serial = get_optional(request.all_data, "serial")
+        serial = _get_single_serial(request.all_data)
     g.audit_object.log({"serial": serial})
 
     res = enable_token(serial, enable=True, user=user)
@@ -1001,8 +1032,10 @@ def enable_api(serial=None):
 def disable_api(serial=None):
     """
     Disable a token. Disabled tokens cannot authenticate but can be
-    re-enabled later. Without ``serial`` and with ``user`` set,
-    every token of that user is disabled.
+    re-enabled later. Without ``serial`` and with ``user`` set, the
+    token of the user is disabled. If the request names more than one
+    token that the caller may act on, the request fails and asks for
+    the serial.
 
     Requires authentication and the policy action ``disable``.
 
@@ -1010,13 +1043,15 @@ def disable_api(serial=None):
     :jsonparam serial: token serial (alternative to the path
         component).
     :jsonparam user: login name (only when no serial is given -
-        disables every token of the user).
+        disables the one token of the user that the
+        caller may act on).
     :jsonparam realm: realm of the user.
     :status 200: number of disabled tokens in ``result.value``.
+    :status 400: the request names more than one token.
     """
     user = request.User
     if not serial:
-        serial = get_optional(request.all_data, "serial")
+        serial = _get_single_serial(request.all_data)
     g.audit_object.log({"serial": serial})
 
     res = enable_token(serial, enable=False, user=user)
@@ -1095,7 +1130,9 @@ def delete_api(serial=None):
 def reset_api(serial=None):
     """
     Reset the fail counter of a token. Without ``serial`` and with
-    ``user`` set, every token of that user is reset.
+    ``user`` set, the token of the user is reset. If the request names
+    more than one token that the caller may act on, the request fails
+    and asks for the serial.
 
     Requires authentication and the policy action ``reset``.
 
@@ -1103,13 +1140,15 @@ def reset_api(serial=None):
     :jsonparam serial: token serial (alternative to the path
         component).
     :jsonparam user: login name (only when no serial is given -
-        resets every token of the user).
+        resets the one token of the user that the
+        caller may act on).
     :jsonparam realm: realm of the user.
     :status 200: ``True`` on success in ``result.value``.
+    :status 400: the request names more than one token.
     """
     user = request.User
     if not serial:
-        serial = get_optional(request.all_data, "serial")
+        serial = _get_single_serial(request.all_data)
     g.audit_object.log({"serial": serial})
 
     res = reset_token(serial, user=user)
@@ -1292,16 +1331,18 @@ def set_description_api(serial=None):
 def set_api(serial=None):
     """
     Admin-only. Set one or more low-level token attributes on a
-    token (or on every token of a user). Each supplied field is
-    applied independently; omitted fields are untouched.
+    token. Each supplied field is applied on its own. Fields that the
+    request leaves out stay as they are.
 
     Requires admin authentication and the policy action ``set``.
 
     :param serial: optional path component, the token serial.
     :jsonparam serial: token serial (alternative to the path
-        component). Either ``serial`` or ``user`` is required; with
-        ``user`` and no serial, every token of that user is
-        modified.
+        component). Either ``serial`` or ``user`` is required. With
+        ``user`` and no serial, the one token of the user that the
+        caller may act on is modified. If the request sets a field and
+        names more than one token that the caller may act on, the
+        request fails and asks for the serial.
     :jsonparam user: login name.
     :jsonparam realm: realm of the user.
     :jsonparam description: free-form description.
@@ -1329,23 +1370,23 @@ def set_api(serial=None):
         changes nothing.
     :status 200: number of attribute updates applied in
         ``result.value``.
+    :status 400: the request sets a field and names more than one
+        token.
     """
-    if not serial:
-        serial = get_required(request.all_data, "serial")
-    g.audit_object.log({"serial": serial})
     user = request.User
 
-    description = get_optional(request.all_data, "description")
-    count_window = get_optional(request.all_data, "count_window")
-    sync_window = get_optional(request.all_data, "sync_window")
-    hashlib = get_optional(request.all_data, "hashlib")
-    max_failcount = get_optional(request.all_data, "max_failcount")
-    count_auth_max = get_optional(request.all_data, "count_auth_max")
-    count_auth_success_max = get_optional(request.all_data, "count_auth_success_max")
-    validity_period_start = get_optional(request.all_data, "validity_period_start")
-    validity_period_end = get_optional(request.all_data, "validity_period_end")
-
-    res = 0
+    # The fields are read through WRITTEN_SET_FIELDS. So a new field must be in it, and then the check for one token
+    # below also covers the new field.
+    fields = {field: get_optional(request.all_data, field) for field in WRITTEN_SET_FIELDS}
+    description = fields["description"]
+    count_window = fields["count_window"]
+    sync_window = fields["sync_window"]
+    hashlib = fields["hashlib"]
+    max_failcount = fields["max_failcount"]
+    count_auth_max = fields["count_auth_max"]
+    count_auth_success_max = fields["count_auth_success_max"]
+    validity_period_start = fields["validity_period_start"]
+    validity_period_end = fields["validity_period_end"]
 
     # Token info entries a token class maintains but that change over the lifetime of a token, e.g.
     # "remote.user" or "phone". A parameter counts as one when some token class declares it settable, so the
@@ -1353,6 +1394,15 @@ def set_api(serial=None):
     # value for an entry the token needs is refused, and then none of the other fields is changed either.
     settable_keys = get_settable_tokeninfo_keys(set(request.all_data) - HANDLED_SET_FIELDS)
     settable_info = {key: value for key, value in request.all_data.items() if key in settable_keys}
+
+    if not serial:
+        # A request without a field changes no token, so it can name more than one token
+        if settable_info or any(value is not None for value in fields.values()):
+            serial = _get_single_serial(request.all_data)
+        serial = serial or get_required(request.all_data, "serial")
+    g.audit_object.log({"serial": serial})
+
+    res = 0
     if settable_info:
         # A key one token type declares settable is not written to a token of another type, so the audit
         # follows the write and names the entries that were actually written

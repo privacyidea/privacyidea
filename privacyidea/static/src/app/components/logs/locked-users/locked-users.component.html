@@ -114,24 +114,26 @@
             mat-header-cell>
             <span class="header-cell">
               <span i18n="@@common.username">Username</span>
-              <button
-                (click)="onKeywordClick('usernames')"
-                aria-label="Filter by username"
-                class="filter-button"
-                i18n-aria-label="@@lockedUsers.filterUsername"
-                mat-icon-button
-                type="button">
-                <mat-icon class="keyword-button-icon margin-left-0">filter_alt</mat-icon>
-              </button>
-              <button
-                (click)="onSortClick('username')"
-                aria-label="Sort by username"
-                class="sort-button"
-                i18n-aria-label="@@lockedUsers.sortUsername"
-                mat-icon-button
-                type="button">
-                <mat-icon>{{ tableUtilsService.getSortIcon("username", sort()) }}</mat-icon>
-              </button>
+              <span class="flex">
+                <button
+                  (click)="onKeywordClick('usernames')"
+                  aria-label="Filter by username"
+                  class="filter-button"
+                  i18n-aria-label="@@lockedUsers.filterUsername"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon class="keyword-button-icon margin-left-0">filter_alt</mat-icon>
+                </button>
+                <button
+                  (click)="onSortClick('username')"
+                  aria-label="Sort by username"
+                  class="sort-button"
+                  i18n-aria-label="@@lockedUsers.sortUsername"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("username", sort()) }}</mat-icon>
+                </button>
+              </span>
             </span>
           </th>
           <td
@@ -188,21 +190,23 @@
             mat-header-cell>
             <span class="header-cell">
               <span i18n="@@common.realm">Realm</span>
-              <app-multi-select-filter
-                i18n-label="@@common.realm"
-                label="Realm"
-                [options]="realmService.realmOptions()"
-                [selected]="selectedFilterValues('realms')"
-                (selectionChange)="setFilterValues('realms', $event)" />
-              <button
-                (click)="onSortClick('realm')"
-                aria-label="Sort by realm"
-                class="sort-button"
-                i18n-aria-label="@@lockedUsers.sortRealm"
-                mat-icon-button
-                type="button">
-                <mat-icon>{{ tableUtilsService.getSortIcon("realm", sort()) }}</mat-icon>
-              </button>
+              <span class="flex">
+                <app-multi-select-filter
+                  i18n-label="@@common.realm"
+                  label="Realm"
+                  [options]="realmService.realmOptions()"
+                  [selected]="selectedFilterValues('realms')"
+                  (selectionChange)="setFilterValues('realms', $event)" />
+                <button
+                  (click)="onSortClick('realm')"
+                  aria-label="Sort by realm"
+                  class="sort-button"
+                  i18n-aria-label="@@lockedUsers.sortRealm"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("realm", sort()) }}</mat-icon>
+                </button>
+              </span>
             </span>
           </th>
           <td
@@ -225,21 +229,23 @@
             mat-header-cell>
             <span class="header-cell">
               <span i18n="@@common.resolver">Resolver</span>
-              <app-multi-select-filter
-                i18n-label="@@common.resolver"
-                label="Resolver"
-                [options]="resolverService.resolverOptions()"
-                [selected]="selectedFilterValues('resolvers')"
-                (selectionChange)="setFilterValues('resolvers', $event)" />
-              <button
-                (click)="onSortClick('resolver')"
-                aria-label="Sort by resolver"
-                class="sort-button"
-                i18n-aria-label="@@lockedUsers.sortResolver"
-                mat-icon-button
-                type="button">
-                <mat-icon>{{ tableUtilsService.getSortIcon("resolver", sort()) }}</mat-icon>
-              </button>
+              <span class="flex">
+                <app-multi-select-filter
+                  i18n-label="@@common.resolver"
+                  label="Resolver"
+                  [options]="resolverService.resolverOptions()"
+                  [selected]="selectedFilterValues('resolvers')"
+                  (selectionChange)="setFilterValues('resolvers', $event)" />
+                <button
+                  (click)="onSortClick('resolver')"
+                  aria-label="Sort by resolver"
+                  class="sort-button"
+                  i18n-aria-label="@@lockedUsers.sortResolver"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("resolver", sort()) }}</mat-icon>
+                </button>
+              </span>
             </span>
           </th>
           <td

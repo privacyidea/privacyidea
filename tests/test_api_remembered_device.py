@@ -14,8 +14,10 @@ from privacyidea.lib.conditional_access.authentication_log import get_authentica
 from privacyidea.lib.remembered_device import (PERSISTENT_COOKIE_NAME, create_remembered_device, user_identity,
                                                parse_cookie, hash_series_id, TokenUsability)
 from privacyidea.lib.error import ResourceNotFoundError
-from privacyidea.lib.policy import AUTHORIZED, set_policy, delete_policy, SCOPE
+from privacyidea.lib.policy import AUTHORIZED, set_policy, delete_policy, get_policies, SCOPE
 from privacyidea.lib.policies.actions import PolicyAction
+from privacyidea.lib.policies.conditions import ConditionSection
+from privacyidea.lib.utils.compare import PrimaryComparators
 from privacyidea.lib.token import enable_token, get_one_token, init_token, remove_token
 from privacyidea.lib.user import User
 from privacyidea.models import RememberedDevice, db
@@ -61,6 +63,65 @@ class CapabilitiesEndpointTestCase(MyApiTestCase):
         self.assertEqual(200, self._get(api_key).status_code)
         entry = self.find_most_recent_audit_entry(action="*validate/capabilities*")
         self.assertEqual(1, entry["success"])
+
+    def test_05_conditions_with_missing_data(self) -> None:
+        # Every condition section with every handling of missing data. This request has no user, token or container,
+        # and the condition data of the request sections is not in the request. A request that answers keeps its
+        # answer. Only the request that fails on a missing user, token or container answers: issuance and
+        # recognition check these conditions, so the capability is offered.
+        self.maxDiff = None
+        _client, api_key = create_client("caps condition client", "privacyidea-keycloak")
+        self.addCleanup(lambda: get_policies(name="caps_remember_condition")
+                        and delete_policy("caps_remember_condition"))
+        sections_without_data_in_this_request = [ConditionSection.USERINFO, ConditionSection.TOKEN,
+                                                 ConditionSection.TOKENINFO, ConditionSection.CONTAINER,
+                                                 ConditionSection.CONTAINER_INFO]
+        sections_of_this_request = [ConditionSection.HTTP_REQUEST_HEADER, ConditionSection.HTTP_ENVIRONMENT,
+                                    ConditionSection.REQUEST_DATA]
+        expected = {}
+        for section in sections_without_data_in_this_request:
+            expected.update({(section, "raise_error"): True, (section, "condition_is_true"): True,
+                             (section, "condition_is_false"): False})
+        for section in sections_of_this_request:
+            expected.update({(section, "raise_error"): "error 403", (section, "condition_is_true"): True,
+                             (section, "condition_is_false"): False})
+        answers = {}
+        for section, handle_missing_data in expected:
+            set_policy("caps_remember_condition", scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE,
+                       conditions=[(section, "remember_key", PrimaryComparators.EQUALS, "yes", True,
+                                    handle_missing_data)])
+            res = self._get(api_key)
+            answers[(section, handle_missing_data)] = (res.json["result"]["value"]["capabilities"]["remember_device"]
+                                                       if res.status_code == 200 else f"error {res.status_code}")
+        self.assertDictEqual(expected, answers)
+
+        # A condition on a header of the request is checked with the header
+        set_policy("caps_remember_condition", scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE,
+                   conditions=[(ConditionSection.HTTP_REQUEST_HEADER, "X-Remember", PrimaryComparators.EQUALS, "yes",
+                                True, "condition_is_false")])
+        with self.app.test_request_context("/validate/capabilities", method="GET",
+                                           headers={"X-API-Key": api_key, "X-Remember": "yes"}):
+            res = self.app.full_dispatch_request()
+        self.assertDictEqual({"capabilities": {"remember_device": True}}, res.json["result"]["value"])
+
+    def test_06_condition_error_skips_the_user_conditions_of_every_policy(self) -> None:
+        # The policy "other" alone does not match: its user condition is false without a user. When the condition of
+        # the policy "raising" raises, the second check skips the user conditions of both policies. "raising" still
+        # does not match because of its request condition, but "other" matches.
+        _client, api_key = create_client("caps every policy client", "privacyidea-keycloak")
+        for policy_name in ("raising", "other"):
+            self.addCleanup(lambda name=policy_name: get_policies(name=name) and delete_policy(name))
+        user_condition = (ConditionSection.USERINFO, "remember_key", PrimaryComparators.EQUALS, "yes", True)
+        set_policy("other", scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE,
+                   conditions=[(*user_condition, "condition_is_false")])
+        self.assertFalse(self._get(api_key).json["result"]["value"]["capabilities"]["remember_device"])
+        set_policy("raising", scope=SCOPE.AUTH, action=PolicyAction.REMEMBER_DEVICE,
+                   conditions=[(*user_condition, "raise_error"),
+                               (ConditionSection.REQUEST_DATA, "remember_key", PrimaryComparators.EQUALS, "yes", True,
+                                "condition_is_false")])
+        self.assertTrue(self._get(api_key).json["result"]["value"]["capabilities"]["remember_device"])
+        delete_policy("other")
+        self.assertFalse(self._get(api_key).json["result"]["value"]["capabilities"]["remember_device"])
 
 
 class PersistentCookieValidateTestCase(MyApiTestCase):
