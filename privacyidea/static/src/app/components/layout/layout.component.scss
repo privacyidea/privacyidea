@@ -112,7 +112,7 @@
   left: 8px;
   z-index: 10000;
   padding: 8px 16px;
-  border-radius: 4px;
+  border-radius: var(--border-radius);
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
   transform: translateY(calc(-100% - 16px));
