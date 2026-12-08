@@ -68,25 +68,6 @@ import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { catchError, firstValueFrom, forkJoin, map, of } from "rxjs";
 
-type ContainerDetailGroup = "status" | "container";
-
-export const containerDetailsKeyMap: { key: string; label: string; group: ContainerDetailGroup }[] = [
-  { key: "states", label: $localize`:@@common.status:Status`, group: "status" },
-  { key: "last_authentication", label: $localize`:@@common.lastAuthentication:Last Authentication`, group: "status" },
-  {
-    key: "last_synchronization",
-    label: $localize`:@@container.lastSynchronization:Last Synchronization`,
-    group: "status"
-  },
-  { key: "registration_state", label: $localize`:@@container.registrationState:Registration State`, group: "status" },
-  { key: "type", label: $localize`:@@common.type:Type`, group: "container" },
-  { key: "template", label: $localize`:@@container.template:Template`, group: "container" },
-  { key: "realms", label: $localize`:@@common.realms:Realms`, group: "container" },
-  { key: "description", label: $localize`:@@common.description:Description`, group: "container" }
-];
-
-const CONTAINER_TIMESTAMP_KEYS = ["last_authentication", "last_synchronization"];
-
 export function formatContainerTimestamp(value: string | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
   return formatLocalDateTime(value);
@@ -233,37 +214,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected str(value: unknown): string {
     return value === null || value === undefined ? "" : String(value);
   }
-  containerDetailData = linkedSignal({
-    source: this.containerDetails,
-    computation: (containerDetails) => {
-      if (!containerDetails) {
-        return containerDetailsKeyMap.map((detail) => ({
-          keyMap: detail,
-          value: "",
-          isEditing: signal(false)
-        }));
-      }
-      return containerDetailsKeyMap
-        .map((detail) => {
-          let value: unknown;
-          if (detail.key === "registration_state") {
-            value = containerDetails.info?.registration_state;
-          } else if (CONTAINER_TIMESTAMP_KEYS.includes(detail.key)) {
-            value = formatContainerTimestamp(
-              containerDetails[detail.key as "last_authentication" | "last_synchronization"]
-            );
-          } else {
-            value = containerDetails[detail.key as keyof ContainerDetailData];
-          }
-          return {
-            keyMap: detail,
-            value,
-            isEditing: signal(false)
-          };
-        })
-        .filter((detail) => detail.value !== undefined);
-    }
-  });
   infoData = linkedSignal({
     source: this.containerDetails,
     computation: (containerDetails) => {
