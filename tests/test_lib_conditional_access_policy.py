@@ -26,7 +26,7 @@ from unittest import mock
 from privacyidea.lib.conditional_access import policy as policy_module
 from privacyidea.lib.conditional_access.authentication_event_types import CA_ENFORCEMENT_EVENT_TYPES  # noqa: F401
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType, AuthLogUserRole, CountMode
-from privacyidea.lib.conditional_access.conditions import (AUTHENTICATING_ENDPOINTS, ConditionOperator, ConditionType,
+from privacyidea.lib.conditional_access.conditions import (CONDITION_ENDPOINTS, ConditionOperator, ConditionType,
                                                            get_condition_types)
 from privacyidea.lib.conditional_access.engine import (ACTION_SEVERITY, ConditionalAccessAction,
                                                        ConditionalAccessTarget,
@@ -1553,7 +1553,7 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         self.assertIn(self.realm1, realm_entry["choices"])
         self.assertListEqual(sorted(role.value for role in AuthLogUserRole),
                              metadata[ConditionType.USER_ROLE.value]["choices"])
-        self.assertListEqual(sorted(AUTHENTICATING_ENDPOINTS), metadata[ConditionType.ENDPOINT.value]["choices"])
+        self.assertListEqual(sorted(CONDITION_ENDPOINTS), metadata[ConditionType.ENDPOINT.value]["choices"])
 
     def test_stage_error_message_round_trips(self):
         message = "Your account is locked. Please try again in about {duration}."
@@ -1640,6 +1640,6 @@ class EndpointConditionChoicesTestCase(MyTestCase):
         # The list is hand-maintained (nothing records which routes authenticate), so at least a rename
         # or typo must not survive: every path offered has to be one this app can dispatch.
         adapter = self.app.url_map.bind("localhost")
-        for path in AUTHENTICATING_ENDPOINTS:
+        for path in CONDITION_ENDPOINTS:
             with self.subTest(path=path):
                 adapter.match(path, method="POST")

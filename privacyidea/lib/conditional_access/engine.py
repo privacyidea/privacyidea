@@ -20,7 +20,7 @@ import ipaddress
 import json
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -177,7 +177,8 @@ class ConditionalAccessTarget(StrEnum):
     / attempt volume in the other count modes - and blocks that IP. The value
     drives what the threshold keys on and what the action targets (so the allowed
     actions differ by target, enforced in the CRUD layer); the count *mode* within
-    a target is a separate axis (see :class:`CountMode`).
+    a target is a separate axis (see :class:`CountMode`). :attr:`TOKEN_FILTER`
+    selects authentication candidates without tracking a subject or counting events.
     """
     USER = "user"
     SOURCE_IP = "source_ip"
@@ -1423,20 +1424,23 @@ def is_ip_blocked(source_ip: str | None, now: datetime | None = None, *, clear_e
     return get_ip_block(source_ip, now=now, clear_expired=clear_expired) is not None
 
 
-def _matching_token_filters(policies, context: CAContext) -> tuple[TokenTypeFilter, ...]:
+def _matching_token_filters(policies: Iterable[ConditionalAccessPolicy],
+                            context: CAContext) -> tuple[TokenTypeFilter, ...]:
     return tuple(TokenTypeFilter(frozenset(policy.token_filter["token_types"]),
                                  exclude=policy.token_filter["mode"] == "exclude")
                  for policy in policies if policy.target == ConditionalAccessTarget.TOKEN_FILTER
                  and not policy.dry_run and policy_matches_context(policy, context))
 
 
-def evaluate_token_filters(context: CAContext) -> tuple[TokenTypeFilter, ...]:
-    """Refresh token selection when /auth resolves an admin login to a namesake user."""
+def evaluate_token_filters(context: CAContext | Callable[[], CAContext]) -> tuple[TokenTypeFilter, ...]:
+    """Evaluate only token filters. A context factory avoids resolving a token owner when no rule is active."""
     policies = get_ca_session().scalars(
         select(ConditionalAccessPolicy).options(selectinload(ConditionalAccessPolicy.conditions))
-        .where(ConditionalAccessPolicy.enabled == true(),
-               ConditionalAccessPolicy.target == ConditionalAccessTarget.TOKEN_FILTER))
-    return _matching_token_filters(policies, context)
+        .where(ConditionalAccessPolicy.enabled == true(), ConditionalAccessPolicy.dry_run == false(),
+               ConditionalAccessPolicy.target == ConditionalAccessTarget.TOKEN_FILTER)).all()
+    if not policies:
+        return ()
+    return _matching_token_filters(policies, context() if callable(context) else context)
 
 
 def evaluate_access_decision(context: CAContext, now: datetime | None = None) -> "AccessDecisionResult":
@@ -1466,7 +1470,8 @@ def evaluate_access_decision(context: CAContext, now: datetime | None = None) ->
     Policies are evaluated by ascending ``priority`` (a lower number means higher
     precedence, matching privacyIDEA's policy engine) and the first one that denies
     wins, which is what decides *which* policy is named as having refused the
-    request. ``dry_run`` policies are logged but never enforced.
+    request. ``dry_run`` DENY policies are logged but never enforced. If no policy denies,
+    matching token filters narrow the authentication candidates without counting or logging outcomes.
 
     A subject is exempted by an applicability condition on this policy
     (``USER_REALM NOT_IN [...]``, ``USER_ROLE NOT_IN [...]``): a policy whose

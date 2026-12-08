@@ -338,9 +338,13 @@ def offlinerefill():
     password = get_required(request.all_data, "pass", allow_empty=True)
     reason = None
     try:
-        tokens = filter_authentication_tokens(get_tokens(serial=serial))
+        tokens = get_tokens(serial=serial)
         if len(tokens) != 1:
             raise ParameterError(_("The token does not exist"))
+        if not filter_authentication_tokens(tokens):
+            # A temporary restriction is not a missing token: error 905 would erase the client's offline data.
+            log_authentication(AuthEventType.OFFLINE_REFILL_FAIL, request, serial=serial)
+            return _refuse_offline_refill(None)
 
         token = tokens[0]
         # check if token is disabled or otherwise not fit for auth

@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Request-level contract for conditional-access token selection."""
+from privacyidea.lib.authcache import delete_from_cache
 from privacyidea.lib.challenge import get_challenges
 from privacyidea.lib.conditional_access.conditions import ConditionOperator, ConditionType
+from privacyidea.lib.error import Error
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, delete_policy, set_policy
 from privacyidea.lib.token import get_one_token, init_token, remove_token
@@ -96,6 +98,19 @@ class ConditionalAccessTokenFilterTestCase(ConditionalAccessApiTestCase):
         self._rule("exclude", ["pw"], priority=3)
         self.assertIs(False, self._check("pinsecret")["result"]["value"])
 
+    def test_excluded_offline_refill_does_not_report_a_missing_token(self):
+        serial = self._enroll("hotp", otpkey=self.otpkey)
+        self._rule("exclude", ["hotp"])
+
+        for requested_serial, expected_code in ((serial, Error.VALIDATE), ("missing-token", Error.PARAMETER)):
+            with self.subTest(serial=requested_serial):
+                body = {"serial": requested_serial, "pass": "", "refilltoken": "test-refill"}
+                with self.app.test_request_context("/validate/offlinerefill", method="POST", json=body):
+                    response = self.app.full_dispatch_request()
+                self.assertEqual(400, response.status_code, response.json)
+                self.assertEqual(expected_code, response.json["result"]["error"]["code"])
+                self.assertNotIn("auth_items", response.json)
+
     def test_realm_condition_scopes_filter_to_matching_requests(self):
         self.setUp_user_realm2()
         self._enroll("hotp", otpkey=self.otpkey)
@@ -120,3 +135,41 @@ class ConditionalAccessTokenFilterTestCase(ConditionalAccessApiTestCase):
                              token_filter={"mode": "allow", "token_types": ["hotp"]})
         self.assertIs(False, result["result"]["value"], result)
         self.assertEqual(0, get_one_token(serial=hotp).get_otp_count())
+
+    def test_serial_checks_apply_only_matching_endpoint_filters(self):
+        serial = self._enroll("hotp", otpkey=self.otpkey)
+        endpoint = {"condition_type": ConditionType.ENDPOINT, "operator": ConditionOperator.IN}
+        self._rule("exclude", ["hotp"], conditions=[{**endpoint, "value": ["/auth"]}])
+
+        def check_serial(otp, otp_only):
+            body = {"serial": serial, "pass": otp if otp_only else "pin" + otp}
+            if otp_only:
+                body["otponly"] = "1"
+            return self._post("/validate/check", body, admin=otp_only)["result"]["value"]
+
+        # Both serial paths work with an exclusion that applies only at /auth.
+        self.assertIs(True, check_serial(self.valid_otp_values[0], otp_only=False))
+        self.assertIs(True, check_serial(self.valid_otp_values[1], otp_only=True))
+        self._rule("exclude", ["hotp"], priority=2, conditions=[{**endpoint, "value": ["/validate/check"]}])
+        for otp_only in (False, True):
+            with self.subTest(otp_only=otp_only):
+                self.assertIs(False, check_serial(self.valid_otp_values[2], otp_only))
+                token = get_one_token(serial=serial)
+                self.assertEqual(2, token.get_otp_count())
+                self.assertEqual(0, token.get_failcount())
+
+    def test_cached_authentication_cannot_skip_a_new_filter(self):
+        self.pin_to_database("auth")
+        credential = "cache-pin" + self.valid_otp_values[0]
+        self._enroll("hotp", pin="cache-pin", otpkey=self.otpkey)
+        set_policy("ca_filter_cache", scope=SCOPE.AUTH, action=f"{PolicyAction.AUTH_CACHE}=4m")
+        self.addCleanup(delete_policy, "ca_filter_cache")
+        self.addCleanup(delete_from_cache, self.username, self.realm1, self.user.resolver, credential)
+
+        self.assertIs(True, self._check(credential)["result"]["value"])
+        # A consumed HOTP authenticating again proves the cache can serve this credential.
+        self.assertIs(True, self._check(credential)["result"]["value"])
+        self._rule("exclude", ["hotp"])
+        rejected = self._check(credential)
+        self.assertIs(False, rejected["result"]["value"], rejected)
+        self.assertEqual("The user has no tokens assigned", rejected["detail"]["message"])

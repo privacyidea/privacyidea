@@ -14,6 +14,8 @@ a threshold is reached. These are independent of the policies described in
 Token type filters
 ------------------
 
+.. versionadded:: 3.15
+
 Select the ``token_filter`` target to restrict the tokens considered for
 authentication. Choose **allow** to keep only the listed types, or **exclude**
 to leave the listed types out. For example, to allow only passkeys for the
@@ -24,7 +26,11 @@ Every matching, enabled filter must permit the token, regardless of priority.
 A token left out cannot trigger a challenge or consume an OTP. When all tokens
 are left out, authentication fails as it would without a usable token. The
 filter itself does not count events, run stages or create a lock. A disabled
-or dry-run filter does not restrict token selection.
+or dry-run filter does not restrict token selection. The authentication is
+logged as usual; there is no separate stage outcome for a filter.
+Filters can also restrict the credential checks on ``/ttype/yubikey`` and
+``/ttype/tiqr``. Those endpoints do not produce authentication-log events for
+counter-based policies.
 
 Policy settings
 ---------------

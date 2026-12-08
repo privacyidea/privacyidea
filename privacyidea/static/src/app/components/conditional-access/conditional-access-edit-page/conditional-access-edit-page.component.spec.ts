@@ -236,6 +236,7 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
   });
 
   it("loads an existing filter without allowing conversion to a counter policy", () => {
+    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
     policyServiceMock.policies.set([{ ...mockPolicy, target: "token_filter", stages: [], counter_types_to_track: [],
       token_filter: { mode: "exclude", token_types: ["totp"] } }]);
     fixture.detectChanges();
@@ -245,6 +246,11 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
     expect(component.canSave()).toBe(true);
     component.policyForm.token_filter.mode().value.set("allow");
     expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
+  });
+
+  it("does not offer conversion of an existing counter policy to a filter", () => {
+    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
+    expect(component.targetOptions()).toEqual(["user", "source_ip"]);
   });
 
   it("should register hasChanges/save/validChanges with PendingChangesService", () => {
@@ -1606,8 +1612,17 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.editPolicy().reset_counters_on_enforce).toBeUndefined();
   });
 
-  it("should not show the enabled toggle affordance calls without an id", () => {
-    component.toggleEnabled(true);
+  it("keeps the enabled setting visible and editable after switching from a new filter to a counter policy", () => {
+    const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+    auth.actionAllowed.mockReturnValue(true);
+    helpers.setTarget("token_filter");
+    component.toggleEnabled(false);
+    helpers.setTarget("user");
+    const enabledToggle = fixture.nativeElement.querySelector('mat-slide-toggle[matTooltip="Toggle Enabled"]');
+    expect(enabledToggle.textContent.trim()).toBe("Disabled");
+    enabledToggle.querySelector("button").click();
+    fixture.detectChanges();
+    expect(component.editPolicy().enabled).toBe(true);
     expect(policyServiceMock.enablePolicy).not.toHaveBeenCalled();
     expect(policyServiceMock.disablePolicy).not.toHaveBeenCalled();
   });

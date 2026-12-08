@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { DatePipe } from "@angular/common";
+import { DatePipe, NgTemplateOutlet } from "@angular/common";
 import { Component, computed, effect, inject, OnDestroy, signal, untracked } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { apply, applyEach, applyWhen, disabled, FieldTree, form, FormField, validate } from "@angular/forms/signals";
@@ -96,6 +96,7 @@ const COUNT_MODE_LABELS: Record<string, string> = {
   standalone: true,
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     FormField,
     MatButtonModule,
     MatCheckboxModule,

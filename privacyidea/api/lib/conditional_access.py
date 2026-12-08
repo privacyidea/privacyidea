@@ -96,6 +96,15 @@ from privacyidea.lib.utils import AUTH_RESPONSE
 log = logging.getLogger(__name__)
 
 
+def ttype_token_permitted(token) -> bool:
+    """Apply only stateless token filters, to this candidate's owner rather than a claimed identity."""
+    try:
+        filters = evaluate_token_filters(lambda: build_ca_context(token.user, internal_admin=False))
+        return all(rule.permits(token.get_type()) for rule in filters)
+    finally:
+        release_ca_connection()
+
+
 @dataclass(frozen=True)
 class RejectionShape:
     """
@@ -636,7 +645,8 @@ def reject_locked_fallback_user(user: User) -> None:
     admin alone (:func:`~privacyidea.lib.conditional_access.engine.can_be_locked`) without letting the locked
     user in under the bare name.
 
-    Only the user's own lock is re-read. A source-IP block and the pre-auth ``DENY`` decision were evaluated by
+    The user's own lock is re-read and token filters are matched against the resolved user's realm and role.
+    A source-IP block and the pre-auth ``DENY`` decision were evaluated by
     the gate on this same request and do not change with the principal's realm - and re-running the decision
     would buffer a second copy of its outcomes onto the row this request writes.
 

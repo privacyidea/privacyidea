@@ -82,21 +82,19 @@
             <mat-icon>save</mat-icon>
             <span i18n="@@common.save">Save</span>
           </button>
-          @if (!isNewPolicy() || policyModel().target === "token_filter") {
-            <mat-slide-toggle
-              (change)="toggleEnabled($event.checked)"
-              [checked]="editPolicy().enabled"
-              [disableRipple]="true"
-              [disabled]="!authService.actionAllowed('conditional_access_policy_write')"
-              i18n-matTooltip="@@conditionalAccess.toggleEnabled"
-              matTooltip="Toggle Enabled">
-              @if (editPolicy().enabled) {
-                <span i18n="@@conditionalAccess.enabled2">Enabled</span>
-              } @else {
-                <span i18n="@@valueLabel.disabled">Disabled</span>
-              }
-            </mat-slide-toggle>
-          }
+          <mat-slide-toggle
+            (change)="toggleEnabled($event.checked)"
+            [checked]="editPolicy().enabled"
+            [disableRipple]="true"
+            [disabled]="!authService.actionAllowed('conditional_access_policy_write')"
+            i18n-matTooltip="@@conditionalAccess.toggleEnabled"
+            matTooltip="Toggle Enabled">
+            @if (editPolicy().enabled) {
+              <span i18n="@@conditionalAccess.enabled2">Enabled</span>
+            } @else {
+              <span i18n="@@valueLabel.disabled">Disabled</span>
+            }
+          </mat-slide-toggle>
           <mat-slide-toggle
             #dryRunToggle="matSlideToggle"
             (change)="toggleDryRun($event.checked, dryRunToggle)"
@@ -166,6 +164,99 @@
         </mat-form-field>
       </div>
 
+      <ng-template #workflowFields>
+        <mat-form-field
+          class="input-width-l"
+          subscriptSizing="dynamic">
+          <mat-label i18n="@@conditionalAccess.countMode">Count Mode</mat-label>
+          <mat-select [formField]="policyForm.count_mode">
+            @for (countMode of countModeOptions(); track countMode) {
+              <mat-option [value]="countMode">{{ countModeLabel(countMode) }}</mat-option>
+            }
+          </mat-select>
+          @if (hasError(policyForm.count_mode, ERR.required)) {
+            <mat-error i18n="@@conditionalAccess.countModeRequired">Count Mode is required.</mat-error>
+          } @else if (hasError(policyForm.count_mode, CA_ERR.countModeNotAllowed)) {
+            <mat-error i18n="@@conditionalAccess.countModeNotAllowed"
+              >This count mode is not allowed for the selected target.</mat-error
+            >
+          } @else {
+            <mat-hint i18n="@@conditionalAccess.howTrackedEventsCounted">
+              How the tracked events are counted against the thresholds.
+            </mat-hint>
+          }
+        </mat-form-field>
+
+        <div class="ca-reset-on-success">
+          <mat-checkbox
+            [formField]="policyForm.reset_on_success"
+            i18n="@@conditionalAccess.resetCountSuccessfulLogin">
+            Reset the count on a successful login
+          </mat-checkbox>
+          <app-info-hint
+            text="When on, a successful login clears the count, so every threshold of this policy - a deny decision included - measures consecutive failures since that login. When off, every tracked event in the window counts. Source-IP policies never reset."
+            i18n-text="@@conditionalAccess.whenSuccessfulLoginClears"
+            ariaLabel="About resetting on success"
+            i18n-ariaLabel="@@conditionalAccess.aboutResettingSuccess" />
+        </div>
+
+        <mat-form-field class="input-width-s">
+          <mat-label i18n="@@conditionalAccess.timeWindow">Time Window</mat-label>
+          <input
+            matInput
+            type="number"
+            [formField]="policyForm.time_window_value" />
+          @if (hasError(policyForm.time_window_value, ERR.parse)) {
+            <mat-error i18n="@@conditionalAccess.timeWindowNotNumber">Enter a valid number.</mat-error>
+          } @else if (hasError(policyForm.time_window_value, CA_ERR.notInteger)) {
+            <mat-error i18n="@@common.enterWholeNumber">Enter a whole number.</mat-error>
+          } @else if (hasError(policyForm.time_window_value, ERR.required)) {
+            <mat-error i18n="@@conditionalAccess.timeWindowRequired">Time window is required.</mat-error>
+          } @else if (hasError(policyForm.time_window_value, ERR.min)) {
+            <mat-error i18n="@@conditionalAccess.mustLeast">Must be at least 1.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field class="input-width-s">
+          <mat-label i18n="@@common.unit">Unit</mat-label>
+          <mat-select [formField]="policyForm.time_window_unit">
+            <mat-option
+              value="seconds"
+              i18n="@@conditionalAccess.seconds2">
+              Seconds
+            </mat-option>
+            <mat-option
+              value="minutes"
+              i18n="@@conditionalAccess.minutes2">
+              Minutes
+            </mat-option>
+            <mat-option
+              value="hours"
+              i18n="@@conditionalAccess.hours2">
+              Hours
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field
+          class="input-width-xl margin-bottom-32"
+          subscriptSizing="dynamic">
+          <mat-label i18n="@@conditionalAccess.trackedEventTypes2">Tracked Event Types</mat-label>
+          <mat-select
+            multiple
+            [formField]="policyForm.counter_types_to_track">
+            @for (eventType of policyService.eventTypes(); track eventType) {
+              <mat-option [value]="eventType">{{ eventType }}</mat-option>
+            }
+          </mat-select>
+          @if (hasError(policyForm.counter_types_to_track, ERR.required)) {
+            <mat-error i18n="@@conditionalAccess.selectLeastOneEvent"
+              >At least one event type is required. A policy that counts nothing never trips.</mat-error
+            >
+          }
+        </mat-form-field>
+      </ng-template>
+
       <div class="edit-policy-fields">
         <mat-form-field
           class="input-width-l"
@@ -213,96 +304,7 @@
             }
           </mat-form-field>
         } @else {
-          <mat-form-field
-            class="input-width-l"
-            subscriptSizing="dynamic">
-            <mat-label i18n="@@conditionalAccess.countMode">Count Mode</mat-label>
-            <mat-select [formField]="policyForm.count_mode">
-              @for (countMode of countModeOptions(); track countMode) {
-                <mat-option [value]="countMode">{{ countModeLabel(countMode) }}</mat-option>
-              }
-            </mat-select>
-            @if (hasError(policyForm.count_mode, ERR.required)) {
-              <mat-error i18n="@@conditionalAccess.countModeRequired">Count Mode is required.</mat-error>
-            } @else if (hasError(policyForm.count_mode, CA_ERR.countModeNotAllowed)) {
-              <mat-error i18n="@@conditionalAccess.countModeNotAllowed"
-                >This count mode is not allowed for the selected target.</mat-error
-              >
-            } @else {
-              <mat-hint i18n="@@conditionalAccess.howTrackedEventsCounted">
-                How the tracked events are counted against the thresholds.
-              </mat-hint>
-            }
-          </mat-form-field>
-
-          <div class="ca-reset-on-success">
-            <mat-checkbox
-              [formField]="policyForm.reset_on_success"
-              i18n="@@conditionalAccess.resetCountSuccessfulLogin">
-              Reset the count on a successful login
-            </mat-checkbox>
-            <app-info-hint
-              text="When on, a successful login clears the count, so every threshold of this policy - a deny decision included - measures consecutive failures since that login. When off, every tracked event in the window counts. Source-IP policies never reset."
-              i18n-text="@@conditionalAccess.whenSuccessfulLoginClears"
-              ariaLabel="About resetting on success"
-              i18n-ariaLabel="@@conditionalAccess.aboutResettingSuccess" />
-          </div>
-
-          <mat-form-field class="input-width-s">
-            <mat-label i18n="@@conditionalAccess.timeWindow">Time Window</mat-label>
-            <input
-              matInput
-              type="number"
-              [formField]="policyForm.time_window_value" />
-            @if (hasError(policyForm.time_window_value, ERR.parse)) {
-              <mat-error i18n="@@conditionalAccess.timeWindowNotNumber">Enter a valid number.</mat-error>
-            } @else if (hasError(policyForm.time_window_value, CA_ERR.notInteger)) {
-              <mat-error i18n="@@common.enterWholeNumber">Enter a whole number.</mat-error>
-            } @else if (hasError(policyForm.time_window_value, ERR.required)) {
-              <mat-error i18n="@@conditionalAccess.timeWindowRequired">Time window is required.</mat-error>
-            } @else if (hasError(policyForm.time_window_value, ERR.min)) {
-              <mat-error i18n="@@conditionalAccess.mustLeast">Must be at least 1.</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field class="input-width-s">
-            <mat-label i18n="@@common.unit">Unit</mat-label>
-            <mat-select [formField]="policyForm.time_window_unit">
-              <mat-option
-                value="seconds"
-                i18n="@@conditionalAccess.seconds2">
-                Seconds
-              </mat-option>
-              <mat-option
-                value="minutes"
-                i18n="@@conditionalAccess.minutes2">
-                Minutes
-              </mat-option>
-              <mat-option
-                value="hours"
-                i18n="@@conditionalAccess.hours2">
-                Hours
-              </mat-option>
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field
-            class="input-width-xl margin-bottom-32"
-            subscriptSizing="dynamic">
-            <mat-label i18n="@@conditionalAccess.trackedEventTypes2">Tracked Event Types</mat-label>
-            <mat-select
-              multiple
-              [formField]="policyForm.counter_types_to_track">
-              @for (eventType of policyService.eventTypes(); track eventType) {
-                <mat-option [value]="eventType">{{ eventType }}</mat-option>
-              }
-            </mat-select>
-            @if (hasError(policyForm.counter_types_to_track, ERR.required)) {
-              <mat-error i18n="@@conditionalAccess.selectLeastOneEvent"
-                >At least one event type is required. A policy that counts nothing never trips.</mat-error
-              >
-            }
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="workflowFields" />
         }
         <mat-form-field
           class="input-width-s ca-priority-field"
@@ -359,8 +361,8 @@
       <p
         class="ca-section-hint"
         i18n="@@conditionalAccess.conditionsPolicyScope">
-        All conditions must match for this policy to apply. Leave a condition empty to place no restriction on it.
-        A policy with no conditions applies to every request.
+        All conditions must match for this policy to apply. Leave a condition empty to place no restriction on it. A
+        policy with no conditions applies to every request.
       </p>
       <app-conditional-access-conditions
         [conditions]="editConditions()"
