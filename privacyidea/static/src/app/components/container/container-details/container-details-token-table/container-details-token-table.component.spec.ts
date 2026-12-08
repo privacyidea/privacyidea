@@ -24,7 +24,7 @@ import { MatTableDataSource } from "@angular/material/table";
 import { provideRouter } from "@angular/router";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
-import { ContainerDetailToken, ContainerService } from "@services/container/container.service";
+import { ContainerDetails, ContainerDetailToken, ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
@@ -134,6 +134,38 @@ describe("ContainerDetailsTokenTableComponent", () => {
       Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("tbody a")).find(
         (a) => a.textContent?.trim() === text
       );
+
+    describe("assigning the container's user to a token without owner", () => {
+      const showOwnerlessToken = (rights: string[]): void => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["container_list", ...rights]
+        });
+        (TestBed.inject(ContainerService) as unknown as MockContainerService).containerDetails.set({
+          containers: [{ serial: "C-1", users: [{ user_name: "alice", user_realm: "r1" }] }],
+          count: 1
+        } as unknown as ContainerDetails);
+        fixture.componentRef.setInput(
+          "containerTokenData",
+          new MatTableDataSource([{ serial: "T-1", tokentype: "hotp", active: true, username: "" }] as ContainerDetailToken[])
+        );
+        fixture.detectChanges();
+      };
+      const assignButton = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector("td.mat-column-username button");
+
+      it("offers the button with the assign right", () => {
+        showOwnerlessToken(["assign"]);
+
+        expect(assignButton()).not.toBeNull();
+      });
+
+      it("hides the button without the assign right, which POST /token/assign requires", () => {
+        showOwnerlessToken([]);
+
+        expect(assignButton()).toBeNull();
+      });
+    });
 
     it.each(["admin", "user"] as const)("passes the axe accessibility checks for the %s", async (role) => {
       (TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService).getDisplayText.mockReturnValue("Active");

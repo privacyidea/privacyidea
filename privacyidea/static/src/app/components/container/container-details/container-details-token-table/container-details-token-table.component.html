@@ -141,7 +141,7 @@
                             } @else {
                               <span>{{ element.token[column.key] }}</span>
                             }
-                          } @else if (containerHasSingleUser()) {
+                          } @else if (containerHasSingleUser() && authService.actionAllowed("assign")) {
                             <button
                               mat-icon-button
                               color="primary"
