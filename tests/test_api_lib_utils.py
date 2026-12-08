@@ -1,13 +1,18 @@
 """
 This tests the file api.lib.utils
 """
+import contextlib
+
 from .base import MyApiTestCase
 
 from privacyidea.api.lib.utils import (check_policy_name,
                                        verify_auth_token, is_fqdn,
                                        attestation_certificate_allowed, get_priority_from_param,
                                        get_required_one_of, get_optional_one_of, get_required, get_optional,
-                                       to_list_param, build_ca_context, send_error, request_endpoint)
+                                       to_list_param, build_ca_context, send_error, request_endpoint,
+                                       log_authentication)
+from flask import request as flask_request
+from privacyidea.lib.conditional_access.request_context import get_ca_context
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                            AUTH_EVENT_TYPE_KEY,
                                                                            AUTH_EVENT_REASON_KEY,
@@ -20,7 +25,9 @@ from privacyidea.lib.utils import prepare_result
 from privacyidea.lib.policy import SCOPE, set_policy, delete_policy
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.user import User
-from privacyidea.lib.error import ParameterError
+from privacyidea.lib.error import ParameterError, ResolverError
+from privacyidea.lib.cache import flush_user_cache
+from privacyidea.lib.resolvers.PasswdIdResolver import IdResolver as PasswdIdResolver
 from privacyidea.lib.params import MAX_PAGE_SIZE, get_optional_int, get_pagination_params
 import jwt
 import mock
@@ -357,6 +364,93 @@ class UtilsTestCase(MyApiTestCase):
         with self.app.test_request_context('/validate/check/', method='POST'):
             # The trailing slash is normalized away, so one endpoint is one value however it was called.
             self.assertEqual("/validate/check", request_endpoint())
+
+    def test_08f_user_identity_of_an_unresolved_owner(self):
+        """
+        An event carries the identity of the user it names. Only for the owner of a token whose user id the user
+        store no longer resolves, the row and the principal for conditional access keep the resolver, but carry no
+        user id, whatever the event type. If the user store does not answer, the user id is kept. A user that the
+        request names by a login name keeps the user id, also if the user store has no login name for its user id.
+        For a resolver with several login name attributes, an owner keeps the user id if the user store has user
+        information, but no login name for it.
+        """
+        self.setUp_user_realms()
+        existing_user = User("cornelius", self.realm1)
+        existing_uid = existing_user.uid
+
+        def no_login_name_for_the_uid() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "getUsername", return_value="")
+
+        def user_store_does_not_answer() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "lookup_username",
+                                     side_effect=ResolverError("The user store does not answer."))
+
+        def several_login_name_attributes() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "has_multiple_loginnames", new_callable=mock.PropertyMock,
+                                     return_value=True)
+
+        def no_user_information_for_the_uid() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "get_user_info", return_value={})
+
+        def login_name_on_the_second_request() -> contextlib.AbstractContextManager:
+            return mock.patch.object(PasswdIdResolver, "lookup_username", return_value="cornelius")
+
+        def resolver_deleted() -> contextlib.AbstractContextManager:
+            return mock.patch("privacyidea.api.lib.utils.get_resolver_object", return_value=None)
+
+        cases = [("existing user", lambda: existing_user, [], self.resolvername1, existing_uid),
+                 ("unresolved owner", lambda: User(uid="9999", resolver=self.resolvername1, realm=self.realm1), [],
+                  self.resolvername1, None),
+                 ("owner and the user store does not answer",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, user_store_does_not_answer], self.resolvername1, existing_uid),
+                 # As the HTTP resolver does for a failed first request
+                 ("owner and the user store answers the second request",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, login_name_on_the_second_request], self.resolvername1, existing_uid),
+                 ("owner whose resolver no longer exists",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, resolver_deleted], self.resolvername1, None),
+                 # As an LDAP resolver with several login name attributes does for an entry without the username
+                 # attribute. The request names the user, so the user information is not needed.
+                 ("user named by a login name that the user store has no login name for",
+                  lambda: User("cornelius", self.realm1),
+                  [no_login_name_for_the_uid, several_login_name_attributes, no_user_information_for_the_uid],
+                  self.resolvername1, existing_uid),
+                 ("owner that the user store has no login name for, several login name attributes",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid, several_login_name_attributes], self.resolvername1, existing_uid),
+                 ("unresolved owner, several login name attributes",
+                  lambda: User(uid="9999", resolver=self.resolvername1, realm=self.realm1),
+                  [several_login_name_attributes], self.resolvername1, None),
+                 # The user information decides only for a resolver with several login name attributes. As for an
+                 # orphaned token, an empty login name means that the user does not exist.
+                 ("owner that the user store has no login name for, one login name attribute",
+                  lambda: User(uid=existing_uid, resolver=self.resolvername1, realm=self.realm1),
+                  [no_login_name_for_the_uid], self.resolvername1, None),
+                 ("unknown login name", lambda: User("unknownuser", self.realm1), [], None, None)]
+        event_types = [AuthEventType.USER_UNKNOWN, AuthEventType.MFA_FAIL, AuthEventType.NOT_AUTHORIZED,
+                       AuthEventType.LOGIN_SUCCESS]
+        for case, create_user, user_store_patches, expected_resolver, expected_uid in cases:
+            for event_type in event_types:
+                with self.subTest(case=case, event_type=event_type), contextlib.ExitStack() as patches:
+                    if user_store_patches:
+                        # The user cache would answer the login name without asking the user store
+                        flush_user_cache()
+                    for user_store_patch in user_store_patches:
+                        patches.enter_context(user_store_patch())
+                    user = create_user()
+                    if user_store_patches:
+                        self.assertEqual("", user.login)
+                    with self.app.test_request_context('/validate/check', method='POST'):
+                        self.reset_flask_g()
+                        flask_request.all_data = {}
+                        event = log_authentication(event_type, flask_request, user=user)
+                        self.assertEqual((expected_resolver, expected_uid, self.realm1),
+                                         (event.resolver, event.uid, event.realm))
+                        principal_user = get_ca_context().principal.user
+                        self.assertEqual(expected_uid, principal_user.uid or None)
+                        self.assertEqual(expected_resolver, principal_user.resolver or None)
 
     def _classified_details(self) -> dict:
         # What a lib call hands the api layer: the client-facing message plus the classification, which is only ever

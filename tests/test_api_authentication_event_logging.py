@@ -1226,7 +1226,8 @@ class ValidateCheckAuthLogTestCase(_AuthLogContractTests, AuthLogTestCase):
                                             transaction_id=transaction_id)
         assert_authentication_log_entry(entries[AuthEventType.ENROLLMENT_TRIGGERED], serials={serial}, user=self.user,
                                         transaction_id=transaction_id, endpoint=self.endpoint_path)
-        assert_authentication_log_entry(entries[AuthEventType.LOGIN_SUCCESS], user=self.user,
+        # The entry of the owner names the token of the cancelled enrollment
+        assert_authentication_log_entry(entries[AuthEventType.LOGIN_SUCCESS], serials={serial}, user=self.user,
                                         transaction_id=transaction_id, endpoint=self.endpoint_path)
 
     def test_enroll_via_multichallenge_cancel_not_allowed_logs_canceled_fail(self):
@@ -1247,8 +1248,8 @@ class ValidateCheckAuthLogTestCase(_AuthLogContractTests, AuthLogTestCase):
             transaction_id=transaction_id)
         assert_authentication_log_entry(entries[AuthEventType.ENROLLMENT_TRIGGERED], serials={enrolled_serial},
                                         user=self.user, transaction_id=transaction_id, endpoint=self.endpoint_path)
-        assert_authentication_log_entry(entries[AuthEventType.ENROLLMENT_CANCELED_FAIL], user=self.user,
-                                        transaction_id=transaction_id, endpoint=self.endpoint_path)
+        assert_authentication_log_entry(entries[AuthEventType.ENROLLMENT_CANCELED_FAIL], serials={enrolled_serial},
+                                        user=self.user, transaction_id=transaction_id, endpoint=self.endpoint_path)
         remove_token(enrolled_serial)  # still exists because the enrollment was not cancelled
 
     def test_enroll_triggered_via_challenge_response(self):

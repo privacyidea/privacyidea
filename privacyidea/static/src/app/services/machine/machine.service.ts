@@ -20,6 +20,7 @@ import { HttpClient, HttpParams, httpResource, HttpResourceRef } from "@angular/
 import { computed, DOCUMENT, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 
 import { PageEvent } from "@angular/material/paginator";
 import { Sort } from "@angular/material/sort";
@@ -30,7 +31,7 @@ import { FilterableTableService, FilterableTableServiceInterface } from "@servic
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { buildFilterParams, filterParamsEqual } from "@utils/filter.utils";
-import { Observable, shareReplay } from "rxjs";
+import { catchError, Observable, shareReplay, throwError } from "rxjs";
 
 export type TokenApplications = TokenApplication[];
 
@@ -141,6 +142,7 @@ export class MachineService extends FilterableTableService implements MachineSer
   private readonly tokenService: TokenServiceInterface = inject(TokenService);
   private readonly document: Document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
 
   private baseUrl = environment.proxyUrl + "/machine/";
   sshApiFilterKeys = ["serial", "service_id"];
@@ -326,7 +328,16 @@ export class MachineService extends FilterableTableService implements MachineSer
       .delete<
         PiResponse<number>
       >(`${this.baseUrl}token/${encodeURIComponent(args.serial)}/${encodeURIComponent(args.application)}/${encodeURIComponent(args.mtid)}`, { headers })
-      .pipe(shareReplay(1));
+      .pipe(
+        catchError((error) => {
+          const message = error.error?.result?.error?.message || "";
+          this.notificationService.error(
+            $localize`:@@machine.failedToDetachToken:Failed to detach token from machine. ${message}:MESSAGE:`
+          );
+          return throwError(() => error);
+        }),
+        shareReplay(1)
+      );
   }
 
   postAssignMachineToToken(args: {
@@ -340,7 +351,16 @@ export class MachineService extends FilterableTableService implements MachineSer
     rounds?: number;
   }): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
-    return this.http.post<PiResponse<number>>(`${this.baseUrl}token`, args, { headers }).pipe(shareReplay(1));
+    return this.http.post<PiResponse<number>>(`${this.baseUrl}token`, args, { headers }).pipe(
+      catchError((error) => {
+        const message = error.error?.result?.error?.message || "";
+        this.notificationService.error(
+          $localize`:@@machine.failedToAttachToken:Failed to attach token to machine. ${message}:MESSAGE:`
+        );
+        return throwError(() => error);
+      }),
+      shareReplay(1)
+    );
   }
 
   postTokenOption(

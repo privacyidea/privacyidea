@@ -173,20 +173,6 @@ describe("TokenDetailsComponent", () => {
     expect(component.isEditableElement("description")).toBe(false);
   });
 
-  it("openSshMachineAssignDialog opens the dialog with expected data", () => {
-    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
-    reloadSpy.mockClear();
-    matDialogOpen.mockReturnValue({
-      afterClosed: () => of(of({}))
-    });
-    matDialogOpen.mockClear();
-    component.openSshMachineAssignDialog();
-    expect(matDialogOpen).toHaveBeenCalledTimes(1);
-    const call = matDialogOpen.mock.calls[0];
-    expect(call[1].data.tokenSerial).toBe("Mock serial");
-    expect(call[1].data.tokenType).toBe(component.tokenType());
-  });
-
   it("isAnyEditingOrRevoked reflects editing flags and revoked state", () => {
     // all false
     expect(component.isAnyEditingOrRevoked()).toBe(false);
@@ -215,6 +201,38 @@ describe("TokenDetailsComponent", () => {
     expect(component.isAttachedToMachine()).toBe(true);
   });
 
+  it("lists the realm before the user in the User card", () => {
+    const keys = component.userData().map((row) => row.keyMap.key);
+    expect(keys.indexOf("user_realm")).toBeLessThan(keys.indexOf("username"));
+  });
+
+  it("saveUser assigns the selected user and realm, then resets the selection and leaves edit mode", () => {
+    const userSvc = TestBed.inject(UserService) as unknown as MockUserService;
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    userSvc.selectionUsernameFilter.set("alice");
+    userSvc.selectedUserRealm.set("realmA");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+
+    expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: "Mock serial", username: "alice", realm: "realmA" });
+    expect(userSvc.selectionFilter()).toBe("");
+    expect(userSvc.selectedUserRealm()).toBe("");
+    expect(component.isEditingUser()).toBe(false);
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("unassignUser unassigns the user and reloads the details", () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+
+    component.unassignUser();
+
+    expect(tokenSvc.unassignUser).toHaveBeenCalledWith("Mock serial");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
   it("toggleActive calls service and reloads the resource", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
@@ -224,6 +242,26 @@ describe("TokenDetailsComponent", () => {
 
     expect(tokenSvc.toggleActive).toHaveBeenCalledWith("Mock serial", true);
     expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it("labels the header activation button by the action the state allows", () => {
+    jest
+      .spyOn(component["authService"], "actionAllowed")
+      .mockImplementation((action) => action === "enable" || action === "disable");
+    const activationButton = (): HTMLButtonElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
+      );
+
+    // The mocked rights are no signal, so each step changes the state signal to re-render the header.
+    component.tokenIsActive.set(false);
+    fixture.detectChanges();
+    expect(activationButton()?.textContent).toContain("Activate");
+    expect(activationButton()?.textContent).not.toContain("Deactivate");
+
+    component.tokenIsActive.set(true);
+    fixture.detectChanges();
+    expect(activationButton()?.textContent).toContain("Deactivate");
   });
 
   it("deleteToken confirms, deletes and navigates to TOKENS route", () => {
@@ -245,15 +283,16 @@ describe("TokenDetailsComponent", () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it("revokeToken revokes, refetches details, and reloads", () => {
+  it("revokeToken revokes and reloads the details once", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
+    (tokenSvc.getTokenDetails as jest.Mock).mockClear();
 
     component.revokeToken();
 
     expect(tokenSvc.revokeToken).toHaveBeenCalledWith("Mock serial");
-    expect(tokenSvc.getTokenDetails).toHaveBeenCalledWith("Mock serial");
-    expect(reloadSpy).toHaveBeenCalled();
+    expect(tokenSvc.getTokenDetails).not.toHaveBeenCalled();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
   it("revokeToken does nothing when dialog is dismissed", () => {
@@ -265,37 +304,29 @@ describe("TokenDetailsComponent", () => {
     expect(tokenSvc.revokeToken).not.toHaveBeenCalled();
   });
 
-  it("attachSshToMachineDialog opens dialog and reloads applications on close", async () => {
+  it("attachSshToMachineDialog opens the dialog with the token data and leaves the reload to it", () => {
     const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
     reloadSpy.mockClear();
+    matDialogOpen.mockClear();
 
     component.attachSshToMachineDialog();
-    await Promise.resolve();
-    await Promise.resolve();
 
-    expect(matDialogOpen).toHaveBeenCalled();
-    expect(reloadSpy).toHaveBeenCalled();
+    expect(matDialogOpen).toHaveBeenCalledTimes(1);
+    const data = matDialogOpen.mock.calls[0][1].data;
+    expect(data.tokenSerial).toBe("Mock serial");
+    expect(data.tokenType).toBe(component.tokenType());
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
-  it("attachHotpToMachineDialog opens dialog and reloads applications on close", async () => {
+  it("attachHotpToMachineDialog opens the dialog with the serial and leaves the reload to it", () => {
     const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
     reloadSpy.mockClear();
-
-    component.attachHotpToMachineDialog();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(matDialogOpen).toHaveBeenCalled();
-    expect(reloadSpy).toHaveBeenCalled();
-  });
-
-  it("attachHotpToMachineDialog does not reload when dialog returns falsy", () => {
-    matDialogOpen.mockReturnValueOnce({ afterClosed: () => of(null) });
-    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
-    reloadSpy.mockClear();
+    matDialogOpen.mockClear();
 
     component.attachHotpToMachineDialog();
 
+    expect(matDialogOpen).toHaveBeenCalledTimes(1);
+    expect(matDialogOpen.mock.calls[0][1].data).toEqual({ tokenSerial: "Mock serial" });
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 
@@ -369,6 +400,52 @@ describe("TokenDetailsComponent", () => {
     expect(component.settableInfoKeys()).toEqual([]);
   });
 
+  describe("rollover button", () => {
+    const rolloverButton = (): HTMLButtonElement | undefined =>
+      Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
+        (button) => button.textContent?.includes("Rollover")
+      );
+    const showTotpWithRights = (rights: string[]): void => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights,
+        token_rollover: { totp: [""] }
+      });
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "totp" });
+      fixture.detectChanges();
+    };
+
+    it("is shown with token_rollover and the right to enroll the token type", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      expect(rolloverButton()).toBeDefined();
+    });
+
+    it("is hidden without the right to enroll the token type, which the server also requires", () => {
+      showTotpWithRights(["token_rollover", "enrollHOTP"]);
+      expect(rolloverButton()).toBeUndefined();
+    });
+
+    it("is hidden for a type the webui token_rollover policy does not list", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.update((data) => ({
+        ...data!,
+        token_rollover: { hotp: [""] }
+      }));
+      fixture.detectChanges();
+      expect(rolloverButton()).toBeUndefined();
+    });
+
+    it("is disabled on a revoked token", () => {
+      showTotpWithRights(["token_rollover", "enrollTOTP"]);
+      expect(rolloverButton()?.disabled).toBe(false);
+
+      component.tokenIsRevoked.set(true);
+      fixture.detectChanges();
+
+      expect(rolloverButton()?.disabled).toBe(true);
+    });
+  });
+
   it("rolloverTokenTypes contains the expected token types", () => {
     const types = component["rolloverTokenTypes"]() as string[];
     expect(types).toContain("totp");
@@ -426,29 +503,58 @@ describe("TokenDetailsComponent", () => {
     });
   });
 
-  it("attachPasskeyToMachine logs an error when the request fails", () => {
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  describe("certificate card", () => {
+    const certificateCard = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector("app-details-card.details-certificate-area");
+    const showToken = (tokentype: TokenTypeKey, rollout_state: string, info: Record<string, string>) => {
+      component.tokenDetails.set({ ...component.tokenDetails(), tokentype, rollout_state, info });
+      fixture.detectChanges();
+    };
+
+    it("shows the certificate data in a card with a title", () => {
+      showToken("certificate", "enrolled", { certificate: "-----BEGIN CERTIFICATE-----" });
+      const card = certificateCard();
+      expect(card?.querySelector(".details-card-title")?.textContent?.trim()).toBe("Certificate");
+      expect(card?.querySelector("app-certificate-data")).not.toBeNull();
+    });
+
+    it("shows the card for the hint of a request the CA has not issued", () => {
+      showToken("certificate", "pending", {});
+      expect(certificateCard()).not.toBeNull();
+    });
+
+    it("shows no card without certificate data and without a hint", () => {
+      showToken("certificate", "enrolled", {});
+      expect(certificateCard()).toBeNull();
+    });
+
+    it("shows no card for other token types", () => {
+      showToken("hotp", "enrolled", { certificate: "-----BEGIN CERTIFICATE-----" });
+      expect(certificateCard()).toBeNull();
+    });
+  });
+
+  it("attachPasskeyToMachine handles a failed request without reloading", () => {
+    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
+    reloadSpy.mockClear();
     jest
       .spyOn(machineSvc, "postAssignMachineToToken")
       .mockReturnValueOnce(throwError(() => new Error("boom")));
 
-    component.attachPasskeyToMachine();
-
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(() => component.attachPasskeyToMachine()).not.toThrow();
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
-  it("removePasskeyFromMachine logs an error when the request fails", () => {
+  it("removePasskeyFromMachine handles a failed request without reloading", () => {
     machineSvc.tokenApplications.set([{ id: 5 } as TokenApplication]);
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const reloadSpy = machineSvc.tokenApplicationResource.reload as jest.Mock;
+    reloadSpy.mockClear();
     jest
       .spyOn(machineSvc, "deleteAssignMachineToToken")
       .mockReturnValueOnce(throwError(() => new Error("boom")));
 
-    component.removePasskeyFromMachine();
-
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(() => component.removePasskeyFromMachine()).not.toThrow();
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("showTokenAuditLog sets the audit filter with the token serial", () => {
@@ -461,7 +567,7 @@ describe("TokenDetailsComponent", () => {
     const handle = { isEditing: signal(true), save: jest.fn(), cancel: jest.fn() };
     component["editRegistry"].register(handle);
 
-    component.userChild = { saveUser: jest.fn() } as unknown as TokenDetailsComponent["userChild"];
+    const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
     component.isEditingUser.set(true);
 
     component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as TokenDetailsComponent["infoChild"];
@@ -470,7 +576,7 @@ describe("TokenDetailsComponent", () => {
     await expect(component.saveAllInlineEdits()).resolves.toBe(true);
 
     expect(handle.save).toHaveBeenCalled();
-    expect(component.userChild!.saveUser).toHaveBeenCalled();
+    expect(saveUserSpy).toHaveBeenCalled();
     expect(component.infoChild!.saveInfo).toHaveBeenCalledWith(component.infoData()[0]);
   });
 
@@ -483,13 +589,13 @@ describe("TokenDetailsComponent", () => {
 
     it("saveAllInlineEdits saves nothing while an inline field is invalid", async () => {
       const handle = registerInvalidField();
-      component.userChild = { saveUser: jest.fn() } as unknown as TokenDetailsComponent["userChild"];
+      const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
       component.isEditingUser.set(true);
 
       await expect(component.saveAllInlineEdits()).resolves.toBe(false);
 
       expect(handle.save).not.toHaveBeenCalled();
-      expect(component.userChild!.saveUser).not.toHaveBeenCalled();
+      expect(saveUserSpy).not.toHaveBeenCalled();
     });
 
     it("saveAllInlineEdits saves nothing while the info 'add' row is incomplete", async () => {

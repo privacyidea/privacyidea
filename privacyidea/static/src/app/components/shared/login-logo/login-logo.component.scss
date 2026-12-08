@@ -15,17 +15,6 @@
   height: auto;
 }
 
-@media (min-resolution: 1.5dppx) {
-  .logo {
-    display: none;
-  }
-
-  .logo-text {
-    margin-top: 86px;
-    width: 300px;
-  }
-}
-
 .custom-logo {
   max-width: 307px;
   max-height: 307px;

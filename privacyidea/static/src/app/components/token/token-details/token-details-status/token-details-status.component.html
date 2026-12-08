@@ -25,45 +25,35 @@
       label="Type"
       i18n-label="@@common.type"
       [displayText]="tokenTypeDisplay()" />
-    @if (selfService()) {
-      <app-detail-field
-        label="Status"
-        i18n-label="@@common.status"
-        [displayText]="activeDisplay()"
-        [spanClass]="
-          tableUtilsService.getSpanClassForKey({ key: 'active', value: tokenIsActive(), maxfail: maxfail() })
-        " />
-    } @else {
-      <app-detail-field-row
-        label="Status"
-        i18n-label="@@common.status">
-        <ng-container fieldValue>
-          @if (!isAnyEditingOrRevoked() && authService.actionAllowed(tokenIsActive() ? "disable" : "enable")) {
-            <button
-              type="button"
-              class="status-toggle"
-              (click)="toggleActive()"
-              [matTooltip]="toggleActiveHint()">
-              <span
-                [ngClass]="[
-                  tableUtilsService.getSpanClassForKey({ key: 'active', value: tokenIsActive(), maxfail: maxfail() })
-                ]">
-                {{ activeDisplay() }}
-              </span>
-            </button>
-          } @else {
-            <div [ngClass]="[tableUtilsService.getDivClassForKey('active')]">
-              <span
-                [ngClass]="[
-                  tableUtilsService.getSpanClassForKey({ key: 'active', value: tokenIsActive(), maxfail: maxfail() })
-                ]">
-                {{ activeDisplay() }}
-              </span>
-            </div>
-          }
-        </ng-container>
-      </app-detail-field-row>
-    }
+    <app-detail-field-row
+      label="Status"
+      i18n-label="@@common.status">
+      <ng-container fieldValue>
+        @if (!isAnyEditingOrRevoked() && authService.actionAllowed(tokenIsActive() ? "disable" : "enable")) {
+          <button
+            type="button"
+            class="status-toggle"
+            (click)="toggleActive()"
+            [matTooltip]="toggleActiveHint()">
+            <span
+              [ngClass]="[
+                tableUtilsService.getSpanClassForKey({ key: 'active', value: tokenIsActive(), maxfail: maxfail() })
+              ]">
+              {{ activeDisplay() }}
+            </span>
+          </button>
+        } @else {
+          <div [ngClass]="[tableUtilsService.getDivClassForKey('active')]">
+            <span
+              [ngClass]="[
+                tableUtilsService.getSpanClassForKey({ key: 'active', value: tokenIsActive(), maxfail: maxfail() })
+              ]">
+              {{ activeDisplay() }}
+            </span>
+          </div>
+        }
+      </ng-container>
+    </app-detail-field-row>
     <app-detail-field
       label="Rollout State"
       i18n-label="@@token.rolloutState"
