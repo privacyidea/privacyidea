@@ -1,3 +1,10 @@
+Version 3.14.2
+
+  Enhancements:
+  * WebUI: Each field of the Conditions tab of the policy editor has an info icon that explains the field. The text of
+    the Section and the Comparator follows the selected value. The tab links to the page "Where Policy Conditions Are
+    Checked" of the documentation (#6383)
+
 Version 3.14.1
 
   Features:
