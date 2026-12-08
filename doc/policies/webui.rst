@@ -729,6 +729,51 @@ The default behavior is to show the passkey login option on the login page.
 
 .. versionadded:: 3.13
 
+.. _policy_passkey_autofill:
+
+passkey_autofill
+~~~~~~~~~~~~~~~~
+
+type: ``bool``
+
+The browser offers its passkeys for this site in the suggestions of the username
+field on the login page (conditional mediation of WebAuthn). The user selects a
+passkey there and logs in without a username and without the passkey login button.
+This applies to the current WebUI only. The default is off.
+
+The login page requests a passkey challenge with :http:post:`/validate/initialize`
+each time that it opens. The challenge is valid for the time that
+``WebauthnChallengeValidityTime`` sets, else ``DefaultChallengeValidityTime``, else
+120 seconds (see :ref:`webauthn_challenge_validity_time`). Before this time is
+over, the login page requests a new challenge. It stops offering a challenge 10
+seconds before the end of its validity, or after half of a validity that is
+shorter than 20 seconds. This stop also closes a user verification
+that the user did not finish. After a challenge expires, the login page requests
+the next challenge at the earliest 10 seconds after the last one. If the validity
+is shorter than 20 seconds, the login page offers no passkeys for a few seconds
+between two challenges. A login page in a browser tab that is not visible requests
+the new challenge when the tab becomes visible again. Each challenge writes an
+entry in the audit log and an entry with the event type ``CHALLENGE_TRIGGERED``
+and without a user in the authentication log. A :ref:`conditional access policy
+<conditional_access_policies>` for the source IP that counts this event type per
+request or per attempt thus also counts every open login page.
+
+After a failed login with a passkey, the login page requests a new challenge at
+once. If the browser stops the request three times in a row, for example because
+the user cancels the user verification, the login page offers no more passkeys in
+the username field until it opens again. If the server gives no challenge, for
+example during a restart, the login page requests a new one after 10 seconds.
+After three such requests in a row, the login page offers no more passkeys in the
+username field until it opens again. After a successful login, the login page
+requests no new challenge.
+
+The policy is independent of :ref:`policy_passkey_login`. If ``WEBUI_PASSKEY_LOGIN_ENABLED``
+is ``False`` in ``pi.cfg``, the login page offers no passkeys in the username field.
+The browser must support conditional mediation. Other browsers show the login
+page without the passkey suggestions.
+
+.. versionadded:: 3.14.2
+
 .. _policy_jwt_validity:
 
 jwt_validity

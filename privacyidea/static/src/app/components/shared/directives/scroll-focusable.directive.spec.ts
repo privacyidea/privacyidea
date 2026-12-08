@@ -32,6 +32,7 @@ describe("ScrollFocusableDirective", () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HTMLElement;
   let resizeCallback: () => void;
+  const observe = jest.fn();
   const disconnect = jest.fn();
 
   const setSize = (scroll: { height: number; width: number }, client: { height: number; width: number }) => {
@@ -47,7 +48,7 @@ describe("ScrollFocusableDirective", () => {
       constructor(callback: () => void) {
         resizeCallback = callback;
       }
-      observe = jest.fn();
+      observe = observe;
       disconnect = disconnect;
     }
     (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = FakeResizeObserver;
@@ -57,6 +58,32 @@ describe("ScrollFocusableDirective", () => {
     host = fixture.nativeElement.querySelector("div");
     host.style.overflowX = "auto";
     host.style.overflowY = "auto";
+  });
+
+  it("reads no layout when it is created, only in the callback of the observer", () => {
+    // A table creates one directive per cell, so a layout read at creation costs a layout of the whole table per cell
+    const getComputedStyleSpy = jest.spyOn(window, "getComputedStyle");
+    const sizeSpies: jest.SpyInstance[] = (["scrollHeight", "scrollWidth", "clientHeight", "clientWidth"] as const).map(
+      (property) => jest.spyOn(Element.prototype, property, "get")
+    );
+    try {
+      const secondFixture = TestBed.createComponent(HostComponent);
+      secondFixture.detectChanges();
+      const secondHost: HTMLElement = secondFixture.nativeElement.querySelector("div");
+
+      expect(getComputedStyleSpy).not.toHaveBeenCalled();
+      for (const sizeSpy of sizeSpies) {
+        expect(sizeSpy).not.toHaveBeenCalled();
+      }
+      expect(observe).toHaveBeenLastCalledWith(secondHost);
+
+      resizeCallback();
+
+      expect(getComputedStyleSpy).toHaveBeenCalledWith(secondHost);
+    } finally {
+      getComputedStyleSpy.mockRestore();
+      sizeSpies.forEach((sizeSpy) => sizeSpy.mockRestore());
+    }
   });
 
   it("is not a tab stop while its content fits", () => {
