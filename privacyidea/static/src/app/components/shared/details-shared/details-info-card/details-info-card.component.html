@@ -17,37 +17,39 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <app-details-card
-  [collapseLocked]="isEditingInfo()"
+  [collapseLocked]="isEditing()"
   [collapsible]="true"
   i18n-title="@@common.information"
   title="Information">
-  @if (infoData()[0]; as element) {
-    @let info = asInfoMap(element.value);
-    @if (authService.actionAllowed("settokeninfo") && editButtonsElement(); as buttonsElement) {
-      <div class="info-actions-row">
-        <app-edit-buttons
-          [cancelEdit]="toggleInfoEdit.bind(this)"
-          [element]="buttonsElement"
-          [isEditingInfo]="isEditingInfo()"
-          [isEditingUser]="isEditingUser()"
-          [saveEdit]="saveInfo.bind(this)"
-          [shouldHideEdit]="isAnyEditingOrRevoked()"
-          [toggleEdit]="toggleInfoEdit.bind(this)"></app-edit-buttons>
-      </div>
+  <ng-container ngProjectAs="[cardActions]">
+    @if (editable() && info()) {
+      <app-edit-buttons
+        [cancelEdit]="toggleEdit.bind(this)"
+        [element]="editButtonsElement()"
+        [isEditingInfo]="isEditing()"
+        [isEditingUser]="false"
+        [saveEdit]="saveInfo.bind(this)"
+        [shouldHideEdit]="blockEditing() || isEditing()"
+        [toggleEdit]="toggleEdit.bind(this)"></app-edit-buttons>
     }
+  </ng-container>
+  @if (info(); as info) {
     <dl class="info-grid">
-      @for (key of visibleInfoKeys(info); track key; let i = $index) {
-        <dt class="info-key"><span [id]="keyId(i)">{{ key }}</span>:</dt>
+      @for (key of visibleKeys(info); track key; let index = $index) {
+        <dt class="info-key"><span [id]="keyId(index)">{{ key }}</span>:</dt>
         <dd class="info-value">
-          @if (isEditingInfo() && (isInfoKeyEditable(key) || isInfoKeyDeletable(key))) {
+          @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
             <div class="info-edit-row">
-              @if (isInfoKeyEditable(key)) {
+              @if (isKeyEditable(key)) {
                 <mat-form-field
                   class="info-edit-field input-width-l"
                   subscriptSizing="dynamic">
                   @if (infoForm[key]; as entry) {
                     <textarea
-                      [attr.aria-labelledby]="keyId(i)"
+                      [attr.aria-labelledby]="keyId(index)"
+                      (keydown.control.enter)="saveByKeys()"
+                      (keydown.meta.enter)="saveByKeys()"
+                      (keydown.escape)="cancelByKeys()"
                       [formField]="entry"
                       matInput
                       rows="1"></textarea>
@@ -56,15 +58,12 @@
               } @else {
                 <span class="info-value-readonly">{{ info[key] }}</span>
               }
-              @if (isInfoKeyDeletable(key)) {
+              @if (isKeyDeletable(key)) {
                 <button
-                  (click)="deleteInfo(key)"
-                  [attr.aria-labelledby]="deleteId(i) + ' ' + keyId(i)"
-                  [id]="deleteId(i)"
-                  aria-label="Delete Information"
-                  i18n-aria-label="@@container.deleteInformation"
+                  (click)="deleteEntryAt(key, index)"
+                  [attr.aria-label]="deleteLabel(key)"
                   mat-icon-button>
-                  <mat-icon>delete_outlined</mat-icon>
+                  <mat-icon>delete</mat-icon>
                 </button>
               }
             </div>
@@ -74,14 +73,17 @@
         </dd>
       }
     </dl>
-    @if (isEditingInfo()) {
-      <mat-divider class="margin-8" />
+    @if (isEditing() && !settableOnly()) {
+      <mat-divider class="info-divider" />
       <div class="info-add-row">
         <mat-form-field
           class="input-width-s"
           subscriptSizing="dynamic">
           <mat-label i18n="@@common.key">Key</mat-label>
           <input
+            (keydown.control.enter)="saveByKeys()"
+            (keydown.meta.enter)="saveByKeys()"
+            (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.key"
             matInput />
           @if (hasError(newInfoForm.key, ERR.required)) {
@@ -97,9 +99,13 @@
           subscriptSizing="dynamic">
           <mat-label i18n="@@audit.info">Info</mat-label>
           <textarea
+            (keydown.control.enter)="saveByKeys()"
+            (keydown.meta.enter)="saveByKeys()"
+            (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.value"
             matInput
             rows="1"></textarea>
+          <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
           @if (hasError(newInfoForm.value, ERR.required)) {
             <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
           }

@@ -542,6 +542,11 @@ The authentication that starts the PIN change does not count for the authenticat
 (``count_auth`` and ``count_auth_success``). The confirmation of the new PIN completes the authentication and counts
 it. A PIN change that the user does not finish does not count.
 
+The new PIN has to match the PIN policies in the user scope, for example ``otp_pin_minlength``. If the token has no
+owner, the PIN policies of every realm of the token apply. A token in no realm gets only the PIN policies without user
+and realm. Outside of the authentication, an administrator can set the PIN of a token without owner with
+``/token/setpin``. Then only the PIN policies in the admin scope without a user, realm or resolver apply.
+
 A registration token does not start a PIN change, because the token deletes itself after the successful
 authentication.
 
@@ -587,6 +592,9 @@ challenges.
 
 A new token is only enrolled if the user has no token of this type assigned yet. Additionally, the policies
 :ref:`policy_max_token_per_user` and :ref:`policy_max_token_per_realm` are checked.
+
+The token or container is enrolled only for a user who exists in a user store. A user that :ref:`passonnouser`
+accepts gets no enrollment, and the authentication succeeds without it.
 
 .. note:: During this kind of enrollment the policies for *require_description*
    and *verify_enrollment* are not checked.
@@ -682,6 +690,13 @@ the enrollment by sending ``cancel_enrollment=1`` together with the ``transactio
 ``/validate/check``. The token or container that was created for the enrollment is removed
 and the authentication succeeds. The client must send the cancellation before the challenge
 expires. After that, the server refuses the cancellation, and the token or container stays.
+The server also refuses the cancellation if the token or container has no owner in a user store, or if the owner of
+the container is not the user who started the enrollment.
+
+A successful cancellation completes the login of the owner of the token or container, also if the request does not
+name the user. The conditional access rules of the owner apply to it, and so do the policies
+:ref:`authorized_policy`, :ref:`policy_api_key`, :ref:`policy_auth_max_fail` and :ref:`policy_auth_max_success` of
+the owner. If the request contains a ``serial``, it must be the serial of the token or container of the enrollment.
 
 If this policy is not set, the user has to enroll the token or container. This is the default.
 
@@ -1538,7 +1553,11 @@ be used for a login, see :ref:`api_clients_recognizing_device`. Recognition is
     the feature available to a client. That is a *client-level* answer; whether
     it applies to a specific user is decided at issuance and recognition, so a
     policy scoped to specific users/realms may still report ``true`` to the
-    client.
+    client. The capabilities request has no user, token or container. If a
+    condition of a ``remember_device`` policy raises an error because of this
+    missing data, the request skips the conditions on user, token and
+    container in every ``remember_device`` policy. Then only the conditions on
+    the data of the request decide.
 
 Removing or deactivating the policy does not end the devices that are already
 remembered. While no ``remember_device`` policy applies to a user, their devices

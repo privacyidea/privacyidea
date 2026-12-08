@@ -3612,6 +3612,11 @@ msgstr ". vorige otp opnieuw gebruikt"
 msgid "wrong otp pin"
 msgstr "foute otp pin"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " Klik op: {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "init token mislukt: onbekend tokentype:"
@@ -5490,9 +5495,6 @@ msgstr ""
 
 #~ msgid "Authentication failure. Wrong credentials"
 #~ msgstr "Authenticatie mislukt. Foute aanmeldgegevens"
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " Klik op: {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "Zet de waarde voor bovenstaand sleutel."

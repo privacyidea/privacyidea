@@ -29,7 +29,8 @@ import { DetailsCardComponent } from "@components/shared/details-shared/details-
 @Component({
   selector: "app-verify-enrollment",
   imports: [DetailsCardComponent, MatFormField, MatInput, MatLabel, MatButton, MatIcon, FormField],
-  templateUrl: "./verify-enrollment.component.html"
+  templateUrl: "./verify-enrollment.component.html",
+  styleUrl: "./verify-enrollment.component.scss"
 })
 export class VerifyEnrollmentComponent {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);

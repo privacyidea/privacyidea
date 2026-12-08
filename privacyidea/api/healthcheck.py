@@ -363,7 +363,9 @@ def resolversz():
                                          action=PolicyAction.REQUIRE_AUTH_FOR_RESOLVER_DETAILS).any(
             write_to_audit_log=False)
     except Exception as e:
-        log.debug(f"Exception building policy context in /resolversz endpoint: {e}")
+        # A warning, because the cause is often the configuration, for example a condition of the policy that has no
+        # data at this endpoint, and the 503 answer alone does not show it
+        log.warning(f"Exception building policy context in /resolversz endpoint: {e}")
         return send_result({"status": "error"}), 503
 
     authenticated = False
