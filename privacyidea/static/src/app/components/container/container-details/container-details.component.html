@@ -119,7 +119,7 @@
         [maxLength]="descriptionMaxLength"
         [editable]="authService.actionAllowed('container_description')"
         [blockEditing]="isAnyEditing()"
-        (save)="saveDescription($event)" />
+        [save]="saveDescription" />
 
       <div class="token-pair">
         <app-details-card class="details-card--add-token">

@@ -64,6 +64,7 @@ import {
 } from "./token-machine-attach-dialog/token-hotp-machine-attach-dialog/token-hotp-machine-attach-dialog";
 
 import { NgClass, NgTemplateOutlet } from "@angular/common";
+import { catchError, firstValueFrom, map, of } from "rxjs";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
@@ -463,13 +464,17 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  saveDescription(description: string): void {
-    this.tokenService.saveTokenDetail(this.tokenSerial(), "description", description).subscribe({
-      next: () => {
-        this.tokenDetailResource.reload();
-      }
-    });
-  }
+  // Resolves to false when the save failed; the service has shown the error and the card keeps the typed text.
+  readonly saveDescription = (description: string): Promise<boolean> =>
+    firstValueFrom(
+      this.tokenService.saveTokenDetail(this.tokenSerial(), "description", description).pipe(
+        map(() => {
+          this.tokenDetailResource.reload();
+          return true;
+        }),
+        catchError(() => of(false))
+      )
+    );
 
   unassignUser(): void {
     this.tokenService.unassignUser(this.tokenSerial()).subscribe({

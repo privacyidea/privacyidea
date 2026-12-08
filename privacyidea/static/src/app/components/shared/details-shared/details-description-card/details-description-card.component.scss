@@ -19,6 +19,8 @@
 // field's, so the shown text sits where the typed text sits while editing.
 .description-text {
   display: block;
+  // The description may hold line breaks; the view keeps them like the field does.
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 20px 16px;
   background: var(--mat-sys-surface-container);

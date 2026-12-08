@@ -213,14 +213,27 @@ describe("ContainerDetailsComponent", () => {
     expect(valueOf("custom").querySelector("button[aria-label='Delete Information']")).not.toBeNull();
   });
 
-  it("saveDescription saves the description and reloads the container", () => {
+  it("saveDescription saves the description, reloads the container and reports the success", async () => {
     const saveSpy = jest.spyOn(containerService, "setContainerDescription").mockReturnValue(of({}) as never);
     const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
 
-    component.saveDescription("new text");
+    const saved = await component.saveDescription("new text");
 
     expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
     expect(reloadSpy).toHaveBeenCalled();
+    expect(saved).toBe(true);
+  });
+
+  it("saveDescription reports a failed save, so the card keeps the typed text", async () => {
+    jest
+      .spyOn(containerService, "setContainerDescription")
+      .mockReturnValue(throwError(() => new Error("403")) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    const saved = await component.saveDescription("new text");
+
+    expect(saved).toBe(false);
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("enters user edit mode, saves, and exits", () => {

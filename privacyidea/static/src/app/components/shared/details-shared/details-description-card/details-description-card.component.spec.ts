@@ -39,6 +39,13 @@ describe("DetailsDescriptionCardComponent", () => {
     fixture.detectChanges();
   };
 
+  // The save waits for the page's answer, so the field closes a task after the click.
+  const saveByButton = async (): Promise<void> => {
+    clickButton("Save");
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
   const type = (value: string): void => {
     textarea()!.value = value;
     textarea()!.dispatchEvent(new Event("input"));
@@ -64,8 +71,8 @@ describe("DetailsDescriptionCardComponent", () => {
     fixture.componentRef.setInput("description", "some description");
     fixture.componentRef.setInput("maxLength", limit);
     fixture.componentRef.setInput("editable", true);
-    saved = jest.fn();
-    component.save.subscribe(saved);
+    saved = jest.fn().mockResolvedValue(true);
+    fixture.componentRef.setInput("save", saved);
     fixture.detectChanges();
   });
 
@@ -112,16 +119,39 @@ describe("DetailsDescriptionCardComponent", () => {
     expect(fixture.nativeElement.querySelector(".mat-mdc-form-field-hint-end").textContent).toContain(`4 / ${limit}`);
   });
 
-  it("emits the typed text on save and leaves edit mode", async () => {
+  it("hands the typed text to the page's save and leaves edit mode once it succeeded", async () => {
     clickButton("Edit");
     type("new description");
 
-    clickButton("Save");
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await saveByButton();
 
     expect(saved).toHaveBeenCalledWith("new description");
     expect(textarea()).toBeNull();
+  });
+
+  it("shows the saved text until the reloaded description arrives, and then the reloaded one", async () => {
+    clickButton("Edit");
+    type("new description");
+
+    await saveByButton();
+
+    const shown = (): string => fixture.nativeElement.querySelector(".description-text").textContent.trim();
+    expect(shown()).toBe("new description");
+
+    fixture.componentRef.setInput("description", "new description, as stored");
+    fixture.detectChanges();
+    expect(shown()).toBe("new description, as stored");
+  });
+
+  it("stays in edit mode with the typed text when the save failed", async () => {
+    saved.mockResolvedValueOnce(false);
+    clickButton("Edit");
+    type("new description");
+
+    await saveByButton();
+
+    expect(saved).toHaveBeenCalledWith("new description");
+    expect(textarea()!.value).toBe("new description");
   });
 
   it.each([

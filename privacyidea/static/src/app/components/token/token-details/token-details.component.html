@@ -166,7 +166,7 @@
             [maxLength]="tokenService.maxDescriptionLength"
             [editable]="isEditableElement(desc.keyMap.key)"
             [blockEditing]="isAnyEditingOrRevoked()"
-            (save)="saveDescription($event)" />
+            [save]="saveDescription" />
         }
 
         @if (showCounters()) {

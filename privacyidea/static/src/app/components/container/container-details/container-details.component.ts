@@ -65,7 +65,7 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
-import { forkJoin } from "rxjs";
+import { catchError, firstValueFrom, forkJoin, map, of } from "rxjs";
 
 type ContainerDetailGroup = "status" | "container";
 
@@ -375,13 +375,17 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  saveDescription(description: string): void {
-    this.containerService.setContainerDescription(this.containerSerial(), description).subscribe({
-      next: () => {
-        this.containerDetailResource.reload();
-      }
-    });
-  }
+  // Resolves to false when the save failed; the service has shown the error and the card keeps the typed text.
+  readonly saveDescription = (description: string): Promise<boolean> =>
+    firstValueFrom(
+      this.containerService.setContainerDescription(this.containerSerial(), description).pipe(
+        map(() => {
+          this.containerDetailResource.reload();
+          return true;
+        }),
+        catchError(() => of(false))
+      )
+    );
 
   unassignUser() {
     const userName = this.userData().find((d) => d.keyMap.key === "user_name")?.value;

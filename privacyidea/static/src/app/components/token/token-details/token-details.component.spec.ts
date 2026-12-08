@@ -273,14 +273,26 @@ describe("TokenDetailsComponent", () => {
     expect(reloadSpy).toHaveBeenCalled();
   });
 
-  it("saveDescription saves the description and reloads the details", () => {
+  it("saveDescription saves the description, reloads the details and reports the success", async () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
 
-    component.saveDescription("new description");
+    const saved = await component.saveDescription("new description");
 
     expect(tokenSvc.saveTokenDetail).toHaveBeenCalledWith("Mock serial", "description", "new description");
     expect(reloadSpy).toHaveBeenCalled();
+    expect(saved).toBe(true);
+  });
+
+  it("saveDescription reports a failed save, so the card keeps the typed text", async () => {
+    const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
+    reloadSpy.mockClear();
+    (tokenSvc.saveTokenDetail as jest.Mock).mockReturnValueOnce(throwError(() => new Error("403")));
+
+    const saved = await component.saveDescription("new description");
+
+    expect(saved).toBe(false);
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 
   it("unassignUser unassigns the user and reloads the details", () => {
