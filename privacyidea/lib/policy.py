@@ -3370,21 +3370,21 @@ def get_static_policy_definitions(scope=None):
             PolicyAction.SHOW_ANDROID_AUTHENTICATOR: {
                 'type': 'bool',
                 'desc': _("If this is checked, the enrollment page for HOTP, "
-                          "TOTP and Push tokens will contain a QR code that leads "
+                          "TOTP, Day Password and Push tokens will contain a QR code that leads "
                           "to the privacyIDEA Authenticator in the Google Play Store."),
                 'group': 'QR Codes'
             },
             PolicyAction.SHOW_IOS_AUTHENTICATOR: {
                 'type': 'bool',
                 'desc': _("If this is checked, the enrollment page for HOTP, "
-                          "TOTP and Push tokens will contain a QR code that leads "
+                          "TOTP, Day Password and Push tokens will contain a QR code that leads "
                           "to the privacyIDEA Authenticator in the iOS App Store."),
                 'group': 'QR Codes'
             },
             PolicyAction.SHOW_CUSTOM_AUTHENTICATOR: {
                 'type': 'str',
                 'desc': _("This action adds a QR code in the enrollment page for "
-                          "HOTP, TOTP and Push tokens, that lead to this given URL."),
+                          "HOTP, TOTP, Day Password and Push tokens, that lead to this given URL."),
                 'group': 'QR Codes'
             },
             PolicyAction.RSS_FEEDS: {'type': 'str',
