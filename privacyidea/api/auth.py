@@ -93,8 +93,8 @@ from privacyidea.lib.audit import getAudit
 from privacyidea.lib.auth import (check_webui_user, ROLE, verify_db_admin,
                                   db_admin_exists)
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
-                                                                          AUTH_EVENT_TYPE_KEY, build_reason_detail,
-                                                                          LOG_TRANSACTION_ID_KEY)
+                                                                          AUTH_EVENT_REASON_KEY, AUTH_EVENT_TYPE_KEY,
+                                                                          build_reason_detail, LOG_TRANSACTION_ID_KEY)
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
 from privacyidea.lib.conditional_access.request_context import continue_attempt, confirm_attempt
 from privacyidea.lib.config import get_from_config, SYSCONF, ensure_no_config_object, get_privacyidea_node
@@ -601,7 +601,8 @@ def get_auth_token():
             if reset_all_user_tokens_active(g, user):
                 reset_token_failcounters(get_tokens(user=user))
         else:
-            reason = AuthEventReason.CHALLENGE_WRONG_RESPONSE
+            # The token names a more exact reason, for example a missing user verification
+            reason = token.auth_details.get(AUTH_EVENT_REASON_KEY) or AuthEventReason.CHALLENGE_WRONG_RESPONSE
             log_authentication(AuthEventType.CHALLENGE_ANSWERED_FAIL, request, user=token.user,
                                serial=token.get_serial(), transaction_id=transaction_id, reasons=[reason],
                                reason_detail=build_reason_detail(reasons={token.get_serial(): reason}))

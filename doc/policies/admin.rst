@@ -1163,6 +1163,13 @@ view older entries.
 
 Can be something like 10m (10 minutes), 10h (10 hours) or 10d (ten days).
 
+If several policies apply, only the policies with the highest priority count.
+Among them, the shortest time applies, for the whole audit query. This is also
+true for policies of different realms: a policy for one realm with 10d and a
+policy for another realm with 1d show the entries of the last day in both
+realms. A time of 0 sets no limit, so among several policies it counts as the
+longest time.
+
 .. versionadded:: 2.17
 
 .. _policy_hide_audit_columns:

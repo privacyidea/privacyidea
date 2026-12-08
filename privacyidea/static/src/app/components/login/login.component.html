@@ -23,10 +23,10 @@
 
     @if (useRemoteLogin()) {
       <div class="login-form">
-        <h3
+        <h2
           class="margin-bottom-16 text-center"
           i18n="@@login.loginAs">Login as {{ remoteUser() }}
-        </h3>
+        </h2>
 
         <p
           class="margin-top-0 margin-bottom-32"
@@ -34,6 +34,14 @@
           <strong>{{ remoteUser() }}</strong>. You may log in as this user to privacyIDEA without any further
           credentials.
         </p>
+
+        <div
+          class="error-message remote-login-error"
+          role="alert">
+          @if (errorMessage()) {
+            <p>{{ errorMessage() }}</p>
+          }
+        </div>
 
         <button
           (click)="remoteLogin()"
@@ -46,7 +54,7 @@
 
         @if (!forceRemoteUser()) {
           <button
-            (click)="useRemoteLogin.set(false)"
+            (click)="switchToCredentialsLogin()"
             class="passkey-btn"
             extended
             mat-fab>
@@ -74,13 +82,13 @@
               <p class="login-message-header">{{ msg }}</p>
             }
           </div>
-          @if (errorMessage()) {
-            <div
-              class="error-message"
-              role="alert">
+          <div
+            class="error-message"
+            role="alert">
+            @if (errorMessage()) {
               <p>{{ errorMessage() }}</p>
-            </div>
-          }
+            }
+          </div>
         </div>
 
         @if (realms().length > 0) {
@@ -95,6 +103,7 @@
             <mat-label i18n="Login username label@@common.username">Username</mat-label>
             <input
               #usernameInput
+              [attr.autocomplete]="passkeyAutofillEnabled() ? 'username webauthn' : 'username'"
               [formField]="usernameField"
               id="username"
               matInput
@@ -109,6 +118,7 @@
             <input
               [formField]="passwordField"
               [type]="hidePassword() ? 'password' : 'text'"
+              autocomplete="current-password"
               id="password"
               matInput />
             <button
@@ -189,7 +199,7 @@
             class="passkey-btn margin-top-16"
             extended
             mat-fab
-            type="submit">
+            type="button">
             <span i18n="Passkey button text@@login.logPasskey">Log In With Passkey</span>
             <mat-icon iconPositionEnd>key</mat-icon>
           </button>
