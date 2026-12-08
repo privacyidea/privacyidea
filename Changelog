@@ -1,12 +1,9 @@
 Version 3.14.2
 
   Fixes:
-  * With the enrollment policy `otp_pin_random`, the verify request and the second step of a two-step enrollment no
-    longer replace the random PIN, so the PIN that the PIN handler sent stays valid. The second step of a two-step
-    enrollment without a PIN no longer fails on the PIN policies. A rollover and the restart of a two-step enrollment
-    ("Regenerate QR Code") still get a new random PIN. For an existing token with an owner, `otp_pin_random`,
-    `otp_pin_contents` and `pinhandling` are matched for the owner, so the fix also applies to a policy restricted to a
-    realm or a user when the request names no realm or another realm (#6230)
+  * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
+    PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
+    `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
 
 Version 3.14.1
 
