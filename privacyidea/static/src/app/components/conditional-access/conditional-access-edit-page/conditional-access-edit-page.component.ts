@@ -242,7 +242,8 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
     return this.policy().target === "token_filter" ? ["token_filter"] : targets.filter((t) => t !== "token_filter");
   });
   readonly tokenTypeOptions = computed(() => {
-    const registered = this.policyService.targetsResource.value()?.result?.value?.["token_filter"]?.token_types ?? [];
+    const targets = this.policyService.targetsResource;
+    const registered = targets.hasValue() ? (targets.value().result?.value?.["token_filter"]?.token_types ?? []) : [];
     return [...new Set([...registered, ...this.policyModel().token_filter.token_types])];
   });
   targetLabel(target: string): string {

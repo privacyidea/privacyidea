@@ -1014,9 +1014,7 @@ class PushTokenClass(TokenClass):
 
         token = get_one_token(serial=serial, tokentype="push")
         if not filter_authentication_tokens([token]):
-            from privacyidea.api.lib.utils import log_authentication
-            log_authentication(AuthEventType.NO_TOKEN, flask_request, serial=serial)
-            return False, {}
+            return False, {PUSH_AUTH_EVENT: AuthEventType.NO_TOKEN}
         public_key = _load_public_key(token.get_tokeninfo(PUBLIC_KEY_SMARTPHONE))
         challenges = get_challenges(serial=serial)
         result = False

@@ -39,6 +39,7 @@ __pycache__/
 dist/
 *.swp
 /.vscode/
+/.schema-check/
 /ca/
 
 # Local development environment variables (use .env.example as template)

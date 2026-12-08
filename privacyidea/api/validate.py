@@ -164,9 +164,9 @@ from ..lib.conditional_access.authentication_event_types import (AuthEventType, 
                                                                 AUTH_EVENT_SERIALS_KEY, build_reason_detail,
                                                                 LOG_TRANSACTION_ID_KEY)
 from ..lib.autoresync import LOG_AUTORESYNC_KEY
-from ..lib.conditional_access.request_context import (authentication_token_type_permitted, continue_attempt, confirm_attempt,
-                                                      confirm_attempt_for_serials, filter_authentication_tokens,
-                                                      get_ca_context)
+from ..lib.conditional_access.request_context import (authentication_token_type_permitted, confirm_attempt,
+                                                      confirm_attempt_for_serials, continue_attempt,
+                                                      filter_authentication_tokens, get_ca_context)
 from ..lib.decorators import (check_user_serial_or_cred_id_in_request)
 from ..lib.fido2.challenge import (create_fido2_challenge, verify_fido2_challenge, ChallengeExpiredError,
                                    record_fido2_login_success)

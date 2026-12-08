@@ -444,7 +444,8 @@ def auth_user_timelimit(wrapped_function: Callable, user: User, password: str,
             if options.get("transaction_id") or options.get("state"):
                 # A refused answer is still a step of the attempt of the challenge it answers, as in the token layer
                 from privacyidea.lib.token import get_tokens
-                confirm_attempt_for_serials(token.token.serial for token in filter_authentication_tokens(get_tokens(user=user)))
+                candidates = filter_authentication_tokens(get_tokens(user=user))
+                confirm_attempt_for_serials(token.token.serial for token in candidates)
             # Set on the lib-to-api channel every classification uses (see AUTH_EVENT_TYPE_KEY), which the view pops
             # to read and the response boundary strips whatever is left.
             reply_dict = dict(time_limit.reply_dict)

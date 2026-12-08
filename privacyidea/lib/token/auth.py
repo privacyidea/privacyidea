@@ -205,7 +205,8 @@ def check_user_pass(user: User, passw: str, options: dict | None = None) -> tupl
     token_type = options.pop("token_type", None)
     token_objects = filter_authentication_tokens(get_tokens(user=user, tokentype=token_type))
     if not token_objects:
-        return False, _no_token_reply(AuthEventType.USER_UNKNOWN if not user or user.is_empty() else AuthEventType.NO_TOKEN)
+        event = AuthEventType.USER_UNKNOWN if not user or user.is_empty() else AuthEventType.NO_TOKEN
+        return False, _no_token_reply(event)
 
     return check_token_list(token_objects, passw, user=token_objects[0].user, options=options,
                             allow_reset_all_tokens=True)
@@ -572,7 +573,8 @@ def check_token_list(token_object_list: list[TokenClass], passw: str, user: User
     candidates = filter_authentication_tokens(token_object_list)
     if token_object_list and not candidates:
         return False, _no_token_reply()
-    return _check_token_list(candidates, passw, user=user, options=options, allow_reset_all_tokens=allow_reset_all_tokens)
+    return _check_token_list(candidates, passw, user=user, options=options,
+                             allow_reset_all_tokens=allow_reset_all_tokens)
 
 
 @libpolicy(reset_all_user_tokens)

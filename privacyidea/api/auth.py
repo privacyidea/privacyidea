@@ -96,7 +96,8 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                           AUTH_EVENT_TYPE_KEY, build_reason_detail,
                                                                           LOG_TRANSACTION_ID_KEY)
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
-from privacyidea.lib.conditional_access.request_context import continue_attempt, confirm_attempt, filter_authentication_tokens
+from privacyidea.lib.conditional_access.request_context import (confirm_attempt, continue_attempt,
+                                                               filter_authentication_tokens)
 from privacyidea.lib.config import get_from_config, SYSCONF, ensure_no_config_object, get_privacyidea_node
 from privacyidea.lib.crypto import geturandom, init_hsm
 from privacyidea.lib.error import AuthError, Error, ResourceNotFoundError, PolicyError, ResolverError

@@ -50,6 +50,7 @@ import {
   MockWebhookService
 } from "@testing/mock-services";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
+import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { BehaviorSubject } from "rxjs";
 import { DurationUnit } from "@utils/duration-unit.utils";
 import { ERR } from "@utils/form-rules.utils";
@@ -1555,15 +1556,19 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.canSave()).toBe(false);
   });
 
-  it("requires token types instead of event fields when creating a filter", () => {
+  it("requires token types instead of event fields when creating a filter", async () => {
     policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
-    helpers.setTarget("token_filter");
+    policyServiceMock.targetsResource.set(MockPiResponse.fromValue({
+      token_filter: { token_types: ["totp"], actions: [], count_modes: [] }
+    }));
+    fixture.detectChanges();
+    await pickOption(fixture, "Target", 2);
     component.policyForm.name().value.set("Allow TOTP");
     helpers.setPriority("4");
     expect(component.canSave()).toBe(false);
     expect(component.saveBlockers()).toEqual(["Select at least one token type."]);
     expect(fixture.nativeElement.textContent).not.toContain("Stages & Actions");
-    component.policyForm.token_filter.token_types().value.set(["totp"]);
+    await pickOption(fixture, "Token types", 0);
     expect(component.canSave()).toBe(true);
     expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
     helpers.setTarget("user");
