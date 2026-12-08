@@ -357,4 +357,39 @@ describe("NotificationService", () => {
       expect(snackBar.open.mock.calls[1][0]).toBe("Second");
     });
   });
+
+  describe("when its injector is destroyed", () => {
+    // Every notification opens its snackbar through _open, whichever snackbar method that uses.
+    let open: jest.SpyInstance;
+
+    beforeEach(() => {
+      open = jest.spyOn(service as unknown as { _open: () => void }, "_open");
+    });
+
+    it("drops a notification that still waits for its batch", () => {
+      service.warning("Pending");
+      TestBed.resetTestingModule();
+
+      flushDebounce();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing for a notification raised afterwards", () => {
+      TestBed.resetTestingModule();
+
+      service.error("Late");
+      flushDebounce();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("stops the countdown of the open notification", () => {
+      service.success("Open");
+      flushDebounce();
+      expect(open).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+
+      jest.advanceTimersByTime(totalDuration);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+  });
 });
