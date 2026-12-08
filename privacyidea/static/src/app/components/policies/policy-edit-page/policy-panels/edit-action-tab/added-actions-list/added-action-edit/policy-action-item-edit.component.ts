@@ -79,7 +79,8 @@ export class PolicyActionItemEditComponent<T extends string | number | boolean =
 
   /** Names the value controls after the action they belong to. */
   readonly valueLabel = computed(() => this.action().name);
-  // Names the native value inputs "Value" followed by the action, so the name contains the visible "Value" label.
+  // Names the value inputs and selects "Value" followed by the action, so the name contains the visible "Value" label.
+  // A select drops its form-field label from the name when it has an aria-label, so the select needs the full name too.
   readonly valueName = computed(() => {
     const action = this.valueLabel();
     return $localize`:@@common.value:Value` + " " + action;

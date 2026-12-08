@@ -172,9 +172,14 @@ describe("PolicyActionItemEditComponent", () => {
     expect(label.querySelector(".highlight")?.textContent).toBe("action");
   });
 
-  it("should name the value controls after the action", () => {
+  it("should name the value controls Value followed by the action", () => {
     const select = fixture.debugElement.query(By.directive(MatSelect)).nativeElement as HTMLElement;
-    expect(select.getAttribute("aria-label")).toBe("test_action");
+    expect(select.getAttribute("aria-label")).toBe("Value test_action");
+
+    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "", value: ["val1", "val2"], multiple: true });
+    fixture.detectChanges();
+    const multiSelect = fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select");
+    expect(multiSelect.getAttribute("aria-label")).toBe("Value test_action");
 
     for (const type of ["str", "int", "text"] as const) {
       fixture.componentRef.setInput("actionDetail", { type, desc: "" });

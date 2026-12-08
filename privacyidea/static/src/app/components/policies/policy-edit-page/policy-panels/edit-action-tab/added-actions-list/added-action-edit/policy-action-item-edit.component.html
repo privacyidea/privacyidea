@@ -37,7 +37,7 @@
           @if (actionDetail()?.multiple) {
             <app-multi-select-only
               class="flex-2"
-              [ariaLabel]="valueLabel()"
+              [ariaLabel]="valueName()"
               subscriptSizing="dynamic"
               i18n-placeholder="@@policy.selectOptions"
               placeholder="Select options..."
@@ -64,7 +64,7 @@
               class="flex-1"
               subscriptSizing="dynamic">
               <mat-select
-                [aria-label]="valueLabel()"
+                [aria-label]="valueName()"
                 [value]="selectedValue()"
                 (selectionChange)="updateValue($event.value)">
                 @for (option of valueOptions(); track option.value) {

@@ -27,7 +27,7 @@
   }
 
   <mat-select
-    [aria-label]="label() ? '' : ariaLabel()"
+    [aria-label]="selectName()"
     [value]="selectedItems()"
     [multiple]="true"
     [disabled]="isDisabled()"
