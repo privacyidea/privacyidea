@@ -38,6 +38,7 @@ import { Observable, lastValueFrom } from "rxjs";
   imports: [DialogWrapperComponent, EnrollTokenTypeSwitchComponent],
   standalone: true,
   templateUrl: "./token-rollover.component.html",
+  styleUrl: "./token-rollover.component.scss",
   providers: [ENROLL_FORM_FIELD_OPTIONS]
 })
 export class TokenRolloverComponent extends AbstractDialogComponent<
