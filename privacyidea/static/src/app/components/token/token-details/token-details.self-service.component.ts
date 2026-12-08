@@ -33,6 +33,7 @@ import { TokenDetailsActionsComponent } from "./token-details-actions/token-deta
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
 import { TokenDetailsCountersComponent } from "./token-details-counters/token-details-counters.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
+import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 import { TokenDetailsComponent } from "./token-details.component";
 import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment.component";
 
@@ -56,7 +57,8 @@ import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment
     NgTemplateOutlet,
     MatIconModule,
     MatProgressSpinner,
-    ScrollToTopDirective
+    ScrollToTopDirective,
+    OverflowNavDirective
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./token-details.self-service.component.html",

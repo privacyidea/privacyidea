@@ -48,7 +48,9 @@
     </app-details-header>
 
     @if (hasHeaderActions()) {
-      <div class="header-status-actions">
+      <div
+        class="header-status-actions"
+        appOverflowNav>
         @if (toggleActiveAllowed()) {
           <button
             (click)="toggleActive()"

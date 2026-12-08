@@ -52,6 +52,8 @@ import { of } from "rxjs";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { TokenDetailsComponent } from "./token-details.component";
 import { TokenDetailsSelfServiceComponent } from "./token-details.self-service.component";
+import { By } from "@angular/platform-browser";
+import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 
 describe("TokenDetailsSelfServiceComponent", () => {
   let fixture: ComponentFixture<TokenDetailsSelfServiceComponent>;
@@ -172,6 +174,14 @@ describe("TokenDetailsSelfServiceComponent", () => {
       (button) =>
         button.textContent?.replace(button.querySelector("mat-icon")?.textContent ?? "", "").trim() === label
     );
+
+  it("moves the header actions that do not fit into More, like the administrator page", () => {
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+
+    const row = fixture.debugElement.query(By.directive(OverflowNavDirective));
+    expect(row).not.toBeNull();
+    expect(row.nativeElement.classList).toContain("header-status-actions");
+  });
 
   describe("activating, deactivating and revoking the token", () => {
     it("offers no header action without the rights", () => {
