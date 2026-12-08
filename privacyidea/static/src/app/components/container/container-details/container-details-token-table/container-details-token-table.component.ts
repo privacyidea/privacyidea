@@ -23,14 +23,12 @@ import {
   AfterViewInit,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   input,
   linkedSignal,
   signal,
   ViewChild,
-  viewChild,
   WritableSignal
 } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
@@ -159,8 +157,13 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
       }
   });
   tokenSerial = this.tokenService.tokenSerial;
-  // The paginator shows only while there is more than one row, so it comes and goes with the rows.
-  readonly paginator = viewChild(MatPaginator);
+  // The paginator shows only while there is more than one row, so it comes and goes with the rows. The table pages
+  // with the one currently shown, and with none while it is hidden: added rows are then paged, and a paginator that
+  // went away does not stay. A decorator query on purpose: the table renders its rows while the data source is
+  // computed, and a signal query would then be marked as changed inside that computation, which Angular refuses.
+  @ViewChild(MatPaginator) set paginator(paginator: MatPaginator | undefined) {
+    this.tableDataSource.paginator = paginator ?? null;
+  }
   sort = signal({ active: "serial", direction: "asc" } as Sort);
   apiFilterKeys = this.tokenService.apiFilterKeys;
   @ViewChild("filterInput", { static: false }) filterInput!: ElementRef<HTMLInputElement>;
@@ -171,6 +174,8 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     return this.tableUtilsService.clientsideSortTokenData([...data], this.sort());
   });
 
+  // The one data source of the table, which the computation below fills with the current rows.
+  private readonly tableDataSource = new MatTableDataSource<ContainerDetailTokenData>([]);
   dataSource: WritableSignal<MatTableDataSource<ContainerDetailTokenData>> = linkedSignal({
     source: () => {
       return {
@@ -182,9 +187,9 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     // The rows are mutated on the kept data source rather than a new one being handed back, so the
     // default reference equality would report "unchanged" and leave the table state on a stale count.
     equal: () => false,
-    computation: (source, previous) => {
+    computation: (source) => {
       const { sortedData, comparison, containerSerial } = source;
-      const ds = previous?.value ?? new MatTableDataSource<ContainerDetailTokenData>([]);
+      const ds = this.tableDataSource;
 
       if (!this.containerService.containerDetailsResource.hasValue()) {
         ds.data = [];
@@ -267,16 +272,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   containerHasSingleUser = computed<boolean>(
     () => this.containerService.containerDetails().containers.at(0)?.users.length === 1
   );
-
-  constructor() {
-    // Both data sources page with the paginator that is currently shown, and with none while it is hidden, instead of
-    // keeping the one of the first render: added rows are then paged, and a paginator that went away does not stay.
-    effect(() => {
-      const paginator = this.paginator() ?? null;
-      this.dataSource().paginator = paginator;
-      this.containerTokenData().paginator = paginator;
-    });
-  }
 
   ngAfterViewInit(): void {
     const dataSource = this.dataSource();

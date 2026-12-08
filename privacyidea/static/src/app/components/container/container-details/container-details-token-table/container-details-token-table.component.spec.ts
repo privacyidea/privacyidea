@@ -47,6 +47,8 @@ import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { Subject, of } from "rxjs";
 import { ContainerDetailsTokenTableComponent } from "./container-details-token-table.component";
 import { axe } from "@testing/axe";
+import { By } from "@angular/platform-browser";
+import { MatPaginator } from "@angular/material/paginator";
 
 describe("ContainerDetailsTokenTableComponent", () => {
   let fixture: ComponentFixture<ContainerDetailsTokenTableComponent>;
@@ -227,13 +229,12 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(cmp.displayedColumns).toEqual(expect.arrayContaining(["actions"]));
   });
 
-  it("sets the paginator but leaves sort unset on both internal and external data sources", () => {
+  it("leaves sort unset on both internal and external data sources", () => {
     // MatTableDataSource reads _sort.sortChange/_sort.initialized whenever the table reconnects.
     // Anything that is not a MatSort there makes that a merge() over undefined, which throws and
     // leaves the data source unable to render. Ordering is done by this component, not by the
     // data source, so the seat stays empty.
     const ds = component.containerTokenData();
-    expect(ds.paginator).toBe(component.paginator() ?? null);
     expect(ds.sort).toBeFalsy();
     expect(component.dataSource().sort).toBeFalsy();
   });
@@ -261,30 +262,37 @@ describe("ContainerDetailsTokenTableComponent", () => {
       fixture.detectChanges();
       await fixture.whenStable();
     };
-    // The rows the data source hands the table for the current page.
-    const shownRows = (): number => component.dataSource().connect().value.length;
+    const shownRows = (): number => fixture.nativeElement.querySelectorAll("tbody tr.mat-mdc-row").length;
+    const shownPaginator = (): MatPaginator | undefined =>
+      fixture.debugElement.query(By.directive(MatPaginator))?.componentInstance;
 
     it("pages the rows added to a container that showed a single token", async () => {
       await showTokenCount(1);
-      expect(component.paginator()).toBeUndefined();
+      expect(shownPaginator()).toBeUndefined();
 
       await showTokenCount(7);
 
-      expect(component.paginator()).toBeDefined();
-      expect(component.dataSource().paginator).toBe(component.paginator());
+      expect(component.dataSource().paginator).toBe(shownPaginator());
       expect(shownRows()).toBe(5);
     });
 
     it("pages with the current paginator after it went away and came back", async () => {
       await showTokenCount(6);
-      const first = component.paginator();
+      const first = shownPaginator();
 
       await showTokenCount(1);
       expect(component.dataSource().paginator).toBeNull();
       await showTokenCount(6);
 
-      expect(component.paginator()).not.toBe(first);
-      expect(component.dataSource().paginator).toBe(component.paginator());
+      expect(shownPaginator()).not.toBe(first);
+      expect(component.dataSource().paginator).toBe(shownPaginator());
+      expect(shownRows()).toBe(5);
+    });
+
+    it("keeps showing the rows when the container reloads with the same tokens", async () => {
+      await showTokenCount(6);
+      await showTokenCount(6);
+
       expect(shownRows()).toBe(5);
     });
   });
