@@ -241,7 +241,7 @@ const MS_PER_DAY = 86_400_000;
 const DEFAULT_SLIDER_WINDOW_MS = 365 * MS_PER_DAY;
 
 // "Last X" spans and their labels for the date-range button: when the active range ends at ~now and its duration
-// matches one of these (within tolerance), the button shows that friendly period name instead of "Custom range".
+// matches one of these (within tolerance), the button shows that friendly period name instead of "Date Range".
 const PRESET_LABELS: readonly { ms: number; label: string }[] = [
   { ms: MS_PER_DAY, label: $localize`:@@authLog.lastHours:Last 24 hours` },
   { ms: 7 * MS_PER_DAY, label: $localize`:@@authLog.lastDays2:Last 7 days` },
@@ -447,18 +447,15 @@ export class AuthenticationLog {
     this.hasTimeFilter() && !this.openEndedWindow() ? new Date(this.windowEndMs()) : null
   );
   readonly calendarRange = computed(() => new DateRange<Date>(this.rangePickerStart(), this.rangePickerEnd()));
-  // Label on the date-range button: the neutral default with no range set, a friendly "Last X" period when the active
-  // range ends at ~now and matches a preset span, otherwise "Custom range".
+  // Label on the date-range button: a friendly "Last X" period when the active range ends at ~now and matches a preset
+  // span, otherwise the neutral default. The exact range shows on the range slider.
   readonly dateRangeLabel = computed(() => {
     const fromIso = this.authenticationLogService.timestampFrom();
     const toIso = this.authenticationLogService.timestampTo();
-    if (!fromIso && !toIso) {
-      return $localize`:@@authLog.dateRange:Date Range`;
-    }
     if (fromIso) {
       const now = Date.now();
       const endMs = toIso ? new Date(toIso).getTime() : now;
-      // Only a range ending at ~now reads as a "Last X" period; a historical range stays "Custom range".
+      // Only a range ending at ~now reads as a "Last X" period; a historical range keeps the default label.
       if (now - endMs < MS_PER_DAY) {
         const duration = endMs - new Date(fromIso).getTime();
         const preset = PRESET_LABELS.find(
@@ -469,7 +466,7 @@ export class AuthenticationLog {
         }
       }
     }
-    return $localize`:@@authLog.customRange:Custom range`;
+    return $localize`:@@authLog.dateRange:Date Range`;
   });
 
   readonly rangeSliderSteps = RANGE_SLIDER_STEPS;

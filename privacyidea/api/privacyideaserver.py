@@ -146,6 +146,8 @@ def test():
     :jsonparam password: password / OTP to test (required).
     :status 200: ``True`` if the remote server accepted the credentials,
         ``False`` otherwise.
+    :status 400: the user name or the password contains characters that
+        UTF-8 cannot encode. No request is sent.
     """
     param = request.all_data
     identifier = get_required(param, "identifier")

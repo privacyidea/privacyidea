@@ -68,6 +68,7 @@ import importlib
 import logging
 import re
 from dataclasses import replace
+from datetime import timedelta
 
 import jwt
 from flask import g, current_app, Request
@@ -129,7 +130,7 @@ from privacyidea.lib.user import (get_user_from_param, get_default_realm,
 from privacyidea.lib.utils import (parse_timedelta, is_true,
                                    generate_charlists_from_pin_policy,
                                    get_module_class, check_module_allowed,
-                                   determine_logged_in_userparams, parse_string_to_dict)
+                                   determine_logged_in_userparams, parse_string_to_dict, refuse_unencodable_pin)
 from privacyidea.lib.pinhandling.base import PIN_HANDLERS
 from privacyidea.config import ConfigKey
 
@@ -901,6 +902,47 @@ def enroll_pin(request=None, action=None):
     return True
 
 
+def refuse_unencodable_pins(request: Request = None, action: str = None) -> bool:
+    """
+    This policy function refuses a request that sets a PIN that UTF-8 cannot encode, for example with a lone surrogate
+    character. The PIN is refused like a character that the PIN contents policy does not allow.
+
+    It decorates ``/token/init``, ``/token/assign`` and ``/token/setpin``, and checks only the parameters that the
+    endpoint stores as a PIN: "otppin", "userpin" and "sopin" for setting the PIN (``action`` SETPIN), "pin"
+    everywhere else, and also "motppin" for an mOTP token (``action`` "init"). The endpoint ignores the other
+    parameters, so their values are not checked. The passkey token ignores "pin" at enrollment, so it is not checked
+    there.
+
+    On ``/token/assign`` and ``/token/setpin`` it runs before the other policy functions. On ``/token/init`` it runs
+    after check_token_init, which checks the rights on an existing token and writes the type of the token to the
+    request data: the type of an existing token, else the requested type or hotp. So the type of a token is not told
+    to a caller without rights on it. It also runs after init_random_pin, which replaces the PIN of the request with
+    a random PIN, so only the PIN that the token gets is checked. In both cases it runs before the pre event
+    handlers, so a refused request changes nothing. Because of this, a pre event handler that removes or replaces
+    the PIN of the request does not prevent the refusal.
+
+    :raises PolicyError: if one of the checked parameters cannot be encoded
+    """
+    params = request.all_data
+    # Only /token/init reads the type. The PIN check on /token/assign and /token/setpin does not depend on a type, so a
+    # type value in their request data does not change the check. On /token/init, check_token_init wrote the type in
+    # lower case.
+    if action == PolicyAction.SETPIN:
+        pin_parameters = ["otppin", "userpin", "sopin"]
+    elif action != "init":
+        pin_parameters = ["pin"]
+    elif params.get("type") == "passkey":
+        pin_parameters = []
+    elif params.get("type") == "motp":
+        # The mOTP token stores the parameter motppin as its user PIN
+        pin_parameters = ["pin", "motppin"]
+    else:
+        pin_parameters = ["pin"]
+    for key in pin_parameters:
+        refuse_unencodable_pin(params.get(key))
+    return True
+
+
 def init_token_defaults(request=None, action=None):
     """
     This policy function is used as a decorator for the API init function.
@@ -910,6 +952,8 @@ def init_token_defaults(request=None, action=None):
     params = request.all_data
     ttype = params.get("type") or "hotp"
     token_class = get_token_class(ttype)
+    if token_class is None:
+        raise ParameterError(f"Unknown token type: {ttype}")
     default_settings = token_class.get_default_settings(g, params)
     log.debug(f"Adding default settings {default_settings!s} for token type {ttype!s}")
     request.all_data.update(default_settings)
@@ -1326,6 +1370,11 @@ def check_max_token_realm(request=None, action=None):
         if limit_list:
             # we need to check how many tokens the realm already has assigned!
             tokenobject_list = get_tokens(realm=realm)
+            serial = params.get("serial")
+            if serial and serial in [token.token.serial for token in tokenobject_list]:
+                # The token of the request is already in the realm, so the request does not add a token to the
+                # realm: for example the second step or the verification of an enrollment, or an assignment
+                return True
             already_assigned_tokens = len(tokenobject_list)
             max_value = max([int(x) for x in limit_list])
             if already_assigned_tokens >= max_value:
@@ -1484,21 +1533,23 @@ def auditlog_age(request=None, action=None):
     user = request.User
     if g.logged_in_user.get("role") == ROLE.ADMIN:
         user = None
-    audit_age = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).action_values(unique=True)
-    timelimit = None
-    timelimit_s = None
-    for aa in audit_age:
-        if not timelimit:
-            timelimit_s = aa
-            timelimit = parse_timedelta(timelimit_s)
-        else:
-            # We will use the longest allowed timelimit
-            if parse_timedelta(aa) > timelimit:
-                timelimit_s = aa
-                timelimit = parse_timedelta(timelimit_s)
-
-        log.debug(f"auditlog_age: {timelimit_s!s}")
-        request.all_data["timelimit"] = timelimit_s
+    policies = Match.admin_or_user(g, action=PolicyAction.AUDIT_AGE, user_obj=user).policies(write_to_audit_log=False)
+    if policies:
+        # Only the policies with the highest priority apply
+        highest_priority = policies[0]["priority"]
+        policies = [policy for policy in policies if policy["priority"] == highest_priority]
+    audit_age = g.policy_object.extract_action_values(policies, PolicyAction.AUDIT_AGE)
+    if audit_age:
+        # Different values of these policies are no conflict. The time limit applies to the whole audit query and not
+        # per realm, so the shortest time applies: then no entry is older than the time that one of the policies allows.
+        # A time of 0 sets no limit, so it counts as the longest time.
+        times = {value: parse_timedelta(value) or timedelta.max for value in audit_age}
+        shortest_time = min(times.values())
+        shortest_values = [value for value, time in times.items() if time == shortest_time]
+        timelimit = shortest_values[0]
+        g.audit_object.add_policy({name for value in shortest_values for name in audit_age[value]})
+        log.debug(f"auditlog_age: {timelimit!s}")
+        request.all_data["timelimit"] = timelimit
 
     return True
 

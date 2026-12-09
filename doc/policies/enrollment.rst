@@ -259,7 +259,9 @@ type: ``string``
 
 This policy requires the user to change the PIN of their token on a regular
 basis. Enter a value followed by "d", e.g. change the PIN every 180 days will
-be "180d".
+be "180d". privacyIDEA ignores a value that is not a number of days, for
+example "3m", and writes a warning to the log. A PIN that the user sets then
+gets no date for the next change.
 
 The interval starts when the user sets the PIN: a self-service enrollment with a
 PIN, setting the PIN in self-service, or a PIN change via

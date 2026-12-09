@@ -83,10 +83,16 @@ export class PolicyActionItemComponent {
   readonly isBooleanAction = computed(() => this.selectableAction().detail?.type === "bool");
   readonly actionAdd = output<{ name: string; value: string | number | boolean | undefined }>();
 
+  // The action this row stands for. The selector rebuilds the action objects whenever an action is added or the
+  // search changes; comparing scope, name and value type keeps the entered value through that.
+  private readonly actionIdentity = computed(() => this.selectableAction(), {
+    equal: (a, b) => a.scope === b.scope && a.actionName === b.actionName && a.detail?.type === b.detail?.type
+  });
+
   // The value being edited. The select, the multi select and the toggle group write it through
   // `updateSelectedActionValue`; the native inputs are bound to it by `valueForm`.
   readonly valueModel = linkedSignal<SelectableAction, string | number>({
-    source: () => this.selectableAction(),
+    source: this.actionIdentity,
     computation: ({ detail }) => (detail?.type === "bool" ? "true" : (this.actionValue() ?? ""))
   });
 

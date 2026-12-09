@@ -4,10 +4,11 @@ Setup translation
 -----------------
 
 The web UI can be translated into different languages. The system determines
-the preferred language of your browser and translates the web UI and server
-responses accordingly. In the WebUI, a language can also be selected
-explicitly; this choice takes precedence over the browser setting for the
-WebUI, while server responses still follow the browser setting.
+the preferred language of your browser and translates the web UI accordingly.
+In the WebUI, a language can also be selected explicitly; this choice takes
+precedence over the browser setting. Server texts that have a translation,
+such as some error messages and challenge texts, follow the language of the
+WebUI. For other clients, they follow the ``Accept-Language`` header.
 
 We are using Weblate to allow the community to participate in translation.
 
