@@ -176,7 +176,7 @@ overall policy concept.
 @prepolicy(twostep_enrollment_parameters, request)
 @prepolicy(init_random_pin, request)
 @prepolicy(encrypt_pin, request)
-@prepolicy(check_otp_pin, request)
+@prepolicy(check_otp_pin, request, action=PolicyAction.INIT)
 @prepolicy(check_external, request, action="init")
 @prepolicy(init_token_defaults, request)
 @prepolicy(init_token_length_contents, request)

@@ -685,8 +685,7 @@ def check_otp_pin(request: Request | None = None, action: str | None = None) -> 
     The PIN that is checked is the parameter the endpoint stores: "otppin" for setting the PIN
     (``action`` SETPIN), "pin" everywhere else. A PIN that is not given is checked as an empty one.
     For a rollover, the verification of an enrollment or the continuation of an enrollment (the second
-    step of a two-step enrollment, not for ``action`` ASSIGN and SETPIN), the PIN policies only apply when a
-    PIN is given.
+    step of a two-step enrollment, only for ``action`` INIT), the PIN policies only apply when a PIN is given.
 
     Token types that do not use a PIN at all (``using_pin = False``) are exempt, whether the
     request identifies the token by serial or, as at enrollment, only by its type. The
@@ -696,7 +695,9 @@ def check_otp_pin(request: Request | None = None, action: str | None = None) -> 
     policies.
 
     :param request: The request that is intercepted during the API call
-    :param action: The action of the endpoint: SETPIN for /token/setpin, ASSIGN for /token/assign, None otherwise
+    :param action: The action of the endpoint: INIT for the enrollment (/token/init and the container template
+        enrollment), SETPIN for /token/setpin, ASSIGN for /token/assign. Only INIT may continue a pending
+        enrollment, so any other value (including None) always applies the PIN policies.
     :return: True if the PIN policies are met or do not apply
     :raises PolicyError: If the PIN does not match the minimum length, maximum length or contents policy
     """
@@ -707,11 +708,11 @@ def check_otp_pin(request: Request | None = None, action: str | None = None) -> 
     tokentype = params.get("type")
     rollover = params.get("rollover")
     verify = params.get("verify")
-    # /token/assign and /token/setpin store the PIN they are given. Every other caller (the enrollment at
-    # /token/init and the container template enrollment) may continue a pending enrollment.
+    # Only the enrollment (/token/init and the container template enrollment) passes the action INIT and may
+    # continue a pending enrollment. Every other caller always applies the PIN policies: /token/assign and
+    # /token/setpin store the PIN they are given, and an unknown caller must not skip them by accident.
     token = _get_single_token(serial)
-    continues_enrollment = (action not in (PolicyAction.ASSIGN, PolicyAction.SETPIN)
-                            and _continues_enrollment(token, params))
+    continues_enrollment = action == PolicyAction.INIT and _continues_enrollment(token, params)
     if (rollover or verify or continues_enrollment) and params.get(pin_parameter) is None:
         log.debug(f"No PIN given for the rollover ({rollover}), verification ({verify}) or continued enrollment, "
                   f"skipping the PIN policies.")

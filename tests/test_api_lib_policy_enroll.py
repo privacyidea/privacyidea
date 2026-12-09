@@ -839,10 +839,14 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
         g.policy_object = PolicyClass()
         self._token_in_state("CHKPIN_CW", RolloutState.CLIENTWAIT)
         req = self._random_pin_request({"serial": "CHKPIN_CW", "type": "hotp"})
-        self.assertTrue(check_otp_pin(req))
+        self.assertTrue(check_otp_pin(req, PolicyAction.INIT))
+        # An unknown caller (no action) and the PIN storing endpoints do not continue the enrollment
+        for action in (None, PolicyAction.ASSIGN):
+            with self.assertRaises(PolicyError, msg=f"action {action}"):
+                check_otp_pin(req, action)
         req.all_data = {"serial": "CHKPIN_CW", "type": "hotp", "pin": "ab1"}
         with self.assertRaises(PolicyError):
-            check_otp_pin(req)
+            check_otp_pin(req, PolicyAction.INIT)
 
     def test_07a2_pinhandling_class_allowlist(self):
         # Writing an own pin handler is supported, so the class the policy names is allowed when
