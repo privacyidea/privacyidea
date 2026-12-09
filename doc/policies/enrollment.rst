@@ -164,6 +164,8 @@ PIN is set as the OTP PIN.
 
 .. versionadded:: 2.1
 
+.. _policy_otp_pin_random:
+
 otp_pin_random
 ~~~~~~~~~~~~~~
 
@@ -175,6 +177,16 @@ is forced to set a certain OTP PIN.
 A PIN given in the enrollment request is replaced. The random PIN follows the
 ``otp_pin_contents`` policy (token type specific or common) of the enrolling
 administrator or user if exactly one value applies.
+
+The random PIN is created with the first request of an enrollment. Requests that
+continue this enrollment, such as the verification of the token or the second
+step of a two-step enrollment, create no new random PIN: the random PIN stays
+valid, and a PIN sent with these requests is ignored. A rollover of an enrolled
+token and the restart of a two-step enrollment ("Regenerate QR Code") get a new
+random PIN.
+
+This policy applies to the token owner if the token already exists and has an
+owner. Otherwise it applies to the user in the request.
 
 .. note:: To use the random PIN, you also need to define a
    :ref:`policy_pinhandling` policy.
@@ -195,6 +207,10 @@ The action value takes the class of a PinHandler like
 ``privacyidea.lib.pinhandling.base.PinHandler``.
 The base PinHandler only logs that a random PIN was set for the token, without the PIN.
 You can add classes to send the PIN via email or print it in a letter.
+
+This policy applies to the token owner if the token already exists and has an
+owner. Otherwise it applies to the user in the request. The PIN handler gets
+this user.
 
 A class of your own is declared in ``PI_PIN_HANDLER_MODULES``, see
 :ref:`picfg_module_allowlist`. Without the declaration it is still used and a warning naming it is
