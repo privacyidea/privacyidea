@@ -100,7 +100,7 @@ describe("DetailsDescriptionCardComponent", () => {
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(textarea()!.getAttribute("rows")).toBe("3");
-    expect(fixture.nativeElement.querySelector("mat-label")?.textContent?.trim()).toBe("Token description");
+    expect(fixture.nativeElement.querySelector("mat-label")?.textContent?.trim()).toBe("Token Description");
     expect(textarea()!.getAttribute("placeholder")).toBeNull();
     expect(textarea()!.value).toBe("some description");
     expect(document.activeElement).toBe(textarea());
