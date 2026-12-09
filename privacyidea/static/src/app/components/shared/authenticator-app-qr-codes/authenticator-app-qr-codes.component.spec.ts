@@ -44,7 +44,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     expect(fixture.nativeElement.textContent.trim()).toBe("");
   });
 
-  it("renders only the android entry with its image, no link and no button", () => {
+  it("renders only the android entry with its image", () => {
     setAuth({ qr_image_android: "data:image/png;base64,AAA", qr_url_android: "https://example.com/android" });
     fixture.detectChanges();
 
@@ -52,9 +52,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     const img = figures()[0].querySelector("img")!;
     expect(img.getAttribute("src")).toBe("data:image/png;base64,AAA");
     expect(img.getAttribute("alt")).toBe("QR code: privacyIDEA Authenticator in Google Play");
-    expect(fixture.nativeElement.querySelector("a")).toBeNull();
     expect(fixture.nativeElement.querySelector("[mat-stroked-button]")).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain("Get the");
   });
 
   it("captions the images above them in the order android, ios, custom", () => {
@@ -110,65 +108,48 @@ describe("AuthenticatorAppQrCodesComponent", () => {
 
     expect(figures().length).toBe(1);
     expect(figures()[0].querySelector("img")).not.toBeNull();
-    expect(fixture.nativeElement.querySelector("a")).toBeNull();
+    expect(fixture.nativeElement.querySelector("a[href]")).toBeNull();
+    expect(figures()[0].querySelector("a img")).not.toBeNull();
   });
 
-  describe("in a mobile view", () => {
-    beforeEach(() => {
-      (window.matchMedia as jest.Mock).mockImplementation((query: string) => ({
-        matches: true,
-        media: query,
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn()
-      }));
-      fixture = TestBed.createComponent(AuthenticatorAppQrCodesComponent);
+  it("wraps each image in a link to its store url with the alt of the image", () => {
+    setAuth({
+      qr_image_android: "data:image/png;base64,AAA",
+      qr_url_android: "https://example.com/android",
+      qr_image_ios: "data:image/png;base64,III",
+      qr_url_ios: "https://example.com/ios",
+      qr_image_custom: "data:image/png;base64,CCC",
+      qr_url_custom: "https://example.com/custom"
     });
+    fixture.detectChanges();
 
-    afterEach(() =>
-      (window.matchMedia as jest.Mock).mockImplementation((query: string) => ({
-        matches: false,
-        media: query,
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn()
-      }))
-    );
-
-    it("shows the buttons with their links and no images", () => {
-      setAuth({
-        qr_image_android: "data:image/png;base64,AAA",
-        qr_url_android: "https://example.com/android",
-        qr_image_ios: "data:image/png;base64,III",
-        qr_url_ios: "https://example.com/ios",
-        qr_image_custom: "data:image/png;base64,CCC",
-        qr_url_custom: "https://example.com/custom"
-      });
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector("img")).toBeNull();
-      expect(fixture.nativeElement.querySelector("figcaption")).toBeNull();
-      const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("a[mat-stroked-button]"));
-      expect(links.map((link) => link.getAttribute("href"))).toEqual([
-        "https://example.com/android",
-        "https://example.com/ios",
-        "https://example.com/custom"
-      ]);
-      expect(links.map((link) => link.textContent!.trim())).toEqual([
-        "downloadGet the Android app",
-        "downloadGet the iOS app",
-        "downloadGet the authenticator app"
-      ]);
-      links.forEach((link) => {
-        expect(link.getAttribute("target")).toBe("_blank");
-        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-      });
+    const links = figures().map((figure) => figure.querySelector("a")!);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "https://example.com/android",
+      "https://example.com/ios",
+      "https://example.com/custom"
+    ]);
+    expect(links.map((link) => link.querySelector("img")!.getAttribute("alt"))).toEqual([
+      "QR code: privacyIDEA Authenticator in Google Play",
+      "QR code: privacyIDEA Authenticator in the App Store",
+      "QR code: authenticator app"
+    ]);
+    links.forEach((link) => {
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     });
+  });
 
-    it("shows no button for an entry without url", () => {
-      setAuth({ qr_image_android: "data:image/png;base64,AAA", qr_url_android: null });
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector("a")).toBeNull();
-      expect(fixture.nativeElement.querySelector("img")).toBeNull();
+  it("renders no link for an entry without url but links the others", () => {
+    setAuth({
+      qr_image_android: "data:image/png;base64,AAA",
+      qr_url_android: null,
+      qr_image_ios: "data:image/png;base64,III",
+      qr_url_ios: "https://example.com/ios"
     });
+    fixture.detectChanges();
+
+    expect(figures()[0].querySelector("a[href]")).toBeNull();
+    expect(figures()[1].querySelector("a")!.getAttribute("href")).toBe("https://example.com/ios");
   });
 });

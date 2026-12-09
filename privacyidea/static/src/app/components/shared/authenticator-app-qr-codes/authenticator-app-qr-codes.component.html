@@ -19,77 +19,20 @@
 @if (qrCodes().length > 0) {
   <div class="authenticator-app-qr-codes">
     @for (qrCode of qrCodes(); track qrCode.store) {
-      @if (mobile()) {
-        @if (qrCode.url) {
-          <a
-            [href]="qrCode.url"
-            class="action-button-secondary authenticator-app-button"
-            mat-stroked-button
-            rel="noopener noreferrer"
-            target="_blank">
-            <mat-icon>download</mat-icon>
-            @switch (qrCode.store) {
-              @case ("android") {
-                <span i18n="@@authenticatorAppQr.androidLink">Get the Android app</span>
-              }
-              @case ("ios") {
-                <span i18n="@@authenticatorAppQr.iosLink">Get the iOS app</span>
-              }
-              @default {
-                <span i18n="@@authenticatorAppQr.customLink">Get the authenticator app</span>
-              }
-            }
-          </a>
-        }
-      } @else {
-        <figure class="authenticator-app-qr-code">
-          <figcaption class="authenticator-app-qr-caption">
-            @switch (qrCode.store) {
-              @case ("android") {
-                <span i18n="@@authenticatorAppQr.androidLabel">Android</span>
-              }
-              @case ("ios") {
-                <span i18n="@@authenticatorAppQr.iosLabel">iOS</span>
-              }
-              @default {
-                <span i18n="@@authenticatorAppQr.customLabel">Authenticator app</span>
-              }
-            }
-          </figcaption>
-          <ng-container *ngTemplateOutlet="image; context: { $implicit: qrCode }" />
-        </figure>
-      }
+      <figure class="authenticator-app-qr-code">
+        <figcaption class="authenticator-app-qr-caption">{{ qrCode.label }}</figcaption>
+        <a
+          class="authenticator-app-qr-link"
+          [attr.href]="qrCode.url"
+          rel="noopener noreferrer"
+          target="_blank">
+          <img
+            [src]="qrCode.image"
+            [alt]="qrCode.alt"
+            [height]="size()"
+            [width]="size()" />
+        </a>
+      </figure>
     }
   </div>
 }
-
-<ng-template
-  #image
-  let-qrCode>
-  @switch (qrCode.store) {
-    @case ("android") {
-      <img
-        [src]="qrCode.image"
-        alt="QR code: privacyIDEA Authenticator in Google Play"
-        i18n-alt="@@authenticatorAppQr.androidAlt"
-        [height]="size()"
-        [width]="size()" />
-    }
-    @case ("ios") {
-      <img
-        [src]="qrCode.image"
-        alt="QR code: privacyIDEA Authenticator in the App Store"
-        i18n-alt="@@authenticatorAppQr.iosAlt"
-        [height]="size()"
-        [width]="size()" />
-    }
-    @default {
-      <img
-        [src]="qrCode.image"
-        alt="QR code: authenticator app"
-        i18n-alt="@@authenticatorAppQr.customAlt"
-        [height]="size()"
-        [width]="size()" />
-    }
-  }
-</ng-template>

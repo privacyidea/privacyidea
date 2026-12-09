@@ -23,7 +23,6 @@
   gap: 16px;
 }
 
-// Desktop: caption above its image, both on one centered axis.
 .authenticator-app-qr-code {
   display: flex;
   flex-direction: column;
@@ -33,21 +32,12 @@
   text-align: center;
 }
 
-// Desktop: the platform name sits tight above its code.
 .authenticator-app-qr-caption {
   font-size: 0.875rem;
   line-height: 1;
 }
 
-// An anchor button is no link: it never underlines, in any state, as the other buttons of the app.
-.authenticator-app-button,
-.authenticator-app-button:hover,
-.authenticator-app-button:focus {
-  text-decoration: none;
-}
-
-// Mobile: the buttons stack at the full readable width.
-.authenticator-app-button {
-  width: 100%;
-  max-width: 320px;
+.authenticator-app-qr-link {
+  display: block;
+  line-height: 0;
 }
