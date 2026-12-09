@@ -37,12 +37,14 @@ from privacyidea.lib.policy import TYPE
 from privacyidea.lib.token import get_one_token
 from privacyidea.lib.tokenclass import TokenClass, lock_token_row
 from privacyidea.lib.tokens.HMAC import HmacOtp
-from privacyidea.lib.utils import get_computer_name_from_user_agent
+from privacyidea.lib.utils import get_computer_name_from_user_agent, is_utf8_encodable
 from privacyidea.models import Token, TokenInfo, db
 
 log = logging.getLogger(__name__)
 ROUNDS = 6549
 REFILLTOKEN_LENGTH = 40
+# The token types that the offline application supports, and whose offline values a refill renews
+OFFLINE_TOKEN_TYPES = ("hotp", "webauthn", "passkey")
 
 
 @dataclass
@@ -113,6 +115,10 @@ class MachineApplication(MachineApplicationBase):
         for key, otp in otps.items():
             # Return the hash of OTP PIN and OTP values
             otp_with_pin = otppin + otp if prepend_pin else otp + otppin
+            if not is_utf8_encodable(otp_with_pin):
+                # A PIN that UTF-8 cannot encode is never the PIN of the token. Its bytes are not valid UTF-8, so no
+                # client input matches the hash, as for a wrong PIN.
+                otp_with_pin = otp_with_pin.encode("utf-8", "surrogatepass")
             otps[key] = pbkdf2_sha512.using(rounds=rounds, salt_size=10).hash(otp_with_pin)
         return otps
 
@@ -159,7 +165,7 @@ class MachineApplication(MachineApplicationBase):
             the token type has no offline refill
         :raises ValidateError: if the OTP value is wrong. Nothing is written, the refill token stays valid.
         """
-        if token.type.lower() not in ["hotp", "webauthn", "passkey"]:
+        if token.type.lower() not in OFFLINE_TOKEN_TYPES:
             return None
         options = options or {}
         key = MachineApplication._refilltoken_key(token, user_agent)

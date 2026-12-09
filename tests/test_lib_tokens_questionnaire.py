@@ -243,3 +243,20 @@ class QuestionnaireTokenTestCase(MyTestCase):
             r = token.create_challenge()
             self.assertIn(r[1], other_questions, r[1])
         token.delete_token()
+
+    def test_10_answer_after_the_question_was_replaced(self):
+        set_privacyidea_config("question.num_answers", 1)
+        serial = "QUST_OPEN"
+        token = init_token({"type": "question", "serial": serial, "pin": self.pin,
+                            "questions": json.dumps({"frage1": "antwort1"})})
+        _result, question, transaction_id, _reply = token.create_challenge()
+        self.assertEqual("frage1", question)
+
+        # The token is enrolled again with another question while the challenge with "frage1" is open. The answer
+        # to the open challenge is wrong, also the old answer, and no error is raised.
+        init_token({"type": "question", "serial": serial, "pin": self.pin,
+                    "questions": json.dumps({"neu1": "antwort1"})})
+        token = get_one_token(serial=serial)
+        self.assertEqual(-1, token.check_challenge_response(passw="antwort1",
+                                                            options={"transaction_id": transaction_id}))
+        token.delete_token()

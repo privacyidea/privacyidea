@@ -221,6 +221,37 @@ def to_bytes(s):
     return s
 
 
+def is_utf8_encodable(value: object) -> bool:
+    """
+    Tell if a value can be encoded as UTF-8.
+
+    JSON allows a lone surrogate character such as ``"\\ud800"``. Such a string has no UTF-8 form, so hashing or
+    encrypting it fails. A value that is not a string is not checked.
+
+    :param value: the value to check
+    :return: False only for a string that UTF-8 cannot encode
+    """
+    if not isinstance(value, str):
+        return True
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def refuse_unencodable_pin(pin: object) -> None:
+    """
+    Refuse a new PIN that UTF-8 cannot encode, for example with a lone surrogate character. Such a PIN can not be
+    hashed or encrypted. It is refused like a character that the PIN contents policy does not allow.
+
+    :param pin: the new PIN, or None if no PIN is set
+    :raises PolicyError: if UTF-8 cannot encode the PIN
+    """
+    if not is_utf8_encodable(pin):
+        raise PolicyError("Not allowed character in PIN!")
+
+
 def to_byte_string(value):
     """
     Convert the given value to a byte string. If it is not a string type,
@@ -1524,6 +1555,9 @@ def generate_charlists_from_pin_policy(policy):
     if policy[0] == "+":
         # grouping
         for char in policy[1:]:
+            # The pattern accepts more than one sign, but every character after the first sign must name a group
+            if char not in CHARLIST_CONTENTPOLICY:
+                raise PolicyError("Unknown character specifier in PIN policy.")
             requirements.append(CHARLIST_CONTENTPOLICY.get(char))
         requirements = ["".join(requirements)]
 

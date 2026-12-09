@@ -71,9 +71,21 @@ from .resolver import (get_resolver_object,
                        get_resolver_type)
 from .usercache import (user_cache, cache_username, user_init, delete_user_cache)
 from privacyidea.lib.params import get_optional, get_required
-from privacyidea.lib.utils import is_true
+from privacyidea.lib.utils import is_true, is_utf8_encodable
 
 log = logging.getLogger(__name__)
+
+
+def refuse_unencodable_password(password: object) -> None:
+    """
+    Refuse a new password that UTF-8 cannot encode, for example with a lone surrogate character. No user store can
+    hash or store it.
+
+    :param password: the new password, or None if the request sets no password
+    :raises ParameterError: if UTF-8 cannot encode the password
+    """
+    if not is_utf8_encodable(password):
+        raise ParameterError("The password contains characters that are not valid Unicode.")
 
 
 class User:
@@ -551,6 +563,12 @@ class User:
                  If unsuccessful, returns None
         """
         success = None
+        if not is_utf8_encodable(password):
+            # No user store can hold a password that UTF-8 cannot encode, so this is a wrong password. The resolvers
+            # get only passwords that they can encode.
+            log.info(f"User {self} failed to authenticate: the password contains characters that UTF-8 cannot "
+                     "encode.")
+            return success
 
         # The password hash is used to avoid multiple password checks at the
         # resolver. It is not persisted in any way and only stored in memory for
@@ -629,9 +647,11 @@ class User:
         :param attributes: A dictionary of the attributes to be updated
         :param password: The password of the user
         :return: True in case of success
+        :raises ParameterError: if UTF-8 cannot encode the password
         """
         if password is not None:
             attributes["password"] = password
+        refuse_unencodable_password(attributes.get("password"))
         success = False
         try:
             log.info(f"User info for user {self.login!r}@{self.realm!r} about to "
@@ -737,9 +757,11 @@ def create_user(resolvername: str, attributes: dict, password: str = None) -> in
     :type attributes: dict
     :param password: The password of the user
     :return: The uid of the user object
+    :raises ParameterError: if UTF-8 cannot encode the password
     """
     if password is not None:
         attributes["password"] = password
+    refuse_unencodable_password(attributes.get("password"))
     resolver = get_resolver_object(resolvername)
     uid = resolver.add_user(attributes)
     return uid

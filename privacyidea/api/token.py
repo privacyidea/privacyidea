@@ -73,6 +73,7 @@ from privacyidea.api.lib.prepolicy import (prepolicy, check_base_action, check_t
                                            set_random_pin,
                                            encrypt_pin, check_otp_pin,
                                            check_external, init_token_defaults,
+                                           refuse_unencodable_pins,
                                            enroll_pin, papertoken_count,
                                            tantoken_count,
                                            twostep_enrollment_activation,
@@ -182,6 +183,7 @@ overall policy concept.
 @prepolicy(twostep_enrollment_activation, request)
 @prepolicy(twostep_enrollment_parameters, request)
 @prepolicy(init_random_pin, request)
+@prepolicy(refuse_unencodable_pins, request, action="init")
 @prepolicy(encrypt_pin, request)
 @prepolicy(check_otp_pin, request)
 @prepolicy(check_external, request, action="init")
@@ -823,6 +825,7 @@ def list_api():
 
 
 @token_blueprint.route('/assign', methods=['POST'])
+@prepolicy(refuse_unencodable_pins, request, action="assign")
 @prepolicy(check_max_token_realm, request)
 @prepolicy(check_max_token_user, request)
 @prepolicy(check_token_action, request, action=PolicyAction.ASSIGN)
@@ -1192,6 +1195,7 @@ def resync_api(serial=None):
 
 @token_blueprint.route('/setpin', methods=['POST'])
 @token_blueprint.route('/setpin/<serial>', methods=['POST'])
+@prepolicy(refuse_unencodable_pins, request, action=PolicyAction.SETPIN)
 @prepolicy(check_token_action, request, action=PolicyAction.SETPIN)
 @prepolicy(encrypt_pin, request)
 @prepolicy(check_otp_pin, request, action=PolicyAction.SETPIN)
