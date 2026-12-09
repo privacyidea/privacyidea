@@ -70,7 +70,7 @@ describe("DetailsDescriptionCardComponent", () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput("description", "some description");
     fixture.componentRef.setInput("maxLength", limit);
-    fixture.componentRef.setInput("label", "Token description");
+    fixture.componentRef.setInput("label", "Token Description");
     fixture.componentRef.setInput("editable", true);
     saved = jest.fn().mockResolvedValue(true);
     fixture.componentRef.setInput("save", saved);
