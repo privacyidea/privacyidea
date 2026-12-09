@@ -148,7 +148,7 @@ describe("PolicyScopeEditComponent", () => {
     expect(fixture.nativeElement.querySelector("app-clear-button")).toBeNull();
   });
 
-  it("marks the empty scope select invalid after touch", () => {
+  it("marks the empty scope select invalid after touch and shows the required error", () => {
     const formField = (): HTMLElement => fixture.nativeElement.querySelector("mat-form-field");
     fixture.componentRef.setInput("scope", "");
     fixture.detectChanges();
@@ -158,7 +158,9 @@ describe("PolicyScopeEditComponent", () => {
     fixture.detectChanges();
 
     expect(formField().classList).toContain("mat-form-field-invalid");
-    expect(fixture.nativeElement.querySelector("mat-error")?.textContent.trim()).toBe("Choose a scope to save.");
+    const error = fixture.nativeElement.querySelector("mat-error");
+    expect(error?.textContent.trim()).toBe("Scope is required.");
+    expect(error?.querySelector("strong")?.textContent).toBe("required");
   });
 
   it("should disable the select when the scope is locked", () => {
