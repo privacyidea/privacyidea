@@ -137,20 +137,6 @@ describe("ConditionalAccessComponent", () => {
     expect(component.policyDataSource().filterPredicate(samplePolicy, "no_such_thing")).toBe(false);
   });
 
-  it("displays the filter mode and token types in a searchable row", () => {
-    const policy: ConditionalAccessPolicy = {
-      ...samplePolicy, target: "token_filter", stages: [], counter_types_to_track: [],
-      token_filter: { mode: "exclude", token_types: ["hotp", "totp"] }
-    };
-    policyServiceMock.policies.set([policy]);
-    fixture.detectChanges();
-    const row = fixture.nativeElement.querySelector("tr.mat-mdc-row").textContent;
-    expect(row).toContain("Token filter");
-    expect(row).toContain("hotp, totp");
-    expect(row).toContain("Exclude selected types");
-    expect(component.policyDataSource().filterPredicate(policy, "hotp")).toBe(true);
-  });
-
   it("reports and clears its own filter through the shared table state", () => {
     component.onFilterInput("brute");
     expect(component.tableState.isFiltered()).toBe(true);
@@ -207,6 +193,31 @@ describe("ConditionalAccessComponent", () => {
     await component.onToggleDryRun({ ...samplePolicy, dry_run: true }, toggle);
 
     expect(toggle.checked).toBe(true);
+  });
+
+  describe("a policy whose stages all have threshold 0", () => {
+    const standing: ConditionalAccessPolicy = {
+      ...samplePolicy,
+      counter_types_to_track: [],
+      stages: [{ failure_threshold: 0, actions: [{ action_type: "DENY", action_value: null }] }]
+    };
+
+    it("counts nothing, so turning dry run off asks nothing", async () => {
+      dialogServiceMock.openDialogAsync = jest.fn();
+      expect(component.countsEvents(standing)).toBe(false);
+      await component.onToggleDryRun({ ...standing, dry_run: true });
+      expect(dialogServiceMock.openDialogAsync).not.toHaveBeenCalled();
+      expect(policyServiceMock.setDryRun).toHaveBeenCalledWith(1, false);
+    });
+
+    it("still turns dry run on", async () => {
+      await component.onToggleDryRun({ ...standing, dry_run: false });
+      expect(policyServiceMock.setDryRun).toHaveBeenCalledWith(1, true);
+    });
+
+    it("counts again once a stage has a threshold above 0", () => {
+      expect(component.countsEvents(samplePolicy)).toBe(true);
+    });
   });
 
   it("should join all stage thresholds for display", () => {

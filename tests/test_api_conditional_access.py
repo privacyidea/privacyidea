@@ -68,6 +68,7 @@ from privacyidea.lib.utils import AUTH_RESPONSE
 from privacyidea.models import db, Challenge, ConditionalAccessOutcome
 from privacyidea.models.authentication_log import AuthenticationLog
 from privacyidea.models.authentication_log_reason import AuthenticationLogReason
+from privacyidea.models.authentication_log_token import AuthenticationLogToken
 from privacyidea.models.conditional_access_policy import (BlockList, ConditionalAccessPolicy,
                                                           ConditionalAccessPolicyCondition,
                                                           ConditionalAccessPolicyCounterType,
@@ -1534,6 +1535,7 @@ class AuthGateTestCase(_GateContract, _UserGateContract, _PostResponseGateContra
     def _clear_authentication_log() -> None:
         # Only the authentication log is cleared, never the audit log, since the classic AUTHMAXFAIL counts from the
         # audit log and clearing that would un-trip the very policy under test.
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()
@@ -3485,7 +3487,8 @@ class AuthenticationLogNulValueTestCase(MyApiTestCase):
 
     @staticmethod
     def _clear() -> None:
-        for model in (ConditionalAccessOutcome, AuthenticationLogReason, UserLockState, BlockList,
+        for model in (ConditionalAccessOutcome, AuthenticationLogReason, AuthenticationLogToken,
+                      UserLockState, BlockList,
                       ConditionalAccessStageAction, ConditionalAccessPolicyStage, ConditionalAccessPolicyCondition,
                       ConditionalAccessPolicyCounterType, ConditionalAccessPolicy, AuthenticationLog):
             db.session.query(model).delete()
@@ -3531,7 +3534,8 @@ class ResetOnSuccessFollowsConditionsTestCase(MyApiTestCase):
 
     def tearDown(self) -> None:
         remove_token("RESET_COND")
-        for model in (ConditionalAccessOutcome, AuthenticationLogReason, UserLockState, BlockList,
+        for model in (ConditionalAccessOutcome, AuthenticationLogReason, AuthenticationLogToken,
+                      UserLockState, BlockList,
                       ConditionalAccessStageAction, ConditionalAccessPolicyStage, ConditionalAccessPolicyCondition,
                       ConditionalAccessPolicyCounterType, ConditionalAccessPolicy, AuthenticationLog):
             db.session.query(model).delete()
@@ -3581,7 +3585,8 @@ class RememberDeviceEndpointConditionTestCase(MyApiTestCase):
         self.setUp_user_realms()
 
     def tearDown(self) -> None:
-        for model in (ConditionalAccessOutcome, AuthenticationLogReason, ConditionalAccessStageAction,
+        for model in (ConditionalAccessOutcome, AuthenticationLogReason, AuthenticationLogToken,
+                      ConditionalAccessStageAction,
                       ConditionalAccessPolicyStage, ConditionalAccessPolicyCondition,
                       ConditionalAccessPolicyCounterType, ConditionalAccessPolicy, AuthenticationLog):
             db.session.query(model).delete()

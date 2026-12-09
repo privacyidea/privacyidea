@@ -41,7 +41,6 @@ import {
   ConditionalAccessStageAction,
   ConditionalAccessTarget,
   CountMode,
-  TokenFilter,
   STANDING_DECISION_ACTIONS,
   actionValueError
 } from "./conditional-access-policy.service";
@@ -53,6 +52,7 @@ export const CA_ERR = {
   countModeNotAllowed: "countModeNotAllowed",
   stageThreshold: "stageThreshold",
   stageThresholdDuplicate: "stageThresholdDuplicate",
+  tokenTypeNeedsCounting: "tokenTypeNeedsCounting",
   stageActionNotAllowed: "stageActionNotAllowed",
   stageActionValue: "stageActionValue",
   stageActionConflict: "stageActionConflict",
@@ -94,7 +94,6 @@ export interface ConditionalAccessPolicyFormModel {
   enforced_since: string | null;
   priority: string;
   target: ConditionalAccessTarget;
-  token_filter: TokenFilter;
   count_mode: CountMode;
   reset_on_success: boolean;
   counter_types_to_track: AuthEventType[];
@@ -124,7 +123,7 @@ export function toStageFormModel(stage: ConditionalAccessPolicyStage): Condition
 
 // The stored shape of a stage. The backend strips the name and reads a blank name and a missing message as none, so a
 // name made of spaces and a message that is off are left out. A threshold that is not a number yields 0, which the
-// form rejects before anything is sent unless the stage carries only DENY.
+// form rejects before anything is sent unless the stage carries only standing decisions (DENY, RESTRICT_TOKEN_TYPES).
 export function toStageSaveParams(stage: ConditionalAccessStageFormModel): ConditionalAccessPolicyStage {
   const params: ConditionalAccessPolicyStage = {
     failure_threshold: stage.failure_threshold ?? 0,
@@ -146,23 +145,21 @@ export function toStageSaveParams(stage: ConditionalAccessStageFormModel): Condi
 // The form model of a policy. A saved window shows in the coarsest unit that divides it evenly, e.g. "10 minutes"
 // rather than "600 seconds".
 export function toPolicyFormModel(policy: ConditionalAccessPolicySaveParams): ConditionalAccessPolicyFormModel {
-  const window = policy.time_window_seconds ?? 0;
-  const unit = largestWholeDurationUnit(window);
+  const unit = largestWholeDurationUnit(policy.time_window_seconds);
   return {
     id: policy.id ?? null,
     name: policy.name,
-    time_window_value: String(window / DURATION_UNIT_FACTORS[unit]),
+    time_window_value: String(policy.time_window_seconds / DURATION_UNIT_FACTORS[unit]),
     time_window_unit: unit,
     enabled: policy.enabled,
     dry_run: policy.dry_run,
     enforced_since: policy.enforced_since ?? null,
     priority: policy.priority == null ? "" : String(policy.priority),
     target: policy.target,
-    token_filter: deepCopy(policy.token_filter ?? { mode: "allow", token_types: [] }),
-    count_mode: policy.count_mode ?? "PER_REQUEST",
-    reset_on_success: policy.reset_on_success ?? false,
-    counter_types_to_track: deepCopy(policy.counter_types_to_track ?? []),
-    stages: (policy.stages ?? []).map(toStageFormModel),
+    count_mode: policy.count_mode,
+    reset_on_success: policy.reset_on_success,
+    counter_types_to_track: deepCopy(policy.counter_types_to_track),
+    stages: policy.stages.map(toStageFormModel),
     conditions: deepCopy(policy.conditions ?? []),
     reset_counters_on_enforce: policy.reset_counters_on_enforce ?? null
   };
@@ -181,7 +178,6 @@ export function toPolicySaveParams(model: ConditionalAccessPolicyFormModel): Con
     enforced_since: model.enforced_since,
     priority: parseWholeNumber(model.priority),
     target: model.target,
-    ...(model.target === "token_filter" ? { token_filter: model.token_filter } : {}),
     count_mode: model.count_mode,
     reset_on_success: model.reset_on_success,
     counter_types_to_track: model.counter_types_to_track,
@@ -225,8 +221,15 @@ export function actionConflictMessage(conflict: "duplicate" | "exclusive"): stri
 }
 
 // A threshold counts failures, so it starts at 1. The exception the backend also makes
-// (_validate_threshold_for_actions): a stage whose every action is a standing DENY verdict may use 0, which then
+// (_validate_threshold_for_actions): a stage whose every action is a standing verdict (DENY, RESTRICT_TOKEN_TYPES) may use 0, which then
 // means "always" - the lockdown idiom.
+// Whether a policy with these stages counts nothing: every stage has threshold 0, which only a stage of standing
+// decisions may use, and such a stage owns every count. Mirrors _stages_are_standing on the server, which then
+// accepts the policy without tracked event types and ignores its time window, count mode and reset on success.
+export function stagesAreStanding(stages: readonly { failure_threshold: number | null }[]): boolean {
+  return stages.length > 0 && stages.every((stage) => stage.failure_threshold === 0);
+}
+
 export function stageThresholdAllowed(stage: {
   failure_threshold: number | null;
   actions: ConditionalAccessStageAction[];
@@ -242,7 +245,7 @@ export function stageThresholdAllowed(stage: {
 }
 
 // The rules of one stage that need nothing from outside it. The threshold is a whole number and, below 1, only a
-// DENY-only stage may use 0 (CA_ERR.stageThreshold); the specific error message is writable only while it is on.
+// stage of standing decisions only may use 0 (CA_ERR.stageThreshold); the specific error message is writable only while it is on.
 export const stageSchema = schema<ConditionalAccessStageFormModel>((stage) => {
   maxLength(stage.name, MAX_STAGE_NAME_LENGTH);
   required(stage.failure_threshold);

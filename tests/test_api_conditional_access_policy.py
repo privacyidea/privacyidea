@@ -85,32 +85,6 @@ class ConditionalAccessPolicyApiTestCase(ConditionalAccessApiTestCase):
         policy_id = self._create_policy()
         self.assertIsInstance(policy_id, int)
 
-    def test_token_filter_crud(self):
-        condition = {"condition_type": "USER_ROLE", "operator": "IN", "value": ["user"]}
-        config = {"mode": "allow", "token_types": ["passkey"]}
-        body = {"name": "Filter", "priority": 1, "target": "token_filter", "token_filter": config,
-                "conditions": [condition], "dry_run": True}
-        created = self._request("policy", "POST", body)
-        self.assertEqual(200, created.status_code, created.json)
-        path = f"policy/{created.json['result']['value']}"
-        policy = self._request(path).json["result"]["value"]
-        self.assertEqual(config, policy["token_filter"])
-        self.assertEqual([condition], policy["conditions"])
-        self.assertTrue(policy["dry_run"])
-        replacement = {"mode": "exclude", "token_types": ["hotp"]}
-        patched = self._request(path, "PATCH", {"token_filter": replacement, "conditions": [], "enabled": False})
-        self.assertEqual(200, patched.status_code, patched.json)
-        listed = self._request("policy").json["result"]["value"]
-        self.assertEqual(1, len(listed))
-        self.assertEqual(replacement, listed[0]["token_filter"])
-        self.assertFalse(listed[0]["enabled"])
-        self.assertEqual([], listed[0]["conditions"])
-        rejected = self._request(path, "PATCH", {"token_filter": {"mode": "allow", "token_types": []}})
-        self.assertEqual(400, rejected.status_code, rejected.json)
-        self.assertEqual(replacement, self._request(path).json["result"]["value"]["token_filter"])
-        self.assertEqual(200, self._request(path, "DELETE").status_code)
-        self.assertEqual(404, self._request(path).status_code)
-
     def test_create_missing_required_param_is_400(self):
         res = self._request("policy", method="POST", json_data={"name": "Broken"})
         self.assertEqual(400, res.status_code, res.json)
@@ -492,10 +466,7 @@ class ConditionalAccessPolicyApiTestCase(ConditionalAccessApiTestCase):
         res = self._request("targets")
         self.assertEqual(200, res.status_code, res.json)
         constraints = res.json["result"]["value"]
-        self.assertSetEqual({"user", "source_ip", "token_filter"}, set(constraints))
-        self.assertEqual([], constraints["token_filter"]["actions"])
-        self.assertEqual([], constraints["token_filter"]["count_modes"])
-        self.assertIn("passkey", constraints["token_filter"]["token_types"])
+        self.assertSetEqual({"user", "source_ip"}, set(constraints))
         # Each target carries its allowed actions and supported count modes.
         self.assertIn(str(ConditionalAccessAction.LOCK_USER), constraints["user"]["actions"])
         self.assertNotIn(str(ConditionalAccessAction.LOCK_USER), constraints["source_ip"]["actions"])

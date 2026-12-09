@@ -1954,8 +1954,11 @@ def initialize():
     event_type = AuthEventType.INVALID_TOKEN_TYPE
     try:
         token_type = get_required(request.all_data, "type")
+        # Token filters are matched against the user of the request. Without one, user-scoped conditions (realm or
+        # role exemptions) cannot be told apart, so the answer to the challenge is filtered with its real owner.
+        user_known = bool(request.User) and not request.User.is_empty()
         if (token_type in request.all_data.get(PolicyAction.DISABLED_TOKEN_TYPES, [])
-                or not authentication_token_type_permitted(token_type.lower())):
+                or (user_known and not authentication_token_type_permitted(token_type.lower()))):
             event_type = AuthEventType.NO_USABLE_TOKEN
             raise PolicyError(_("The authentication method is not available."))
         if token_type.lower() != "passkey":

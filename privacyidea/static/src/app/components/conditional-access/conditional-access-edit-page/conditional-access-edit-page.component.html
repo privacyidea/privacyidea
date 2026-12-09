@@ -82,19 +82,21 @@
             <mat-icon>save</mat-icon>
             <span i18n="@@common.save">Save</span>
           </button>
-          <mat-slide-toggle
-            (change)="toggleEnabled($event.checked)"
-            [checked]="editPolicy().enabled"
-            [disableRipple]="true"
-            [disabled]="!authService.actionAllowed('conditional_access_policy_write')"
-            i18n-matTooltip="@@conditionalAccess.toggleEnabled"
-            matTooltip="Toggle Enabled">
-            @if (editPolicy().enabled) {
-              <span i18n="@@conditionalAccess.enabled2">Enabled</span>
-            } @else {
-              <span i18n="@@valueLabel.disabled">Disabled</span>
-            }
-          </mat-slide-toggle>
+          @if (!isNewPolicy()) {
+            <mat-slide-toggle
+              (change)="toggleEnabled($event.checked)"
+              [checked]="editPolicy().enabled"
+              [disableRipple]="true"
+              [disabled]="!authService.actionAllowed('conditional_access_policy_write')"
+              i18n-matTooltip="@@conditionalAccess.toggleEnabled"
+              matTooltip="Toggle Enabled">
+              @if (editPolicy().enabled) {
+                <span i18n="@@conditionalAccess.enabled2">Enabled</span>
+              } @else {
+                <span i18n="@@valueLabel.disabled">Disabled</span>
+              }
+            </mat-slide-toggle>
+          }
           <mat-slide-toggle
             #dryRunToggle="matSlideToggle"
             (change)="toggleDryRun($event.checked, dryRunToggle)"
@@ -146,7 +148,8 @@
           </mat-form-field>
         }
 
-        <mat-form-field class="input-width-xl">
+        <mat-form-field
+          class="input-width-xl">
           <mat-label i18n="@@common.name">Name</mat-label>
           <input
             matInput
@@ -164,7 +167,21 @@
         </mat-form-field>
       </div>
 
-      <ng-template #workflowFields>
+      <div class="edit-policy-fields">
+        <mat-form-field
+          class="input-width-l"
+          subscriptSizing="dynamic">
+          <mat-label i18n="@@conditionalAccess.target">Target</mat-label>
+          <mat-select [formField]="policyForm.target">
+            @for (target of targetOptions(); track target) {
+              <mat-option [value]="target">{{ targetLabel(target) }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint i18n="@@conditionalAccess.targetWhichPolicyCounts">
+            The target on which the policy counts events and performs triggered stage actions.
+          </mat-hint>
+        </mat-form-field>
+
         <mat-form-field
           class="input-width-l"
           subscriptSizing="dynamic">
@@ -200,7 +217,8 @@
             i18n-ariaLabel="@@conditionalAccess.aboutResettingSuccess" />
         </div>
 
-        <mat-form-field class="input-width-s">
+        <mat-form-field
+          class="input-width-s">
           <mat-label i18n="@@conditionalAccess.timeWindow">Time Window</mat-label>
           <input
             matInput
@@ -217,7 +235,8 @@
           }
         </mat-form-field>
 
-        <mat-form-field class="input-width-s">
+        <mat-form-field
+          class="input-width-s">
           <mat-label i18n="@@common.unit">Unit</mat-label>
           <mat-select [formField]="policyForm.time_window_unit">
             <mat-option
@@ -253,59 +272,13 @@
             <mat-error i18n="@@conditionalAccess.selectLeastOneEvent"
               >At least one event type is required. A policy that counts nothing never trips.</mat-error
             >
-          }
-        </mat-form-field>
-      </ng-template>
-
-      <div class="edit-policy-fields">
-        <mat-form-field
-          class="input-width-l"
-          subscriptSizing="dynamic">
-          <mat-label i18n="@@conditionalAccess.target">Target</mat-label>
-          <mat-select [formField]="policyForm.target">
-            @for (target of targetOptions(); track target) {
-              <mat-option [value]="target">{{ targetLabel(target) }}</mat-option>
-            }
-          </mat-select>
-          @if (policyModel().target !== "token_filter") {
-            <mat-hint i18n="@@conditionalAccess.targetWhichPolicyCounts">
-              The target on which the policy counts events and performs triggered stage actions.
-            </mat-hint>
+          } @else if (!counting()) {
+            <mat-hint i18n="@@conditionalAccess.notCountedEveryStageAlways"
+              >Not counted: every stage has a threshold of 0 and applies always.</mat-hint
+            >
           }
         </mat-form-field>
 
-        @if (policyModel().target === "token_filter") {
-          <mat-form-field class="input-width-l">
-            <mat-label i18n="@@conditionalAccess.filterMode">Filter mode</mat-label>
-            <mat-select [formField]="policyForm.token_filter.mode">
-              <mat-option
-                value="allow"
-                i18n="@@conditionalAccess.allowTypes"
-                >Allow only selected types</mat-option
-              >
-              <mat-option
-                value="exclude"
-                i18n="@@conditionalAccess.excludeTypes"
-                >Exclude selected types</mat-option
-              >
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field class="input-width-l">
-            <mat-label i18n="@@conditionalAccess.filterTokenTypes">Token types</mat-label>
-            <mat-select
-              multiple
-              [formField]="policyForm.token_filter.token_types">
-              @for (type of tokenTypeOptions(); track type) {
-                <mat-option [value]="type">{{ type }}</mat-option>
-              }
-            </mat-select>
-            @if (hasError(policyForm.token_filter.token_types, ERR.required)) {
-              <mat-error i18n="@@conditionalAccess.tokenTypesRequired">Select at least one token type.</mat-error>
-            }
-          </mat-form-field>
-        } @else {
-          <ng-container [ngTemplateOutlet]="workflowFields" />
-        }
         <mat-form-field
           class="input-width-s ca-priority-field"
           subscriptSizing="dynamic">
@@ -360,66 +333,65 @@
       <h4 i18n="@@common.conditions">Conditions</h4>
       <p
         class="ca-section-hint"
-        i18n="@@conditionalAccess.conditionsPolicyScope">
-        All conditions must match for this policy to apply. Leave a condition empty to place no restriction on it. A
-        policy with no conditions applies to every request.
+        i18n="@@conditionalAccess.conditionsRestrictWhichRequests">
+        Conditions restrict which requests this policy applies to at all - they are checked before anything is counted.
+        All of them must hold. Leave a condition empty to place no restriction on it; a policy with no conditions
+        applies to every request.
       </p>
       <app-conditional-access-conditions
         [conditions]="editConditions()"
         (conditionsChange)="onConditionsChange($event)" />
 
-      @if (policyModel().target !== "token_filter") {
-        <h4 i18n="@@conditionalAccess.stagesActions">Stages &amp; Actions</h4>
+      <h4 i18n="@@conditionalAccess.stagesActions">Stages &amp; Actions</h4>
+      <p
+        class="ca-section-hint"
+        i18n="@@conditionalAccess.stageFiresWhenTracked">
+        A stage fires when the tracked events reach its failure threshold within the time window, and then runs its
+        actions. Add several stages with increasing thresholds to escalate. Only one stage of this policy runs per
+        evaluation: the one with the highest threshold the count has reached. Other policies are evaluated on their own
+        (see the policy Priority above).
+      </p>
+      @if (!stagesValid()) {
         <p
-          class="ca-section-hint"
-          i18n="@@conditionalAccess.stageFiresWhenTracked">
-          A stage fires when the tracked events reach its failure threshold within the time window, and then runs its
-          actions. Add several stages with increasing thresholds to escalate. Only one stage of this policy runs per
-          evaluation: the one with the highest threshold the count has reached. Other policies are evaluated on their
-          own (see the policy Priority above).
+          class="ca-stages-error"
+          i18n="@@conditionalAccess.leastOneStageRequired">
+          At least one stage is required, and every stage needs a non-negative failure threshold.
         </p>
-        @if (!stagesValid()) {
-          <p
-            class="ca-stages-error"
-            i18n="@@conditionalAccess.leastOneStageRequired">
-            At least one stage is required, and every stage needs a non-negative failure threshold.
-          </p>
-        }
-        @if (!stageThresholdsUnique()) {
-          <p
-            class="ca-stages-error"
-            i18n="@@conditionalAccess.eachStageMustHave">
-            Each stage must have a different failure threshold.
-          </p>
-        }
-        @if (!targetActionsValid()) {
-          <p
-            class="ca-stages-error"
-            i18n="@@conditionalAccess.someActionsNotAllowed">
-            Some actions are not allowed for the selected target. Change the target or remove those actions.
-          </p>
-        }
-        @if (!stageActionsValid()) {
-          <p
-            class="ca-stages-error"
-            i18n="@@conditionalAccess.stageCarriesSameAction">
-            A stage carries the same action twice, or two actions that contradict each other. Only the email actions may
-            be repeated, and a stage cannot both lock temporarily and permanently, or both block temporarily and
-            permanently.
-          </p>
-        }
-        @if (!actionValuesValid()) {
-          <p
-            class="ca-stages-error"
-            i18n="@@conditionalAccess.someActionsMissingValue">
-            Some actions are missing a value they need to run: a lock or block needs a duration, an email needs a
-            subject and body. Open the action to fix it.
-          </p>
-        }
-        <app-conditional-access-stages-list
-          [stages]="policyForm.stages"
-          [target]="policyModel().target" />
       }
+      @if (!stageThresholdsUnique()) {
+        <p
+          class="ca-stages-error"
+          i18n="@@conditionalAccess.eachStageMustHave">
+          Each stage must have a different failure threshold.
+        </p>
+      }
+      @if (!targetActionsValid()) {
+        <p
+          class="ca-stages-error"
+          i18n="@@conditionalAccess.someActionsNotAllowed">
+          Some actions are not allowed for the selected target. Change the target or remove those actions.
+        </p>
+      }
+      @if (!stageActionsValid()) {
+        <p
+          class="ca-stages-error"
+          i18n="@@conditionalAccess.stageCarriesSameAction">
+          A stage carries the same action twice, or two actions that contradict each other. Only the email actions may
+          be repeated, and a stage cannot both lock temporarily and permanently, or both block temporarily and
+          permanently.
+        </p>
+      }
+      @if (!actionValuesValid()) {
+        <p
+          class="ca-stages-error"
+          i18n="@@conditionalAccess.someActionsMissingValue">
+          Some actions are missing a value they need to run: a lock or block needs a duration, an email needs a subject
+          and body. Open the action to fix it.
+        </p>
+      }
+      <app-conditional-access-stages-list
+        [stages]="policyForm.stages"
+        [target]="policyModel().target" />
     </div>
   </div>
 }

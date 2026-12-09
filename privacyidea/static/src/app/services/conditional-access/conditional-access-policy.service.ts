@@ -68,15 +68,18 @@ export type ConditionalAccessActionType =
   | "BLOCK_IP"
   | "PERMANENT_BLOCK_IP"
   | "DENY"
+  | "RESTRICT_TOKEN_TYPES"
   | "WEBHOOK";
 
-// The identity a policy counts and acts on.
-export type ConditionalAccessTarget = "user" | "source_ip" | "token_filter";
-
-export interface TokenFilter {
+// The action_value of a RESTRICT_TOKEN_TYPES action: "allow" keeps only tokens of the listed types in the
+// authentication, "exclude" leaves out tokens of the listed types.
+export interface TokenTypeRestriction {
   mode: "allow" | "exclude";
   token_types: string[];
 }
+
+// The identity a policy counts and acts on.
+export type ConditionalAccessTarget = "user" | "source_ip";
 
 // How tracked counters are compared to the stage thresholds; valid values depend on the target
 // (see /conditionalaccess/targets) and mirror CountMode in the Python backend.
@@ -112,7 +115,6 @@ export const REDUNDANT_RESTRICTION_PAIRS: readonly (readonly [
 // Per-target constraints served by /conditionalaccess/targets: the stage actions it allows and the
 // count modes it supports (both sorted; the UI treats the first count mode as the default).
 export interface TargetConstraints {
-  token_types?: string[];
   actions: ConditionalAccessActionType[];
   count_modes: CountMode[];
   // Which of this target's actions may appear more than once within one stage, which of them
@@ -122,6 +124,8 @@ export interface TargetConstraints {
   repeatable_actions?: ConditionalAccessActionType[];
   exclusive_action_groups?: ConditionalAccessActionType[][];
   reporting_actions?: ConditionalAccessActionType[];
+  // The registered token types a RESTRICT_TOKEN_TYPES action can name.
+  token_types?: string[];
 }
 
 export interface ConditionalAccessStageAction {
@@ -136,7 +140,7 @@ export interface ConditionalAccessStageAction {
 // The actions that state a standing verdict instead of reacting to a failure count. They are the only ones a
 // stage may carry at threshold 0, where they then apply to every request the policy covers - mirroring
 // DECISION_ACTIONS and _validate_threshold_for_actions in lib/conditional_access/policy.py.
-export const STANDING_DECISION_ACTIONS: string[] = ["DENY"];
+export const STANDING_DECISION_ACTIONS: string[] = ["DENY", "RESTRICT_TOKEN_TYPES"];
 
 export interface ConditionalAccessPolicyStage {
   id?: number;
@@ -157,7 +161,7 @@ export interface ConditionalAccessPolicyStage {
 // rejected as a type error, so condition_type and operator stay plain strings below.
 // Their real job is keeping the WebUI's own copy tables complete: a Record keyed on these types
 // turns a missing or mistyped copy entry into a compile error instead of a silent gap.
-export type KnownConditionType = "USER_REALM" | "USER_ROLE" | "ENDPOINT";
+export type KnownConditionType = "USER_REALM" | "USER_ROLE" | "ENDPOINT" | "TOKEN_TYPE" | "USER_TOKEN_TYPE";
 export type KnownConditionOperator = "IN" | "NOT_IN";
 
 // One comparison a condition type permits, with the label the backend has already translated.
@@ -201,8 +205,7 @@ export interface ConditionalAccessPolicy {
   dry_run: boolean;
   priority: number;
   target: ConditionalAccessTarget;
-  token_filter?: TokenFilter;
-  count_mode: CountMode | null;
+  count_mode: CountMode;
   // Whether a completed login clears this policy's counted events, so the thresholds apply to consecutive
   // failures since that login. Only a "user" target resets: a "source_ip" policy aggregates a signal across
   // accounts and never does, and the pre-auth allow/deny decision never does either.
@@ -310,6 +313,15 @@ export function actionValueError(action: ConditionalAccessStageAction): string |
         ? null
         : $localize`:@@conditionalAccess.pickWebhookToFire:Pick the webhook to fire; without one this action never runs.`;
     }
+    case "RESTRICT_TOKEN_TYPES": {
+      // Mirrors _validate_token_restriction_action_value on the server.
+      const restriction =
+        value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+      const tokenTypes = restriction["token_types"];
+      return Array.isArray(tokenTypes) && tokenTypes.length > 0
+        ? null
+        : $localize`:@@conditionalAccess.selectAtLeastOneTokenType:Select at least one token type.`;
+    }
     default:
       // The PERMANENT_* restrictions and the DENY decision never read a value, and the backend rejects
       // one rather than ignoring it: a duration on a permanent lock reads as an expiry that never comes.
@@ -349,6 +361,7 @@ export interface ConditionalAccessPolicyServiceInterface {
   readonly defaultErrorMessagesResource: HttpResourceRef<PiResponse<DefaultErrorMessage[]> | undefined>;
   readonly defaultErrorMessages: Signal<DefaultErrorMessage[]>;
   readonly targets: Signal<ConditionalAccessTarget[]>;
+  readonly tokenTypes: Signal<string[]>;
   readonly templatesResource: HttpResourceRef<PiResponse<ConditionalAccessPolicyTemplate[]> | undefined>;
   readonly templates: Signal<ConditionalAccessPolicyTemplate[]>;
   readonly conditionTypesResource: HttpResourceRef<PiResponse<Record<string, ConditionTypeMeta>> | undefined>;
@@ -555,6 +568,11 @@ export class ConditionalAccessPolicyService implements ConditionalAccessPolicySe
     () => Object.keys(this.targetConstraints()) as ConditionalAccessTarget[]
   );
 
+  // The registered token types, the same for every target.
+  readonly tokenTypes: Signal<string[]> = computed(() => [
+    ...new Set(Object.values(this.targetConstraints()).flatMap((entry) => entry.token_types ?? []))
+  ]);
+
   readonly templatesResource = httpResource<PiResponse<ConditionalAccessPolicyTemplate[]>>(() => {
     if (
       !this.authService.actionAllowed("conditional_access_policy_read") ||
@@ -710,23 +728,9 @@ export class ConditionalAccessPolicyService implements ConditionalAccessPolicySe
   async savePolicy(policy: ConditionalAccessPolicySaveParams): Promise<number | undefined> {
     const headers = this.authService.getHeaders();
     const isUpdate = policy.id != null;
-    // Filter rules have no event history or stages. Never send counter settings left in
-    // the form after the admin switched targets (including when starting from a template).
-    const body =
-      policy.target === "token_filter"
-        ? {
-            name: policy.name,
-            target: policy.target,
-            token_filter: policy.token_filter,
-            priority: policy.priority,
-            enabled: policy.enabled,
-            dry_run: policy.dry_run,
-            conditions: policy.conditions
-          }
-        : policy;
     const request = isUpdate
-      ? this.http.patch<PiResponse<number>>(`${this.baseUrl}/${policy.id}`, body, { headers })
-      : this.http.post<PiResponse<number>>(this.baseUrl, body, { headers });
+      ? this.http.patch<PiResponse<number>>(`${this.baseUrl}/${policy.id}`, policy, { headers })
+      : this.http.post<PiResponse<number>>(this.baseUrl, policy, { headers });
 
     try {
       const response = await lastValueFrom(request);

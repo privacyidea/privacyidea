@@ -80,7 +80,7 @@ from privacyidea.api.lib.utils import (GENERIC_AUTH_FAILURE, log_authentication,
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.conditional_access.engine import (get_subject_lock, get_user_lock, get_user_lock_by_login,
                                                        get_ip_block, can_be_locked, evaluate_access_decision,
-                                                       evaluate_token_filters,
+                                                       evaluate_token_restrictions,
                                                        lock_subject, render_error_message, restriction_messages,
                                                        AccessDecision, ConditionalAccessAction, LockSubject,
                                                        RestrictionStatus)
@@ -97,9 +97,12 @@ log = logging.getLogger(__name__)
 
 
 def ttype_token_permitted(token) -> bool:
-    """Apply only stateless token filters, to this candidate's owner rather than a claimed identity."""
+    """
+    Whether the token-type restrictions in force for *token*'s owner permit it. For protocol endpoints that identify
+    the token before its owner, so the restrictions are evaluated for the owner rather than a claimed identity.
+    """
     try:
-        filters = evaluate_token_filters(lambda: build_ca_context(token.user, internal_admin=False))
+        filters = evaluate_token_restrictions(lambda: build_ca_context(token.user, internal_admin=False))
         return all(rule.permits(token.get_type()) for rule in filters)
     finally:
         release_ca_connection()
@@ -645,7 +648,7 @@ def reject_locked_fallback_user(user: User) -> None:
     admin alone (:func:`~privacyidea.lib.conditional_access.engine.can_be_locked`) without letting the locked
     user in under the bare name.
 
-    The user's own lock is re-read and token filters are matched against the resolved user's realm and role.
+    The user's own lock is re-read, and the token-type restrictions are evaluated again for the resolved user.
     A source-IP block and the pre-auth ``DENY`` decision were evaluated by
     the gate on this same request and do not change with the principal's realm - and re-running the decision
     would buffer a second copy of its outcomes onto the row this request writes.
@@ -656,7 +659,7 @@ def reject_locked_fallback_user(user: User) -> None:
     try:
         lock = get_user_lock(user, clear_expired=True)
         if lock is None:
-            get_ca_context().token_filters = evaluate_token_filters(build_ca_context(user))
+            get_ca_context().token_filters = evaluate_token_restrictions(build_ca_context(user))
     finally:
         # Released for the reason the pre-check documents: this read is the only conditional-access work left
         # before the request goes on, so its transaction must not hold a second connection for the duration.

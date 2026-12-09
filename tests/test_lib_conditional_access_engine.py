@@ -54,6 +54,7 @@ from privacyidea.lib.conditional_access.engine import (
     count_ip_attempts,
     evaluate_access_decision,
     evaluate_conditional_access_policies,
+    evaluate_token_restrictions,
     get_user_lock,
     is_user_locked,
     is_ip_blocked,
@@ -71,9 +72,8 @@ from privacyidea.lib.conditional_access.engine import (
 )
 from privacyidea.lib.conditional_access.session import release_ca_connection
 from privacyidea.lib.conditional_access.state import lock_user
-from privacyidea.lib.conditional_access.policy import (StageDefinition, StageActionDefinition, _build_stages,
-                                                       create_conditional_access_policy,
-                                                       update_conditional_access_policy)
+from privacyidea.lib.conditional_access.policy import (StageDefinition, StageActionDefinition,
+                                                               _build_stages, update_conditional_access_policy)
 from privacyidea.lib.framework import get_app_config
 from privacyidea.lib.smtpserver import add_smtpserver, delete_smtpserver
 from privacyidea.lib.user import User
@@ -1964,19 +1964,6 @@ class ConditionalAccessEngineTestCase(ConditionalAccessTestCase):
     def test_access_decision_no_policies_is_continue(self):
         self.assertEqual(AccessDecision.CONTINUE, evaluate_access_decision(CAContext(self.user)).decision)
 
-    def test_token_filter_never_consults_or_reacts_to_failure_history(self):
-        create_conditional_access_policy(name="passkeys", priority=1, target="token_filter",
-                                         token_filter={"mode": "allow", "token_types": ["passkey"]})
-        context = CAContext(self.user)
-        with mock.patch.object(engine, "_policy_count", side_effect=AssertionError("unexpected event count")):
-            decision = evaluate_access_decision(context)
-            self.assertEqual(AccessDecision.CONTINUE, decision.decision)
-            self.assertEqual([], decision.outcomes)
-            rule, = decision.token_filters
-            self.assertTrue(rule.permits("passkey"))
-            self.assertFalse(rule.permits("hotp"))
-            self.assertEqual([], evaluate_conditional_access_policies(context, AuthEventType.PIN_FAIL))
-
     def test_access_decision_deny_when_threshold_met(self):
         self._make_policy(name="deny", counter_type=AuthEventType.PASSWORD_FAIL,
                           stages=(StageDefinition(3, [StageActionDefinition(ConditionalAccessAction.DENY)]),))
@@ -1984,6 +1971,84 @@ class ConditionalAccessEngineTestCase(ConditionalAccessTestCase):
         self.assertEqual(AccessDecision.DENY, evaluate_access_decision(CAContext(self.user)).decision)
         # DENY is stateless: it persists no lock state.
         self.assertIsNone(self._state())
+
+    def _restriction_stage(self, threshold, mode="allow", token_types=("passkey",)):
+        value = {"mode": mode, "token_types": list(token_types)}
+        return StageDefinition(threshold, [StageActionDefinition(ConditionalAccessAction.RESTRICT_TOKEN_TYPES, value)])
+
+    def test_access_decision_restricts_token_types_from_the_stage_threshold(self):
+        self._make_policy(name="step_up", counter_type=AuthEventType.PASSWORD_FAIL,
+                          stages=(self._restriction_stage(2),))
+        self._seed_events(AuthEventType.PASSWORD_FAIL, 1)
+        self.assertEqual((), evaluate_access_decision(CAContext(self.user)).token_filters)
+        self._seed_events(AuthEventType.PASSWORD_FAIL, 1)
+        decision = evaluate_access_decision(CAContext(self.user))
+        self.assertEqual(AccessDecision.CONTINUE, decision.decision)
+        rule, = decision.token_filters
+        self.assertTrue(rule.permits("passkey"))
+        self.assertFalse(rule.permits("hotp"))
+        outcome, = decision.outcomes
+        self.assertEqual((ConditionalAccessAction.RESTRICT_TOKEN_TYPES, False, 2),
+                         (outcome.action_type, outcome.dry_run, outcome.event_count))
+        # The restriction writes no state, and the post-response engine neither runs nor records it.
+        self.assertIsNone(self._state())
+        self.assertEqual([], evaluate_conditional_access_policies(CAContext(self.user), AuthEventType.PASSWORD_FAIL))
+
+    def test_access_decision_intersects_restrictions_of_all_policies(self):
+        self._make_policy(name="allow", counter_type=AuthEventType.PASSWORD_FAIL, priority=1,
+                          stages=(self._restriction_stage(0, token_types=("passkey", "hotp")),))
+        self._make_policy(name="exclude", counter_type=AuthEventType.PASSWORD_FAIL, priority=2,
+                          stages=(self._restriction_stage(0, mode="exclude", token_types=("hotp",)),))
+        decision = evaluate_access_decision(CAContext(self.user))
+        self.assertEqual(2, len(decision.outcomes))
+        permitted = {token_type for token_type in ("passkey", "hotp", "totp")
+                     if all(rule.permits(token_type) for rule in decision.token_filters)}
+        self.assertEqual({"passkey"}, permitted)
+
+    def test_dry_run_restriction_records_its_outcome_without_restricting(self):
+        self._make_policy(name="dry", counter_type=AuthEventType.PASSWORD_FAIL, dry_run=True,
+                          stages=(self._restriction_stage(0),))
+        decision = evaluate_access_decision(CAContext(self.user))
+        self.assertEqual((), decision.token_filters)
+        outcome, = decision.outcomes
+        self.assertTrue(outcome.dry_run)
+
+    def test_deny_overrides_restrictions_collected_before_it(self):
+        self._make_policy(name="restrict", counter_type=AuthEventType.PASSWORD_FAIL, priority=1,
+                          stages=(self._restriction_stage(0),))
+        self._make_policy(name="deny", counter_type=AuthEventType.PASSWORD_FAIL, priority=2,
+                          stages=(StageDefinition(0, [StageActionDefinition(ConditionalAccessAction.DENY)]),))
+        decision = evaluate_access_decision(CAContext(self.user))
+        self.assertEqual(AccessDecision.DENY, decision.decision)
+        self.assertEqual((), decision.token_filters)
+
+    def test_standing_policy_decides_without_counting(self):
+        self._make_policy(name="always", counter_type=AuthEventType.PASSWORD_FAIL,
+                          stages=(self._restriction_stage(0),))
+        with mock.patch.object(engine, "_policy_count", side_effect=AssertionError("unexpected count")), \
+                mock.patch.object(engine, "_policy_count_ip", side_effect=AssertionError("unexpected count")):
+            rule, = evaluate_access_decision(CAContext(self.user)).token_filters
+            self.assertTrue(rule.permits("passkey"))
+            self.assertEqual([], evaluate_conditional_access_policies(CAContext(self.user),
+                                                                      AuthEventType.PASSWORD_FAIL))
+
+    def test_restriction_with_an_invalid_stored_value_is_skipped(self):
+        self._make_policy(name="broken", counter_type=AuthEventType.PASSWORD_FAIL,
+                          stages=(StageDefinition(0, [StageActionDefinition(
+                              ConditionalAccessAction.RESTRICT_TOKEN_TYPES, None)]),))
+        decision = evaluate_access_decision(CAContext(self.user))
+        self.assertEqual(((), []), (decision.token_filters, decision.outcomes))
+
+    def test_token_restrictions_for_a_token_owner_skip_other_policies(self):
+        self._make_policy(name="deny", counter_type=AuthEventType.PASSWORD_FAIL, priority=1,
+                          stages=(StageDefinition(0, [StageActionDefinition(ConditionalAccessAction.DENY)]),))
+        built = mock.Mock(return_value=CAContext(self.user))
+        self.assertEqual((), evaluate_token_restrictions(built))
+        built.assert_not_called()
+        self._make_policy(name="restrict", counter_type=AuthEventType.PASSWORD_FAIL, priority=2,
+                          stages=(self._restriction_stage(0, mode="exclude", token_types=("hotp",)),))
+        rule, = evaluate_token_restrictions(built)
+        self.assertFalse(rule.permits("hotp"))
 
     def test_access_decision_below_threshold_is_continue(self):
         self._make_policy(name="deny", counter_type=AuthEventType.PASSWORD_FAIL,

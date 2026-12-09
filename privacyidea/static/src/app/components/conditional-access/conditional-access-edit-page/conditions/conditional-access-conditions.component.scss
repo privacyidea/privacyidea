@@ -18,9 +18,12 @@
 }
 
 // The value select is pinned to the right edge of the row: the toggle beside it changes its width with the selection
-// indicator, and the select must not move with it.
+// indicator, and the select must not move with it. It gives up width before the row wraps, so a longer label keeps the
+// select on its line.
 .ca-condition-row mat-form-field {
   margin-left: auto;
+  flex: 1 1 0;
+  min-width: 320px;
 }
 
 .ca-condition-subject {
@@ -36,7 +39,8 @@
 .ca-condition-label {
   flex: 0 0 auto;
   font-weight: 500;
-  min-width: 96px;
+  // Wide enough for the longest label ("User has token type"), so every row's operators start at the same place.
+  min-width: 152px;
   white-space: nowrap;
 }
 

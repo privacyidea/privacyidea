@@ -38,9 +38,9 @@
               [value]="filterString()"
               aria-label="Filter Input"
               i18n-aria-label="@@common.filterInput"
-              i18n-placeholder="@@conditionalAccess.filterNameEventToken"
+              i18n-placeholder="@@conditionalAccess.filterNameTrackedEvent"
               matInput
-              placeholder="Filter by name, event type or token type"
+              placeholder="Filter by name or tracked event type"
               [disabled]="reorderMode()" />
           </app-clearable-input>
         </mat-form-field>
@@ -206,7 +206,7 @@
             *matCellDef="let policy"
             class="col-width-m"
             mat-cell>
-            {{ policy.target === "token_filter" ? "—" : policy.time_window_seconds }}
+            {{ countsEvents(policy) ? policy.time_window_seconds : "—" }}
           </td>
         </ng-container>
 
@@ -214,20 +214,15 @@
           <th
             *matHeaderCellDef
             class="col-width-xl"
-            i18n="@@conditionalAccess.eventOrTokenTypes"
+            i18n="@@conditionalAccess.trackedEventTypes"
             mat-header-cell>
-            Event / Token Types
+            Tracked Event Types
           </th>
           <td
             *matCellDef="let policy"
             class="col-width-xl"
             mat-cell>
-            @if (policy.target === "token_filter") {
-              <span i18n="@@conditionalAccess.tokenFilter">Token filter</span>:
-              {{ policy.token_filter?.token_types?.join(", ") }}
-            } @else {
-              {{ policy.counter_types_to_track.join(", ") }}
-            }
+            {{ countsEvents(policy) ? policy.counter_types_to_track.join(", ") : "—" }}
           </td>
         </ng-container>
 
@@ -243,7 +238,7 @@
             *matCellDef="let policy"
             class="col-width-s text-center"
             mat-cell>
-            {{ policy.target === "token_filter" ? "—" : policy.stages.length }}
+            {{ policy.stages.length }}
           </td>
         </ng-container>
 

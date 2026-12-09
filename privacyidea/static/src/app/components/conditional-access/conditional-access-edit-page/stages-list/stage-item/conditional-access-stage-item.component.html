@@ -90,7 +90,7 @@
         [formField]="stage().failure_threshold" />
       @if (hasError(stage().failure_threshold, CA_ERR.stageThreshold)) {
         <mat-error i18n="@@conditionalAccess.thresholdMeansAlwaysNeeds">
-          A threshold of 0 means "always" and needs a stage carrying only DENY.
+          A threshold of 0 means "always" and needs a stage carrying only DENY or RESTRICT_TOKEN_TYPES.
         </mat-error>
       } @else if (
         hasError(stage().failure_threshold, ERR.required) && !hasError(stage().failure_threshold, ERR.parse)
@@ -98,11 +98,11 @@
         <mat-error i18n="@@conditionalAccess.failureThresholdRequired">Failure threshold is required.</mat-error>
       } @else if (hasAnyError(stage().failure_threshold, thresholdNumberErrorKinds)) {
         <mat-error i18n="@@conditionalAccess.failureThresholdWholeNumber">
-          Enter a whole number of at least 1, or 0 on a stage carrying only DENY.
+          Enter a whole number of at least 1, or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES.
         </mat-error>
       } @else if (zeroThresholdHint()) {
         <mat-hint i18n="@@conditionalAccess.numberTrackedEventsTrigger2"
-          >Number of tracked events that trigger this stage. 0 means always, for this DENY rule.</mat-hint
+          >Number of tracked events that trigger this stage. 0 means always, for this standing rule.</mat-hint
         >
       } @else {
         <mat-hint i18n="@@conditionalAccess.numberTrackedEventsTrigger"

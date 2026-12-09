@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from privacyidea.lib import lazy_gettext
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, CountMode,
                                                                               TRACKABLE_EVENT_TYPES)
+from privacyidea.lib.conditional_access.conditions import ConditionOperator, ConditionType
 from privacyidea.lib.conditional_access.engine import ConditionalAccessAction, ConditionalAccessTarget
 from privacyidea.lib.log import log_with
 
@@ -301,9 +302,107 @@ IP_RATE_LIMITING = ConditionalAccessPolicyTemplate(
         ],
     })
 
+_PASSKEY_ONLY = {"mode": "allow", "token_types": ["passkey"]}
+_EXCLUDE_SMS = {"mode": "exclude", "token_types": ["sms"]}
+# Only the users who can use a passkey are restricted to one, so nobody is locked out by owning none.
+_OWNS_PASSKEY = {"condition_type": ConditionType.USER_TOKEN_TYPE, "operator": ConditionOperator.IN,
+                 "value": ["passkey"]}
+# Scopes a count to the authentications made with an SMS token.
+_USED_SMS = {"condition_type": ConditionType.TOKEN_TYPE, "operator": ConditionOperator.IN, "value": ["sms"]}
+# The failures a wrong SMS code produces: a wrong answer to the challenge, or a wrong code sent with the PIN.
+_WRONG_CODE_FAILURES = [AuthEventType.CHALLENGE_ANSWERED_FAIL, AuthEventType.MFA_FAIL, AuthEventType.TOKEN_ONLY_FAIL]
+
+PASSKEY_ONLY = ConditionalAccessPolicyTemplate(
+    key="passkey_only",
+    description=lazy_gettext("Let users who have a passkey authenticate only with it. Their other tokens are left out "
+                             "before any challenge is sent or OTP checked; users without a passkey are not affected. "
+                             "Starts in dry run: turn it off once the outcomes look right."),
+    policy={
+        "name": "Passkey Only",
+        "enabled": True,
+        "dry_run": True,
+        "target": ConditionalAccessTarget.USER,
+        "count_mode": CountMode.PER_REQUEST,
+        "reset_on_success": True,
+        # Threshold 0 on every stage: the policy counts nothing, so it tracks no event types.
+        "counter_types_to_track": [],
+        "conditions": [_OWNS_PASSKEY],
+        "stages": [
+            {"failure_threshold": 0,
+             "actions": [{"action_type": ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
+                          "action_value": _PASSKEY_ONLY}]},
+        ],
+    })
+
+PASSKEY_STEP_UP = ConditionalAccessPolicyTemplate(
+    key="passkey_step_up",
+    description=lazy_gettext("After repeated failed logins, let a user who has a passkey authenticate only with it "
+                             "until the failures age out of the window or the user logs in successfully."),
+    policy={
+        "name": "Step-Up to Passkey After Failures",
+        "time_window_seconds": 900,
+        "enabled": True,
+        "dry_run": False,
+        "target": ConditionalAccessTarget.USER,
+        "count_mode": CountMode.PER_ATTEMPT,
+        "reset_on_success": True,
+        "counter_types_to_track": list(_USER_AUTH_FAILURES),
+        "conditions": [_OWNS_PASSKEY],
+        "stages": [
+            {"failure_threshold": 3,
+             "actions": [{"action_type": ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
+                          "action_value": _PASSKEY_ONLY}]},
+        ],
+    })
+
+SMS_LOCK_USER = ConditionalAccessPolicyTemplate(
+    key="sms_lock_user",
+    description=lazy_gettext("Lock a user for 30 minutes after 5 wrong SMS codes in 15 minutes. Only "
+                             "authentications with an SMS token count, and only a successful SMS login resets the "
+                             "count."),
+    policy={
+        "name": "Lock User After Wrong SMS Codes",
+        "time_window_seconds": 900,
+        "enabled": True,
+        "dry_run": False,
+        "target": ConditionalAccessTarget.USER,
+        "count_mode": CountMode.PER_REQUEST,
+        "reset_on_success": True,
+        "counter_types_to_track": list(_WRONG_CODE_FAILURES),
+        "conditions": [_USED_SMS],
+        "stages": [
+            {"failure_threshold": 5,
+             "actions": [{"action_type": ConditionalAccessAction.LOCK_USER,
+                          "action_value": {"duration_seconds": 1800}}]},
+        ],
+    })
+
+SMS_EXCLUDE = ConditionalAccessPolicyTemplate(
+    key="sms_exclude",
+    description=lazy_gettext("After 5 wrong SMS codes in 15 minutes, leave the user's SMS tokens out of the "
+                             "authentication while their other tokens still work. SMS comes back as the failures age "
+                             "out of the window or after a successful SMS login."),
+    policy={
+        "name": "Exclude SMS After Wrong SMS Codes",
+        "time_window_seconds": 900,
+        "enabled": True,
+        "dry_run": False,
+        "target": ConditionalAccessTarget.USER,
+        "count_mode": CountMode.PER_REQUEST,
+        "reset_on_success": True,
+        "counter_types_to_track": list(_WRONG_CODE_FAILURES),
+        "conditions": [_USED_SMS],
+        "stages": [
+            {"failure_threshold": 5,
+             "actions": [{"action_type": ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
+                          "action_value": _EXCLUDE_SMS}]},
+        ],
+    })
+
 # The shipped catalog. Add a template by defining a constant and listing it here.
 _TEMPLATES = (PASSWORD_BRUTEFORCE, MFA_BRUTEFORCE, USER_RATE_LIMITING, USER_FAILED_RATE_LIMITING,
-              PASSWORD_SPRAYING, USER_ENUMERATION, IP_FAILED_RATE_LIMITING, IP_RATE_LIMITING)
+              PASSWORD_SPRAYING, USER_ENUMERATION, IP_FAILED_RATE_LIMITING, IP_RATE_LIMITING,
+              PASSKEY_ONLY, PASSKEY_STEP_UP, SMS_LOCK_USER, SMS_EXCLUDE)
 
 
 @log_with(log)

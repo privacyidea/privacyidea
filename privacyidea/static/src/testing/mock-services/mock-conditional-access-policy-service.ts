@@ -53,9 +53,13 @@ export class MockConditionalAccessPolicyService implements ConditionalAccessPoli
 
   targetsResource = new MockHttpResourceRef(MockPiResponse.fromValue<Record<string, TargetConstraints>>({}));
 
-  actionsByTarget = signal<Record<string, ConditionalAccessActionType[]>>({});
+  actionsByTarget = signal<Record<ConditionalAccessTarget, ConditionalAccessActionType[]>>(
+    {} as Record<ConditionalAccessTarget, ConditionalAccessActionType[]>
+  );
 
-  countModesByTarget = signal<Record<string, CountMode[]>>({});
+  countModesByTarget = signal<Record<ConditionalAccessTarget, CountMode[]>>(
+    {} as Record<ConditionalAccessTarget, CountMode[]>
+  );
   // Empty by default, so a spec that does not opt in sees no per-stage action rules and is not gated by them.
   repeatableActionsByTarget = signal<Record<ConditionalAccessTarget, ConditionalAccessActionType[]>>(
     {} as Record<ConditionalAccessTarget, ConditionalAccessActionType[]>
@@ -70,6 +74,7 @@ export class MockConditionalAccessPolicyService implements ConditionalAccessPoli
   );
 
   targets = signal<ConditionalAccessTarget[]>([]);
+  tokenTypes = signal<string[]>([]);
 
   templatesResource = new MockHttpResourceRef(MockPiResponse.fromValue<ConditionalAccessPolicyTemplate[]>([]));
 

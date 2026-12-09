@@ -57,7 +57,8 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            build_reason_detail,
                                                                            NO_FIRST_FACTOR_KEY)
 from privacyidea.lib.conditional_access.request_context import (authentication_token_filter_active,
-                                                               confirm_attempt_for_serials, filter_authentication_tokens)
+                                                               confirm_attempt_for_serials,
+                                                               filter_authentication_tokens)
 from privacyidea.lib.error import PolicyError, UserError, AuthError, Error
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policies.helper import check_auth_time_limit

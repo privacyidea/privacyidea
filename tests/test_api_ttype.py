@@ -150,13 +150,15 @@ class TtypeAPITestCase(MyApiTestCase):
             self.assertIn(b"status=OK", res.data)
 
 
-class TtypeTokenFilterTestCase(ConditionalAccessApiTestCase):
+class TtypeTokenRestrictionTestCase(ConditionalAccessApiTestCase):
     def _exclude(self, ttype):
         path = f"/ttype/{ttype}"
         self.assertNotIn(path, AUTHENTICATING_ENDPOINTS)  # Not an authentication-log filter choice.
         create_conditional_access_policy(
-            name="exclude", priority=1, target="token_filter",
-            token_filter={"mode": "exclude", "token_types": [ttype]},
+            name="exclude", priority=1, target="user", time_window_seconds=600, counter_types_to_track=["MFA_FAIL"],
+            stages=[{"failure_threshold": 0, "actions": [{"action_type": "RESTRICT_TOKEN_TYPES",
+                                                          "action_value": {"mode": "exclude",
+                                                                           "token_types": [ttype]}}]}],
             conditions=[{"condition_type": "ENDPOINT", "operator": "IN", "value": [path]},
                         {"condition_type": "USER_REALM", "operator": "IN", "value": [self.realm1]}])
 

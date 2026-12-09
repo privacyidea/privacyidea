@@ -103,6 +103,11 @@ class CAContext:
         rows that an earlier evaluation already counted, not just this request's own contribution. ``None``/empty
         when unavailable (outside a request context, or nothing written yet), in which case that count simply is
         not computed.
+    :ivar token_types: the types of the tokens the request's own authentication-log row names, lower case. Set only
+        post-auth, from that row; before the authentication no token has been used yet, which ``None`` says.
+        A ``TOKEN_TYPE`` condition therefore decides only after the authentication (see
+        :data:`~privacyidea.lib.conditional_access.conditions.CONDITION_TYPES`). An empty set means the row names no
+        token.
 
     Note what is deliberately *absent*: the authentication log's ``client_label``
     (the ``client_id`` parameter, falling back to the User-Agent header). It
@@ -119,3 +124,4 @@ class CAContext:
     # Last, so the positional order callers build this with - (user, source_ip) - keeps meaning what it did.
     username: str | None = None
     own_row_ids: "tuple[int, ...] | None" = None
+    token_types: "frozenset[str] | None" = None

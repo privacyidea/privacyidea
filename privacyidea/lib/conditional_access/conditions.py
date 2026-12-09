@@ -79,11 +79,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import or_
+from sqlalchemy import exists, false, func, not_, or_, select, true
 
 from privacyidea.lib import lazy_gettext
 from privacyidea.lib.conditional_access.authentication_event_types import AuthLogUserRole
-from privacyidea.models import AuthenticationLog
+from privacyidea.models import AuthenticationLog, AuthenticationLogToken
 
 if TYPE_CHECKING:
     from privacyidea.lib.conditional_access.context import CAContext
@@ -202,6 +202,45 @@ class ConditionTypeSpec:
     resolve: Callable[["CAContext"], Any]
     choices: Callable[[], list[str]] | None = None
     log_column: Any | None = None
+    #: ``(operator, actual, values) -> bool`` for a type whose value is a set, which a plain membership test cannot
+    #: compare. ``None`` uses the operator's own :attr:`OperatorSpec.apply`.
+    compare: Callable[[str, Any, list[str]], bool] | None = None
+    #: ``(operator, values) -> predicate`` for a type recorded outside the log row itself, which a single column
+    #: cannot express. ``None`` uses the operator's :attr:`OperatorSpec.sql` on :attr:`log_column`.
+    sql: Callable[[str, list[str]], Any] | None = None
+    #: ``(row) -> value`` read off an authentication-log row for the attempt counter; ``None`` reads
+    #: :attr:`log_column`.
+    row_value: Callable[[Any], Any] | None = None
+    #: A property of the user rather than of an authentication, so it has nothing to scope a count by: it only
+    #: decides whether the policy applies, and a count over the subject's rows is left as it is.
+    count_neutral: bool = False
+    #: Known only once the authentication has used a token. Before that the resolver returns ``None``, and the
+    #: condition is left to the count, which it scopes, instead of being treated as missing.
+    decided_after_authentication: bool = False
+
+    @property
+    def scopes_count(self) -> bool:
+        """Whether a condition of this type can narrow a count to the rows it describes."""
+        return self.sql is not None or self.log_column is not None
+
+    def sql_predicate(self, operator: str, values: list[str]) -> Any:
+        """The condition as a predicate on ``authentication_log``, for a type that :attr:`scopes_count`."""
+        if self.sql is not None:
+            return self.sql(operator, values)
+        return OPERATORS[operator].sql(self.log_column, values)
+
+    def read_row(self, row) -> Any:
+        """The value of this type on an authentication-log *row*, for a type that :attr:`scopes_count`."""
+        if self.row_value is not None:
+            return self.row_value(row)
+        # log_column is a mapped column; .key is the attribute name holding the same value on the row.
+        return getattr(row, self.log_column.key)
+
+    def matches(self, operator: "OperatorSpec", actual: Any, values: list[str]) -> bool:
+        """Compare a value that is present (not ``None``) with the condition's *values*."""
+        if self.compare is not None:
+            return self.compare(operator.name, actual, values)
+        return operator.apply(actual, values)
 
 
 class ConditionType(StrEnum):
@@ -209,6 +248,8 @@ class ConditionType(StrEnum):
     USER_REALM = "USER_REALM"
     USER_ROLE = "USER_ROLE"
     ENDPOINT = "ENDPOINT"
+    TOKEN_TYPE = "TOKEN_TYPE"
+    USER_TOKEN_TYPE = "USER_TOKEN_TYPE"
 
 
 def _resolve_user_realm(context: "CAContext") -> Any:
@@ -237,7 +278,14 @@ def _resolve_endpoint(context: "CAContext") -> Any:
     return context.endpoint or None
 
 
-# Endpoints that record authentication-log rows, offered by the log's endpoint filter.
+# The endpoints an authentication can arrive at, i.e. the paths that record an authentication-log row. The vocabulary
+# of an ENDPOINT condition and of the log's endpoint filter, so both offer a list instead of a path typed by hand that
+# would silently never match.
+#
+# Hard-coded because it cannot be derived: whether a route authenticates is decided by it calling
+# ``log_authentication``, which no registry records. **A new authenticating endpoint has to be added here**, and
+# EndpointConditionChoicesTestCase asserts every path listed is a route this app actually serves, so a rename cannot
+# leave a dead choice behind.
 AUTHENTICATING_ENDPOINTS: tuple[str, ...] = (
     "/auth",
     "/validate/check",
@@ -248,11 +296,117 @@ AUTHENTICATING_ENDPOINTS: tuple[str, ...] = (
     # Recognition of a remembered device. Not an authentication, but it records the refusals of conditional access
     # (lock, block, deny) and a replayed device cookie (DEVICE_TOKEN_REUSED).
     "/validate/remember_device",
+    # The out-of-band push answer. The route is /ttype/<ttype>, but push is the only token type that authenticates
+    # through it, so the path it is reached under is what an admin selects.
     "/ttype/push",
 )
 
 # These additional endpoints consult token filters but do not produce authentication-log rows.
 CONDITION_ENDPOINTS = (*AUTHENTICATING_ENDPOINTS, "/ttype/tiqr", "/ttype/yubikey")
+
+
+def _resolve_token_types(context: "CAContext") -> Any:
+    """
+    The types of the tokens the authentication used, or ``None`` before it used any (see
+    :attr:`~privacyidea.lib.conditional_access.context.CAContext.token_types`).
+    """
+    return context.token_types
+
+
+def _compare_used_token_types(operator: str, actual: frozenset[str], values: list[str]) -> bool:
+    """
+    Compare the tokens an authentication names with the condition's types.
+
+    An authentication can name several tokens when it cannot tell which one failed (a challenge sent to several of
+    them, or a PIN they share), and any of them may be the one the request was about. The comparison therefore
+    holds when **any** token satisfies it: ``IN`` when one of them has a listed type, ``NOT_IN`` when one of them has
+    another type. An authentication of only listed types is the one a ``NOT_IN`` leaves out, so naming an exempt
+    token next to another can never take a failure out of a count. One that names no token is missing, as for every
+    condition.
+    """
+    if not actual:
+        return OPERATORS[operator].matches_missing
+    if operator == ConditionOperator.IN:
+        return any(token_type in values for token_type in actual)
+    return any(token_type not in values for token_type in actual)
+
+
+def _used_token_type_sql(operator: str, values: list[str]) -> Any:
+    """The SQL form of :func:`_compare_used_token_types`, an ``EXISTS`` on the row's tokens."""
+    own_tokens = AuthenticationLogToken.auth_log_id == AuthenticationLog.id
+    if operator == ConditionOperator.IN:
+        return exists(select(AuthenticationLogToken.id).where(own_tokens,
+                                                              AuthenticationLogToken.token_type.in_(values)))
+    # A row without tokens is missing and NOT_IN counts it; one with tokens counts if any of them is not listed.
+    return or_(not_(exists(select(AuthenticationLogToken.id).where(own_tokens))),
+               exists(select(AuthenticationLogToken.id).where(own_tokens,
+                                                              AuthenticationLogToken.token_type.notin_(values))))
+
+
+def _row_token_types(row) -> frozenset[str]:
+    """The token types an authentication-log row names (its ``tokens`` must be loaded)."""
+    return frozenset(token.token_type for token in row.tokens)
+
+
+def _resolve_user_token_types(context: "CAContext") -> Any:
+    """
+    The types of the tokens the user owns and can authenticate with, or ``None`` when the request has no resolved
+    user (see :func:`user_token_types`).
+    """
+    user = context.user
+    if not user or not user.uid:
+        return None
+    return user_token_types(user)
+
+
+def _compare_owned_token_types(operator: str, actual: frozenset[str], values: list[str]) -> bool:
+    """``IN``: the user owns a token of a listed type. ``NOT_IN``: the user owns none."""
+    owns_one = any(token_type in values for token_type in actual)
+    return owns_one if operator == ConditionOperator.IN else not owns_one
+
+
+# Rollout states in which a token is set up and can authenticate. Every other state is an enrollment under way or
+# one that failed.
+_USABLE_ROLLOUT_STATES = ("", "enrolled")
+
+
+def user_token_types(user) -> frozenset[str]:
+    """
+    The types of the tokens *user* owns and can authenticate with: active, not revoked, not locked and enrolled. Read
+    on the conditional-access session, so this works the same before the authentication and after the response, and
+    cached for the rest of the request.
+
+    A token's fail counter is deliberately not considered. It changes with every failed attempt, so an attacker could
+    exhaust it to take a token out of this set, and with it the user out of a policy meant for owners of that type.
+    """
+    # Deferred: the session module and the models pull in configuration that this module must not import at load.
+    from privacyidea.lib.conditional_access.session import get_ca_session
+    from privacyidea.lib.framework import get_request_local_store
+    from privacyidea.models import Realm, Token, TokenOwner
+    from flask import has_request_context
+
+    key = (str(user.uid), (user.resolver or "").lower(), (user.realm or "").lower())
+    cache = get_request_local_store().setdefault("ca_user_token_types", {}) if has_request_context() else {}
+    if key in cache:
+        return cache[key]
+    owner = [TokenOwner.user_id == key[0], func.lower(TokenOwner.resolver) == key[1]]
+    if user.realm:
+        owner.append(TokenOwner.realm_id.in_(select(Realm.id).where(func.lower(Realm.name) == key[2])))
+    rows = get_ca_session().scalars(
+        select(Token.tokentype).join(TokenOwner, TokenOwner.token_id == Token.id)
+        .where(*owner, Token.active == true(),
+               or_(Token.revoked.is_(None), Token.revoked == false()),
+               or_(Token.locked.is_(None), Token.locked == false()),
+               or_(Token.rollout_state.is_(None), Token.rollout_state.in_(_USABLE_ROLLOUT_STATES)))).all()
+    result = frozenset(token_type.lower() for token_type in rows if token_type)
+    cache[key] = result
+    return result
+
+
+def _token_type_choices() -> list[str]:
+    """The registered token types. Imported lazily to keep this module free of a config import cycle."""
+    from privacyidea.lib.config import get_token_types
+    return sorted(set(get_token_types()))
 
 
 def _realm_choices() -> list[str]:
@@ -285,6 +439,24 @@ CONDITION_TYPES: dict[str, ConditionTypeSpec] = {
         resolve=_resolve_endpoint,
         choices=lambda: sorted(CONDITION_ENDPOINTS),
         log_column=AuthenticationLog.endpoint),
+    ConditionType.TOKEN_TYPE: ConditionTypeSpec(
+        name=ConditionType.TOKEN_TYPE,
+        label=lazy_gettext("Token type"),
+        operators=frozenset({ConditionOperator.IN, ConditionOperator.NOT_IN}),
+        resolve=_resolve_token_types,
+        choices=_token_type_choices,
+        compare=_compare_used_token_types,
+        sql=_used_token_type_sql,
+        row_value=_row_token_types,
+        decided_after_authentication=True),
+    ConditionType.USER_TOKEN_TYPE: ConditionTypeSpec(
+        name=ConditionType.USER_TOKEN_TYPE,
+        label=lazy_gettext("User has token type"),
+        operators=frozenset({ConditionOperator.IN, ConditionOperator.NOT_IN}),
+        resolve=_resolve_user_token_types,
+        choices=_token_type_choices,
+        compare=_compare_owned_token_types,
+        count_neutral=True),
 }
 
 
@@ -350,8 +522,12 @@ def condition_matches(condition: "ConditionalAccessPolicyCondition", context: "C
     try:
         actual = spec.resolve(context)
         if actual is None:
+            # Before the authentication used a token there is nothing to compare, and the condition is not
+            # missing either: it decides through the count it scopes.
+            if spec.decided_after_authentication:
+                return True
             return operator.matches_missing
-        return operator.apply(actual, condition.value)
+        return spec.matches(operator, actual, condition.value)
     except Exception as ex:
         log.warning(f"Condition {condition.condition_type!r} of policy {policy_name!r} could not be "
                     f"evaluated: {ex!r}; treating it as not matching.")
@@ -388,7 +564,9 @@ def conditions_match_row(policy: "ConditionalAccessPolicy", row) -> bool:
     for condition in policy.conditions:
         spec = CONDITION_TYPES.get(condition.condition_type)
         operator = OPERATORS.get(condition.operator)
-        if spec is None or operator is None or spec.log_column is None:
+        if spec is not None and spec.count_neutral:
+            continue
+        if spec is None or operator is None or not spec.scopes_count:
             log.warning(f"Policy {policy.name!r} carries a condition that cannot be evaluated against an "
                         f"authentication-log row ({condition.condition_type!r} / {condition.operator!r}); "
                         f"treating it as not matching.")
@@ -396,13 +574,12 @@ def conditions_match_row(policy: "ConditionalAccessPolicy", row) -> bool:
         if not _values_are_well_formed(condition, policy.name):
             return False
         try:
-            # log_column is a mapped column; .key is the attribute name holding the same value on the row.
-            actual = getattr(row, spec.log_column.key)
+            actual = spec.read_row(row)
             if actual is None:
                 if not operator.matches_missing:
                     return False
                 continue
-            if not operator.apply(actual, condition.value):
+            if not spec.matches(operator, actual, condition.value):
                 return False
         except Exception as ex:
             log.warning(f"Condition {condition.condition_type!r} of policy {policy.name!r} could not be "
@@ -457,13 +634,15 @@ def policy_conditions_are_scopable(policy: "ConditionalAccessPolicy") -> bool:
         :func:`condition_sql_filters` can express all of them. False means the
         count must be left unscoped.
     """
-    if not policy.conditions:
+    scoping = [condition for condition in policy.conditions
+               if not ((spec := CONDITION_TYPES.get(condition.condition_type)) is not None and spec.count_neutral)]
+    if not scoping:
         return False
     return all(
         (spec := CONDITION_TYPES.get(condition.condition_type)) is not None
-        and spec.log_column is not None
+        and spec.scopes_count
         and condition.operator in OPERATORS
-        for condition in policy.conditions
+        for condition in scoping
     )
 
 
@@ -498,12 +677,14 @@ def condition_sql_filters(policy: "ConditionalAccessPolicy") -> list:
     for condition in policy.conditions:
         spec = CONDITION_TYPES.get(condition.condition_type)
         operator = OPERATORS.get(condition.operator)
-        if spec is None or spec.log_column is None or operator is None:
+        if spec is not None and spec.count_neutral:
+            continue
+        if spec is None or not spec.scopes_count or operator is None:
             log.warning(f"Policy {policy.name!r} carries a condition that cannot scope a count "
                         f"({condition.condition_type!r} / {condition.operator!r}); it is not applied to the query.")
             continue
         values = condition.value if isinstance(condition.value, (list, tuple)) else []
-        filters.append(operator.sql(spec.log_column, list(values)))
+        filters.append(spec.sql_predicate(operator.name, list(values)))
     return filters
 
 

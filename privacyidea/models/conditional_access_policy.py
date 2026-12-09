@@ -72,9 +72,8 @@ class ConditionalAccessPolicy(MethodsMixin, db.Model):
     # With dry_run set, the policy is evaluated and logged but no action is enforced.
     dry_run: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     priority: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Counter policies act on "user" or "source_ip"; "token_filter" policies have no counters.
+    # The identity this policy counts and acts on: "user" or "source_ip".
     target: Mapped[str] = mapped_column(Unicode(100), nullable=False)
-    token_filter: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     # Counting mode against the stage thresholds: per authentication_log row
     # (PER_REQUEST) or per whole authentication attempt (PER_ATTEMPT).
     count_mode: Mapped[str] = mapped_column(Unicode(20), default=CountMode.PER_REQUEST, nullable=False)

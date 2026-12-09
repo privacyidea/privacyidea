@@ -51,6 +51,7 @@ import {
   ConditionalAccessPolicyServiceInterface,
   ConditionalAccessPolicy
 } from "@services/conditional-access/conditional-access-policy.service";
+import { stagesAreStanding } from "@services/conditional-access/conditional-access-policy-form";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
@@ -115,7 +116,7 @@ export class ConditionalAccessComponent implements OnDestroy {
   // Rows selected via the checkbox column; the "Delete Selected" table action acts on these.
   policySelection = signal<ConditionalAccessPolicy[]>([]);
 
-  priorityReorderHint = $localize`:@@conditionalAccess.priorityOrder:Move policies with the arrows in the Priority column to change their evaluation order. The lowest priority number comes first.`;
+  priorityReorderHint = $localize`:@@conditionalAccess.movePoliciesArrowsPriority:Move policies with the arrows in the Priority column to change the order they are evaluated in. Priority only decides which DENY policy is named when a request is refused; lock, block and email actions all run regardless of it.`;
   priorityReorderHintAriaLabel = $localize`:@@conditionalAccess.aboutRearrangingPriorities:About rearranging priorities`;
 
   @ViewChild(MatSort) sort!: MatSort;
@@ -140,9 +141,7 @@ export class ConditionalAccessComponent implements OnDestroy {
     dataSource.sort = this.sort;
     dataSource.filterPredicate = (policy: ConditionalAccessPolicy, filter: string) =>
       policy.name.toLowerCase().includes(filter) ||
-      (policy.token_filter?.token_types ?? policy.counter_types_to_track ?? []).some((type) =>
-        type.toLowerCase().includes(filter)
-      );
+      policy.counter_types_to_track.some((type) => type.toLowerCase().includes(filter));
     return dataSource;
   });
 
@@ -431,15 +430,10 @@ export class ConditionalAccessComponent implements OnDestroy {
   }
 
   thresholdDisplay(policy: ConditionalAccessPolicy): string {
-    return policy.target === "token_filter" ? "—" : policy.stages.map((stage) => stage.failure_threshold).join(", ");
+    return policy.stages.map((stage) => stage.failure_threshold).join(", ");
   }
 
   actionsDisplay(policy: ConditionalAccessPolicy): string {
-    if (policy.target === "token_filter") {
-      return policy.token_filter?.mode === "allow"
-        ? $localize`:@@conditionalAccess.allowTypes:Allow only selected types`
-        : $localize`:@@conditionalAccess.excludeTypes:Exclude selected types`;
-    }
     return policy.stages.flatMap((stage) => stage.actions.map((action) => action.action_type)).join(", ");
   }
 
@@ -556,7 +550,7 @@ export class ConditionalAccessComponent implements OnDestroy {
         // Policies actually leaving dry-run in this batch: ask once, up front, whether to reset
         // their counters, same as the single-row toggle.
         const leavingDryRun = targets.filter(
-          ({ policy, target }) => policy.target !== "token_filter" && policy.dry_run && !target
+          ({ policy, target }) => policy.dry_run && !target && this.countsEvents(policy)
         );
         let resetCounters = true;
         if (leavingDryRun.length > 0) {
@@ -573,11 +567,7 @@ export class ConditionalAccessComponent implements OnDestroy {
           resetCounters = result.resetCounters;
         }
         targets.forEach(({ policy, target }) =>
-          this.policyService.setDryRun(
-            policy.id,
-            target,
-            target || policy.target === "token_filter" ? undefined : resetCounters
-          )
+          this.policyService.setDryRun(policy.id, target, target ? undefined : resetCounters)
         );
         this.policySelection.set([]);
       });
@@ -603,14 +593,20 @@ export class ConditionalAccessComponent implements OnDestroy {
     }
   }
 
+  // Whether a stage of the policy counts; with every stage at threshold 0 it counts nothing (see stagesAreStanding).
+  countsEvents(policy: ConditionalAccessPolicy): boolean {
+    return !stagesAreStanding(policy.stages);
+  }
+
   async onToggleDryRun(policy: ConditionalAccessPolicy, toggle?: MatSlideToggle): Promise<void> {
-    if (policy.target === "token_filter") {
-      this.policyService.setDryRun(policy.id, !policy.dry_run);
-      return;
-    }
     if (!policy.dry_run) {
       // Turning dry run on: nothing to ask.
       this.policyService.setDryRun(policy.id, true);
+      return;
+    }
+    if (!this.countsEvents(policy)) {
+      // A policy that counts nothing has no trial events to keep or drop: nothing to ask.
+      this.policyService.setDryRun(policy.id, false);
       return;
     }
     const result = await this.dialogService.openDialogAsync<

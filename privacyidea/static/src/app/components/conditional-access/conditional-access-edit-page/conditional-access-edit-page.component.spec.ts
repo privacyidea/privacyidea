@@ -50,7 +50,6 @@ import {
   MockWebhookService
 } from "@testing/mock-services";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
-import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { BehaviorSubject } from "rxjs";
 import { DurationUnit } from "@utils/duration-unit.utils";
 import { ERR } from "@utils/form-rules.utils";
@@ -233,24 +232,6 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
 
   it("should show the edit title", () => {
     expect(component.title()).toEqual("Edit Conditional-Access Policy");
-  });
-
-  it("loads an existing filter without allowing conversion to a counter policy", () => {
-    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
-    policyServiceMock.policies.set([{ ...mockPolicy, target: "token_filter", stages: [], counter_types_to_track: [],
-      token_filter: { mode: "exclude", token_types: ["totp"] } }]);
-    fixture.detectChanges();
-    expect(component.targetOptions()).toEqual(["token_filter"]);
-    expect(component.policyForm.token_filter.mode().value()).toBe("exclude");
-    expect(component.tokenTypeOptions()).toContain("totp");
-    expect(component.canSave()).toBe(true);
-    component.policyForm.token_filter.mode().value.set("allow");
-    expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
-  });
-
-  it("does not offer conversion of an existing counter policy to a filter", () => {
-    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
-    expect(component.targetOptions()).toEqual(["user", "source_ip"]);
   });
 
   it("should register hasChanges/save/validChanges with PendingChangesService", () => {
@@ -635,12 +616,54 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
       stages: [{ failure_threshold: 0, actions: [] }]
     });
     expect(component.canSave()).toBe(false);
+    // A stage at threshold 0 counts nothing, so no tracked event type is asked for.
     expect(component.saveBlockers()).toEqual([
       "Name is required.",
       "Priority is required.",
-      "At least one tracked event type is required.",
-      "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY."
+      "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."
     ]);
+  });
+
+  describe("a policy whose stages all have threshold 0", () => {
+    const restrict = {
+      action_type: "RESTRICT_TOKEN_TYPES" as const,
+      action_value: { mode: "allow", token_types: ["hotp"] }
+    };
+
+    it("needs no tracked event types and disables what it would count with", () => {
+      patchPolicy(component, { counter_types_to_track: [], stages: [{ failure_threshold: 0, actions: [restrict] }] });
+      expect(component.counting()).toBe(false);
+      expect(component.saveBlockers()).toEqual([]);
+      const f = component.policyForm;
+      for (const field of [f.counter_types_to_track, f.time_window_value, f.time_window_unit, f.count_mode]) {
+        expect(field().disabled()).toBe(true);
+      }
+      expect(f.reset_on_success().disabled()).toBe(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain("Not counted: every stage has a threshold of 0");
+    });
+
+    it("refuses a token type condition, which only selects what is counted", () => {
+      patchPolicy(component, {
+        counter_types_to_track: [],
+        stages: [{ failure_threshold: 0, actions: [restrict] }],
+        conditions: [{ condition_type: "TOKEN_TYPE", operator: "IN", value: ["sms"] }]
+      });
+      expect(component.canSave()).toBe(false);
+      expect(component.saveBlockers()).toEqual([
+        'The token type condition selects which authentications count, but every stage has a threshold of 0 and nothing is counted. Use "User has token type", or raise a threshold.'
+      ]);
+      patchPolicy(component, { conditions: [{ condition_type: "USER_TOKEN_TYPE", operator: "IN", value: ["sms"] }] });
+      expect(component.saveBlockers()).toEqual([]);
+    });
+
+    it("asks for tracked event types again once a stage counts", () => {
+      patchPolicy(component, { counter_types_to_track: [], stages: [{ failure_threshold: 0, actions: [restrict] }] });
+      setStages(component, [{ failure_threshold: 3, actions: [restrict] }]);
+      expect(component.counting()).toBe(true);
+      expect(component.policyForm.counter_types_to_track().disabled()).toBe(false);
+      expect(component.saveBlockers()).toEqual(["At least one tracked event type is required."]);
+    });
   });
 
   it("should become invalid when stages is emptied", () => {
@@ -1012,7 +1035,7 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
         expect.arrayContaining([ERR.parse, ERR.required])
       );
       expect(component.saveBlockers()).toEqual([
-        "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY."
+        "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."
       ]);
     });
 
@@ -1562,26 +1585,6 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.canSave()).toBe(false);
   });
 
-  it("requires token types instead of event fields when creating a filter", async () => {
-    policyServiceMock.targets.set(["user", "source_ip", "token_filter"]);
-    policyServiceMock.targetsResource.set(MockPiResponse.fromValue({
-      token_filter: { token_types: ["totp"], actions: [], count_modes: [] }
-    }));
-    fixture.detectChanges();
-    await pickOption(fixture, "Target", 2);
-    component.policyForm.name().value.set("Allow TOTP");
-    helpers.setPriority("4");
-    expect(component.canSave()).toBe(false);
-    expect(component.saveBlockers()).toEqual(["Select at least one token type."]);
-    expect(fixture.nativeElement.textContent).not.toContain("Stages & Actions");
-    await pickOption(fixture, "Token types", 0);
-    expect(component.canSave()).toBe(true);
-    expect(component.editPolicy().token_filter).toEqual({ mode: "allow", token_types: ["totp"] });
-    helpers.setTarget("user");
-    expect(component.canSave()).toBe(false);
-    expect(component.editPolicy().token_filter).toBeUndefined();
-  });
-
   it("should show the missing-name hint immediately, without the field being touched first", () => {
     expect(component.policyForm.name().touched()).toBe(true);
     // mat-error only renders once the field is touched, so the DOM is checked as well.
@@ -1612,17 +1615,8 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.editPolicy().reset_counters_on_enforce).toBeUndefined();
   });
 
-  it("keeps the enabled setting visible and editable after switching from a new filter to a counter policy", () => {
-    const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
-    auth.actionAllowed.mockReturnValue(true);
-    helpers.setTarget("token_filter");
-    component.toggleEnabled(false);
-    helpers.setTarget("user");
-    const enabledToggle = fixture.nativeElement.querySelector('mat-slide-toggle[matTooltip="Toggle Enabled"]');
-    expect(enabledToggle.textContent.trim()).toBe("Disabled");
-    enabledToggle.querySelector("button").click();
-    fixture.detectChanges();
-    expect(component.editPolicy().enabled).toBe(true);
+  it("should not show the enabled toggle affordance calls without an id", () => {
+    component.toggleEnabled(true);
     expect(policyServiceMock.enablePolicy).not.toHaveBeenCalled();
     expect(policyServiceMock.disablePolicy).not.toHaveBeenCalled();
   });
