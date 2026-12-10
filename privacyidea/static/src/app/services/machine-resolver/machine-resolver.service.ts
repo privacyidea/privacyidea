@@ -52,8 +52,8 @@ export interface HostsMachineResolver extends MachineResolver {
 export interface LdapMachineResolverData extends MachineResolverData {
   type: "ldap";
   AUTHTYPE?: string;
-  TLS_VERIFY?: boolean;
-  START_TLS?: boolean;
+  TLS_VERIFY?: boolean | string;
+  START_TLS?: boolean | string;
   LDAPURI?: string;
   TLS_CA_FILE?: string;
   LDAPBASE?: string;

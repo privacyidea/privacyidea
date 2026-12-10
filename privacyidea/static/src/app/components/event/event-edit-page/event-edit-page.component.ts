@@ -52,7 +52,8 @@ import {
   EventService,
   isValidOrdering,
   MAX_ORDERING,
-  toEventHandlerSaveParams
+  toEventHandlerSaveParams,
+  withBooleanOptions
 } from "@services/event/event.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
@@ -160,7 +161,8 @@ export class EventEditPageComponent implements OnDestroy {
     );
     disabled(f.active, () => !this.authService.actionAllowed("eventhandling_write"));
   });
-  hasChanges = computed(() => comparableHandler(this.editEvent()) !== comparableHandler(this.event()));
+  savedEvent = computed<EventHandler>(() => this.withBooleans(this.event()));
+  hasChanges = computed(() => comparableHandler(this.editEvent()) !== comparableHandler(this.savedEvent()));
   // Validity of the options of the action, reported by the action tab
   validOptions = signal(false);
   canSave = computed(() => this.editForm().valid() && this.validOptions());
@@ -179,7 +181,7 @@ export class EventEditPageComponent implements OnDestroy {
         const handler = (this.eventService.eventHandlers() ?? []).find((h) => String(h.id) === id);
         if (handler) {
           this.event.set(deepCopy(handler));
-          this.editEvent.set(deepCopy(handler));
+          this.editEvent.set(this.withBooleans(deepCopy(handler)));
         }
       } else {
         this.isNewEvent.set(true);
@@ -198,11 +200,14 @@ export class EventEditPageComponent implements OnDestroy {
     effect(() => {
       const handlers = this.eventService.eventHandlers() ?? [];
       if (!this.isNewEvent() && this.editEventId && !this.hasChanges()) {
-        const found = handlers.find((h) => String(h.id) === this.editEventId);
-        if (found) {
-          this.event.set(deepCopy(found));
-          this.editEvent.set(deepCopy(found));
-        }
+        // The module actions are read by withBooleans only, a reload of them must not reset the form.
+        untracked(() => {
+          const found = handlers.find((h) => String(h.id) === this.editEventId);
+          if (found) {
+            this.event.set(deepCopy(found));
+            this.editEvent.set(this.withBooleans(deepCopy(found)));
+          }
+        });
       }
     });
 
@@ -232,6 +237,13 @@ export class EventEditPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.pendingChangesService.clearAllRegistrations();
+  }
+
+  // The action tab reports a bool option as a boolean, the server returns the stored string. The edited event handler
+  // starts with booleans too, so it equals the saved one. Otherwise the reload effect would loop on the tab's report.
+  private withBooleans(handler: EventHandler): EventHandler {
+    const definitions = this.eventService.moduleActions()[handler.action] ?? {};
+    return { ...handler, options: withBooleanOptions(handler.options ?? {}, definitions) } as EventHandler;
   }
 
   cancelEdit(): void {

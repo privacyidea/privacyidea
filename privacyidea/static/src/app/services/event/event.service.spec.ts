@@ -29,7 +29,13 @@ import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { MockContentService, MockDialogService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { of, Subject } from "rxjs";
-import { EventHandler, EventHandlerSaveParams, EventService, toEventHandlerSaveParams } from "./event.service";
+import {
+  EventHandler,
+  EventHandlerSaveParams,
+  EventService,
+  toEventHandlerSaveParams,
+  withBooleanOptions
+} from "./event.service";
 
 describe("EventService", () => {
   let service: EventService;
@@ -755,5 +761,30 @@ describe("EventService", () => {
 
       expect(response).toBeUndefined();
     });
+  });
+});
+
+describe("withBooleanOptions", () => {
+  const definitions = { flag: { type: "bool" }, text: { type: "str" } };
+
+  it("should turn a stored False into false", () => {
+    expect(withBooleanOptions({ flag: "False" }, definitions)).toEqual({ flag: false });
+  });
+
+  it("should turn a stored true or 1 into true", () => {
+    expect(withBooleanOptions({ flag: "true" }, definitions)).toEqual({ flag: true });
+    expect(withBooleanOptions({ flag: "1" }, definitions)).toEqual({ flag: true });
+  });
+
+  it("should keep an empty value", () => {
+    expect(withBooleanOptions({ flag: "" }, definitions)).toEqual({ flag: "" });
+  });
+
+  it("should keep an option without a definition", () => {
+    expect(withBooleanOptions({ other: "False" }, definitions)).toEqual({ other: "False" });
+  });
+
+  it("should keep an option that is not a bool", () => {
+    expect(withBooleanOptions({ text: "False" }, definitions)).toEqual({ text: "False" });
   });
 });
