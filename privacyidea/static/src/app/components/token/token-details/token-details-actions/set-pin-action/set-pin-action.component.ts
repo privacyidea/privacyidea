@@ -19,6 +19,7 @@
 import { Component, inject, signal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
+import { MatDivider } from "@angular/material/divider";
 import { MatIcon } from "@angular/material/icon";
 import { MatError, MatFormField, MatInput, MatLabel } from "@angular/material/input";
 import {
@@ -34,7 +35,7 @@ import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-set-pin-action",
-  imports: [FormField, MatError, MatIcon, MatButtonModule, MatFormField, MatLabel, MatInput],
+  imports: [FormField, MatError, MatIcon, MatButtonModule, MatDivider, MatFormField, MatLabel, MatInput],
   templateUrl: "./set-pin-action.component.html",
   styleUrl: "./set-pin-action.component.scss"
 })

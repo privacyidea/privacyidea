@@ -221,6 +221,15 @@ describe("ApiClientEditComponent", () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it("titles the edit page with the client name after a colon", async () => {
+    await setupEditMode();
+    fixture.detectChanges();
+
+    const title: HTMLElement = fixture.nativeElement.querySelector("h3");
+    expect(title.textContent?.trim()).toBe("Edit API Client: Existing Client");
+    expect(title.querySelector(".h3-color")?.textContent).toBe("Existing Client");
+  });
+
   it("should load the existing client and call updateClient in edit mode", async () => {
     await setupEditMode();
 

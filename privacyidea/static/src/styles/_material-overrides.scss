@@ -436,6 +436,12 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
   margin-bottom: 76px;
 }
 
+// Self-service content is centred beside the drawer; the margin moves the snackbar to the same centre. A handset
+// snackbar spans the full width and keeps its margin.
+body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset) .mat-mdc-snack-bar-container {
+  margin-left: calc(var(--drawer-width-self-service) + 8px);
+}
+
 .mat-mdc-snack-bar-container {
   .mdc-snackbar__label {
     white-space: pre-line;

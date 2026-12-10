@@ -365,6 +365,10 @@ characters ``+`` and ``-``.
    *1122* would be a valid PIN.
    *1177* would not be a valid PIN.
 
+For a random PIN (see :ref:`policy_otp_pin_random`), this policy applies to the
+token owner if the token already exists and has an owner. Otherwise it applies
+to the user in the request.
+
 .. versionadded:: 2.18
 
 otp_pin_set_random
@@ -402,6 +406,8 @@ If the ``resync`` action is defined, the administrator is
 allowed to resynchronize a token.
 
 .. versionadded:: 2.0
+
+.. _policy_assign:
 
 assign
 ~~~~~~

@@ -31,7 +31,8 @@ import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 @Component({
   selector: "app-verify-enrollment",
   imports: [DetailsCardComponent, MatFormField, MatError, MatInput, MatLabel, MatButton, MatIcon, FormField],
-  templateUrl: "./verify-enrollment.component.html"
+  templateUrl: "./verify-enrollment.component.html",
+  styleUrl: "./verify-enrollment.component.scss"
 })
 export class VerifyEnrollmentComponent {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);

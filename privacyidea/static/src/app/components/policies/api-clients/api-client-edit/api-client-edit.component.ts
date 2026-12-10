@@ -160,10 +160,6 @@ export class ApiClientEditComponent implements OnDestroy {
     return this.apiClientForm().dirty();
   }
 
-  cancelLabel(): string {
-    return this.hasChanges ? $localize`:@@common.cancel:Cancel` : $localize`:@@common.back:Back`;
-  }
-
   get canSave(): boolean {
     return this.apiClientForm().valid();
   }

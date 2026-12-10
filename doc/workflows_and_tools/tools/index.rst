@@ -554,7 +554,8 @@ depends on the collation of the database).
     The resolver of the user the container is assigned to.
 ``-i``, ``--info``
     An entry of the container info, given as ``<key>=<value>``. The key and the value may contain
-    ``*``, the value can not contain ``=``. Can only be given once.
+    ``*``. The first ``=`` separates the key from the value, so the value can contain ``=``, but the
+    key can not. Can only be given once.
 
     Example::
 

@@ -2,4 +2,9 @@
 
 .edit-template-layout {
   @include styles.main-component-style;
+  // Fixed, so long texts wrap and the width does not change with the selected container type or expanded rows. The
+  // terms in order: the widest token type form, the padding of the well (.expansion-well), the expansion panel body,
+  // the token list (.added-tokens-list) and this page, and 16px for the reserved scrollbar.
+  width: calc(var(--enroll-content-width) + 2 * 16px + 2 * 16px + 2 * 8px + 2 * 16px + 16px);
+  scrollbar-gutter: stable;
 }

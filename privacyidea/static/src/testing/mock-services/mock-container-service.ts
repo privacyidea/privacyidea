@@ -38,6 +38,7 @@ import { Observable, of, Subject } from "rxjs";
 import { Debouncer } from "@utils/debounce.utils";
 
 export class MockContainerService implements ContainerServiceInterface {
+  readonly maxDescriptionLength = 1024;
   containersForTokenType: Signal<string[]> = signal([]);
   compareWithTemplate: () => Promise<void> = jest.fn().mockResolvedValue(undefined);
   compareContainersWithTemplates = jest.fn().mockResolvedValue([] as ContainerTemplateComparisonRow[]);

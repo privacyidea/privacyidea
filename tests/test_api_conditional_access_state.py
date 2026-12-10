@@ -413,7 +413,8 @@ class ConditionalAccessStateApiTestCase(ConditionalAccessApiTestCase):
         self.assertFalse(res.json["result"]["value"]["permanent"])
 
     def test_set_user_lock_rejects_a_bad_duration(self):
-        for duration in ("soon", 0, -5):
+        # 10**20 seconds is after the last date that a datetime can hold
+        for duration in ("soon", 0, -5, 10 ** 20, str(10 ** 20)):
             res = self._request("lock/user", method="POST",
                                 json_data={"user": "cornelius", "realm": self.realm1,
                                            "duration_seconds": duration})
@@ -458,6 +459,13 @@ class ConditionalAccessStateApiTestCase(ConditionalAccessApiTestCase):
         self.assertEqual(200, res.status_code, res.json)
         self.assertEqual(RestrictionCause.MANUAL, res.json["result"]["value"]["block_cause"])
         self.assertEqual("203.0.113.9", BlockList.query.one().ip)
+
+    def test_add_blocklist_entry_rejects_a_duration_that_no_date_can_hold(self):
+        res = self._request("blocklist", method="POST",
+                            json_data={"ip": "203.0.113.9", "duration_seconds": 10 ** 20})
+        self.assertEqual(400, res.status_code, res.json)
+        self.assertIn("'duration_seconds' is too large", res.json["result"]["error"]["message"])
+        self.assertEqual(0, BlockList.query.count())
 
     def test_add_blocklist_entry_refuses_a_never_block_ip(self):
         res = self._request("blocklist", method="POST", json_data={"ip": "127.0.0.1"})
