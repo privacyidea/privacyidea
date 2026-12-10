@@ -750,8 +750,10 @@ def find_user_identity(login: str, realm: str) -> UserIdentity | None:
 
 
 #: The columns a listing of a client's remembered devices may be sorted by, keyed by the name the API accepts. The
-#: user is not among them: a device stores the resolver-stable identity of its user, not the login.
+#: user is not among them: a device stores the resolver-stable identity of its user, not the login. The realm sorts by
+#: its name, which needs a join with the realm table.
 SORTABLE_DEVICE_COLUMNS: dict[str, InstrumentedAttribute] = {
+    "realm": Realm.name,
     "created_at": RememberedDevice.created_at,
     "last_used_at": RememberedDevice.last_used_at,
     "expires_at": RememberedDevice.expires_at,
@@ -813,6 +815,8 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         condition = match_condition(column, value)
         if condition is not None:
             query = query.filter(condition)
+    if sort_by == "realm":
+        query = query.join(Realm, Realm.id == RememberedDevice.realm_id)
     return _device_page(query, page, page_size, order)
 
 

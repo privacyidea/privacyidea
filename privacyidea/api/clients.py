@@ -331,7 +331,7 @@ def list_client_remembered_devices_api(client_id):
     :query user_agent: optional user agent to narrow the listing to; ``*`` is a wildcard,
         which also makes the match case-insensitive.
     :query sortby: the column to sort by: ``created_at`` (default), ``last_used_at``,
-        ``expires_at``, ``ip_address`` or ``user_agent``. Devices without a value sort
+        ``expires_at``, ``realm``, ``ip_address`` or ``user_agent``. Devices without a value sort
         first or last depending on the database.
     :query sortdir: ``desc`` (default) or ``asc``.
     :status 200: ``result.value`` is a dict with ``devices`` (this page),

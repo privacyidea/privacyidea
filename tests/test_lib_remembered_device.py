@@ -18,7 +18,7 @@ from privacyidea.lib.remembered_device import (parse_cookie, build_cookie_value,
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, delete_policy, get_policies, set_policy
-from privacyidea.lib.realm import set_realm
+from privacyidea.lib.realm import delete_realm, set_realm
 from privacyidea.lib.serviceid import delete_serviceid, set_serviceid
 from privacyidea.lib.config import set_privacyidea_config, delete_privacyidea_config
 from privacyidea.lib.token import enable_token, get_one_token, init_token, remove_token, revoke_token
@@ -627,6 +627,24 @@ class RememberedDeviceLibTestCase(MyTestCase):
                 with self.subTest(sort_by=sort_by, sort_dir=sort_dir):
                     page = get_client_devices(client_id, sort_by=sort_by, sort_dir=sort_dir)
                     self.assertListEqual(expected, [devices[device.device_id] for device in page["devices"]])
+
+    def test_client_devices_sorted_by_realm_name(self):
+        client_id = self._client_id()
+        # Created in the opposite order of their names, so sorting by the realm id would show
+        set_realm("sort-zeta", [{"name": self.resolvername1}])
+        set_realm("sort-alpha", [{"name": self.resolvername1}])
+        devices = {}
+        for realm in ["sort-zeta", "sort-alpha"]:
+            self.addCleanup(delete_realm, realm)
+            identity = self._identity("sorted-realm", realm_id=User(login="cornelius", realm=realm).realm_id)
+            device, _cookie = create_remembered_device(identity, client_id)
+            devices[device.device_id] = realm
+
+        for sort_dir, expected in [("asc", ["sort-alpha", "sort-zeta"]), ("desc", ["sort-zeta", "sort-alpha"])]:
+            with self.subTest(sort_dir=sort_dir):
+                page = get_client_devices(client_id, sort_by="realm", sort_dir=sort_dir)
+                self.assertListEqual(expected, [devices[device.device_id] for device in page["devices"]])
+                self.assertEqual(2, page["count"])
 
     def test_client_devices_with_the_same_value_are_ordered_by_device_id(self):
         client_id = self._client_id()
