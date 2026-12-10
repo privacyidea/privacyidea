@@ -9,6 +9,10 @@ Version 3.14.2
   Fixes:
   * WebUI: An additional condition of a policy needs a value. Before, the policy editor accepted an empty value, and
     the server rejected the policy on saving (#6383)
+  * WebUI: In a multi-select list of the policy editor, "Select all" is the first entry of the list. Its checkbox
+    shows whether all, some or none of the entries are selected, and screen readers can reach it. Ctrl+A or Cmd+A
+    selects or deselects all entries at once. Screen readers read the entries without the "Only" control. When the
+    keyboard moves to "Only", they say how to select only this entry, and they confirm the selection (#6383)
   * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
     PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
