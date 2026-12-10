@@ -28,7 +28,7 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { BindType, LdapPreset, LDAPResolverData, ResolverService } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
 import { clearField, hasError, touchAll } from "@utils/form-state.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 
 interface LdapFormModel {
   SCOPE: string;
@@ -178,9 +178,9 @@ export class LdapResolverComponent {
         ...(initial.SCOPE !== undefined ? { SCOPE: initial.SCOPE } : {}),
         ...(initial.LDAPBASE !== undefined ? { LDAPBASE: initial.LDAPBASE } : {}),
         ...(initial.LDAPURI !== undefined ? { LDAPURI: initial.LDAPURI } : {}),
-        ...(initial.START_TLS !== undefined ? { START_TLS: parseBooleanValue(initial.START_TLS) } : {}),
+        ...(initial.START_TLS !== undefined ? { START_TLS: isTrue(initial.START_TLS) } : {}),
         ...(initial.TLS_VERSION !== undefined ? { TLS_VERSION: String(initial.TLS_VERSION) } : {}),
-        ...(initial.TLS_VERIFY !== undefined ? { TLS_VERIFY: parseBooleanValue(initial.TLS_VERIFY) } : {}),
+        ...(initial.TLS_VERIFY !== undefined ? { TLS_VERIFY: isTrue(initial.TLS_VERIFY) } : {}),
         ...(initial.TLS_CA_FILE !== undefined ? { TLS_CA_FILE: initial.TLS_CA_FILE } : {}),
         ...(initial.AUTHTYPE !== undefined ? { AUTHTYPE: initial.AUTHTYPE } : {}),
         ...(initial.BINDPW !== undefined ? { BINDPW: initial.BINDPW } : {}),
@@ -192,10 +192,10 @@ export class LdapResolverComponent {
         ...(initial.SERVERPOOL_ROUNDS !== undefined ? { SERVERPOOL_ROUNDS: Number(initial.SERVERPOOL_ROUNDS) } : {}),
         ...(initial.SERVERPOOL_SKIP !== undefined ? { SERVERPOOL_SKIP: Number(initial.SERVERPOOL_SKIP) } : {}),
         ...(initial.SERVERPOOL_PERSISTENT !== undefined
-          ? { SERVERPOOL_PERSISTENT: parseBooleanValue(initial.SERVERPOOL_PERSISTENT) }
+          ? { SERVERPOOL_PERSISTENT: isTrue(initial.SERVERPOOL_PERSISTENT) }
           : {}),
         ...(initial.SERVERPOOL_STRATEGY !== undefined ? { SERVERPOOL_STRATEGY: initial.SERVERPOOL_STRATEGY } : {}),
-        ...(initial.EDITABLE !== undefined ? { EDITABLE: parseBooleanValue(initial.EDITABLE) } : {}),
+        ...(initial.EDITABLE !== undefined ? { EDITABLE: isTrue(initial.EDITABLE) } : {}),
         ...(initial.OBJECT_CLASSES !== undefined ? { OBJECT_CLASSES: initial.OBJECT_CLASSES } : {}),
         ...(initial.DN_TEMPLATE !== undefined ? { DN_TEMPLATE: initial.DN_TEMPLATE } : {}),
         ...(initial.LOGINNAMEATTRIBUTE !== undefined ? { LOGINNAMEATTRIBUTE: initial.LOGINNAMEATTRIBUTE } : {}),
@@ -204,7 +204,7 @@ export class LdapResolverComponent {
         ...(initial.USERINFO !== undefined ? { USERINFO: initial.USERINFO } : {}),
         ...(initial.MULTIVALUEATTRIBUTES !== undefined ? { MULTIVALUEATTRIBUTES: initial.MULTIVALUEATTRIBUTES } : {}),
         ...(initial.recursive_group_search !== undefined
-          ? { recursive_group_search: parseBooleanValue(initial.recursive_group_search) }
+          ? { recursive_group_search: isTrue(initial.recursive_group_search) }
           : {}),
         ...(initial.group_base_dn !== undefined ? { group_base_dn: initial.group_base_dn } : {}),
         ...(initial.group_search_filter !== undefined ? { group_search_filter: initial.group_search_filter } : {}),
@@ -212,8 +212,8 @@ export class LdapResolverComponent {
         ...(initial.group_attribute_mapping_key !== undefined
           ? { group_attribute_mapping_key: initial.group_attribute_mapping_key }
           : {}),
-        ...(initial.NOREFERRALS !== undefined ? { NOREFERRALS: parseBooleanValue(initial.NOREFERRALS) } : {}),
-        ...(initial.NOSCHEMAS !== undefined ? { NOSCHEMAS: parseBooleanValue(initial.NOSCHEMAS) } : {})
+        ...(initial.NOREFERRALS !== undefined ? { NOREFERRALS: isTrue(initial.NOREFERRALS) } : {}),
+        ...(initial.NOSCHEMAS !== undefined ? { NOSCHEMAS: isTrue(initial.NOSCHEMAS) } : {})
       }));
       this.ldapForm().reset();
     });

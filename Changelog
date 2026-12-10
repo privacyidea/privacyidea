@@ -6,6 +6,13 @@ Version 3.14.2
     to the first one and shows a warning that required fields are missing or entries are invalid (#6407)
 
   Fixes:
+  * WebUI: A boolean option that the server stores as `False` or `0` shows as not set. This applies, for example, to
+    `attach_qrcode` of an event handler, to the options of a periodic task, to "Use SSL" and "Use HTTP proxy" of a
+    Microsoft CA connector, to the TLS options of an LDAP machine resolver, to the options of the LDAP, SQL and HTTP
+    user resolvers and to the user assignment of a token in a container template. Leaving an unchanged event handler
+    does not ask to save it (#6426)
+  * The container event handler and the container templates read the options `user`, `token` and the container states
+    as boolean values. A stored `False` or `0` does not count as set (#6426)
   * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
     PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)

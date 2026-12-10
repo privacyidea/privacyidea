@@ -46,7 +46,7 @@ import {
 } from "@services/resolver/resolver.service";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
 import { clearField, hasError, touchAll } from "@utils/form-state.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { HttpConfigComponent, HttpConfigModel } from "./http-config/http-config.component";
 import {
@@ -505,7 +505,7 @@ export class HttpResolverComponent {
     if (data.responseMapping !== undefined) updates.responseMapping = this.formatConfigValue(data.responseMapping);
     if (data.hasSpecialErrorHandler !== undefined) {
       // The server returns the stored value as a string
-      updates.hasSpecialErrorHandler = parseBooleanValue(data.hasSpecialErrorHandler as boolean | string);
+      updates.hasSpecialErrorHandler = isTrue(data.hasSpecialErrorHandler);
     }
     if (data.errorResponse !== undefined) updates.errorResponse = this.formatConfigValue(data.errorResponse);
     if (data.base_url !== undefined) updates.base_url = data.base_url;
@@ -514,8 +514,8 @@ export class HttpResolverComponent {
     if (data.client_secret !== undefined) updates.client_secret = data.client_secret;
     if (data.realm !== undefined) updates.realm = data.realm;
     if (data.headers !== undefined) updates.global_headers = this.formatConfigValue(data.headers);
-    if (data.Editable !== undefined) updates.Editable = parseBooleanValue(data.Editable);
-    if (data.verify_tls !== undefined) updates.verify_tls = parseBooleanValue(data.verify_tls);
+    if (data.Editable !== undefined) updates.Editable = isTrue(data.Editable);
+    if (data.verify_tls !== undefined) updates.verify_tls = isTrue(data.verify_tls);
     if (data.tls_ca_path !== undefined) updates.tls_ca_path = data.tls_ca_path;
     if (data.timeout !== undefined) updates.timeout = Number(data.timeout);
     if (data.username !== undefined) updates.username = data.username;

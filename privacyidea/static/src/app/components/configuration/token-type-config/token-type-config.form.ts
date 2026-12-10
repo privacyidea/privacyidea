@@ -60,7 +60,7 @@ import {
   YUBICO_URL
 } from "@constants/token.constants";
 import { ERR, requiredNonBlank, WHOLE_NUMBER_PATTERN } from "@utils/form-rules.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 
 /**
  * Model of the whole token type configuration form. `values` holds the system config entries in their wire
@@ -146,7 +146,7 @@ export function toTokenTypeConfigModel(config: Record<string, string>): TokenTyp
   for (const key of TOKEN_TYPE_CONFIG_KEYS) {
     values[key] ??= "";
   }
-  return { values, verifySsl: parseBooleanValue(config[REMOTE_VERIFY_SSL]) };
+  return { values, verifySsl: isTrue(config[REMOTE_VERIFY_SSL]) };
 }
 
 /**
@@ -160,7 +160,7 @@ export function toSystemConfig(model: TokenTypeConfigModel, backend: Record<stri
     if (value === "" && (isOmittedWhenEmpty(key) || (PANEL_KEY_SET.has(key) && !(key in backend)))) continue;
     config[key] = value;
   }
-  if (REMOTE_VERIFY_SSL in backend && parseBooleanValue(backend[REMOTE_VERIFY_SSL]) === model.verifySsl) {
+  if (REMOTE_VERIFY_SSL in backend && isTrue(backend[REMOTE_VERIFY_SSL]) === model.verifySsl) {
     config[REMOTE_VERIFY_SSL] = backend[REMOTE_VERIFY_SSL];
   } else if (model.verifySsl || REMOTE_VERIFY_SSL in backend) {
     config[REMOTE_VERIFY_SSL] = model.verifySsl ? "True" : "False";

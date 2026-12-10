@@ -847,4 +847,32 @@ describe("PeriodicTaskEditComponent", () => {
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS);
     });
   });
+  describe("Stored option values", () => {
+    const renderWithOptions = async (options: Record<string, string>) => {
+      const { fixture, component } = await createComponent({});
+      component.editTask.set({ ...EMPTY_PERIODIC_TASK, taskmodule: "EventCounter", options });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const box = (name: string) =>
+        fixture.nativeElement.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement;
+      return { fixture, component, box };
+    };
+
+    it.each(["False", "0"])("shows a bool option stored as %p as unchecked", async (stored) => {
+      const { box } = await renderWithOptions({ event_counter: "logins", reset_event_counter: stored });
+      expect(box("reset_event_counter").checked).toBe(false);
+    });
+
+    it("shows a bool option stored as True as checked (guard)", async () => {
+      const { box } = await renderWithOptions({ event_counter: "logins", reset_event_counter: "True" });
+      expect(box("reset_event_counter").checked).toBe(true);
+    });
+
+    it("shows a non-bool option as checked as soon as the key is present, whatever its value (guard)", async () => {
+      const { box } = await renderWithOptions({ event_counter: "logins", stats_key: "False" });
+      expect(box("stats_key").checked).toBe(true);
+      expect(box("reset_event_counter").checked).toBe(false);
+    });
+  });
 });

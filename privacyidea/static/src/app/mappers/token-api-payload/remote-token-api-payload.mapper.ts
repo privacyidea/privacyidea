@@ -18,7 +18,7 @@
  **/
 import { Injectable } from "@angular/core";
 import { TokenDetails } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   BaseApiPayloadMapper,
   TokenApiPayloadMapper,
@@ -78,7 +78,7 @@ export class RemoteApiPayloadMapper
       remoteUser: payload["remote.user"] ?? "",
       remoteRealm: payload["remote.realm"] ?? "",
       remoteResolver: payload["remote.resolver"] ?? "",
-      checkPinLocally: parseBooleanValue(payload["remote.local_checkpin"] ?? false)
+      checkPinLocally: isTrue(payload["remote.local_checkpin"])
     };
   }
 
@@ -91,7 +91,7 @@ export class RemoteApiPayloadMapper
       remoteUser: details.info?.["remote.user"] ?? "",
       remoteRealm: details.info?.["remote.realm"] ?? "",
       remoteResolver: details.info?.["remote.resolver"] ?? "",
-      checkPinLocally: parseBooleanValue(details.info?.["remote.local_checkpin"] ?? false)
+      checkPinLocally: isTrue(details.info?.["remote.local_checkpin"])
     };
 
     return enrollData;

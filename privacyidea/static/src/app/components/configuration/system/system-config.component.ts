@@ -37,7 +37,7 @@ import { SmtpService, SmtpServiceInterface } from "@services/smtp/smtp.service";
 import { SystemService, SystemServiceInterface } from "@services/system/system.service";
 import { ERR, WHOLE_NUMBER_PATTERN } from "@utils/form-rules.utils";
 import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
-import { isChecked } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import { SystemDocumentationDialogComponent } from "./system-documentation-dialog/system-documentation-dialog.component";
 
 /** The settings this page edits. An unset setting is `false` or `""`. */
@@ -223,9 +223,9 @@ export class SystemConfigComponent implements OnInit, OnDestroy {
       }
       if (this.isModelKey(key)) {
         this.storedKeys.add(key);
-        loaded[key] = BOOLEAN_KEYS.includes(key) ? isChecked(value) : value;
+        loaded[key] = BOOLEAN_KEYS.includes(key) ? isTrue(value) : value;
       } else {
-        extra[key] = PASS_THROUGH_BOOLEAN_KEYS.includes(key) ? isChecked(value) : value;
+        extra[key] = PASS_THROUGH_BOOLEAN_KEYS.includes(key) ? isTrue(value) : value;
       }
     }
     this.extraConfig = extra;

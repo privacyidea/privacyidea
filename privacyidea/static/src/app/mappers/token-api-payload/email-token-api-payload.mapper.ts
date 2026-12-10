@@ -18,7 +18,7 @@
  **/
 import { Injectable } from "@angular/core";
 import { TokenDetails } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   BaseApiPayloadMapper,
   TokenApiPayloadMapper,
@@ -62,7 +62,7 @@ export class EmailApiPayloadMapper extends BaseApiPayloadMapper implements Token
       ...baseData,
       type: "email",
       emailAddress: payload.email,
-      readEmailDynamically: parseBooleanValue(payload.dynamic_email ?? false)
+      readEmailDynamically: isTrue(payload.dynamic_email)
     };
   }
 
@@ -71,7 +71,7 @@ export class EmailApiPayloadMapper extends BaseApiPayloadMapper implements Token
       ...super.fromTokenDetailsToEnrollmentData(details),
       type: "email",
       emailAddress: details.info?.email ?? undefined,
-      readEmailDynamically: parseBooleanValue(details.info?.dynamic_email ?? false)
+      readEmailDynamically: isTrue(details.info?.dynamic_email)
     };
   }
 }

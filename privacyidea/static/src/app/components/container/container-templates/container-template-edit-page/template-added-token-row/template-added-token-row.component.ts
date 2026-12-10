@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   afterNextRender,
   Component,
@@ -66,7 +67,7 @@ export class TemplateAddedTokenRowComponent {
   private readonly elementRef = inject(ElementRef);
   private readonly injector = inject(Injector);
 
-  readonly userAssign = linkedSignal(() => this.tokenEnrollmentPayload().user === true);
+  readonly userAssign = linkedSignal(() => isTrue(this.tokenEnrollmentPayload().user));
   readonly userAssignField = form(this.userAssign);
   readonly changePinOnFirstUse = linkedSignal(() => this.tokenEnrollmentPayload().change_pin_on_first_use === true);
   readonly changePinOnFirstUseField = form(this.changePinOnFirstUse);
@@ -74,7 +75,7 @@ export class TemplateAddedTokenRowComponent {
   readonly hasCheckboxChanges = computed(() => {
     const payload = this.tokenEnrollmentPayload();
     return (
-      this.userAssign() !== (payload.user === true) ||
+      this.userAssign() !== isTrue(payload.user) ||
       this.changePinOnFirstUse() !== (payload.change_pin_on_first_use === true)
     );
   });
