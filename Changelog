@@ -3,7 +3,7 @@ Version 3.14.2
   Enhancements:
   * WebUI: Required fields show a red asterisk. The Save, Enroll and Create buttons and the buttons of dialogs stay
     enabled while a form is incomplete. A click saves nothing, shows every missing field in red, moves the focus
-    to the first one and shows a warning that required fields are missing (#6407)
+    to the first one and shows a warning that required fields are missing or entries are invalid (#6407)
 
   Fixes:
   * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the

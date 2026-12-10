@@ -21,6 +21,7 @@ import { afterNextRender, ElementRef, inject, Injector } from "@angular/core";
 import { FieldState, FieldTree, submit } from "@angular/forms/signals";
 import { ErrorStateMatcher } from "@angular/material/core";
 import { NotificationService } from "@services/notification/notification.service";
+import { ERR } from "./form-rules.utils";
 
 /**
  * True when `field` currently has an error of the given kind. Works for every field type
@@ -109,7 +110,9 @@ export type RevealTarget = FieldTree<unknown> | (() => void) | null | undefined;
  * Returns a function that touches every target and then focuses the first invalid field of the calling component.
  * A form tree is touched with `touchAll`, a callback is called for fields that are bound by hand. Whether the form
  * may go on stays the caller's decision, so blockers that are no fields stay with the form.
- * Unless `warning` is false, it also shows a warning, by default the common required-fields text.
+ * Unless `warning` is false, it also shows a warning. By default it names what the form trees report: a `required`
+ * error asks to fill in the required fields, other errors ask to correct the entries. A callback hides its fields'
+ * errors, so without a `required` error in a form tree the warning names both.
  */
 export function injectRevealInvalid(
   options: { warning?: string | false } = {}
@@ -118,6 +121,9 @@ export function injectRevealInvalid(
   const injector = inject(Injector);
   const notification = inject(NotificationService);
   return (...targets) => {
+    let missing = false;
+    let invalid = false;
+    let unknown = false;
     for (const target of targets) {
       if (!target) {
         continue;
@@ -126,10 +132,22 @@ export function injectRevealInvalid(
       const result: unknown = target();
       if (typeof (result as FieldState<unknown> | undefined)?.markAsTouched === "function") {
         void touchAll(target as FieldTree<unknown>);
+        const errors = (result as FieldState<unknown>).errorSummary();
+        missing ||= errors.some((error) => error.kind === ERR.required);
+        invalid ||= errors.length > 0;
+      } else {
+        unknown = true;
       }
     }
     if (options.warning !== false) {
-      notification.warning(options.warning ?? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
+      notification.warning(
+        options.warning ??
+          (missing
+            ? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`
+            : invalid && !unknown
+              ? $localize`:@@common.pleaseCorrectInvalid:Please correct invalid entries.`
+              : $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`)
+      );
     }
     afterNextRender({ read: () => focusFirstInvalid(host) }, { injector });
   };

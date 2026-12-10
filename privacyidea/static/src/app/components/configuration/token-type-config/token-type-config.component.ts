@@ -343,7 +343,7 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
     // invalid entry open themselves, the focus goes to the first invalid field.
     if (!(await touchAll(this.configForm))) {
       this.refusedSaves.update((count) => count + 1);
-      this.revealInvalid();
+      this.revealInvalid(this.configForm);
       return false;
     }
 
