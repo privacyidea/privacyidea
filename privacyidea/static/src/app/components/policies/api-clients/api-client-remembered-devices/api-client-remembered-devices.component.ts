@@ -17,16 +17,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { DatePipe } from "@angular/common";
-import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild } from "@angular/core";
-import { form, FormField } from "@angular/forms/signals";
+import { Component, computed, effect, ElementRef, inject, input, linkedSignal, viewChild } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatDividerModule } from "@angular/material/divider";
-import { MatInputModule } from "@angular/material/input";
+import { MatInput, MatInputModule } from "@angular/material/input";
 import { MatMenuModule } from "@angular/material/menu";
 import { MatPaginatorModule, PageEvent } from "@angular/material/paginator";
-import { MatSelectModule } from "@angular/material/select";
 import { Sort } from "@angular/material/sort";
 import { MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
@@ -45,7 +43,8 @@ import {
   ApiClientServiceInterface,
   ClientRememberedDevicesQuery,
   RememberedDevice,
-  RememberedDeviceSortColumn
+  RememberedDeviceSortColumn,
+  RememberedDevicesLoadError
 } from "@services/api-client/api-client.service";
 import { RememberedDevicesList } from "@services/api-client/remembered-devices-list";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -56,20 +55,22 @@ import { RealmService, RealmServiceInterface } from "@services/realm/realm.servi
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { Debouncer } from "@utils/debounce.utils";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
-import { buildFilterParams, filterParamsEqual } from "@utils/filter.utils";
+import { buildFilterParams, filterParamsEqual, withUser } from "@utils/filter.utils";
 
-const FILTER_KEYS = ["user", "ip_address", "user_agent"];
-// The backend looks a login up in the user store and matches it exactly
-const EXACT_FILTER_KEYS = new Set(["user"]);
-// No direction: the backend's default order, newest first, without any column showing as sorted
-const DEFAULT_SORT: Sort = { active: "created_at", direction: "" };
-const USER_KEYWORD_RE = /(^|\s)user:/i;
+const FILTER_KEYS = ["user", "realm", "ip_address", "user_agent"];
+// The backend looks a login up in the user store and matches it exactly, and a realm by its name
+const EXACT_FILTER_KEYS = new Set(["user", "realm"]);
+// The filter keys the revoke-all endpoint can apply
+const REVOKE_ALL_KEYS = new Set(["realm", "user"]);
+// The order the backend lists the devices in when no sort is sent
+const DEFAULT_SORT: Sort = { active: "created_at", direction: "desc" };
+// The keys whose values are looked up, so a change to them is applied with enter only
+const ENTER_ONLY_KEYS = ["user", "realm"];
 
 @Component({
   selector: "app-api-client-remembered-devices",
   standalone: true,
   imports: [
-    FormField,
     TooltipAriaLabelDirective,
     MatTableModule,
     MatButtonModule,
@@ -77,7 +78,6 @@ const USER_KEYWORD_RE = /(^|\s)user:/i;
     MatTooltipModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatPaginatorModule,
     DatePipe,
     TableStateComponent,
@@ -104,25 +104,24 @@ export class ApiClientRememberedDevicesComponent {
 
   clientId = input.required<string>();
 
-  // The realm filter, the keyword filter and the sort order reset whenever the viewed client changes, so a stale
-  // filter from a previous client (e.g. the router reusing this instance across a same-route client-to-client
-  // navigation) can't carry over. The page index resets to the first page on that change and on every filter or
-  // sort change.
-  realmFilter = linkedSignal({ source: () => this.clientId(), computation: () => "" });
-  realmFilterForm = form(this.realmFilter);
-
-  // The applied keyword filter
+  // The filter and the sort order reset whenever the viewed client changes, so a stale filter from a previous client
+  // (e.g. the router reusing this instance across a same-route client-to-client navigation) can't carry over. The
+  // page index resets to the first page on that change and on every filter or sort change.
   readonly filter = linkedSignal({ source: () => this.clientId(), computation: () => new FilterValue() });
   private readonly filterDebouncer = new Debouncer(this.filter);
   readonly filterDraft = this.filterDebouncer.draft;
-  // What the input holds, which runs ahead of the applied filter until a user filter is applied with enter
+  // What the input holds, which runs ahead of the applied filter until a user or realm filter is applied with enter
   readonly filterInputValue = linkedSignal({ source: () => this.filter().filterString, computation: (value) => value });
   readonly sort = linkedSignal<string, Sort>({ source: () => this.clientId(), computation: () => DEFAULT_SORT });
 
+  readonly realmOptions = computed(() => this.realmService.realmOptions());
+
   private readonly filterInput = viewChild<ElementRef<HTMLInputElement>>("filterInput");
+  private readonly filterMatInput = viewChild(MatInput);
 
   // Column names for the labels of the filter and sort buttons in the headers
   readonly userLabel = $localize`:@@common.user:User`;
+  readonly realmLabel = $localize`:@@common.realm:Realm`;
   readonly ipAddressLabel = $localize`:@@common.ipAddress:IP Address`;
   readonly userAgentLabel = $localize`:@@common.userAgent:User Agent`;
   readonly createdLabel = $localize`:@@token.created:Created`;
@@ -149,41 +148,59 @@ export class ApiClientRememberedDevicesComponent {
     () => buildFilterParams(this.filter().filterMap, FILTER_KEYS, EXACT_FILTER_KEYS),
     { equal: filterParamsEqual }
   );
-  readonly keywordFilterActive = computed(() => Object.keys(this.filterParams()).length > 0);
+  readonly realmFilter = computed(() => this.filterParams()["realm"] ?? "");
+  readonly filterActive = computed(() => Object.keys(this.filterParams()).length > 0);
   // A login is only looked up in one realm, so a user filter needs a realm
   readonly userFilterWithoutRealm = computed(() => !!this.filterParams()["user"] && !this.realmFilter());
+  // The applied filter cannot be sent, so the input is invalid
+  readonly filterInvalid = computed(() => this.userFilterWithoutRealm());
+  // The filter the shown devices were loaded with. An invalid filter is not sent, so the table keeps its rows and the
+  // only change the user sees is the error on the filter input.
+  private readonly loadedFilterParams = linkedSignal<
+    { params: Record<string, string>; invalid: boolean },
+    Record<string, string>
+  >({
+    source: () => ({ params: this.filterParams(), invalid: this.filterInvalid() }),
+    computation: (source, previous) => (source.invalid && previous ? previous.value : source.params),
+    equal: filterParamsEqual
+  });
+  // What "Revoke All" revokes: the endpoint narrows to a realm or to a user in a realm, so any other filter, or an
+  // invalid one that the shown devices do not match, leaves it nothing it could revoke as shown (undefined)
+  readonly revokeAllScope = computed<{ realm?: string; user?: string } | undefined>(() => {
+    const params = this.filterParams();
+    if (this.filterInvalid() || Object.keys(params).some((key) => !REVOKE_ALL_KEYS.has(key))) return undefined;
+    return { realm: params["realm"], user: params["user"] };
+  });
   readonly showApplyHint = computed(
-    () =>
-      this.filterInputValue().trim() !== this.filter().filterString.trim() &&
-      USER_KEYWORD_RE.test(this.filterInputValue())
+    () => this.waitsForEnter(this.filterInputValue())
   );
 
   private readonly list = new RememberedDevicesList({
     apiClientService: this.apiClientService,
-    scope: () => ({
-      clientId: this.clientId(),
-      realm: this.realmFilter(),
-      filter: this.filterParams(),
-      sort: this.sort()
-    }),
+    scope: () => ({ clientId: this.clientId(), filter: this.loadedFilterParams(), sort: this.sort() }),
     request: () => {
       if (!this.clientId() || !this.authService.actionAllowed("remembered_device_list")) return undefined;
-      if (this.userFilterWithoutRealm()) return undefined;
-      const params = this.filterParams();
+      const params = this.loadedFilterParams();
       const sort = this.sort();
       const query: ClientRememberedDevicesQuery = {
-        realm: this.realmFilter() || undefined,
+        realm: params["realm"],
         username: params["user"],
         ipAddress: params["ip_address"],
         userAgent: params["user_agent"]
       };
-      if (sort.direction) {
-        query.sortBy = sort.active as RememberedDeviceSortColumn;
-        query.sortDir = sort.direction;
-      }
+      query.sortBy = sort.active as RememberedDeviceSortColumn;
+      query.sortDir = sort.direction === "asc" ? "asc" : "desc";
       return { clientId: this.clientId(), query };
     },
-    load: ({ clientId, query }, page) => this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }),
+    // A filter the backend rejects, like a realm that does not exist, matches no device. The service's notification
+    // says why, and the table shows its empty state for the filter instead of a failed load.
+    load: ({ clientId, query }, page) =>
+      this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }).catch((error: unknown) => {
+        if (error instanceof RememberedDevicesLoadError && error.status === 400) {
+          return { devices: [], count: 0, prev: null, next: null };
+        }
+        throw error;
+      }),
     pageSize: 50
   });
 
@@ -191,9 +208,16 @@ export class ApiClientRememberedDevicesComponent {
   pageSize = this.list.pageSize;
   pageSizeOptions = [10, 25, 50, 100];
 
-  displayedColumns = ["user", "ip_address", "user_agent", "created_at", "last_used_at", "expires_at", "actions"];
-
-  realmOptions = computed(() => this.realmService.realmOptions());
+  displayedColumns = [
+    "user",
+    "realm",
+    "ip_address",
+    "user_agent",
+    "created_at",
+    "last_used_at",
+    "expires_at",
+    "actions"
+  ];
 
   readonly devices = this.list.devices;
   readonly count = this.list.count;
@@ -201,21 +225,39 @@ export class ApiClientRememberedDevicesComponent {
   readonly tableState = new TableState({
     resource: this.list.resource,
     count: () => this.count(),
-    filterActive: () => !!this.realmFilter() || this.keywordFilterActive(),
+    filterActive: () => this.filterActive(),
     allowed: () => this.authService.actionAllowed("remembered_device_list"),
-    resetFilter: () => {
-      this.realmFilter.set("");
-      this.clearFilter();
-    }
+    resetFilter: () => this.clearFilter()
   });
 
-  // A user is looked up in the user store, so a user filter is applied with enter, not after every keystroke
+  constructor() {
+    // The input has no form control Material could read an error from, so its error state is set here. That state
+    // outlines the field in red, marks it aria-invalid and shows the mat-error in place of the hints.
+    effect(() => {
+      const filterInput = this.filterMatInput();
+      if (!filterInput) return;
+      filterInput.errorState = this.filterInvalid();
+      filterInput.stateChanges.next();
+    });
+  }
+
+  // A user is looked up in the user store, and a half-typed realm does not exist, so a changed user or realm is applied
+  // with enter, not after every keystroke. Typing in the other keys still applies as usual.
   onFilterInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.filterInputValue.set(value);
-    if (!USER_KEYWORD_RE.test(value)) {
+    if (!this.waitsForEnter(value)) {
       this.filterDebouncer.schedule(this.filter().copyWith({ value }));
     }
+  }
+
+  // Whether the typed value sets a user or realm other than the applied one. Removing one needs no lookup.
+  private waitsForEnter(value: string): boolean {
+    const typed = this.filter().copyWith({ value });
+    return ENTER_ONLY_KEYS.some((key) => {
+      const typedValue = typed.getValueOfKey(key)?.trim() ?? "";
+      return typedValue !== "" && typedValue !== (this.filter().getValueOfKey(key)?.trim() ?? "");
+    });
   }
 
   applyFilterInput(event: Event): void {
@@ -231,8 +273,18 @@ export class ApiClientRememberedDevicesComponent {
     this.filterInput()?.nativeElement.focus();
   }
 
+  // The menu restores focus to its trigger once it closes, so focusing the input has to wait for that
+  onAddCustomFilter(keyword: string): void {
+    this.filterDebouncer.update((current) => current.addKey(keyword));
+    setTimeout(() => this.filterInput()?.nativeElement.focus());
+  }
+
   getFilterIconName(keyword: string): string {
     return this.filter().hasKey(keyword) ? "filter_alt_off" : "filter_alt";
+  }
+
+  setRealm(realm: string): void {
+    this.filterDebouncer.update((current) => (realm ? current.addEntry("realm", realm) : current.removeKey("realm")));
   }
 
   setUserAgent(userAgent: string): void {
@@ -241,15 +293,20 @@ export class ApiClientRememberedDevicesComponent {
     );
   }
 
+  // The default column toggles between its two directions: dropping its sort would only bring back the default
   onSortButtonClick(column: RememberedDeviceSortColumn): void {
+    const current = this.sort();
+    if (column === DEFAULT_SORT.active && current.active === column) {
+      this.sort.set({ active: column, direction: current.direction === "desc" ? "asc" : "desc" });
+      return;
+    }
     this.tableUtilsService.onSortButtonClick(column, this.sort, DEFAULT_SORT);
   }
 
   filterByUser(device: RememberedDevice): void {
     if (!device.user) return;
     const user = device.user;
-    this.realmFilter.set(device.realm);
-    this.filterDebouncer.update((current) => current.addEntry("user", user));
+    this.filterDebouncer.update((current) => withUser(current, user, device.realm));
   }
 
   userDevicesTooltip(): string {
@@ -297,14 +354,17 @@ export class ApiClientRememberedDevicesComponent {
   // still only on the client being viewed.
   revokeAllForUser(device: RememberedDevice): void {
     if (!device.user) return;
-    const user = device.user;
+    this.confirmRevokeAllForUser(device.user, device.realm);
+  }
+
+  private confirmRevokeAllForUser(user: string, realm: string): void {
     this.dialogService
       .openDialog({
         component: SimpleConfirmationDialogComponent,
         data: {
           title: $localize`:@@apiClient.revokeAllDevicesForUser:Revoke All Devices for User`,
           // The generated question would read "...revoke all for this user this remembered-device?".
-          message: $localize`:@@apiClient.confirmRevokeAllUserDevices:Are you sure you want to revoke all remembered devices of ${user}:USER:@${device.realm}:REALM: on this client?`,
+          message: $localize`:@@apiClient.confirmRevokeAllUserDevices:Are you sure you want to revoke all remembered devices of ${user}:USER:@${realm}:REALM: on this client?`,
           items: [],
           itemType: "remembered-device",
           confirmAction: {
@@ -319,28 +379,34 @@ export class ApiClientRememberedDevicesComponent {
       .subscribe((result) => {
         if (result) {
           void this.apiClientService
-            .revokeAllForClient(this.clientId(), { realm: device.realm, user })
+            .revokeAllForClient(this.clientId(), { realm, user })
             .then(() => this.list.reloadFromFirstPage());
         }
       });
   }
 
   revokeAllLabel(): string {
-    return this.realmFilter()
-      ? $localize`:@@apiClient.revokeAllInThisRealm:Revoke All in This Realm`
-      : $localize`:@@apiClient.revokeAll:Revoke All`;
+    const scope = this.revokeAllScope();
+    if (scope?.user) return $localize`:@@apiClient.revokeAllForThisUser:Revoke All for This User`;
+    if (scope?.realm) return $localize`:@@apiClient.revokeAllInThisRealm:Revoke All in This Realm`;
+    return $localize`:@@apiClient.revokeAll:Revoke All`;
   }
 
   revokeAllDisabledTooltip(): string {
-    return this.keywordFilterActive()
+    return !this.revokeAllScope()
       ? $localize`:@@apiClient.revokeAllNotWithFilter:Clear the filter to revoke all remembered devices of this client`
       : "";
   }
 
   revokeAll(): void {
-    // The revoke does not apply the keyword filter, so it would revoke more devices than the table shows
-    if (this.count() === 0 || this.keywordFilterActive()) return;
-    const realm = this.realmFilter();
+    const scope = this.revokeAllScope();
+    if (this.count() === 0 || !scope) return;
+    // A user filter always comes with its realm, see userFilterWithoutRealm
+    if (scope.user && scope.realm) {
+      this.confirmRevokeAllForUser(scope.user, scope.realm);
+      return;
+    }
+    const realm = scope.realm;
     this.dialogService
       .openDialog({
         component: SimpleConfirmationDialogComponent,

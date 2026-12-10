@@ -261,6 +261,7 @@ describe("ApiClientService", () => {
       statusText: "Bad Request"
     });
 
+    await expect(promise).rejects.toEqual(expect.objectContaining({ status: 400 }));
     await expect(promise).rejects.toThrow("remembered-devices-load-failed");
     expect(notifyMock.error).toHaveBeenCalledWith("Failed to load remembered devices. Something went wrong");
   });

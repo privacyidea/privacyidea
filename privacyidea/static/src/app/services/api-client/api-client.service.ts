@@ -60,6 +60,13 @@ export interface IssuedApiKey {
   apiKey: string;
 }
 
+/** A failed listing of remembered devices, after the service has notified the user of it */
+export class RememberedDevicesLoadError extends Error {
+  constructor(readonly status: number) {
+    super("remembered-devices-load-failed");
+  }
+}
+
 export interface RememberedDevicesPage {
   devices: RememberedDevice[];
   count: number;
@@ -68,7 +75,13 @@ export interface RememberedDevicesPage {
 }
 
 /** The columns the listing of a client's remembered devices can be sorted by */
-export type RememberedDeviceSortColumn = "created_at" | "last_used_at" | "expires_at" | "ip_address" | "user_agent";
+export type RememberedDeviceSortColumn =
+  | "realm"
+  | "created_at"
+  | "last_used_at"
+  | "expires_at"
+  | "ip_address"
+  | "user_agent";
 
 export interface ClientRememberedDevicesQuery {
   page?: number;
@@ -299,7 +312,7 @@ export class ApiClientService implements ApiClientServiceInterface {
         this.notificationService.error(
           $localize`:@@apiClient.failedToLoadRememberedDevices:Failed to load remembered devices. ${message}:MESSAGE:`
         );
-        throw new Error("remembered-devices-load-failed");
+        throw new RememberedDevicesLoadError(error.status);
       });
   }
 

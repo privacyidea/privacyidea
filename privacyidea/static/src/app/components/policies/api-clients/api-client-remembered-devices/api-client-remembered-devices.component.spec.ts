@@ -17,9 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { MatSelect } from "@angular/material/select";
-import { By } from "@angular/platform-browser";
-import { ApiClientService } from "@services/api-client/api-client.service";
+import { ApiClientService, RememberedDevicesLoadError } from "@services/api-client/api-client.service";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
@@ -122,7 +120,9 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(apiClientServiceMock.getRememberedDevices).toHaveBeenCalledWith("client1", {
       page: 1,
       pageSize: 50,
-      realm: undefined
+      realm: undefined,
+      sortBy: "created_at",
+      sortDir: "desc"
     });
     expect(component.devices().length).toBe(2);
     expect(component.count()).toBe(2);
@@ -134,34 +134,40 @@ describe("ApiClientRememberedDevicesComponent", () => {
 
   it("should reload with the selected realm and reset to the first page", async () => {
     component.pageIndex.set(2);
-    component.realmFilterForm().controlValue.set("realm1");
+    component.setRealm("realm1");
     expect(component.realmFilter()).toBe("realm1");
     expect(component.pageIndex()).toBe(0);
     await fixture.whenStable();
     expect(apiClientServiceMock.getRememberedDevices).toHaveBeenCalledWith("client1", {
       page: 1,
       pageSize: 50,
-      realm: "realm1"
+      realm: "realm1",
+      sortBy: "created_at",
+      sortDir: "desc"
     });
   });
 
-  it("should write the realm picked in the select to the filter and reset the page", async () => {
-    const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+  it("should write the realm picked in the realm column's menu to the filter and reset the page", async () => {
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector(
+      "button[aria-label='Filter by Realm']"
+    ) as HTMLButtonElement;
     component.pageIndex.set(2);
 
-    select.open();
+    trigger.click();
     await settle();
-    // Option 0 is "All realms"; option 2 is realm2.
-    (document.querySelectorAll("mat-option")[2] as HTMLElement).click();
+    // Item 0 is "Clear Filter"; item 2 is realm2.
+    (document.querySelectorAll(".mat-mdc-menu-item")[2] as HTMLElement).click();
     await settle();
 
     expect(component.realmFilter()).toBe("realm2");
-    expect(component.realmFilterForm().dirty()).toBe(true);
+    expect(component.filter().getValueOfKey("realm")).toBe("realm2");
     expect(component.pageIndex()).toBe(0);
     expect(apiClientServiceMock.getRememberedDevices).toHaveBeenCalledWith("client1", {
       page: 1,
       pageSize: 50,
-      realm: "realm2"
+      realm: "realm2",
+      sortBy: "created_at",
+      sortDir: "desc"
     });
   });
 
@@ -175,7 +181,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     // The router can reuse this component instance across a same-route client-to-client
     // navigation, so stale paging/filtering from the previous client must not carry over.
     component.pageIndex.set(2);
-    component.realmFilter.set("realm1");
+    component.setRealm("realm1");
 
     fixture.componentRef.setInput("clientId", "client2");
     await fixture.whenStable();
@@ -185,7 +191,9 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(apiClientServiceMock.getRememberedDevices).toHaveBeenCalledWith("client2", {
       page: 1,
       pageSize: 50,
-      realm: undefined
+      realm: undefined,
+      sortBy: "created_at",
+      sortDir: "desc"
     });
   });
 
@@ -195,7 +203,9 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(apiClientServiceMock.getRememberedDevices).toHaveBeenCalledWith("client1", {
       page: 2,
       pageSize: 10,
-      realm: undefined
+      realm: undefined,
+      sortBy: "created_at",
+      sortDir: "desc"
     });
   });
 
@@ -289,7 +299,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     ["without a realm", "", undefined],
     ["with a realm", "realm1", "button-width-l"]
   ])("sizes the Revoke All confirm button to its label %s", (_, realm, className) => {
-    component.realmFilter.set(realm);
+    component.setRealm(realm);
     component.revokeAll();
     expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -301,7 +311,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
   it("should scope a realm-filtered revoke-all to this client only", async () => {
     // Regression: this used to call the client-independent endpoint, so revoking "all in
     // this realm" from one client's page wiped that realm's devices on every other client.
-    component.realmFilter.set("realm1");
+    component.setRealm("realm1");
     expect(component.revokeAllLabel()).toBe("Revoke All in This Realm");
     component.revokeAll();
     confirmClosed.next(true);
@@ -357,7 +367,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     apiClientServiceMock.getRememberedDevices = jest
       .fn()
       .mockResolvedValue({ devices: [], count: 0, prev: null, next: null });
-    component.realmFilterForm().controlValue.set("realm1");
+    component.setRealm("realm1");
     await settle();
 
     expect(component.tableState.status()).toBe("filtered");
@@ -438,8 +448,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     it("should apply a typed user filter only on enter, and look the login up exactly", async () => {
       jest.useFakeTimers();
       try {
-        component.realmFilter.set("realm1");
-        component.onFilterInput(inputEvent("user: alice"));
+        component.onFilterInput(inputEvent("user: alice realm: realm1"));
         jest.runOnlyPendingTimers();
         expect(component.filter().filterString).toBe("");
         expect(component.showApplyHint()).toBe(true);
@@ -447,27 +456,35 @@ describe("ApiClientRememberedDevicesComponent", () => {
         jest.useRealTimers();
       }
 
-      component.applyFilterInput(inputEvent("user: alice"));
+      component.applyFilterInput(inputEvent("user: alice realm: realm1"));
       await settle();
       expect(component.showApplyHint()).toBe(false);
       expect(lastQuery()).toEqual(expect.objectContaining({ realm: "realm1", username: "alice" }));
     });
 
-    it("should show an error and load nothing for a user filter without a realm", async () => {
+    it("should show an error and keep the shown devices for a user filter without a realm", async () => {
+      await settle();
+      expect(component.devices().length).toBe(2);
+      component.pageIndex.set(1);
+      await settle();
       const fetchesBefore = apiClientServiceMock.getRememberedDevices.mock.calls.length;
       component.applyFilterInput(inputEvent("user: alice"));
       await settle();
 
       expect(component.userFilterWithoutRealm()).toBe(true);
       expect(apiClientServiceMock.getRememberedDevices.mock.calls.length).toBe(fetchesBefore);
-      const error = (fixture.nativeElement as HTMLElement).querySelector(".filter-error");
-      expect(error?.textContent).toContain("Select a realm to filter by user");
-      expect(error?.getAttribute("role")).toBe("alert");
+      expect(component.devices().length).toBe(2);
+      expect(component.pageIndex()).toBe(1);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector("mat-error")?.textContent).toContain("Add a realm to filter by user");
+      expect(element.querySelector("input[matInput]")?.getAttribute("aria-invalid")).toBe("true");
+      expect(element.querySelector(".mat-form-field-invalid")).not.toBeNull();
 
-      component.realmFilterForm().controlValue.set("realm1");
+      component.setRealm("realm1");
       await settle();
       expect(lastQuery()).toEqual(expect.objectContaining({ realm: "realm1", username: "alice" }));
-      expect((fixture.nativeElement as HTMLElement).querySelector(".filter-error")).toBeNull();
+      expect(element.querySelector("mat-error")).toBeNull();
+      expect(element.querySelector("input[matInput]")?.getAttribute("aria-invalid")).toBe("false");
     });
 
     it("should filter by the user and realm of a device from its cell", async () => {
@@ -508,6 +525,19 @@ describe("ApiClientRememberedDevicesComponent", () => {
       expect(lastQuery()?.userAgent).toBeUndefined();
     });
 
+    it("should add the user agent keyword to the input and focus it for a custom value", () => {
+      jest.useFakeTimers();
+      try {
+        component.onAddCustomFilter("user_agent");
+        jest.runOnlyPendingTimers();
+      } finally {
+        jest.useRealTimers();
+      }
+      const input = (fixture.nativeElement as HTMLElement).querySelector("input[matInput]");
+      expect(component.filter().hasKey("user_agent")).toBe(true);
+      expect(document.activeElement).toBe(input);
+    });
+
     it("should toggle a keyword from the column header", () => {
       component.onKeywordClick("ip_address");
       expect(component.filter().hasKey("ip_address")).toBe(true);
@@ -527,14 +557,32 @@ describe("ApiClientRememberedDevicesComponent", () => {
 
       component.onSortButtonClick("ip_address");
       await settle();
-      expect(lastQuery()?.sortBy).toBeUndefined();
-      expect(lastQuery()?.sortDir).toBeUndefined();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "desc" }));
     });
 
-    it("should sort the default column ascending on its first click", async () => {
+    it("should show and send the backend's default order, newest first", async () => {
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "desc" }));
+      const createdHeader = (fixture.nativeElement as HTMLElement).querySelector(
+        "button[aria-label='Sort by Created']"
+      );
+      expect(createdHeader?.textContent).toContain("keyboard_arrow_downward");
+    });
+
+    it("should toggle the default column between its two directions", async () => {
       component.onSortButtonClick("created_at");
       await settle();
       expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "asc" }));
+
+      component.onSortButtonClick("created_at");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "desc" }));
+    });
+
+    it("should sort by realm", async () => {
+      component.onSortButtonClick("realm");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "realm", sortDir: "asc" }));
     });
 
     it("should go back to the first page when the sort order changes", async () => {
@@ -543,23 +591,117 @@ describe("ApiClientRememberedDevicesComponent", () => {
       expect(component.pageIndex()).toBe(0);
     });
 
-    it("should not offer to revoke all while a keyword filter is applied", async () => {
+    it("should apply other keys as usual next to an applied user and realm", () => {
+      component.applyFilterInput(inputEvent("user: alice realm: realm1"));
+      jest.useFakeTimers();
+      try {
+        component.onFilterInput(inputEvent("user: alice realm: realm1 ip_address: 10.0"));
+        expect(component.showApplyHint()).toBe(false);
+        jest.runOnlyPendingTimers();
+        expect(component.filter().getValueOfKey("ip_address")).toBe("10.0");
+
+        component.onFilterInput(inputEvent("ip_address: 10.0"));
+        jest.runOnlyPendingTimers();
+        expect(component.filter().hasKey("user")).toBe(false);
+
+        component.onFilterInput(inputEvent("ip_address: 10.0 user: bob realm: realm1"));
+        jest.runOnlyPendingTimers();
+        expect(component.filter().hasKey("user")).toBe(false);
+        expect(component.showApplyHint()).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("should apply a typed realm filter only on enter", () => {
+      jest.useFakeTimers();
+      try {
+        component.onFilterInput(inputEvent("realm: real"));
+        jest.runOnlyPendingTimers();
+        expect(component.realmFilter()).toBe("");
+      } finally {
+        jest.useRealTimers();
+      }
+      component.applyFilterInput(inputEvent("realm: realm2"));
+      expect(component.realmFilter()).toBe("realm2");
+    });
+
+    it("should show the empty state for a filter the backend rejects, like a realm that does not exist", async () => {
+      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(400));
+      component.applyFilterInput(inputEvent("realm: nosuchrealm"));
+      await settle();
+
+      expect(lastQuery()).toEqual(expect.objectContaining({ realm: "nosuchrealm" }));
+      expect(component.filterInvalid()).toBe(false);
+      expect(component.devices()).toEqual([]);
+      expect(component.tableState.status()).toBe("filtered");
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain("No entries match the filter");
+    });
+
+    it("should still show a failed load for other errors", async () => {
+      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(500));
+      component.applyFilterInput(inputEvent("realm: realm1"));
+      await settle();
+
+      expect(component.tableState.status()).toBe("error");
+    });
+
+    it("should offer to revoke all in the realm while only a realm filter is applied", async () => {
+      component.setRealm("realm1");
+      await settle();
+      expect(component.revokeAllScope()).toEqual({ realm: "realm1", user: undefined });
+      expect(component.revokeAllLabel()).toBe("Revoke All in This Realm");
+
+      component.applyFilterInput(inputEvent("realm: realm1 ip_address: 10.0"));
+      expect(component.revokeAllScope()).toBeUndefined();
+      expect(component.revokeAllLabel()).toBe("Revoke All");
+    });
+
+    it("should offer to revoke all of the filtered user on this client", async () => {
+      component.applyFilterInput(inputEvent("user: alice realm: realm1"));
+      await settle();
+      expect(component.revokeAllLabel()).toBe("Revoke All for This User");
+      expect(component.revokeAllDisabledTooltip()).toBe("");
+
+      component.revokeAll();
+      expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ title: "Revoke All Devices for User" })
+        })
+      );
+      confirmClosed.next(true);
+      confirmClosed.complete();
+      await settle();
+      expect(apiClientServiceMock.revokeAllForClient).toHaveBeenCalledWith("client1", {
+        realm: "realm1",
+        user: "alice"
+      });
+    });
+
+    it("should not offer to revoke all for a user filter without a realm", async () => {
+      component.applyFilterInput(inputEvent("user: alice"));
+      await settle();
+      expect(component.revokeAllScope()).toBeUndefined();
+      expect(component.revokeAllLabel()).toBe("Revoke All");
+    });
+
+    it("should not offer to revoke all while an IP address or user agent filter is applied", async () => {
       component.applyFilterInput(inputEvent("ip_address: 10.0"));
       await settle();
 
-      expect(component.keywordFilterActive()).toBe(true);
+      expect(component.revokeAllScope()).toBeUndefined();
+      expect(component.revokeAllLabel()).toBe("Revoke All");
       expect(component.revokeAllDisabledTooltip()).toContain("Clear the filter");
       component.revokeAll();
       expect(dialogServiceMock.openDialog).not.toHaveBeenCalled();
 
       component.clearFilter();
-      expect(component.keywordFilterActive()).toBe(false);
+      expect(component.revokeAllScope()).toEqual({ realm: undefined, user: undefined });
       expect(component.revokeAllDisabledTooltip()).toBe("");
     });
 
     it("should clear the keyword filter together with the realm when the filter is reset", () => {
-      component.realmFilter.set("realm1");
-      component.applyFilterInput(inputEvent("ip_address: 10.0"));
+      component.applyFilterInput(inputEvent("realm: realm1 ip_address: 10.0"));
 
       component.tableState.resetFilter();
 
@@ -575,10 +717,9 @@ describe("ApiClientRememberedDevicesComponent", () => {
       await settle();
 
       expect(component.filter().isEmpty).toBe(true);
-      expect(component.sort().direction).toBe("");
       expect(apiClientServiceMock.getRememberedDevices.mock.calls.at(-1)?.[0]).toBe("client2");
       expect(lastQuery()?.ipAddress).toBeUndefined();
-      expect(lastQuery()?.sortBy).toBeUndefined();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "desc" }));
     });
   });
 

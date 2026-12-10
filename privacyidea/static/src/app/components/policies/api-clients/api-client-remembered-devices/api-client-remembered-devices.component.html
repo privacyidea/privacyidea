@@ -28,22 +28,6 @@
 
       <div class="actions-row">
         <mat-form-field
-          class="realm-filter"
-          subscriptSizing="dynamic">
-          <mat-label i18n="@@common.realm">Realm</mat-label>
-          <mat-select [formField]="realmFilterForm">
-            <mat-option
-              value=""
-              i18n="@@apiClient.allRealms"
-              >All realms</mat-option
-            >
-            @for (realm of realmOptions(); track realm) {
-              <mat-option [value]="realm">{{ realm }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
           class="remembered-devices-filter"
           subscriptSizing="dynamic">
           <mat-label i18n="@@apiClient.filterRememberedDevices">Filter Remembered Devices</mat-label>
@@ -58,18 +42,13 @@
               [value]="filterDraft().filterString"
               i18n-placeholder="@@apiClient.rememberedDevicesExampleQuery"
               matInput
-              placeholder="Example query: 'user: alice ip_address: 10.0.*'" />
+              placeholder="Example query: 'user: alice realm: realm1'" />
           </app-clearable-input>
           <app-info-hint
             matSuffix
             [text]="filterMatchInfo" />
           @if (userFilterWithoutRealm()) {
-            <mat-hint
-              class="filter-error"
-              i18n="@@apiClient.userFilterNeedsRealm"
-              role="alert"
-              >Select a realm to filter by user</mat-hint
-            >
+            <mat-error i18n="@@apiClient.userFilterNeedsRealmKeyword">Add a realm to filter by user</mat-error>
           } @else {
             <mat-hint>{{ filterHint }}</mat-hint>
           }
@@ -85,10 +64,10 @@
         @if (authService.actionAllowed("remembered_device_revoke")) {
           <button
             (click)="revokeAll()"
-            [disabled]="count() === 0 || keywordFilterActive()"
+            [disabled]="count() === 0 || !revokeAllScope()"
             [matTooltip]="revokeAllDisabledTooltip()"
             disabledInteractive
-            class="action-button-delete-secondary button-width-l margin-top-label-room"
+            class="action-button-delete-secondary button-width-l revoke-all-button"
             mat-stroked-button>
             <mat-icon>delete_sweep</mat-icon>
             <span>{{ revokeAllLabel() }}</span>
@@ -131,7 +110,7 @@
                   (click)="goToUser(device)"
                   (keydown.enter)="goToUser(device)"
                   (keydown.space)="$event.preventDefault(); goToUser(device)">
-                  {{ device.user }}@{{ device.realm }}
+                  {{ device.user }}
                 </a>
                 <app-filter-value-button
                   class="margin-left-8"
@@ -143,9 +122,44 @@
               <span
                 matTooltip="This account no longer resolves."
                 i18n-matTooltip="@@apiClient.accountNoLongerResolves">
-                {{ device.user_id }}@{{ device.realm }}
+                {{ device.user_id }}
               </span>
             }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="realm">
+          <th
+            *matHeaderCellDef
+            class="col-width-m"
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@common.realm">Realm</span>
+              <div class="flex">
+                <button
+                  [matMenuTriggerFor]="realmMenu"
+                  [attr.aria-label]="realmLabel | filterByLabel"
+                  class="filter-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                </button>
+                <button
+                  (click)="onSortButtonClick('realm')"
+                  [attr.aria-label]="realmLabel | sortByLabel"
+                  class="sort-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("realm", sort()) }}</mat-icon>
+                </button>
+              </div>
+            </div>
+          </th>
+          <td
+            *matCellDef="let device"
+            class="col-width-m"
+            mat-cell>
+            {{ device.realm }}
           </td>
         </ng-container>
 
@@ -364,7 +378,30 @@
   </div>
 }
 
+<mat-menu #realmMenu="matMenu">
+  <button
+    (click)="setRealm('')"
+    mat-menu-item>
+    <mat-icon>filter_alt_off</mat-icon>
+    <span i18n="@@common.clearFilter">Clear Filter</span>
+  </button>
+  <mat-divider />
+  @for (realm of realmOptions(); track realm) {
+    <button
+      (click)="setRealm(realm)"
+      mat-menu-item>
+      {{ realm }}
+    </button>
+  }
+</mat-menu>
+
 <mat-menu #userAgentMenu="matMenu">
+  <button
+    (click)="onAddCustomFilter('user_agent')"
+    mat-menu-item>
+    <mat-icon>edit</mat-icon>
+    <span i18n="@@common.enterCustomValue">Enter Custom Value</span>
+  </button>
   <button
     (click)="setUserAgent('')"
     mat-menu-item>
