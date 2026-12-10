@@ -43,6 +43,8 @@ export interface AppConfig {
   gdpr_link: string;
   translation_warning: boolean;
   passkey_login: string;
+  /** The browser offers its passkeys in the suggestions of the username field on the login page. */
+  passkey_autofill: boolean;
 }
 
 export interface ConfigServiceInterface {
@@ -73,7 +75,8 @@ export class ConfigService implements ConfigServiceInterface {
     login_text: "",
     gdpr_link: "",
     translation_warning: false,
-    passkey_login: "show"
+    passkey_login: "show",
+    passkey_autofill: false
   });
   configLoaded = signal(false);
 
