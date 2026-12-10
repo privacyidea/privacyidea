@@ -302,7 +302,8 @@ Offline refill
      the refilltoken the client sent is not the one stored for the token: a
      client that missed a rotation, or a refilltoken replayed by someone else.
    ``NOT_AN_OFFLINE_TOKEN``
-     the token is not attached to any machine with the offline application.
+     the token is not attached to any machine with the offline application, or
+     its type has no offline refill.
    ``MACHINE_NOT_IDENTIFIED``
      a WebAuthn or passkey refill whose user agent names no machine, so no
      refilltoken can be looked up for it.

@@ -1,0 +1,6 @@
+// As wide as the token enrollment form, so each token type looks as on the enrollment page. The dialog sizes itself to
+// its content, so a field's width: 100% would otherwise resolve against its own content and the fields would wrap.
+.rollover-form {
+  width: var(--enroll-content-width);
+  max-width: 100%;
+}
