@@ -48,7 +48,13 @@ describe("EditAdditionalConditionsComponent", () => {
     component.condition.update((condition) => ({ ...condition, ...values }));
 
   const fillRequiredFields = () =>
-    setCondition({ section: "token", comparator: "equals", handleMissingData: "condition_is_false", key: "serial" });
+    setCondition({
+      section: "token",
+      comparator: "equals",
+      handleMissingData: "condition_is_false",
+      key: "serial",
+      value: "live-check-value"
+    });
 
   const flush = async () => {
     fixture.detectChanges();
@@ -363,9 +369,16 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(component.canSaveCondition()).toBe(true);
     });
 
-    it("is true when the value is empty", () => {
+    it("is false when the value is empty", () => {
       fillRequiredFields();
       setCondition({ value: "" });
+      expect(component.canSaveCondition()).toBe(false);
+      expect(kinds(component.conditionForm.value())).toEqual(["required"]);
+    });
+
+    it("is true when the value is only a space, as the server accepts it", () => {
+      fillRequiredFields();
+      setCondition({ value: " " });
       expect(component.canSaveCondition()).toBe(true);
     });
 
@@ -550,8 +563,20 @@ describe("EditAdditionalConditionsComponent", () => {
       saveButton().click();
 
       expect(spy).toHaveBeenCalledWith({
-        conditions: [mockCondition, ["token", "serial", "equals", "", true, "condition_is_false"]]
+        conditions: [mockCondition, ["token", "serial", "equals", "live-check-value", true, "condition_is_false"]]
       });
+    });
+
+    it("should show that the value is required once the empty value field is touched", async () => {
+      fillRequiredFields();
+      setCondition({ value: "" });
+      component.conditionForm.value().markAsTouched();
+      await flush();
+
+      const valueField = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")
+      ).find((candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Value")!;
+      expect(valueField.querySelector("mat-error")?.textContent).toContain("Value is required");
     });
   });
 
@@ -661,6 +686,23 @@ describe("EditAdditionalConditionsComponent", () => {
 
       expect(trigger.panelOpen).toBe(false);
       expect(document.activeElement).not.toBe(input);
+    });
+
+    it("names the hint of a field after the field", () => {
+      const keyField = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Key"
+      )!;
+      expect(keyField.querySelector("app-info-hint button")!.getAttribute("aria-label")).toBe(
+        "More information: Key"
+      );
+    });
+
+    it("gives every hint button of the add form its own accessible name", () => {
+      const names = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("app-info-hint button")).map(
+        (button) => button.getAttribute("aria-label")
+      );
+      expect(names).toHaveLength(5);
+      expect(new Set(names).size).toBe(names.length);
     });
 
     it("has no hint on the Active column header", async () => {

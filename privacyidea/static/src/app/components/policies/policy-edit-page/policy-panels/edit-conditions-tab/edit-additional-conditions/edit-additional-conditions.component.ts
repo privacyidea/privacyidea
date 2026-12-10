@@ -153,6 +153,7 @@ export class EditAdditionalConditionsComponent {
     required(f.comparator);
     required(f.handleMissingData);
     requiredNonBlank(f.key);
+    required(f.value);
   });
 
   readonly availableKeys = computed<string[]>(() => {

@@ -99,6 +99,8 @@
           </mat-select>
           <app-info-hint
             matSuffix
+            fieldLabel="Section"
+            i18n-fieldLabel="@@policy.section"
             [text]="sectionInfo()" />
           @if (hasError(conditionForm.section, ERR.required)) {
             <mat-error i18n="@@policy.conditionSectionRequired">Section is <strong>required</strong>.</mat-error>
@@ -114,6 +116,8 @@
           </mat-select>
           <app-info-hint
             matSuffix
+            fieldLabel="If Data Missing"
+            i18n-fieldLabel="@@policy.ifDataMissing"
             text="What happens if the request has no data for the condition. Raise error stops the request with a policy error where the section is checked. For a policy that gives a right, select Condition is false. For one that restricts, select Condition is true."
             i18n-text="@@policy.conditionInfo.ifDataMissing" />
           @if (hasError(conditionForm.handleMissingData, ERR.required)) {
@@ -138,6 +142,8 @@
           </mat-autocomplete>
           <app-info-hint
             matSuffix
+            fieldLabel="Key"
+            i18n-fieldLabel="@@common.key"
             text="The name of the value in the selected section, for example failcount for a token."
             i18n-text="@@policy.conditionInfo.key" />
           @if (hasError(conditionForm.key, ERR.required)) {
@@ -154,6 +160,8 @@
           </mat-select>
           <app-info-hint
             matSuffix
+            fieldLabel="Comparator"
+            i18n-fieldLabel="@@policy.comparator"
             [text]="comparatorInfo()" />
           @if (hasError(conditionForm.comparator, ERR.required)) {
             <mat-error i18n="@@policy.conditionComparatorRequired">Comparator is <strong>required</strong>.</mat-error>
@@ -168,7 +176,12 @@
           <app-info-hint
             matSuffix
             text="The text that the comparator compares with. It must not be empty."
-            i18n-text="@@policy.conditionInfo.value" />
+            i18n-text="@@policy.conditionInfo.value"
+            fieldLabel="Value"
+            i18n-fieldLabel="@@common.value" />
+          @if (hasError(conditionForm.value, ERR.required)) {
+            <mat-error i18n="@@policy.conditionValueRequired">Value is <strong>required</strong>.</mat-error>
+          }
         </mat-form-field>
       </div>
 
