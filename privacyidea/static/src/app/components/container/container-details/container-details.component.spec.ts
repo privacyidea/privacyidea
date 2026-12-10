@@ -567,6 +567,13 @@ describe("ContainerDetailsComponent", () => {
       expect(navigateSpy).not.toHaveBeenCalled();
     });
 
+    it("shows the empty state when the answer carries no container list at all", () => {
+      containerService.containerDetailsResource.set({ result: { status: true, value: {} } } as never);
+      fixture.detectChanges();
+
+      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+    });
+
     it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
       (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).error.set(
         new HttpErrorResponse({ status })
@@ -583,6 +590,22 @@ describe("ContainerDetailsComponent", () => {
       fixture.detectChanges();
 
       expect(notFound()).toBeNull();
+    });
+
+    it("shows no notice while there is neither an answer nor an error", () => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).value.set(undefined);
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
+    });
+
+    it("shows the empty state when the answer holds a container without a serial", () => {
+      containerService.containerDetailsResource.set(
+        MockPiResponse.fromValue({ containers: [{ type: "generic" }], count: 1 }) as never
+      );
+      fixture.detectChanges();
+
+      expect(notFound()).not.toBeNull();
     });
 
     describe("serial from the route", () => {

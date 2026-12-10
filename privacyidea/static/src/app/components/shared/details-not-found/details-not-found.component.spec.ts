@@ -27,6 +27,12 @@ import { DetailsNotFoundComponent } from "./details-not-found.component";
 })
 class HostComponent {}
 
+@Component({
+  imports: [DetailsNotFoundComponent],
+  template: `<app-details-not-found>  </app-details-not-found>`
+})
+class EmptyHostComponent {}
+
 describe("DetailsNotFoundComponent", () => {
   let fixture: ComponentFixture<HostComponent>;
   const announce = jest.fn().mockResolvedValue(undefined);
@@ -55,5 +61,12 @@ describe("DetailsNotFoundComponent", () => {
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith("Nothing here.", "polite");
     expect(fixture.nativeElement.querySelector("[role=status]")).toBeNull();
+  });
+
+  it("announces nothing when no sentence is projected", () => {
+    announce.mockClear();
+    TestBed.createComponent(EmptyHostComponent).detectChanges();
+
+    expect(announce).not.toHaveBeenCalled();
   });
 });

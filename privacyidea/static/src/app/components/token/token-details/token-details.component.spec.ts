@@ -212,6 +212,22 @@ describe("TokenDetailsComponent", () => {
       expect(notFound()).toBeNull();
     });
 
+    it("shows no notice while there is neither an answer nor an error", () => {
+      detailResource().value.set(undefined);
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
+    });
+
+    it("shows the empty state when the answer holds a token without a serial", () => {
+      tokenSvc.tokenDetailResource.set(
+        MockPiResponse.fromValue({ count: 1, current: 1, tokens: [{ tokentype: "hotp" }] } as never)
+      );
+      fixture.detectChanges();
+
+      expect(notFound()).not.toBeNull();
+    });
+
     describe("serial from the route", () => {
       const showTokens = (routeSerial: string, tokenSerials: string[]): void => {
         const template = (

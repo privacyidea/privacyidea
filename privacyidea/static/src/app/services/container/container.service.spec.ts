@@ -1503,6 +1503,15 @@ describe("ContainerService", () => {
       expect(containerService.containerBelongsToUser("OTHER")).toBe(false);
     });
 
+    it("containerBelongsToUser is false for everything when the answer carries no container list", async () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+      httpMock.expectOne((r) => r.url === "/container/").flush({ result: { status: true, value: {} } });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(containerService.ownContainerSerials()).toEqual(new Set());
+      expect(containerService.containerBelongsToUser("CONT1")).toBe(false);
+    });
+
     it("containerBelongsToUser is false for everything when the load failed", async () => {
       contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
       TestBed.tick();
