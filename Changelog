@@ -2,10 +2,13 @@ Version 3.14.2
 
   Enhancements:
   * WebUI: Each field of the Conditions tab of the policy editor has an info icon that explains the field. The text of
-    the Section and the Comparator follows the selected value. The tab links to the page "Where Policy Conditions Are
-    Checked" of the documentation (#6383)
+    the Section and the Comparator follows the selected value. A tap or a click on the icon shows the text, and screen
+    readers name each icon after its field. The tab links to the page "Where Policy Conditions Are Checked" of the
+    documentation and says that the page opens in a new tab (#6383)
 
   Fixes:
+  * WebUI: An additional condition of a policy needs a value. Before, the policy editor accepted an empty value, and
+    the server rejected the policy on saving (#6383)
   * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
     PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
