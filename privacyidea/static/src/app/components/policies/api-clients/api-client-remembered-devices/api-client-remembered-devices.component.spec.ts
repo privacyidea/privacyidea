@@ -210,6 +210,24 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(component.pageIndex()).toBe(0);
   });
 
+  it("names the device in the confirmation as its table row does", () => {
+    component.revokeDevice(device1);
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ items: ["alice@realm1 · 10.0.0.1 · ua"] })
+      })
+    );
+  });
+
+  it("names a device without a resolved account, IP and user agent by its user ID", () => {
+    component.revokeDevice({ ...device1, user: null, ip_address: null, user_agent: null });
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ items: ["u1@realm1"] })
+      })
+    );
+  });
+
   it("should not revoke a device when the confirmation is cancelled", () => {
     component.revokeDevice(device1);
     confirmClosed.next(false);
@@ -226,6 +244,19 @@ describe("ApiClientRememberedDevicesComponent", () => {
       realm: "realm1",
       user: "alice"
     });
+  });
+
+  it("asks to revoke all devices of the user on this client, with a button that fits its label", () => {
+    component.revokeAllForUser(device1);
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          message: "Are you sure you want to revoke all remembered devices of alice@realm1 on this client?",
+          items: [],
+          confirmAction: expect.objectContaining({ label: "Revoke All for This User", className: "button-width-l" })
+        })
+      })
+    );
   });
 
   it("should do nothing when revoking all for a user without a resolved account", () => {
@@ -252,6 +283,19 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(component.count()).toBe(0);
     component.revokeAll();
     expect(dialogServiceMock.openDialog).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["without a realm", "", undefined],
+    ["with a realm", "realm1", "button-width-l"]
+  ])("sizes the Revoke All confirm button to its label %s", (_, realm, className) => {
+    component.realmFilter.set(realm);
+    component.revokeAll();
+    expect(dialogServiceMock.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ confirmAction: expect.objectContaining({ className }) })
+      })
+    );
   });
 
   it("should scope a realm-filtered revoke-all to this client only", async () => {

@@ -223,6 +223,16 @@ describe("ContainerCreateComponent", () => {
     expect(label?.id).toBe(labelId);
   });
 
+  it.each([
+    ["admin", () => fixture, true],
+    ["self-service", () => TestBed.createComponent(ContainerCreateSelfServiceComponent), false]
+  ])("shows the user assignment with container_assign_user only to an admin (%s)", (_, createFixture, shown) => {
+    const assignFixture = createFixture();
+    assignFixture.detectChanges();
+
+    expect(assignFixture.nativeElement.querySelector("app-user-assignment") !== null).toBe(shown);
+  });
+
   it("non-QR create: opens the container details", () => {
     containerServiceMock.selectedContainerType.set({ containerType: "generic", description: "", token_types: [] });
 

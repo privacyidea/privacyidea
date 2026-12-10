@@ -182,7 +182,12 @@ extend-exclude = [
 # E/W: pycodestyle errors and warnings
 # F: pyflakes (unused imports, undefined names, etc.)
 # UP: pyupgrade (modernize Python syntax)
-select = ["E", "W", "F", "UP"]
+# INT: flake8-gettext (a msgid formatted before the lookup, which never matches the catalog)
+select = ["E", "W", "F", "UP", "INT"]
+
+[tool.ruff.lint.flake8-gettext]
+# lazy_gettext marks strings for extraction as well (pybabel extract -k lazy_gettext, see the Makefile).
+extend-function-names = ["lazy_gettext"]
 
 [tool.ruff.lint.per-file-ignores]
 # Alembic migration scripts conventionally place revision identifiers at

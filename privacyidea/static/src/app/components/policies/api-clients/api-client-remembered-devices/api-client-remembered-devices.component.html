@@ -318,7 +318,10 @@
                     (click)="revokeAllForUser(device)"
                     [matTooltip]="userDevicesTooltip()"
                     mat-icon-button>
-                    <mat-icon>delete_sweep</mat-icon>
+                    <span class="icon-badge">
+                      <mat-icon>delete</mat-icon>
+                      <mat-icon class="icon-badge-overlay icon-badge-corner">person</mat-icon>
+                    </span>
                   </button>
                 }
               </div>

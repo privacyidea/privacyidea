@@ -232,6 +232,10 @@ sets it.
 
 This takes the same values as the admin policy :ref:`admin_policies_otp_pin_contents`.
 
+For a random PIN (see :ref:`policy_otp_pin_random`), this policy applies to the
+token owner if the token already exists and has an owner. Otherwise it applies
+to the user in the request.
+
 .. versionadded:: 2.2
 
 otp_pin_set_random

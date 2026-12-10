@@ -1,8 +1,11 @@
 # SPDX-FileCopyrightText: 2024 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for PIN-related prepolicies (privacyidea.api.lib.prepolicy)."""
+import hashlib
 import json
 import logging
+from dataclasses import dataclass
+from unittest import mock
 from datetime import datetime, timedelta
 
 import jwt
@@ -95,11 +98,12 @@ from privacyidea.lib.tokens.webauthntoken import (DEFAULT_ALLOWED_TRANSPORTS,
                                                   DEFAULT_CHALLENGE_TEXT_ENROLL, DEFAULT_TIMEOUT,
                                                   DEFAULT_USER_VERIFICATION_REQUIREMENT,
                                                   PUBKEY_CRED_ALGORITHMS_ORDER)
+from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.user import User
 from privacyidea.lib.users.internal_user_attributes import InternalUserAttributes
 from privacyidea.lib.utils import (create_img, generate_charlists_from_pin_policy,
                                    CHARLIST_CONTENTPOLICY, check_pin_contents)
-from privacyidea.lib.utils import hexlify_and_unicode, AUTH_RESPONSE
+from privacyidea.lib.utils import b32encode_and_unicode
 from .base import (MyApiTestCase)
 from .test_lib_tokens_webauthn import (ALLOWED_TRANSPORTS, CRED_ID, ASSERTION_RESPONSE_TMPL,
                                        ASSERTION_CHALLENGE, RP_ID, RP_NAME, ORIGIN)
@@ -350,8 +354,8 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         }
         self.assertTrue(check_otp_pin(req))
         capture.check_present(("privacyidea.api.lib.prepolicy", "DEBUG",
-                               "No PIN given for the rollover (True) or verification (None), skipping the PIN "
-                               "policies."))
+                               "No PIN given for the rollover (True), verification (None) or continued "
+                               "enrollment, skipping the PIN policies."))
         req.all_data = {
             "user": "cornelius",
             "realm": "home",
@@ -359,8 +363,8 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         }
         self.assertTrue(check_otp_pin(req))
         capture.check_present(("privacyidea.api.lib.prepolicy", "DEBUG",
-                               "No PIN given for the rollover (None) or verification (123456), skipping the PIN "
-                               "policies."))
+                               "No PIN given for the rollover (None), verification (123456) or continued "
+                               "enrollment, skipping the PIN policies."))
         logging.getLogger('privacyidea').setLevel(logging.INFO)
         # A PIN that is given with the rollover or the verification is checked
         for flag in ({"rollover": True}, {"verify": 123456}):
@@ -476,8 +480,8 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         }
         self.assertTrue(check_otp_pin(req))
         capture.check_present(("privacyidea.api.lib.prepolicy", "DEBUG",
-                               "No PIN given for the rollover (True) or verification (None), skipping the PIN "
-                               "policies."))
+                               "No PIN given for the rollover (True), verification (None) or continued "
+                               "enrollment, skipping the PIN policies."))
         req.all_data = {
             "user": "cornelius",
             "realm": "home",
@@ -485,8 +489,8 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         }
         self.assertTrue(check_otp_pin(req))
         capture.check_present(("privacyidea.api.lib.prepolicy", "DEBUG",
-                               "No PIN given for the rollover (None) or verification (123456), skipping the PIN "
-                               "policies."))
+                               "No PIN given for the rollover (None), verification (123456) or continued "
+                               "enrollment, skipping the PIN policies."))
         logging.getLogger('privacyidea').setLevel(logging.INFO)
         # A PIN that is given with the rollover or the verification is checked
         for flag in ({"rollover": True}, {"verify": 123456}):
@@ -653,6 +657,14 @@ class PrePolicyPinTestCase(PrePolicyHelperMixin, MyApiTestCase):
         delete_realm("home")
 
 
+@dataclass
+class RecordedPost:
+    """The response of a request and the PINs the pin handler received while it was handled."""
+    status_code: int
+    result: dict
+    sent_pins: list[str]
+
+
 class PinPolicyEndpointTestCase(MyApiTestCase):
     """The PIN policies apply to the PIN an endpoint stores, whatever else the request contains."""
 
@@ -688,6 +700,52 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
     def _user_authorization(self) -> str:
         self.authenticate_selfservice_user()
         return self.at_user
+
+    def _set_random_pin_policies(self, admin_actions: str = "", pin_contents: str = "",
+                                 realm: str | None = None) -> None:
+        """Random PIN of length 8, a pin handler and the admin rights to enroll with a PIN."""
+        policy_arguments = {"realm": realm} if realm else {}
+        set_policy("random_pin", scope=SCOPE.ENROLL,
+                   action=f"{PolicyAction.OTPPINRANDOM}=8, "
+                          f"{PolicyAction.PINHANDLING}=privacyidea.lib.pinhandling.base.PinHandler",
+                   **policy_arguments)
+        actions = "enrollHOTP, enrollTOTP, enrollpin, token_rollover, delete"
+        if admin_actions:
+            actions += f", {admin_actions}"
+        if pin_contents:
+            actions += f", {PolicyAction.OTPPINCONTENTS}={pin_contents}"
+        set_policy("admin", scope=SCOPE.ADMIN, action=actions)
+
+    def _post_recording_pins(self, url: str, data: dict) -> RecordedPost:
+        """Post as admin and return the response and the PINs the pin handler received during the request."""
+        sent: list[str] = []
+
+        def record(_handler, pin, *_args, **_kwargs) -> None:
+            sent.append(pin)
+
+        with mock.patch("privacyidea.lib.pinhandling.base.PinHandler.send", autospec=True, side_effect=record):
+            status, result = self._post(url, data, self.at)
+        return RecordedPost(status, result, sent)
+
+    def _first_request(self, data: dict) -> tuple[str, list[str]]:
+        first = self._post_recording_pins("/token/init", {"user": "cornelius", "realm": self.realm1, **data})
+        self.assertEqual(200, first.status_code, first.result)
+        self.assertEqual(1, len(first.sent_pins), first.sent_pins)
+        return first.result["detail"]["serial"], first.sent_pins
+
+    def _assert_pin(self, serial: str, pin: str, works: bool = True) -> None:
+        self.assertEqual(works, get_one_token(serial=serial).check_pin(pin), f"PIN {pin} of {serial}")
+
+    @staticmethod
+    def _client_component() -> str:
+        client_component = b"VRYSECRT"
+        checksum = hashlib.sha1(client_component).digest()[:4]
+        return b32encode_and_unicode(checksum + client_component).strip("=")
+
+    def _second_step(self, serial: str, **extra: str) -> RecordedPost:
+        return self._post_recording_pins("/token/init", {"type": "hotp", "serial": serial,
+                                                         "otpkey": self._client_component(),
+                                                         "otpkeyformat": "base32check", **extra})
 
     def test_01_a_pin_given_with_rollover_or_verify_is_checked(self):
         set_policy("user", scope=SCOPE.USER, action="enrollHOTP, enrollpin, otp_pin_minlength=8", realm=self.realm1)
@@ -730,6 +788,21 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
                                     authorization)
         self.assertEqual(200, status, result)
         self.assertTrue(get_one_token(serial="SETPIN1").token.check_pin("Compliant123"))
+
+    def test_02a_assign_and_setpin_check_a_missing_pin_for_a_token_with_a_pending_enrollment(self):
+        set_policy("admin", scope=SCOPE.ADMIN, action="enrollHOTP, assign, setpin, otp_pin_minlength=8")
+        for state in (RolloutState.CLIENTWAIT, RolloutState.VERIFY_PENDING, RolloutState.PENDING):
+            with self.subTest(state=state):
+                serial = f"PENDING_{state}"
+                token = init_token({"type": "hotp", "serial": serial, "otpkey": self.otpkey})
+                token.token.rollout_state = state
+                token.save()
+
+                status, result = self._post("/token/assign", {"serial": serial, "user": "cornelius",
+                                                              "realm": self.realm1}, self.at)
+                self._assert_refused_by_pin_policy(status, result, 8)
+                status, result = self._post("/token/setpin", {"serial": serial}, self.at)
+                self._assert_refused_by_pin_policy(status, result, 8)
 
     def test_03_the_type_specific_policy_applies_to_any_spelling_of_the_type(self):
         set_policy("user", scope=SCOPE.USER, action="enrollSPASS, enrollpin, spass_otp_pin_minlength=12",
@@ -774,3 +847,151 @@ class PinPolicyEndpointTestCase(MyApiTestCase):
         _serial, init_params = init_container_from_template({"type": "hotp", "genkey": True, "user": True,
                                                              "pin": "templatepin"})
         self.assertEqual("templatepin", init_params["pin"])
+
+    def test_06_verify_request_keeps_the_random_pin_of_the_enrollment_hotp(self):
+        self._set_random_pin_policies()
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+        token = get_one_token(serial=serial)
+        self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
+        self._assert_pin(serial, sent[0])
+
+        verify = self._post_recording_pins(
+            "/token/init", {"type": "hotp", "serial": serial, "verify": token.get_otp()[2]})
+        self.assertEqual(200, verify.status_code, verify.result)
+        self.assertEqual([], verify.sent_pins)
+        self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
+        self._assert_pin(serial, sent[0])
+
+    def test_07_verify_request_keeps_the_random_pin_of_the_enrollment_totp(self):
+        self._set_random_pin_policies()
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=totp")
+        for with_type in (True, False):
+            with self.subTest(with_type=with_type):
+                serial, sent = self._first_request({"type": "totp", "genkey": 1})
+                token = get_one_token(serial=serial)
+                self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
+                data = {"serial": serial, "verify": token.get_otp()[2]}
+                if with_type:
+                    data["type"] = "totp"
+                verify = self._post_recording_pins("/token/init", data)
+                self.assertEqual(200, verify.status_code, verify.result)
+                self.assertEqual([], verify.sent_pins)
+                self._assert_pin(serial, sent[0])
+
+    def test_08_second_step_of_a_two_step_enrollment_keeps_the_random_pin(self):
+        self._set_random_pin_policies("hotp_2step=allow", pin_contents="+cn")
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
+        self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
+        self._assert_pin(serial, sent[0])
+
+        step2 = self._second_step(serial)
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
+        self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
+        self._assert_pin(serial, sent[0])
+
+    def test_09_pin_given_in_the_second_step_does_not_replace_the_random_pin(self):
+        self._set_random_pin_policies("hotp_2step=allow", pin_contents="+cn")
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
+
+        step2 = self._second_step(serial, pin="Typed1234")
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
+        self._assert_pin(serial, sent[0])
+        self._assert_pin(serial, "Typed1234", works=False)
+
+    def test_10_restarting_a_two_step_enrollment_gets_a_new_random_pin(self):
+        self._set_random_pin_policies("hotp_2step=allow")
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
+
+        restart = self._post_recording_pins(
+            "/token/init", {"type": "hotp", "genkey": 1, "serial": serial, "rollover": 1, "2stepinit": 1})
+        self.assertEqual(200, restart.status_code, restart.result)
+        self.assertEqual(1, len(restart.sent_pins), restart.sent_pins)
+        self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
+        self._assert_pin(serial, restart.sent_pins[0])
+        self._assert_pin(serial, sent[0], works=False)
+
+    def _assert_verify_keeps_pin(self, **extra) -> None:
+        """The verify request, with a typed PIN, neither replaces the random PIN nor sends a new one."""
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+        token = get_one_token(serial=serial)
+        self.assertEqual(RolloutState.VERIFY_PENDING, token.rollout_state)
+        verify = self._post_recording_pins(
+            "/token/init", {"serial": serial, "verify": token.get_otp()[2], "pin": "Typed7391", **extra})
+        self.assertEqual(200, verify.status_code, verify.result)
+        self.assertEqual([], verify.sent_pins)
+        self._assert_pin(serial, "Typed7391", works=False)
+        self._assert_pin(serial, sent[0])
+
+    def _assert_second_step_keeps_pin(self, **extra) -> None:
+        """The second step of a two-step enrollment, with a typed PIN, keeps the random PIN."""
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1, "2stepinit": 1})
+        self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=serial).rollout_state)
+        step2 = self._second_step(serial, pin="Typed7391", **extra)
+        self.assertEqual(200, step2.status_code, step2.result)
+        self.assertEqual([], step2.sent_pins)
+        self._assert_pin(serial, "Typed7391", works=False)
+        self._assert_pin(serial, sent[0])
+
+    def test_10c_requests_without_user_keep_the_random_pin_under_a_realm_scoped_policy(self):
+        self._set_random_pin_policies("hotp_2step=allow", realm=self.realm1)
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+
+        for with_type in (True, False):
+            with self.subTest(verify_request_with_type=with_type):
+                self._assert_verify_keeps_pin(**({"type": "hotp"} if with_type else {}))
+
+        with self.subTest("second step of a two-step enrollment"):
+            self._assert_second_step_keeps_pin()
+
+    def test_10d_requests_with_a_foreign_realm_keep_the_random_pin_under_a_realm_scoped_policy(self):
+        self.setUp_user_realm2()
+        self._set_random_pin_policies("hotp_2step=allow", realm=self.realm1)
+        set_policy("verify", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+
+        with self.subTest("verify request"):
+            self._assert_verify_keeps_pin(realm=self.realm2)
+
+        with self.subTest("second step of a two-step enrollment"):
+            self._assert_second_step_keeps_pin(realm=self.realm2)
+
+    def test_11_rollover_of_an_enrolled_token_gets_a_new_random_pin(self):
+        self._set_random_pin_policies()
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+        self.assertEqual(RolloutState.ENROLLED, get_one_token(serial=serial).rollout_state)
+
+        rollover = self._post_recording_pins(
+            "/token/init", {"type": "hotp", "genkey": 1, "serial": serial, "rollover": 1})
+        self.assertEqual(200, rollover.status_code, rollover.result)
+        self.assertEqual(1, len(rollover.sent_pins), rollover.sent_pins)
+        self._assert_pin(serial, rollover.sent_pins[0])
+        self._assert_pin(serial, sent[0], works=False)
+
+    def test_12_reinit_of_an_enrolled_token_without_rollover_gets_a_new_random_pin(self):
+        self._set_random_pin_policies()
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+
+        reinit = self._post_recording_pins(
+            "/token/init", {"type": "hotp", "genkey": 1, "serial": serial})
+        self.assertEqual(200, reinit.status_code, reinit.result)
+        self.assertEqual(1, len(reinit.sent_pins), reinit.sent_pins)
+        self._assert_pin(serial, reinit.sent_pins[0])
+        self._assert_pin(serial, sent[0], works=False)
+
+    def test_13_plain_enrollment_hands_out_one_working_random_pin(self):
+        self._set_random_pin_policies()
+        serial, sent = self._first_request({"type": "hotp", "genkey": 1})
+        self.assertEqual(8, len(sent[0]))
+        self._assert_pin(serial, sent[0])
+
+    def test_14_without_random_pin_policy_the_pin_of_the_second_step_is_stored(self):
+        set_policy("admin", scope=SCOPE.ADMIN, action="enrollHOTP, enrollpin, hotp_2step=allow, delete")
+        status, result = self._post("/token/init", {"type": "hotp", "genkey": 1, "2stepinit": 1,
+                                                    "user": "cornelius", "realm": self.realm1}, self.at)
+        self.assertEqual(200, status, result)
+        serial = result["detail"]["serial"]
+        step2 = self._second_step(serial, pin="Typed1234")
+        self.assertEqual(200, step2.status_code, step2.result)
+        self._assert_pin(serial, "Typed1234")
