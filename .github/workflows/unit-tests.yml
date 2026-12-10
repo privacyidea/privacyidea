@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: CC0-1.0
 #
 # Reusable unit-test workflow shared by unit-tests-mariadb.yml and
-# unit-tests-postgres.yml. It runs the full suite (migration tests excluded)
-# against the database selected by the `db-kind` input.
+# unit-tests-postgres.yml. It runs one test suite, selected by the `suite`
+# input, against the database selected by the `db-kind` input. Each caller runs
+# it once for the old suite in tests/ (migration tests excluded) and once for
+# the new suite in tests_new/ (#6368), as separate jobs that run in parallel.
 #
 # Both a MariaDB and a PostgreSQL service container are declared below; a job
 # can only declare services statically, so both start every run and the unused
@@ -16,6 +18,10 @@ name: Unit Tests (reusable)
 on:
   workflow_call:
     inputs:
+      suite:
+        description: Which test suite to run ("tests" or "tests_new").
+        type: string
+        default: tests
       db-kind:
         description: Which database to test against ("mariadb" or "postgres").
         required: true
@@ -33,7 +39,7 @@ on:
         type: boolean
         default: false
       coverage:
-        description: Collect coverage on the max Python version and upload it to Codecov.
+        description: Collect coverage on the max Python version and upload it to Codecov. Codecov unions the uploads of both suites.
         type: boolean
         default: false
     secrets:
@@ -200,6 +206,7 @@ jobs:
     - name: Test with pytest
       id: pytest_run
       env:
+        SUITE: ${{ inputs.suite }}
         TEST_DATABASE_URL: ${{ inputs.test-database-url }}
         PYTHONWARNINGS: "once::DeprecationWarning"
         PYTHON_VERSION: ${{ matrix.python-version }}
@@ -207,47 +214,37 @@ jobs:
         COVERAGE: ${{ inputs.coverage }}
       run: |
         pip freeze
-        # --dist=loadfile keeps all tests in one file on one worker, preserving
-        # the intra-file ordering the unittest-style suite currently relies on.
+        if [ "$SUITE" = "tests_new" ]; then
+          # tests_new (#6368): every test runs on its own, so the tests are
+          # shuffled (-p randomly) and spread over the workers one by one
+          # instead of file by file.
+          suite_args=(-p randomly tests_new/)
+        else
+          # --dist=loadfile keeps all tests in one file on one worker,
+          # preserving the intra-file ordering the unittest-style suite
+          # currently relies on.
+          # Migration tests are excluded - they have their own workflow. So
+          # are the backup round-trip tests: they shell out to the dump and
+          # restore commands of the database, which only the migration
+          # workflow installs in the version matching its service container.
+          # Whatever client the runner image happens to carry would either
+          # refuse to work (pg_dump rejects a server newer than itself) or be
+          # the wrong one for the server (the preinstalled MySQL dumper
+          # against a MariaDB service).
+          suite_args=(--dist=loadfile -m "not migration and not backup" tests/)
+        fi
         # Collect coverage only on the highest Python version to avoid redundant
         # reports and reduce overhead on all other matrix jobs. From 3.14 on,
         # coverage measures through sys.monitoring rather than the much slower
         # C tracer.
-        # Migration tests are excluded - they have their own workflow. So are
-        # the backup round-trip tests: they shell out to the dump and restore
-        # commands of the database, which only the migration workflow installs
-        # in the version matching its service container. Whatever client the
-        # runner image happens to carry would either refuse to work (pg_dump
-        # rejects a server newer than itself) or be the wrong one for the
-        # server (the preinstalled MySQL dumper against a MariaDB service).
+        coverage_args=()
         if [ "$COVERAGE" = "true" ] && [ "$PYTHON_VERSION" = "$COVERAGE_PYTHON_VERSION" ]; then
-          python -b -m pytest -v -n "$WORKERS" --dist=loadfile --cov=privacyidea --cov-report=xml -m "not migration and not backup" tests/
-        else
-          python -b -m pytest -v -n "$WORKERS" --dist=loadfile -m "not migration and not backup" tests/
+          coverage_args=(--cov=privacyidea --cov-report=xml)
         fi
-
-    - name: Test the new suite with pytest
-      # tests_new (#6368): every test runs on its own, so the tests are shuffled (-p randomly) and spread over the
-      # workers one by one instead of file by file. It reuses the per-worker databases created above and runs even
-      # when the old suite failed.
-      # On the coverage job it appends its coverage to the one of the old suite, so Codecov sees both.
-      id: pytest_new
-      if: ${{ !cancelled() }}
-      env:
-        TEST_DATABASE_URL: ${{ inputs.test-database-url }}
-        PYTHONWARNINGS: "once::DeprecationWarning"
-        PYTHON_VERSION: ${{ matrix.python-version }}
-        COVERAGE_PYTHON_VERSION: ${{ needs.versions.outputs.max }}
-        COVERAGE: ${{ inputs.coverage }}
-      run: |
-        if [ "$COVERAGE" = "true" ] && [ "$PYTHON_VERSION" = "$COVERAGE_PYTHON_VERSION" ]; then
-          python -b -m pytest -v -n "$WORKERS" -p randomly --cov=privacyidea --cov-append --cov-report=xml tests_new/
-        else
-          python -b -m pytest -v -n "$WORKERS" -p randomly tests_new/
-        fi
+        python -b -m pytest -v -n "$WORKERS" "${coverage_args[@]}" "${suite_args[@]}"
 
     - name: Codecov upload
-      if: ${{ inputs.coverage && steps.pytest_run.outcome == 'success' && steps.pytest_new.outcome == 'success' && matrix.python-version == needs.versions.outputs.max }}
+      if: ${{ inputs.coverage && steps.pytest_run.outcome == 'success' && matrix.python-version == needs.versions.outputs.max }}
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         files: ./coverage.xml

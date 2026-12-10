@@ -29,6 +29,10 @@ runs only `tests/` (`testpaths` in `pyproject.toml`).
 `pytest-randomly` is off by default in `pyproject.toml`, because the old tests in `tests/` rely on their order. CI runs
 this folder with `-p randomly -n <workers>`. The seed is printed at the top of each run.
 
+CI runs this folder in its own workflow, `unit-tests-new.yml`: nightly and on pull requests that change `tests_new/`.
+While the old tests stay, a pull request that changes only the product code runs only `tests/`. Run this folder locally
+when you change code that it tests.
+
 A network guard (`pytest-socket`) blocks connections to other hosts. Tests may connect to this machine only. A test
 marked `@pytest.mark.integration` may connect anywhere. Markers have to be registered in `pyproject.toml`
 (`--strict-markers`).
@@ -80,7 +84,7 @@ Every folder has an `__init__.py`, so files with the same name in different fold
 - **`lib/` tests the logic, `api/` what the request adds:** parameters, rights, policies, response format, audit.
 - **Pure logic needs no app.** A test without the `app` fixture runs without database.
 - **Real servers only in `integration/`.** These tests are marked `integration`. Until the first test against a real
-  server exists, they run in the normal CI step; that test adds `-m "not integration"` there and a CI job of its own.
+  server exists, they run in `unit-tests-new.yml`; that test adds `-m "not integration"` there and a CI job of its own.
 - **Nothing is imported from `tests/`.** Shared code lives in `helpers/` or in fixtures.
 
 ## What a good test looks like
