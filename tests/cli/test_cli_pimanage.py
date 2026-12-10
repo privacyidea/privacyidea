@@ -64,7 +64,7 @@ from privacyidea.models.conditional_access_policy import (BlockList, Conditional
                                                           ConditionalAccessPolicyStage, UserLockState)
 from privacyidea.models.utils import utc_now
 from .base import CliTestCase
-from ..base import _reset_database, connections_of_new_engines
+from ..base import _reset_database, connections_of_new_engines, dispose_engines
 from ..base import PWFILE
 
 
@@ -1964,7 +1964,7 @@ def app():
     with app.app_context():
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
 
 
 class TestPIManageSetupClass:

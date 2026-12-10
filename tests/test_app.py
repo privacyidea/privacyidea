@@ -25,7 +25,7 @@ from privacyidea.app import (ENV_KEY, PrivacyIDEARequest, create_app, create_doc
 from privacyidea.config import config, ConfigKey, DefaultConfigValues, TestingConfig
 from privacyidea.lib.log import DEFAULT_LOGGING_CONFIG, DOCKER_LOGGING_CONFIG
 from privacyidea.models import db
-from .base import MyApiTestCase
+from .base import MyApiTestCase, dispose_engines
 
 dirname = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
 
@@ -461,7 +461,7 @@ class DbUpgradeCommandTestCase(unittest.TestCase):
 
     def dispose_engine(self) -> None:
         with self.app.app_context():
-            db.engine.dispose()
+            dispose_engines()
 
     def run_sql(self, *statements: str) -> None:
         with self.app.app_context(), db.engine.begin() as connection:

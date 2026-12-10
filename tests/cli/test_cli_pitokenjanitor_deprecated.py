@@ -14,8 +14,8 @@ from privacyidea.cli.pitokenjanitor.main import cli
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.lib.token import get_tokens
 from privacyidea.lib.tokens.deprecated import DeprecatedTokenClass
-from privacyidea.models import Token, db
-from ..base import _reset_database
+from privacyidea.models import Token
+from ..base import _reset_database, dispose_engines
 
 
 @pytest.fixture(scope="function")
@@ -30,7 +30,7 @@ def app():
     with app.app_context():
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
 
 
 def _make_deprecated(serial: str, original: str) -> None:

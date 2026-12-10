@@ -245,6 +245,19 @@ def _schema_present() -> bool:
         return False
 
 
+def dispose_engines() -> None:
+    """
+    Close the pooled connections of every engine of the current app: the engine of ``db.session`` and the secondary
+    engine of the conditional-access session and the metric session.
+
+    Every test class builds its own app with its own engines. A pool keeps its idle connections open, so without this
+    the connections of all earlier classes stay open until the end of the run and exhaust the connection limit of the
+    database server.
+    """
+    for engine in db.engines.values():
+        engine.dispose()
+
+
 def _reset_database() -> None:
     """Give the next test class an empty database without rebuilding the schema.
 
@@ -581,7 +594,7 @@ class MyTestCase(unittest.TestCase):
     def tearDownClass(cls):
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
         cls.app_context.pop()
 
     def authenticate(self):
