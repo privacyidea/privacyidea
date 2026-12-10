@@ -32,10 +32,8 @@ import {
 } from "@angular/core";
 
 import { LiveAnnouncer } from "@angular/cdk/a11y";
-import { MatButtonModule } from "@angular/material/button";
-import { MatOption } from "@angular/material/core";
+import { MatOption, MatPseudoCheckboxModule } from "@angular/material/core";
 import { MatFormFieldModule } from "@angular/material/form-field";
-import { MatIconModule } from "@angular/material/icon";
 import { MatSelect, MatSelectChange, MatSelectModule } from "@angular/material/select";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
@@ -43,10 +41,16 @@ import { InfoHintComponent } from "@components/shared/info-hint/info-hint.compon
 /** Keys that carry nothing but a modifier: they never move the highlight, so the marker stays put. */
 const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 
+/**
+ * Value of the "Select all" option. It is selected in MatSelect exactly while every item is, so the
+ * option's aria-selected reads true then, and it never leaves this component in an emitted value.
+ */
+const SELECT_ALL = Symbol("select-all");
+
 @Component({
   selector: "app-multi-select-only",
   standalone: true,
-  imports: [MatFormFieldModule, MatSelectModule, MatButtonModule, MatTooltipModule, MatIconModule, InfoHintComponent],
+  imports: [MatFormFieldModule, MatSelectModule, MatTooltipModule, MatPseudoCheckboxModule, InfoHintComponent],
   templateUrl: "./multi-select-only.component.html",
   styleUrls: ["./multi-select-only.component.scss"]
 })
@@ -81,11 +85,12 @@ export class MultiSelectOnlyComponent<T = string | number> {
   readonly selectionChange = output<T[]>();
 
   /** Which control the keyboard marker sits on. Real focus never leaves the select. */
-  readonly keyFocus = signal<"row" | "only" | "selectAll">("row");
+  readonly keyFocus = signal<"row" | "only">("row");
 
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly select = viewChild.required(MatSelect);
+  private readonly selectAllOption = viewChild("selectAllOption", { read: MatOption });
   private scrollFrame = 0;
 
   constructor() {
@@ -105,17 +110,19 @@ export class MultiSelectOnlyComponent<T = string | number> {
       this.selectedItems();
       untracked(() => this.restoreHighlight());
     });
+
+    // Typeahead matches every option's label, so "s" or "a" would land on "Select all" as soon as
+    // the search wraps round. An empty label keeps it out of the search while the arrow keys still
+    // reach it. The option only exists once there are items, so this has to wait for the render.
+    afterRenderEffect(() => {
+      const option = this.selectAllOption();
+      if (option) {
+        option.getLabel = () => "";
+      }
+    });
   }
 
-  /**
-   * Localized labels for the toggle action.
-   */
-  protected readonly toggleLabels = {
-    select: $localize`:@@common.selectAll:Select all`,
-    deselect: $localize`:@@common.deselectAll:Deselect all`
-  };
-
-  private readonly onlyLabel = $localize`:@@common.only:Only`;
+  protected readonly selectAllValue = SELECT_ALL;
 
   /**
    * Normalizes input items to a unique array.
@@ -136,8 +143,27 @@ export class MultiSelectOnlyComponent<T = string | number> {
    */
   readonly isAllSelected = computed(() => {
     const total = this.uniqueItems().length;
-    return total > 0 && this.selectedItems().length === total;
+    return total > 0 && this.selectedCount() === total;
   });
+
+  /** How many of the offered items are selected. A selected value that is no item does not count. */
+  readonly selectedCount = computed(() => {
+    const selected = new Set(this.selectedItems());
+    return this.uniqueItems().filter((item) => selected.has(item)).length;
+  });
+
+  /** State of the "Select all" checkbox: checked for all items, a dash for some, empty for none. */
+  readonly selectAllState = computed<"checked" | "indeterminate" | "unchecked">(() => {
+    if (this.isAllSelected()) {
+      return "checked";
+    }
+    return this.selectedCount() > 0 ? "indeterminate" : "unchecked";
+  });
+
+  /** The value written into MatSelect: the selection, plus the "Select all" option while every item is selected. */
+  readonly selectValue = computed<(T | typeof SELECT_ALL)[]>(() =>
+    this.isAllSelected() ? [SELECT_ALL, ...this.selectedItems()] : this.selectedItems()
+  );
 
   /**
    * Pre-formats the string for the mat-select-trigger to keep the template clean.
@@ -154,9 +180,18 @@ export class MultiSelectOnlyComponent<T = string | number> {
    */
   public onSelectionChange(event: MatSelectChange): void {
     // A click on an option moves MatSelect's own highlight with it, so the marker cannot stay on
-    // the header or on the button of the row the user has just left.
+    // the button of the row the user has just left.
     this.resetMarker();
-    this.selectionChange.emit(event.value);
+    const values = event.value as (T | typeof SELECT_ALL)[];
+    const allChecked = values.includes(SELECT_ALL);
+    const items = values.filter((value): value is T => value !== SELECT_ALL);
+    // MatSelect is written from selectValue(), so the "Select all" entry can only disagree with the
+    // rendered state when the user toggled that option itself.
+    if (allChecked !== this.isAllSelected()) {
+      this.toggleAll();
+      return;
+    }
+    this.selectionChange.emit(items);
   }
 
   /**
@@ -168,9 +203,10 @@ export class MultiSelectOnlyComponent<T = string | number> {
   }
 
   /**
-   * Drives the controls MatSelect's key manager cannot reach: Tab steps between the highlighted
-   * row and its "Only" button, arrow up off the first row reaches the header. Real focus stays on
-   * the select, mirroring how MatSelect highlights options without ever focusing them.
+   * Drives what MatSelect's key manager cannot: Tab steps between the highlighted row and its
+   * "Only" button, Ctrl/Cmd+A toggles all items at once, and shift+ArrowUp onto "Select all" only
+   * moves the highlight. Real focus stays on the select, mirroring how MatSelect highlights
+   * options without ever focusing them.
    */
   private handlePanelKeydown(event: KeyboardEvent): void {
     const select = this.select();
@@ -183,22 +219,35 @@ export class MultiSelectOnlyComponent<T = string | number> {
     // after every listener, which would come before MatSelect has even handled the key.
     const indexBefore = select._keyManager.activeItemIndex ?? -1;
     cancelAnimationFrame(this.scrollFrame);
-    this.scrollFrame = requestAnimationFrame(() => this.revealFirstOption(indexBefore));
+    this.scrollFrame = requestAnimationFrame(() => this.revealBelowSelectAll(indexBefore));
 
-    if (this.keyFocus() === "selectAll") {
-      this.handleHeaderKeydown(event);
+    // MatSelect's own Ctrl+A selects option by option, one emit each, and ignores Cmd+A.
+    const selectAllKey =
+      (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "a";
+    if (selectAllKey && !select._keyManager.isTyping()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.keyFocus.set("row");
+      this.toggleAll();
+      return;
+    }
+
+    // Shift+arrow selects the option it arrives on, which for "Select all" would select every item.
+    if (
+      event.key === "ArrowUp" &&
+      event.shiftKey &&
+      select._keyManager.activeItemIndex === 1 &&
+      this.selectAllOption()
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.keyFocus.set("row");
+      select._keyManager.setActiveItem(0);
       return;
     }
 
     if (event.key === "Tab") {
       this.handleTab(event);
-      return;
-    }
-
-    if (event.key === "ArrowUp" && this.keyFocus() === "row" && select._keyManager.activeItemIndex === 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.enterHeader();
       return;
     }
 
@@ -215,6 +264,8 @@ export class MultiSelectOnlyComponent<T = string | number> {
       event.stopPropagation();
       this.keyFocus.set("row");
       this.selectionChange.emit([option.value as T]);
+      const label = this.itemLabel()(option.value as T);
+      this.liveAnnouncer.announce($localize`:@@common.onlyItemSelected:Only ${label}:ITEM: selected`);
       return;
     }
 
@@ -239,63 +290,26 @@ export class MultiSelectOnlyComponent<T = string | number> {
     }
 
     const option = this.activeOption();
-    if (event.shiftKey || !option) {
+    // "Select all" has no Only button, so Tab there is MatSelect's and leaves the panel.
+    if (event.shiftKey || !option || option === this.selectAllOption()) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     this.keyFocus.set("only");
-    this.liveAnnouncer.announce(`${this.onlyLabel} ${this.itemLabel()(option.value as T)}`);
+    const label = this.itemLabel()(option.value as T);
+    this.liveAnnouncer.announce($localize`:@@common.onlyItemHint:Only ${label}:ITEM:: press Enter to select only this item`);
   }
 
-  private handleHeaderKeydown(event: KeyboardEvent): void {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.toggleAll();
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      // The header is the top of the panel; swallow it so the list does not steal the marker back.
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.resetMarker();
-      this.announceRow();
-      return;
-    }
-    this.resetMarker();
-  }
-
-  /**
-   * Hands the key manager's highlight over to the header, so only one row ever looks active. The
-   * manager's own index is left untouched, so arrow keys resume where they left off.
-   */
-  private enterHeader(): void {
-    this.activeOption()?.setInactiveStyles();
-    this.keyFocus.set("selectAll");
-    this.liveAnnouncer.announce(this.isAllSelected() ? this.toggleLabels.deselect : this.toggleLabels.select);
-  }
-
-  /**
-   * Puts the marker back on the highlighted row - whichever row the key manager points at by now,
-   * since a click on an option moves it while the marker sits on the header.
-   */
+  /** Puts the marker back on the highlighted row. */
   public resetMarker(): void {
-    if (this.keyFocus() === "selectAll") {
-      this.activeOption()?.setActiveStyles();
-    }
     this.keyFocus.set("row");
   }
 
   /**
    * The marker is not a focused element, so assistive technology reads the row MatSelect reports
-   * as the active descendant - which stays on the row while the marker is on the header or on a
-   * button. Announcing the move keeps what is read in step with what Enter will do.
+   * as the active descendant - which stays on the row while the marker is on its button.
+   * Announcing the move keeps what is read in step with what Enter will do.
    */
   private announceRow(): void {
     const option = this.activeOption();
@@ -305,16 +319,24 @@ export class MultiSelectOnlyComponent<T = string | number> {
   }
 
   /**
-   * MatSelect scrolls the highlighted option just far enough to be inside the panel, which for the
-   * first one is the sticky header's height - so the header ends up covering it. Its own
-   * `scrollTop = 0` shortcut is reserved for panels with option groups, so correct it here. Only a
-   * key press that moved the highlight onto the first row may scroll: a panel the user scrolled by
-   * hand has to stay where it is.
+   * MatSelect scrolls the highlighted option just far enough to be inside the panel, so a row moved
+   * onto the top edge ends up under the sticky "Select all" option. Scroll it down by that option's
+   * height. Only a key press that moved the highlight onto an item row may scroll: a panel the user
+   * scrolled by hand has to stay where it is.
    */
-  private revealFirstOption(previousIndex: number): void {
+  private revealBelowSelectAll(previousIndex: number): void {
     const select = this.select();
-    if (select.panelOpen && previousIndex !== 0 && select._keyManager.activeItemIndex === 0) {
-      select.panel.nativeElement.scrollTop = 0;
+    const selectAll = this.selectAllOption();
+    const index = select._keyManager.activeItemIndex ?? -1;
+    const active = this.activeOption();
+    if (!select.panelOpen || !selectAll || !active || index === previousIndex || active === selectAll) {
+      return;
+    }
+    const panel = select.panel.nativeElement;
+    const coveredHeight = selectAll._getHostElement().offsetHeight;
+    const rowTop = active._getHostElement().offsetTop;
+    if (rowTop < panel.scrollTop + coveredHeight) {
+      panel.scrollTop = Math.max(0, rowTop - coveredHeight);
     }
   }
 
@@ -324,7 +346,7 @@ export class MultiSelectOnlyComponent<T = string | number> {
    * so without this the marker vanishes as soon as the parent writes an emitted selection back.
    */
   private restoreHighlight(): void {
-    if (this.select().panelOpen && this.keyFocus() !== "selectAll") {
+    if (this.select().panelOpen) {
       this.activeOption()?.setActiveStyles();
     }
   }
@@ -348,9 +370,19 @@ export class MultiSelectOnlyComponent<T = string | number> {
   }
 
   /**
-   * Toggles between selecting all and none.
+   * Toggles between selecting all and none, and says which it was: the other rows change without
+   * being the active descendant, so assistive technology would not read it.
    */
   public toggleAll(): void {
-    this.selectionChange.emit(this.isAllSelected() ? [] : this.uniqueItems());
+    const selectAll = !this.isAllSelected();
+    const total = this.uniqueItems().length;
+    this.selectionChange.emit(selectAll ? this.uniqueItems() : []);
+    if (total > 0) {
+      this.liveAnnouncer.announce(
+        selectAll
+          ? $localize`:@@common.allItemsSelected:All ${total}:COUNT: selected`
+          : $localize`:@@common.noneSelected:None selected`
+      );
+    }
   }
 }

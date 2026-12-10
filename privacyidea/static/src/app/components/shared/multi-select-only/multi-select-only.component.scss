@@ -1,43 +1,25 @@
-@use "@angular/material" as mat;
-
 // A multi-select has no form control, so Material never puts its field into the error state. The hint carries
 // the error text in the colour of a mat-error.
 .error-hint {
   color: var(--mat-form-field-error-text-color);
 }
 
-.select-header-actions {
+// "Select all" is the first option and stays at the top of the panel while the list scrolls. Its resting
+// background has to be opaque so the rows pass under it; hovered and highlighted it keeps Material's states.
+.select-all-option {
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: var(--mat-sys-surface-container);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &.mat-mdc-option.mdc-list-item:not(:hover, :focus, .mat-mdc-option-active) {
+    background-color: var(--mat-sys-surface-container);
+  }
 }
 
-.toggle-all-button {
-  width: 100%;
-  border-radius: 0;
-  height: 40px;
-  justify-content: flex-start;
-  color: var(--mat-sys-primary);
-
-  .button-content {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .action-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  // Same fill the key manager gives an active option, so the marker reads as one and the same.
-  &.key-focused {
-    background-color: var(--mat-sys-primary-light-active);
-    color: var(--mat-sys-on-primary);
-  }
+.select-all-layout {
+  display: flex;
+  align-items: center;
 }
 
 .option-row-layout {
@@ -55,24 +37,29 @@
 }
 
 .only-button {
-  min-width: 48px !important;
-  height: 24px !important;
-  line-height: 24px !important;
-  padding: 0 8px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-sizing: border-box;
+  min-width: 48px;
+  height: 24px;
+  padding: 0 12px;
   font-size: 11px;
   font-weight: 500;
   background-color: transparent;
-  // Material's own .mat-mdc-outlined-button:not(:disabled) rule sets the label and outline from
-  // these two tokens at the same specificity as this class, so set the tokens rather than plain
-  // `color` / `border-color` declarations - a tie between the two is decided by nothing better
-  // than stylesheet load order. The resting pair is for the plain option background; the rules
-  // below swap it for the on-primary pair wherever the row itself turns primary.
-  @include mat.button-overrides(
-    (
-      outlined-label-text-color: var(--mat-sys-secondary),
-      outlined-outline-color: var(--mat-sys-outline-variant)
-    )
-  );
+  color: var(--mat-sys-secondary);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  cursor: pointer;
+  user-select: none;
+
+  // A touch target beyond the visible pill, without taking more room in the row.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0;
+  }
 }
 
 // Where the pointer can hover, the button belongs to the row under it and stays out of the way
@@ -96,20 +83,12 @@
 // label answers with on-primary - so the button on it has to move to the same pair.
 .mat-mdc-option:hover .only-button,
 .mat-mdc-option.mat-mdc-option-active .only-button {
-  @include mat.button-overrides(
-    (
-      outlined-label-text-color: var(--mat-sys-on-primary),
-      outlined-outline-color: color-mix(in srgb, var(--mat-sys-on-primary) 50%, transparent)
-    )
-  );
+  color: var(--mat-sys-on-primary);
+  border-color: color-mix(in srgb, var(--mat-sys-on-primary) 50%, transparent);
 
   &:hover {
     background-color: color-mix(in srgb, var(--mat-sys-on-primary) 15%, transparent);
-    @include mat.button-overrides(
-      (
-        outlined-outline-color: var(--mat-sys-on-primary)
-      )
-    );
+    border-color: var(--mat-sys-on-primary);
   }
 }
 
@@ -117,9 +96,5 @@
 // active background that its on-primary colours are built for.
 .mat-mdc-option.mat-mdc-option-active.only-key-focused .only-button {
   background-color: color-mix(in srgb, var(--mat-sys-on-primary) 15%, transparent);
-  @include mat.button-overrides(
-    (
-      outlined-outline-color: var(--mat-sys-on-primary)
-    )
-  );
+  border-color: var(--mat-sys-on-primary);
 }

@@ -89,6 +89,13 @@
   transition: none;
 }
 
+// The "Select all" option of app-multi-select-only shows a checkbox of its own, which can also show a dash for a
+// partial selection. Material's own one only knows checked and unchecked, and it sits in MatOption's view, out of
+// reach of the component's encapsulated styles.
+.mat-mdc-option.select-all-option > .mat-mdc-option-pseudo-checkbox {
+  display: none;
+}
+
 // Options of the user autocomplete: a surface-step row whose hover and keyboard-active states
 // are the --sky-bg tint and whose selected row is the primary-light state layer with white text.
 // These are Material's own tokens, so they win whatever order the stylesheets load in.
