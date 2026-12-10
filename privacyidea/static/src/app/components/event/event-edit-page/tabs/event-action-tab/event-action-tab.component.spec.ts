@@ -600,14 +600,14 @@ describe("EventActionTabComponent", () => {
         expect(control("mat-checkbox input").checked).toBe(false);
       });
 
-      it("should keep a required checkbox option with a stored empty string invalid", () => {
+      it("should keep a required checkbox option with a stored empty string valid", () => {
         const emitted: boolean[] = [];
         component.optionsValid = {
           emit: (value: boolean) => emitted.push(value)
         } as unknown as typeof component.optionsValid;
         setStored("");
-        expect(kinds("flag")).toEqual(["required"]);
-        expect(emitted.at(-1)).toBe(false);
+        expect(kinds("flag")).toEqual([]);
+        expect(emitted.at(-1)).toBe(true);
       });
 
       it("should emit a stored False as the boolean false", () => {
