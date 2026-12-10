@@ -59,8 +59,3 @@
   height: 24px;
   line-height: 24px;
 }
-
-// Username navigates via (click); make it read as a link.
-a[role="button"] {
-  cursor: pointer;
-}
