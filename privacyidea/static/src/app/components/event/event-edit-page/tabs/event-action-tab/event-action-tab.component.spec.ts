@@ -554,6 +554,46 @@ describe("EventActionTabComponent", () => {
       expect(component.selectedOptions()).toEqual({ on: false, txt: "" });
     });
 
+    describe("stored string values of a checkbox option", () => {
+      const setStored = (flag: string) => {
+        fixture.componentRef.setInput("options", { flag, amount: "5", label: "L", mode: "fast" });
+        fixture.detectChanges();
+      };
+
+      it("should turn a stored False into the boolean false and show an unchecked checkbox", () => {
+        setStored("False");
+        expect(component.selectedOptions()["flag"]).toBe(false);
+        expect(control("mat-checkbox input").checked).toBe(false);
+      });
+
+      it("should turn a stored True into the boolean true and show a checked checkbox", () => {
+        setStored("True");
+        expect(component.selectedOptions()["flag"]).toBe(true);
+        expect(control("mat-checkbox input").checked).toBe(true);
+      });
+
+      it("should keep a stored empty string and show an unchecked checkbox", () => {
+        setStored("");
+        expect(component.selectedOptions()["flag"]).toBe("");
+        expect(control("mat-checkbox input").checked).toBe(false);
+      });
+
+      it("should keep a required checkbox option with a stored empty string invalid", () => {
+        const emitted: boolean[] = [];
+        component.optionsValid = {
+          emit: (value: boolean) => emitted.push(value)
+        } as unknown as typeof component.optionsValid;
+        setStored("");
+        expect(kinds("flag")).toEqual(["required"]);
+        expect(emitted.at(-1)).toBe(false);
+      });
+
+      it("should emit a stored False as the boolean false", () => {
+        setStored("False");
+        expect(component.newOptions.emit).toHaveBeenLastCalledWith(expect.objectContaining({ flag: false }));
+      });
+    });
+
     it("should emit an unchecked checkbox as false", () => {
       const checkbox = control("mat-checkbox input");
       checkbox.click();

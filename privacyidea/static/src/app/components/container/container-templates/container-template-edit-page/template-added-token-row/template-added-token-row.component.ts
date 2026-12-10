@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { isTrue } from "@utils/parse-boolean-value";
 import { Component, computed, ElementRef, inject, input, linkedSignal, output, viewChild } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
@@ -53,7 +54,7 @@ export class TemplateAddedTokenRowComponent {
   private readonly expansionPanel = viewChild(MatExpansionPanel);
   private readonly elementRef = inject(ElementRef);
 
-  readonly userAssign = linkedSignal(() => this.tokenEnrollmentPayload().user === true);
+  readonly userAssign = linkedSignal(() => isTrue(this.tokenEnrollmentPayload().user));
   readonly userAssignField = form(this.userAssign);
   readonly changePinOnFirstUse = linkedSignal(() => this.tokenEnrollmentPayload().change_pin_on_first_use === true);
   readonly changePinOnFirstUseField = form(this.changePinOnFirstUse);
@@ -61,7 +62,7 @@ export class TemplateAddedTokenRowComponent {
   readonly hasCheckboxChanges = computed(() => {
     const payload = this.tokenEnrollmentPayload();
     return (
-      this.userAssign() !== (payload.user === true) ||
+      this.userAssign() !== isTrue(payload.user) ||
       this.changePinOnFirstUse() !== (payload.change_pin_on_first_use === true)
     );
   });

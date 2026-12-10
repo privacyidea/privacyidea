@@ -617,4 +617,25 @@ describe("HttpResolverComponent", () => {
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });
+  it.each(["hasSpecialErrorHandler", "Editable", "verify_tls"] as const)(
+    "should read a stored empty string of %s as false without throwing",
+    (key) => {
+      componentRef.setInput("data", { [key]: "" });
+
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(component.model()[key]).toBe(false);
+    }
+  );
+
+  it.each(["hasSpecialErrorHandler", "Editable", "verify_tls"] as const)(
+    "should read a stored TRUE or 1 of %s as true (guard, already green with parseBooleanValue)",
+    (key) => {
+      componentRef.setInput("data", { [key]: "TRUE" });
+      fixture.detectChanges();
+      expect(component.model()[key]).toBe(true);
+      componentRef.setInput("data", { [key]: "1" });
+      fixture.detectChanges();
+      expect(component.model()[key]).toBe(true);
+    }
+  );
 });
