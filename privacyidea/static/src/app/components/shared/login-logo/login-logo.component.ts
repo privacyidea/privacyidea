@@ -40,5 +40,6 @@ export class LoginLogoComponent {
   });
 
   // A custom logo stands in for the brand name, which the default logo shows as a text image next to it.
-  customLogoAlt = computed(() => this.configService.config()?.page_title || "privacyIDEA");
+  // A blank page title falls back to "privacyIDEA" so the logo always has a name.
+  customLogoAlt = computed(() => this.configService.config()?.page_title?.trim() || "privacyIDEA");
 }
