@@ -41,6 +41,8 @@ import { FilterValue } from "@core/models/filter_value/filter_value";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
 import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
+import { grantRights } from "@testing/toolbar-actions";
 
 describe("TokenApplicationsSshComponent (Jest)", () => {
   let fixture: ComponentFixture<TokenApplicationsSshComponent>;
@@ -101,6 +103,29 @@ describe("TokenApplicationsSshComponent (Jest)", () => {
   it("should return object strings correctly", () => {
     const options = { key1: "value1", key2: "value2" };
     expect(component.getObjectStrings(options)).toEqual(["key1: value1", "key2: value2"]);
+  });
+
+  it("links each serial to its token's and each user to the user's details page", () => {
+    machineServiceMock.tokenApplications.set([
+      {
+        id: 1,
+        serial: "SSH1",
+        options: {},
+        type: "sshkey",
+        application: "ssh",
+        user: "alice",
+        user_realm: "realm1"
+      } as unknown as TokenApplication
+    ]);
+    grantRights(["manage_machine_tokens"]);
+    fixture.detectChanges();
+
+    const href = (text: string) =>
+      Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"))
+        .find((anchor) => anchor.textContent?.trim() === text)
+        ?.getAttribute("href");
+    expect(href("SSH1")).toBe(ROUTE_PATHS.TOKENS_DETAILS + "SSH1");
+    expect(href("alice")).toBe(ROUTE_PATHS.USERS_DETAILS + "/alice?realm=realm1");
   });
 
   describe("dataSource computed", () => {

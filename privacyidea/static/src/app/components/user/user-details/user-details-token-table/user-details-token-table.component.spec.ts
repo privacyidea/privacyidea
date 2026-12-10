@@ -49,6 +49,7 @@ import { expectsTableStateGating } from "@testing/table-state-gating";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { axe } from "@testing/axe";
 import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 describe("UserDetailsTokenTableComponent", () => {
   let fixture: ComponentFixture<UserDetailsTokenTableComponent>;
@@ -200,6 +201,41 @@ describe("UserDetailsTokenTableComponent", () => {
 
     expect(table()).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain("T-AFTER-ASSIGN");
+  });
+
+  it("links each serial to its token's and each container serial to its container's details page", () => {
+    const authServiceMock = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["tokenlist", "container_list"] });
+    tokenServiceMock.userTokenResource.value.set(
+      MockPiResponse.fromValue<Tokens>({
+        count: 1,
+        current: 1,
+        tokens: [
+          {
+            serial: "T-LINKED",
+            tokentype: "hotp",
+            active: true,
+            revoked: false,
+            locked: false,
+            description: "",
+            failcount: 0,
+            maxfail: 10,
+            container_serial: "C-LINKED",
+            user_realm: "r1",
+            username: "alice",
+            resolver: ""
+          } as TokenDetails
+        ]
+      })
+    );
+    fixture.detectChanges();
+
+    const href = (text: string) =>
+      Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"))
+        .find((anchor) => anchor.textContent?.trim() === text)
+        ?.getAttribute("href");
+    expect(href("T-LINKED")).toBe(ROUTE_PATHS.TOKENS_DETAILS + "T-LINKED");
+    expect(href("C-LINKED")).toBe(ROUTE_PATHS.CONTAINERS_DETAILS + "C-LINKED");
   });
 
   const showTokens = (...rows: ContainerDetailToken[]) => {

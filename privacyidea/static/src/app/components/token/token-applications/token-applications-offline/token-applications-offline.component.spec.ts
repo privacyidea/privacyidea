@@ -41,6 +41,8 @@ import { FilterValue } from "@core/models/filter_value/filter_value";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
 import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
+import { grantRights } from "@testing/toolbar-actions";
 
 describe("TokenApplicationsOfflineComponent (Jest)", () => {
   let fixture: ComponentFixture<TokenApplicationsOfflineComponent>;
@@ -100,6 +102,19 @@ describe("TokenApplicationsOfflineComponent (Jest)", () => {
   it("should return object strings correctly", () => {
     const options = { key1: "value1", key2: "value2" };
     expect(component.getObjectStrings(options)).toEqual(["key1: value1", "key2: value2"]);
+  });
+
+  it("links each serial to its token's details page", () => {
+    machineServiceMock.tokenApplications.set([
+      { id: 1, serial: "HOTP1", options: {}, type: "hotp", application: "offline" } as TokenApplication
+    ]);
+    grantRights(["manage_machine_tokens"]);
+    fixture.detectChanges();
+
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "HOTP1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.TOKENS_DETAILS + "HOTP1");
   });
 
   describe("dataSource computed", () => {
