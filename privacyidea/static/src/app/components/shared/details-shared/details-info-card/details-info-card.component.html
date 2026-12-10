@@ -87,7 +87,7 @@
             [formField]="newInfoForm.key"
             matInput />
           @if (hasError(newInfoForm.key, ERR.required)) {
-            <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
+            <mat-error i18n="@@common.infoKeyRequired">Key is <strong>required</strong>.</mat-error>
           }
           @if (hasError(newInfoForm.key, INFO_KEY_EXISTS)) {
             <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
@@ -107,7 +107,7 @@
             rows="1"></textarea>
           <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
           @if (hasError(newInfoForm.value, ERR.required)) {
-            <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
+            <mat-error i18n="@@common.infoValueRequired">Info is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
       </div>

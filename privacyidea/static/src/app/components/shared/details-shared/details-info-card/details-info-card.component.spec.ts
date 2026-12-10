@@ -42,8 +42,7 @@ describe("DetailsInfoCardComponent", () => {
     fixture.detectChanges();
   };
   const newKeyField = (): HTMLInputElement => fixture.nativeElement.querySelector(".info-add-row input");
-  const newValueField = (): HTMLTextAreaElement =>
-    fixture.nativeElement.querySelector(".info-add-row textarea");
+  const newValueField = (): HTMLTextAreaElement => fixture.nativeElement.querySelector(".info-add-row textarea");
   const startEditing = (): void => {
     component.isEditing.set(true);
     fixture.detectChanges();
@@ -125,6 +124,24 @@ describe("DetailsInfoCardComponent", () => {
       );
       expect(labels).toEqual(["Key", "Info"]);
       expect(newKeyField().getAttribute("placeholder")).toBeNull();
+    });
+
+    it("names the add field Key or Info in its required error", () => {
+      const errorTexts = (): string[] =>
+        Array.from(fixture.nativeElement.querySelectorAll(".info-add-row mat-error") as HTMLElement[]).map((error) =>
+          (error.textContent ?? "").trim()
+        );
+
+      type(newKeyField(), "b");
+      component.saveInfo();
+      fixture.detectChanges();
+      expect(errorTexts()).toEqual(["Info is required."]);
+
+      type(newKeyField(), "");
+      type(newValueField(), "x");
+      component.saveInfo();
+      fixture.detectChanges();
+      expect(errorTexts()).toEqual(["Key is required."]);
     });
 
     it("offers a field for a normal entry, with its value, and a delete button", () => {
@@ -293,7 +310,7 @@ describe("DetailsInfoCardComponent", () => {
       fixture.detectChanges();
 
       expect(saved).not.toHaveBeenCalled();
-      expect(fixture.nativeElement.textContent).toContain("Value is required.");
+      expect(fixture.nativeElement.textContent).toContain("Info is required.");
     });
 
     it("refuses a new key that already exists", () => {
