@@ -173,17 +173,18 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.containerDetailResource.isLoading() && !this.containerDetailResource.hasValue()
   );
-  // The container does not exist or the user may not see it: the answer is empty or a refusal. A transient failure
-  // (network, server error) is reported by the service and keeps the page as it is.
+  // The container does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches containers also shows the notice. The compare ignores case because the
+  // backend matches serials that way. A transient failure (network, server error) is reported by the service and
+  // keeps the page.
   protected readonly containerNotFound = computed(() => {
     const error = this.containerDetailResource.error();
     if (error) {
       return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
     }
-    return (
-      this.containerDetailResource.hasValue() &&
-      (this.containerDetailResource.value()?.result?.value?.containers?.length ?? 0) === 0
-    );
+    if (!this.containerDetailResource.hasValue()) return false;
+    const containers = this.containerDetailResource.value()?.result?.value?.containers ?? [];
+    return containers.length !== 1 || containers[0].serial?.toLowerCase() !== this.containerSerial().toLowerCase();
   });
   containerType = computed(() => {
     return this.containerDetails()?.type ?? "";

@@ -19,7 +19,7 @@
 
 import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
@@ -72,6 +72,8 @@ describe("ContainerDetailsComponent", () => {
   let component: ContainerDetailsComponent;
   let fixture: ComponentFixture<ContainerDetailsComponent>;
   let containerService: ContainerServiceInterface;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
   let userService: UserServiceInterface;
   let pendingChangesService: MockPendingChangesService;
 
@@ -104,8 +106,6 @@ describe("ContainerDetailsComponent", () => {
     fixture = TestBed.createComponent(ContainerDetailsComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
-    component.containerSerial = signal("Mock serial");
     component.infoData = signal([
       {
         keyMap: { key: "info", label: "Info" },
@@ -122,6 +122,13 @@ describe("ContainerDetailsComponent", () => {
     ]);
 
     containerService = TestBed.inject(ContainerService);
+    mockSerial = (
+      containerService.containerDetailsResource as unknown as MockHttpResourceRef<{
+        result: { value: { containers: { serial: string }[] } };
+      }>
+    ).value()!.result.value.containers[0].serial;
+    component.tokenSerial = signal(mockSerial);
+    component.containerSerial = signal(mockSerial);
     userService = TestBed.inject(UserService);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
 
@@ -167,7 +174,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.saveInfo({ a: "1", b: "2" });
 
-    expect(saveSpy).toHaveBeenCalledWith("Mock serial", { a: "1", b: "2" });
+    expect(saveSpy).toHaveBeenCalledWith(mockSerial, { a: "1", b: "2" });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
     expect(component.isEditingInfo()).toBe(false);
   });
@@ -202,7 +209,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.deleteInfo("a");
 
-    expect(deleteSpy).toHaveBeenCalledWith("Mock serial", "a");
+    expect(deleteSpy).toHaveBeenCalledWith(mockSerial, "a");
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -245,7 +252,7 @@ describe("ContainerDetailsComponent", () => {
       await new Promise<void>((resolve) => setTimeout(resolve));
       fixture.detectChanges();
 
-      expect(containerService.setContainerDescription).toHaveBeenCalledWith("Mock serial", "new text");
+      expect(containerService.setContainerDescription).toHaveBeenCalledWith(mockSerial, "new text");
       expect(reloadSpy).toHaveBeenCalled();
       expect(card().querySelector("textarea")).toBeNull();
     });
@@ -296,7 +303,7 @@ describe("ContainerDetailsComponent", () => {
 
     const saved = await component.saveDescription("new text");
 
-    expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
+    expect(saveSpy).toHaveBeenCalledWith(mockSerial, "new text");
     expect(reloadSpy).toHaveBeenCalled();
     expect(saved).toBe(true);
   });
@@ -334,7 +341,7 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     expect(containerService.assignUser).toHaveBeenCalledWith({
-      containerSerial: "Mock serial",
+      containerSerial: mockSerial,
       username: "alice",
       userRealm: "realmUser"
     });
@@ -428,7 +435,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.unassignUser();
 
-    expect(containerService.unassignUser).toHaveBeenCalledWith("Mock serial", "bob", "realmUser");
+    expect(containerService.unassignUser).toHaveBeenCalledWith(mockSerial, "bob", "realmUser");
   });
 
   describe("lastAuthenticationDisplay", () => {
@@ -577,6 +584,51 @@ describe("ContainerDetailsComponent", () => {
       fixture.detectChanges();
 
       expect(notFound()).toBeNull();
+    });
+
+    describe("serial from the route", () => {
+      const showContainers = (routeSerial: string, containerSerials: string[]): void => {
+        const template = (
+          containerService.containerDetailsResource as unknown as MockHttpResourceRef<{
+            result: { value: { containers: Record<string, unknown>[] } };
+          }>
+        ).value()!.result!.value.containers[0];
+        const containers = containerSerials.map((serial) => ({ ...template, serial }));
+        (containerService.containerSerial as WritableSignal<string>).set(routeSerial);
+        component.containerSerial.set(routeSerial);
+        containerService.containerDetailsResource.set(
+          MockPiResponse.fromValue({ containers, count: containers.length }) as never
+        );
+        fixture.detectChanges();
+      };
+      const expectAnnouncedNotice = () => {
+        expect(notFound()!.querySelector(".details-not-found-text")!.textContent).toContain(
+          "This container does not exist or you are not allowed to see it."
+        );
+        expect(notFound()!.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
+        expect(fixture.nativeElement.querySelector("app-details-header")).toBeNull();
+      };
+
+      it("shows the empty state when a wildcard serial matches several containers", () => {
+        showContainers("CONT*", ["CONT0001", "CONT0002"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice();
+      });
+
+      it("shows the empty state when a wildcard serial matches a single container", () => {
+        showContainers("CONT*", ["CONT0001"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice();
+      });
+
+      it("shows the details when the serial differs from the container only in case", () => {
+        showContainers("cont0001", ["CONT0001"]);
+
+        expect(notFound()).toBeNull();
+        expect(fixture.nativeElement.querySelector("app-details-header")).toBeTruthy();
+      });
     });
   });
 

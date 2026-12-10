@@ -180,17 +180,18 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
-  // The token does not exist or the user may not see it: the answer is empty or a refusal. A transient failure
-  // (network, server error) is reported by the service and keeps the page as it is.
+  // The token does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because the
+  // backend matches serials that way. A transient failure (network, server error) is reported by the service and
+  // keeps the page.
   protected readonly tokenNotFound = computed(() => {
     const error = this.tokenDetailResource.error();
     if (error) {
       return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
     }
-    return (
-      this.tokenDetailResource.hasValue() &&
-      (this.tokenDetailResource.value()?.result?.value?.tokens?.length ?? 0) === 0
-    );
+    if (!this.tokenDetailResource.hasValue()) return false;
+    const tokens = this.tokenDetailResource.value()?.result?.value?.tokens ?? [];
+    return tokens.length !== 1 || tokens[0].serial?.toLowerCase() !== this.tokenSerial().toLowerCase();
   });
   tokenDetails: WritableSignal<TokenDetails> = linkedSignal({
     source: () => (this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : undefined),

@@ -58,6 +58,8 @@ import { OverflowNavDirective } from "@components/shared/directives/overflow-nav
 describe("TokenDetailsSelfServiceComponent", () => {
   let fixture: ComponentFixture<TokenDetailsSelfServiceComponent>;
   let component: TokenDetailsSelfServiceComponent;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -86,10 +88,16 @@ describe("TokenDetailsSelfServiceComponent", () => {
       ]
     }).compileComponents();
 
+    mockSerial = (
+      (TestBed.inject(TokenService) as unknown as MockTokenService).tokenDetailResource.value() as {
+        result: { value: { tokens: { serial: string }[] } };
+      }
+    ).result.value.tokens[0].serial;
+
     fixture = TestBed.createComponent(TokenDetailsSelfServiceComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
+    component.tokenSerial = signal(mockSerial);
     component.tokenIsActive = signal(true);
     component.tokenIsRevoked = signal(false);
     component.infoData = signal([
@@ -108,7 +116,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
   it("creates and renders the self-service template", () => {
     expect(component).toBeInstanceOf(TokenDetailsComponent);
-    expect(fixture.nativeElement.textContent).toContain("Mock serial");
+    expect(fixture.nativeElement.textContent).toContain(mockSerial);
   });
 
   it("shows the description at the top of the second information column, where the admin page has the user", () => {
@@ -196,7 +204,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Deactivate")!.click();
 
-      expect(tokenService.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+      expect(tokenService.toggleActive).toHaveBeenCalledWith(mockSerial, true);
     });
 
     it("offers Activate for an inactive token only with the enable right", () => {
@@ -215,7 +223,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Revoke")!.click();
 
-      expect(tokenService.revokeToken).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.revokeToken).toHaveBeenCalledWith(mockSerial);
     });
 
     it("disables Deactivate and Revoke on a revoked token", () => {
@@ -287,7 +295,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Unassign")!.click();
 
-      expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.unassignUser).toHaveBeenCalledWith(mockSerial);
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
       expect(component.tokenSerial()).toBe("");
     });

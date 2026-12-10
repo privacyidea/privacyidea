@@ -67,6 +67,8 @@ describe("TokenDetailsComponent", () => {
   let component: TokenDetailsComponent;
 
   let tokenSvc: MockTokenService;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
   let machineSvc: MockMachineService;
   let router: { navigateByUrl: jest.Mock };
 
@@ -115,10 +117,14 @@ describe("TokenDetailsComponent", () => {
     tokenSvc = TestBed.inject(TokenService) as unknown as MockTokenService;
     machineSvc = TestBed.inject(MachineService) as unknown as MockMachineService;
 
+    mockSerial = (
+      tokenSvc.tokenDetailResource.value() as { result: { value: { tokens: { serial: string }[] } } }
+    ).result.value.tokens[0].serial;
+
     fixture = TestBed.createComponent(TokenDetailsComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
+    component.tokenSerial = signal(mockSerial);
     component.tokenIsActive = signal(false);
     component.tokenIsRevoked = signal(false);
     component.infoData = signal([
@@ -149,7 +155,7 @@ describe("TokenDetailsComponent", () => {
 
   it("renders the token serial in the header", () => {
     const header = fixture.nativeElement.querySelector(".details-header .h3-color");
-    expect(header.textContent).toContain("Mock serial");
+    expect(header.textContent).toContain(mockSerial);
   });
 
   it("renders the description editor as a textarea with 3 rows", () => {
@@ -205,13 +211,56 @@ describe("TokenDetailsComponent", () => {
 
       expect(notFound()).toBeNull();
     });
+
+    describe("serial from the route", () => {
+      const showTokens = (routeSerial: string, tokenSerials: string[]): void => {
+        const template = (
+          detailResource().value() as { result: { value: { tokens: Record<string, unknown>[] } } }
+        ).result.value;
+        const tokens = tokenSerials.map((serial) => ({ ...template.tokens[0], serial }));
+        tokenSvc.tokenSerial.set(routeSerial);
+        component.tokenSerial.set(routeSerial);
+        tokenSvc.tokenDetailResource.set(
+          MockPiResponse.fromValue({ count: tokens.length, current: 1, tokens } as never)
+        );
+        fixture.detectChanges();
+      };
+      const expectAnnouncedNotice = () => {
+        expect(notFound()!.querySelector(".details-not-found-text")!.textContent).toContain(
+          "This token does not exist or you are not allowed to see it."
+        );
+        expect(notFound()!.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
+        expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+      };
+
+      it("shows the empty state when a wildcard serial matches several tokens", () => {
+        showTokens("HOTP*", ["HOTP1", "HOTP2"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice();
+      });
+
+      it("shows the empty state when a wildcard serial matches a single token", () => {
+        showTokens("HOTP*", ["HOTP1"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice();
+      });
+
+      it("shows the details when the serial differs from the token only in case", () => {
+        showTokens("hotp1", ["HOTP1"]);
+
+        expect(notFound()).toBeNull();
+        expect(fixture.nativeElement.querySelector(".details-header")).toBeTruthy();
+      });
+    });
   });
 
   it("resetFailCount calls service and reloads", () => {
     const reloadSpy = tokenSvc.tokenDetailResource.reload as jest.Mock;
     reloadSpy.mockClear();
     component.resetFailCount();
-    expect(tokenSvc.resetFailCount).toHaveBeenCalledWith("Mock serial");
+    expect(tokenSvc.resetFailCount).toHaveBeenCalledWith(mockSerial);
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -268,7 +317,7 @@ describe("TokenDetailsComponent", () => {
     component.saveUser();
     fixture.detectChanges();
 
-    expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: "Mock serial", username: "alice", realm: "realmA" });
+    expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: mockSerial, username: "alice", realm: "realmA" });
     expect(reloadSpy).toHaveBeenCalled();
     // Until the reloaded details arrive, the form stays open, so the card does not show "No user assigned".
     expect(component.isEditingUser()).toBe(true);
@@ -351,7 +400,7 @@ describe("TokenDetailsComponent", () => {
 
     component.saveInfo({ b: "2" });
 
-    expect(tokenSvc.setTokenInfos).toHaveBeenCalledWith("Mock serial", { b: "2" }, ["tokenkind", "hashlib"],
+    expect(tokenSvc.setTokenInfos).toHaveBeenCalledWith(mockSerial, { b: "2" }, ["tokenkind", "hashlib"],
       ["hashlib"]);
     expect(reloadSpy).toHaveBeenCalled();
     expect(component.isEditingInfo()).toBe(false);
@@ -375,7 +424,7 @@ describe("TokenDetailsComponent", () => {
 
     component.deleteInfo("a");
 
-    expect(tokenSvc.deleteInfo).toHaveBeenCalledWith("Mock serial", "a");
+    expect(tokenSvc.deleteInfo).toHaveBeenCalledWith(mockSerial, "a");
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -385,7 +434,7 @@ describe("TokenDetailsComponent", () => {
 
     const saved = await component.saveDescription("new description");
 
-    expect(tokenSvc.saveTokenDetail).toHaveBeenCalledWith("Mock serial", "description", "new description");
+    expect(tokenSvc.saveTokenDetail).toHaveBeenCalledWith(mockSerial, "description", "new description");
     expect(reloadSpy).toHaveBeenCalled();
     expect(saved).toBe(true);
   });
@@ -407,7 +456,7 @@ describe("TokenDetailsComponent", () => {
 
     component.unassignUser();
 
-    expect(tokenSvc.unassignUser).toHaveBeenCalledWith("Mock serial");
+    expect(tokenSvc.unassignUser).toHaveBeenCalledWith(mockSerial);
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -418,7 +467,7 @@ describe("TokenDetailsComponent", () => {
 
     component.toggleActive();
 
-    expect(tokenSvc.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+    expect(tokenSvc.toggleActive).toHaveBeenCalledWith(mockSerial, true);
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -446,7 +495,7 @@ describe("TokenDetailsComponent", () => {
     component.deleteToken();
 
     expect(matDialogOpen).toHaveBeenCalledTimes(1);
-    expect(tokenSvc.deleteToken).toHaveBeenCalledWith("Mock serial");
+    expect(tokenSvc.deleteToken).toHaveBeenCalledWith(mockSerial);
     expect(router.navigateByUrl).toHaveBeenCalled();
     expect(component.tokenSerial()).toBe("");
   });
@@ -458,7 +507,7 @@ describe("TokenDetailsComponent", () => {
     component.unassignTokenFromSelf();
 
     expect(matDialogOpen).toHaveBeenCalledTimes(1);
-    expect(tokenSvc.unassignUser).toHaveBeenCalledWith("Mock serial");
+    expect(tokenSvc.unassignUser).toHaveBeenCalledWith(mockSerial);
     expect(notificationService.success).toHaveBeenCalledWith("Token unassigned successfully.");
     expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
     expect(component.tokenSerial()).toBe("");
@@ -481,7 +530,7 @@ describe("TokenDetailsComponent", () => {
 
     component.revokeToken();
 
-    expect(tokenSvc.revokeToken).toHaveBeenCalledWith("Mock serial");
+    expect(tokenSvc.revokeToken).toHaveBeenCalledWith(mockSerial);
     expect(tokenSvc.getTokenDetails).not.toHaveBeenCalled();
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
@@ -504,7 +553,7 @@ describe("TokenDetailsComponent", () => {
 
     expect(matDialogOpen).toHaveBeenCalledTimes(1);
     const data = matDialogOpen.mock.calls[0][1].data;
-    expect(data.tokenSerial).toBe("Mock serial");
+    expect(data.tokenSerial).toBe(mockSerial);
     expect(data.tokenType).toBe(component.tokenType());
     expect(reloadSpy).not.toHaveBeenCalled();
   });
@@ -517,7 +566,7 @@ describe("TokenDetailsComponent", () => {
     component.attachHotpToMachineDialog();
 
     expect(matDialogOpen).toHaveBeenCalledTimes(1);
-    expect(matDialogOpen.mock.calls[0][1].data).toEqual({ tokenSerial: "Mock serial" });
+    expect(matDialogOpen.mock.calls[0][1].data).toEqual({ tokenSerial: mockSerial });
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 
@@ -529,7 +578,7 @@ describe("TokenDetailsComponent", () => {
     component.attachPasskeyToMachine();
 
     expect(postSpy).toHaveBeenCalledWith({
-      serial: "Mock serial",
+      serial: mockSerial,
       application: "offline",
       machineid: 0,
       resolver: ""
@@ -546,7 +595,7 @@ describe("TokenDetailsComponent", () => {
     component.removePasskeyFromMachine();
 
     expect(delSpy).toHaveBeenCalledWith({
-      serial: "Mock serial",
+      serial: mockSerial,
       application: "offline",
       mtid: "77"
     });
@@ -609,7 +658,7 @@ describe("TokenDetailsComponent", () => {
 
     component.saveInfo({ hashlib: "sha256" });
     expect(tokenSvc.setTokenInfos).toHaveBeenLastCalledWith(
-      "Mock serial",
+      mockSerial,
       { hashlib: "sha256" },
       ["tokenkind", "hashlib"],
       []
@@ -952,7 +1001,7 @@ describe("TokenDetailsComponent", () => {
   it("showTokenAuditLog sets the audit filter with the token serial", () => {
     const auditSvc = TestBed.inject(AuditService) as unknown as MockAuditService;
     component["showTokenAuditLog"]();
-    expect(auditSvc.activeFilter().value).toBe("serial: Mock serial");
+    expect(auditSvc.activeFilter().value).toBe(`serial: ${mockSerial}`);
   });
 
   it("saveAllInlineEdits saves the editing fields and open user/info edits", async () => {
