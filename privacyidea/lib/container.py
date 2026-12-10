@@ -37,6 +37,7 @@ from privacyidea.lib.containerclass import TokenContainerClass
 from privacyidea.lib.containers.container_info import (PI_INTERNAL, TokenContainerInfoData, RegistrationState,
                                                        SERVER_URL, CHALLENGE_TTL)
 from privacyidea.lib.containertemplate.containertemplatebase import ContainerTemplateBase
+from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.error import (ResourceNotFoundError, ParameterError, EnrollmentError, UserError, PolicyError,
                                    ContainerNotRegistered, ContainerError, ContainerInvalidChallenge, PrivacyIDEAError)
 from privacyidea.lib.log import log_with
@@ -839,7 +840,7 @@ def create_container_tokens_from_template(container_serial: str, template_tokens
                 twostep_enrollment_parameters(request, None)
                 init_random_pin(request, None)
                 encrypt_pin(request, None)
-                check_otp_pin(request, None)
+                check_otp_pin(request, PolicyAction.INIT)
                 check_external(request, None)
                 init_token_defaults(request, None)
                 init_token_length_contents(request, None)
@@ -1974,3 +1975,27 @@ def _is_container_owner(container_serial: str, user: User) -> bool:
         return True
     log.warning(f"User {user} is not an owner of the container {container_serial}.")
     return False
+
+
+def get_container_owner(container_serial: str) -> User | None:
+    """
+    Return the first owner of the container, resolved in its user store, or None if the container has no owner or
+    does not exist.
+
+    Unlike :meth:`~privacyidea.lib.containerclass.TokenContainerClass.get_users`, this function does not catch the
+    errors of the user store: an owner in a resolver that no longer exists raises a UserError, and a user store that
+    does not answer raises a ResolverError.
+
+    :param container_serial: The serial of the container
+    :return: The owner as User object or None
+    """
+    stmt = (select(TokenContainerOwner)
+            .join(TokenContainerOwner.container)
+            .where(TokenContainer.serial == container_serial)
+            .order_by(TokenContainerOwner.id)
+            .limit(1))
+    owner = db.session.execute(stmt).scalar_one_or_none()
+    if not owner:
+        return None
+    realm_name = owner.realm.name if owner.realm else None
+    return User(uid=owner.user_id, realm=realm_name, resolver=owner.resolver)

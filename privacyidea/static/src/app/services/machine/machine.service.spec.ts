@@ -20,11 +20,12 @@ import { HttpClient, HttpHeaders, HttpParams, provideHttpClient } from "@angular
 import {
   MockContentService,
   MockLocalService,
+  MockNotificationService,
   MockPiResponse,
   MockTableUtilsService,
   MockTokenService
 } from "@testing/mock-services";
-import { lastValueFrom, of } from "rxjs";
+import { lastValueFrom, of, throwError } from "rxjs";
 
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -34,6 +35,7 @@ import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
 import { LocalService } from "@services/local/local.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MachineService } from "./machine.service";
@@ -51,6 +53,7 @@ const httpStub = {
 
 describe("MachineService (with mock classes)", () => {
   let machineService: MachineService;
+  let notificationService: MockNotificationService;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -61,6 +64,7 @@ describe("MachineService (with mock classes)", () => {
         { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: ContentService, useClass: MockContentService },
         { provide: TokenService, useClass: MockTokenService },
+        { provide: NotificationService, useClass: MockNotificationService },
         MachineService
       ]
     });
@@ -68,6 +72,7 @@ describe("MachineService (with mock classes)", () => {
     httpStub.get.mockReturnValue(of({}));
 
     machineService = TestBed.inject(MachineService);
+    notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
   });
 
   it("postAssignMachineToToken posts args with auth header", async () => {
@@ -93,6 +98,30 @@ describe("MachineService (with mock classes)", () => {
       resolver: "RES"
     });
     expect(opts.headers instanceof HttpHeaders).toBe(true);
+  });
+
+  it("postAssignMachineToToken shows the server message and rethrows on failure", async () => {
+    const httpError = { status: 403, error: { result: { error: { message: "Not allowed" } } } };
+    httpStub.post.mockReturnValue(throwError(() => httpError));
+
+    await expect(
+      lastValueFrom(
+        machineService.postAssignMachineToToken({ serial: "serial", application: "offline", machineid: 0, resolver: "" })
+      )
+    ).rejects.toBe(httpError);
+    expect(notificationService.error).toHaveBeenCalledTimes(1);
+    expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("Not allowed"));
+  });
+
+  it("deleteAssignMachineToToken shows the server message and rethrows on failure", async () => {
+    const httpError = { status: 404, error: { result: { error: { message: "No such machine token" } } } };
+    httpStub.delete.mockReturnValue(throwError(() => httpError));
+
+    await expect(
+      lastValueFrom(machineService.deleteAssignMachineToToken({ serial: "serial", application: "offline", mtid: "1" }))
+    ).rejects.toBe(httpError);
+    expect(notificationService.error).toHaveBeenCalledTimes(1);
+    expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("No such machine token"));
   });
 
   it("postTokenOption builds correct request body with merged options", async () => {

@@ -1,0 +1,8 @@
+// The field above its button, like the forms of the other action cards in the side column.
+.verify-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 8px;
+}

@@ -16,6 +16,19 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+@if (showInitialLoading()) {
+  <div
+    aria-label="Details"
+    class="details-container details-container--loading"
+    i18n-aria-label="@@common.details"
+    role="status">
+    <mat-progress-spinner
+      [diameter]="40"
+      aria-label="Loading"
+      i18n-aria-label="@@common.loading"
+      mode="indeterminate" />
+  </div>
+} @else {
 <div
   appScrollToTop
   class="details-container">
@@ -23,83 +36,162 @@
     <app-details-header
       [serial]="tokenSerial()"
       entityLabel="Token"
+      i18n-entityLabel="@@common.token"
       [showAuditButton]="authService.actionAllowed('auditlog')"
       [auditRoute]="ROUTE_PATHS.AUDIT"
-      auditTooltip="Show token in audit log"
       (auditClick)="showTokenAuditLog()">
       <ng-container headerExtra>
         @if ((tokenType() === "passkey" || tokenType() === "hotp") && isAttachedToMachine()) {
-          <h3 i18n="@@token.offline">(Offline)</h3>
+          <span i18n="@@token.offline">(Offline)</span>
         }
       </ng-container>
     </app-details-header>
 
-    @if (authService.actionAllowed("delete")) {
-      <div class="header-status-actions">
-        <button
-          (click)="deleteToken()"
-          class="action-button-delete-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>delete</mat-icon>
-          <span i18n="@@common.delete">Delete</span>
-        </button>
+    @if (hasHeaderActions()) {
+      <div
+        class="header-status-actions"
+        appOverflowNav>
+        @if (toggleActiveAllowed()) {
+          <button
+            (click)="toggleActive()"
+            [disabled]="tokenIsRevoked()"
+            [ngClass]="[
+              tokenIsActive() ? 'action-button-warn-secondary button-width-l' : 'action-button-primary button-width-l'
+            ]"
+            mat-stroked-button>
+            <mat-icon>{{ tokenIsActive() ? "lock" : "play_circle" }}</mat-icon>
+            @if (tokenIsActive()) {
+              <span i18n="@@token.deactivate">Deactivate</span>
+            } @else {
+              <span i18n="@@token.activate">Activate</span>
+            }
+          </button>
+        }
+        @if (authService.actionAllowed("revoke")) {
+          <button
+            (click)="revokeToken()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>undo</mat-icon>
+            <span i18n="@@token.revoke">Revoke</span>
+          </button>
+        }
+        @if (rolloverAllowed()) {
+          <button
+            (click)="rolloverToken()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>sync</mat-icon>
+            <span i18n="@@common.rollover">Rollover</span>
+          </button>
+        }
+        @if (authService.actionAllowed("unassign")) {
+          <button
+            (click)="unassignTokenFromSelf()"
+            [disabled]="tokenIsRevoked()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>person_remove</mat-icon>
+            <span i18n="@@common.unassign">Unassign</span>
+          </button>
+        }
+        @if (authService.actionAllowed("delete")) {
+          <button
+            (click)="deleteToken()"
+            class="action-button-delete-secondary button-width-l"
+            mat-stroked-button>
+            <mat-icon>delete</mat-icon>
+            <span i18n="@@common.delete">Delete</span>
+          </button>
+        }
       </div>
     }
 
-    @if (showVerifyEnrollment()) {
-      <app-verify-enrollment class="details-verify-card" />
-    }
-
     <div class="details-grid">
-      <app-token-details-status
-        [tokenDetails]="tokenDetails()"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-        [selfService]="true" />
+      <div class="details-info">
+        <div class="details-column details-column--info-a">
+          <app-token-details-status
+            [tokenDetails]="tokenDetails()"
+            [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
-      @if (showCounters()) {
-        <app-token-details-counters
-          [tokenDetails]="tokenDetails()"
-          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
-      }
+          @if (showCounters()) {
+            <app-token-details-counters
+              [tokenDetails]="tokenDetails()"
+              [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+          }
 
-      <app-token-details-user-self-service
-        class="details-card--user"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-        [isEditingInfo]="isEditingInfo"
-        [isEditingUser]="isEditingUser"
-        [tokenSerial]="tokenSerial"
-        [userData]="userData"></app-token-details-user-self-service>
+          @if (infoInFirstColumn()) {
+            <ng-container [ngTemplateOutlet]="infoCard" />
+          }
+        </div>
+        <div class="details-column details-column--info-b">
+          @if (descriptionRow(); as desc) {
+            <app-details-description-card
+              [description]="desc.value"
+              [maxLength]="tokenService.maxDescriptionLength"
+              [editable]="isEditableElement(desc.keyMap.key)"
+              [blockEditing]="isAnyEditingOrRevoked()"
+              [save]="saveDescription" />
+          }
 
-      <app-token-details-assignments
-        [tokenDetails]="tokenDetails()"
-        [userRealm]="userRealm"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-        [selfService]="true" />
+          <app-token-details-assignments
+            [tokenDetails]="tokenDetails()"
+            [userRealm]="userRealm"
+            [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
+            [assignmentDate]="assignmentDate()"
+            [selfService]="true" />
 
-      @if (tokenType() === "sshkey" || tokenType() === "hotp") {
-        <app-token-details-machine class="details-card--machine" />
-      }
+          @if (tokenType() === "sshkey" || tokenType() === "hotp") {
+            <app-token-details-machine class="details-card--machine" />
+          }
 
-      <app-token-details-actions
-        class="details-card--actions"
-        [tokenType]="tokenType"
-        [token]="tokenDetails()"></app-token-details-actions>
+          @if (showCertificateData()) {
+            <app-details-card
+              class="details-certificate-area"
+              title="Certificate"
+              i18n-title="@@token.certificate">
+              <app-certificate-data
+                [certificate]="certificateInfo()"
+                [pkcs12]="pkcs12Info()"
+                [rolloutState]="tokenDetails().rollout_state"
+                [serial]="tokenDetails().serial" />
+            </app-details-card>
+          }
 
-      @if (descriptionRow(); as desc) {
-        <app-token-details-description
-          [element]="desc"
-          [editable]="isEditableElement(desc.keyMap.key)"
-          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-          [selfService]="true" />
-      }
+          @if (!infoInFirstColumn()) {
+            <ng-container [ngTemplateOutlet]="infoCard" />
+          }
+        </div>
+      </div>
+      <div class="details-column details-column--side">
+        @if (showVerifyEnrollment()) {
+          <app-verify-enrollment />
+        }
 
-      <app-token-details-info
-        class="details-info-area"
-        [detailData]="tokenDetailData"
-        [infoData]="infoData"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-        [isEditingInfo]="isEditingInfo"
-        [isEditingUser]="isEditingUser"></app-token-details-info>
+        <app-token-details-actions
+          class="details-card--actions"
+          [tokenType]="tokenType"
+          [token]="tokenDetails()"></app-token-details-actions>
+      </div>
+
+      <ng-template #infoCard>
+        <app-details-info-card
+          class="details-info-area"
+          [info]="tokenInfo()"
+          [hiddenKeys]="hiddenInfoKeys"
+          [readonlyKeys]="readonlyInfoKeys()"
+          [settableKeys]="settableInfoKeys()"
+          [undeletableKeys]="undeletableInfoKeys()"
+          [editable]="authService.actionAllowed('settokeninfo') || settableInfoKeys().length > 0"
+          [settableOnly]="!authService.actionAllowed('settokeninfo')"
+          [blockEditing]="isAnyEditingOrRevoked()"
+          [(isEditing)]="isEditingInfo"
+          (save)="saveInfo($event)"
+          (deleteEntry)="deleteInfo($event)" />
+      </ng-template>
     </div>
   </div>
 </div>
+}

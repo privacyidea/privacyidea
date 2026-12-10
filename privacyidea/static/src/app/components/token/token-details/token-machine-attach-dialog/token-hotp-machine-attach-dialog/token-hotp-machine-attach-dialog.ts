@@ -24,9 +24,7 @@ import { MatInputModule } from "@angular/material/input";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
-import { PiResponse } from "@app/app.component";
 import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
-import { Observable } from "rxjs";
 
 export interface HotpMachineAssignDialogData {
   tokenSerial: string;
@@ -41,7 +39,7 @@ export interface HotpMachineAssignDialogData {
 })
 export class TokenHotpMachineAssignDialogComponent extends AbstractDialogComponent<
   HotpMachineAssignDialogData,
-  Observable<PiResponse<number>> | null
+  boolean | null
 > {
   private machineService: MachineServiceInterface = inject(MachineService);
   public tokenSerial = this.data.tokenSerial;
@@ -95,12 +93,12 @@ export class TokenHotpMachineAssignDialogComponent extends AbstractDialogCompone
     });
     request.subscribe({
       next: () => {
-        // Subscribed to ensure that the request will be executed
+        this.machineService.tokenApplicationResource.reload();
       },
-      error: (error) => {
-        console.error("Error during assignment request:", error);
+      error: () => {
+        // MachineService has already shown the error.
       }
     });
-    this.dialogRef.close(request);
+    this.dialogRef.close(true);
   }
 }

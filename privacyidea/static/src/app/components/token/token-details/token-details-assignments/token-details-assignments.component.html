@@ -21,6 +21,12 @@
   title="Assignments"
   i18n-title="@@token.assignments">
   <div class="details-field-list">
+    @if (assignmentDate()) {
+      <app-detail-field
+        label="Assigned to User"
+        i18n-label="@@token.assignedToUser"
+        [displayText]="assignmentDate()" />
+    }
     <app-detail-field-row
       label="Token Realms"
       i18n-label="@@token.tokenRealms"
