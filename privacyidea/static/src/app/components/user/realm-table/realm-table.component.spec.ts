@@ -22,12 +22,12 @@ import { Observable, of, throwError } from "rxjs";
 import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { MatDialog } from "@angular/material/dialog";
-import { Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { Realm, RealmRow, Realms, RealmService } from "@services/realm/realm.service";
-import { Resolver, ResolverService } from "@services/resolver/resolver.service";
+import { ResolverService } from "@services/resolver/resolver.service";
 import { SystemService } from "@services/system/system.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
@@ -36,7 +36,6 @@ import {
   MockNotificationService,
   MockPiResponse,
   MockRealmService,
-  MockRouter,
   MockSystemService,
   MockTableUtilsService
 } from "@testing/mock-services";
@@ -71,7 +70,6 @@ describe("RealmTableComponent", () => {
   let notificationService: MockNotificationService;
   let dialog: LocalMockMatDialog;
   let resolverService: MockResolverService;
-  let router: Router;
   let pendingChangesService: MockPendingChangesService;
 
   beforeEach(async () => {
@@ -88,7 +86,7 @@ describe("RealmTableComponent", () => {
         { provide: NotificationService, useClass: MockNotificationService },
         { provide: MatDialog, useClass: LocalMockMatDialog },
         { provide: ResolverService, useClass: MockResolverService },
-        { provide: Router, useClass: MockRouter },
+        provideRouter([]),
         { provide: PendingChangesService, useClass: MockPendingChangesService }
       ]
     }).compileComponents();
@@ -100,7 +98,6 @@ describe("RealmTableComponent", () => {
     notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     dialog = TestBed.inject(MatDialog) as unknown as LocalMockMatDialog;
     resolverService = TestBed.inject(ResolverService) as unknown as MockResolverService;
-    router = TestBed.inject(Router);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
 
     fixture.detectChanges();
@@ -821,20 +818,19 @@ describe("RealmTableComponent", () => {
     expect(notificationService.error).toHaveBeenCalledWith("Failed to set default realm. Realm not found.");
   });
 
-  it("onClickResolver should redirect to resolver details page", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const resolver = { resolvername: "res1", type: "ldapresolver" } as unknown as Resolver;
-    resolverService.setResolvers([resolver]);
+  it("links each resolver of a realm to the resolver's details page", () => {
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    ref.set(
+      MockPiResponse.fromValue<Realms>({
+        realmA: { default: false, resolver: [{ name: "res1", type: "ldap", node: "", priority: null }] } as Realm
+      })
+    );
+    fixture.detectChanges();
 
-    component.onClickResolver("res1");
-
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.USERS_RESOLVERS_DETAILS, "res1"]);
-  });
-
-  it("onClickResolver should do nothing if resolver not found", () => {
-    resolverService.setResolvers([]);
-    component.onClickResolver("non-existing");
-    expect(dialog.open).not.toHaveBeenCalled();
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "res1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.USERS_RESOLVERS_DETAILS + "res1");
   });
 
   describe("pending changes", () => {
