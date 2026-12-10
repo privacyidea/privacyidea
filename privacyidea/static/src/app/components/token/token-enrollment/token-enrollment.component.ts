@@ -379,7 +379,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     if (this.isFormInvalid()) {
       this.touchFields();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }
@@ -427,7 +428,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const enrollmentArgs: EnrollTokenArguments | null = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }

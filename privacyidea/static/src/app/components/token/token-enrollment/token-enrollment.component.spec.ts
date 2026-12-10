@@ -252,7 +252,8 @@ describe("TokenEnrollmentComponent", () => {
       await component.enrollToken();
 
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
@@ -266,7 +267,8 @@ describe("TokenEnrollmentComponent", () => {
       await component.enrollToken();
 
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
@@ -663,7 +665,8 @@ describe("TokenEnrollmentComponent", () => {
         await expect(component.enrollToken()).resolves.toBe(false);
 
         expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
         expect(tokenService.enrollToken).not.toHaveBeenCalled();
       });
@@ -1447,7 +1450,8 @@ describe("TokenEnrollmentComponent", () => {
 
       expect(errors().join(" ")).toContain("User Realm is required");
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
