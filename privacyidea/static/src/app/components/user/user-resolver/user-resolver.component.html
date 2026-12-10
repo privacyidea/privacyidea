@@ -74,11 +74,7 @@
             [ngClass]="'col-width-' + columnKeysMap[0].width"
             mat-cell>
             <div class="name-actions-container">
-              <a
-                (click)="onEditResolver(element)"
-                (keydown.enter)="onEditResolver(element)"
-                role="button"
-                tabindex="0">
+              <a [routerLink]="[ROUTE_PATHS.USERS_RESOLVERS_DETAILS, element.resolvername]">
                 {{ element.resolvername }}
               </a>
               <div class="actions-buttons">

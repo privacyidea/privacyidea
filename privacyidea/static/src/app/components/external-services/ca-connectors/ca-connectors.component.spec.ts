@@ -116,11 +116,13 @@ describe("CaConnectorsComponent", () => {
     expect(spy).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW);
   });
 
-  it("should navigate to details route on openEditDialog with connector", () => {
-    const spy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const connector = caConnectorServiceMock.caConnectors()[0];
-    component.openEditDialog(connector);
-    expect(spy).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS, connector.connectorname]);
+  it("links each connector name to its details page", () => {
+    setRights(fixture, ["caconnectorread"]);
+    const item = caConnectorServiceMock.caConnectors()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.connectorname
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS + item.connectorname);
   });
 
   it("should delete connector after confirmation", () => {

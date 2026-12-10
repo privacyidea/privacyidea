@@ -110,10 +110,7 @@
             mat-cell>
             <app-copyable [copyText]="server.identifier">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditServer(server)"
-                (keydown.enter)="onEditServer(server)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS, server.identifier]"
                 class="flex ali-center">
                 {{ server.identifier }}
               </a>

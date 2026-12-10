@@ -127,10 +127,7 @@
             mat-cell>
             <app-copyable [copyText]="group.groupname">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditTokengroup(group)"
-                (keydown.enter)="onEditTokengroup(group)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS, group.groupname]"
                 class="flex ali-center">
                 {{ group.groupname }}
               </a>

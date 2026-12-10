@@ -20,7 +20,7 @@
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { provideRouter, Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerTemplateService } from "@services/container-template/container-template.service";
@@ -189,16 +189,11 @@ describe("ContainerTemplatesComponent", () => {
     expect(actionComponent.selectedTemplates().length).toBe(1);
     expect(actionComponent.selectedTemplates()[0].name).toBe("Template-C");
   });
-  it("should navigate to details route only if row is not a skeleton row", () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-
-    component.onClickTemplateName(mockTemplates[0]);
-    expect(navigateSpy).toHaveBeenCalledWith([ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS, mockTemplates[0].name]);
-
-    navigateSpy.mockClear();
-    component.onClickTemplateName({ name: "" } as ContainerTemplate);
-    expect(navigateSpy).not.toHaveBeenCalled();
+  it("links each template name to its details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === mockTemplates[0].name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS + mockTemplates[0].name);
   });
 
   it("should filter items and update totalLength", () => {

@@ -118,10 +118,7 @@
           mat-cell>
           <app-copyable [copyText]="client.display_name">
             <a
-              role="button"
-              tabindex="0"
-              (click)="onEditApiClient(client)"
-              (keydown.enter)="onEditApiClient(client)"
+              [routerLink]="[ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS, client.id]"
               class="flex ali-center">
               {{ client.display_name }}
             </a>

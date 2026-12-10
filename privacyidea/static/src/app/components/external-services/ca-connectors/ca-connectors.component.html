@@ -110,10 +110,7 @@
             mat-cell>
             <app-copyable [copyText]="connector.connectorname">
               <a
-                role="button"
-                tabindex="0"
-                (click)="openEditDialog(connector)"
-                (keydown.enter)="openEditDialog(connector)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS, connector.connectorname]"
                 class="flex ali-center">
                 {{ connector.connectorname }}
               </a>
