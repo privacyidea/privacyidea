@@ -13,6 +13,7 @@ from privacyidea.lib.remembered_device import (parse_cookie, build_cookie_value,
                                          hash_series_id, token_usability, TokenUsability, MissReason,
                                          parse_device_duration,
                                          remove_idle_devices, get_client_devices, get_user_devices,
+                                         find_user_identity,
                                          RESOLVER_MAX_LEN, USER_ID_MAX_LEN, MAX_DEVICE_VALIDITY_DAYS)
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.policies.actions import PolicyAction
@@ -542,6 +543,61 @@ class RememberedDeviceLibTestCase(MyTestCase):
             with self.subTest(list_function=name):
                 pages = [[device.device_id for device in list_devices(page)["devices"]] for page in [1, 2]]
                 self.assertListEqual([expected_ids[:2], expected_ids[2:]], pages)
+
+    def test_find_user_identity(self):
+        set_realm("identityrealm", [{"name": self.resolvername1}])
+        other_realm_id = User(login="cornelius", realm="identityrealm").realm_id
+        uid = User(login="cornelius", realm=self.realm1).uid
+
+        self.assertEqual(UserIdentity(self.resolvername1, uid, other_realm_id),
+                         find_user_identity("cornelius", "identityrealm"))
+        self.assertIsNone(find_user_identity("nobody-has-this-login", self.realm1))
+        # The login is matched exactly, without a wildcard
+        self.assertIsNone(find_user_identity("corn*", self.realm1))
+
+    def test_client_devices_filtered_by_identity(self):
+        client_id = self._client_id()
+        vera = self._identity("filtered-vera")
+        vera_device, _cookie = create_remembered_device(vera, client_id)
+        create_remembered_device(self._identity("filtered-tara"), client_id)
+        create_remembered_device(vera, self._client_id())
+
+        def listed(identity):
+            return {device.device_id for device in get_client_devices(client_id, identity=identity)["devices"]}
+
+        self.assertSetEqual({vera_device.device_id}, listed(vera))
+        self.assertSetEqual(set(), listed(self._identity("filtered-vera", realm_id=self.realm_id + 1000)))
+        self.assertEqual(2, len(listed(None)))
+
+    def test_client_devices_filtered_by_ip_address_and_user_agent(self):
+        client_id = self._client_id()
+        vera = self._identity("filtered-vera")
+        devices = {}
+        for name, ip_address, user_agent in [("office", "10.0.0.1", "Mozilla/5.0 (X11; Linux)"),
+                                             ("office_two", "10.0.0.12", "privacyIDEA-Keycloak/1.5"),
+                                             ("remote", "192.168.1.1", "100%_compatible"),
+                                             ("unknown", None, None)]:
+            device, _cookie = create_remembered_device(vera, client_id, ip_address=ip_address,
+                                                       user_agent=user_agent)
+            devices[name] = device.device_id
+
+        def listed(**filters):
+            names = {device_id: name for name, device_id in devices.items()}
+            return {names[device.device_id] for device in get_client_devices(client_id, **filters)["devices"]}
+
+        cases = [({"ip_address": "10.0.0.1"}, {"office"}),
+                 ({"ip_address": "10.0.0.*"}, {"office", "office_two"}),
+                 ({"ip_address": "10.0.0"}, set()),
+                 ({"user_agent": "*keycloak*"}, {"office_two"}),
+                 ({"user_agent": "privacyidea-keycloak/1.5"}, set()),
+                 # % and _ match literally, only * is a wildcard
+                 ({"user_agent": "100%_*"}, {"remote"}),
+                 ({"user_agent": "100__*"}, set()),
+                 ({"ip_address": "10.*", "user_agent": "mozilla*"}, {"office"}),
+                 ({}, {"office", "office_two", "remote", "unknown"})]
+        for filters, expected in cases:
+            with self.subTest(filters=filters):
+                self.assertSetEqual(expected, listed(**filters))
 
     def test_duration_policy_values_are_checked_when_saved(self):
         self.addCleanup(lambda: delete_policy("duration_check") if get_policies(name="duration_check") else None)

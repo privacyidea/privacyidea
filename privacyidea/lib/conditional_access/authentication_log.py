@@ -31,7 +31,7 @@ from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, Cond
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType, AuthLogUserRole
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ParameterError
-from privacyidea.lib.sqlutils import delete_matching_rows
+from privacyidea.lib.sqlutils import delete_matching_rows, match_condition
 
 log = logging.getLogger(__name__)
 
@@ -514,46 +514,6 @@ def get_authentication_log_event(event_id: int) -> AuthenticationLog | None:
     """
     return get_ca_session().get(AuthenticationLog, event_id,
                                 options=[selectinload(AuthenticationLog.reasons)])
-
-
-def _wildcard_pattern(value: str) -> str:
-    """
-    Turn a filter value into a SQL ``LIKE`` pattern in which only ``*`` is a wildcard. The ``LIKE`` special
-    characters ``%`` and ``_`` (and the ``\\`` escape character itself) are escaped so they match literally -- e.g.
-    the ``_`` in an event type like ``MFA_FAIL`` is not treated as a single-character wildcard -- and only ``*`` is
-    then mapped to the wildcard ``%``. Used with ``like(..., escape="\\")``.
-    """
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return escaped.replace("*", "%")
-
-
-def match_condition(column: InstrumentedAttribute, value: str | list[str] | None,
-                     case_insensitive: bool = False) -> ColumnElement[bool] | None:
-    """
-    Build the match condition for one column from a single value or a list of values, or ``None`` for no filter on
-    that field. An entry matches if it equals any plain value, or matches any value containing a ``*`` wildcard;
-    ``*`` is the only wildcard (see :func:`_wildcard_pattern`). Plain values are batched into a single ``IN``; only
-    wildcard values cost a ``LIKE`` each, so a list without wildcards stays a single indexed ``IN``.
-
-    Plain values are matched with a plain ``IN`` so an index on the column can still be used. The match is
-    **case-sensitive on every backend**. Setting *case_insensitive* lowers both sides to match case-insensitively
-    instead -- note this defeats the column index (the ``LOWER()`` wrapper prevents an index seek), so it is the slower
-    path. Wildcard values always match case-insensitively (via ``ILIKE``), since the DB-default ``LIKE`` case semantics
-    differ per backend.
-    """
-    if value is None:
-        return None
-    values = [str(item) for item in value] if isinstance(value, (list, tuple)) else [str(value)]
-    if not values:
-        return None
-    exact = [v for v in values if "*" not in v]
-    terms = [column.ilike(_wildcard_pattern(v), escape="\\") for v in values if "*" in v]
-    if exact:
-        if case_insensitive:
-            terms.append(func.lower(column).in_([v.lower() for v in exact]))
-        else:
-            terms.append(column.in_(exact))
-    return or_(*terms) if len(terms) > 1 else terms[0]
 
 
 def _reason_condition(reasons: str | list[str] | None = None,

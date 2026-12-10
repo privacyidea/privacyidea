@@ -43,8 +43,9 @@ from ..lib.policies.actions import PolicyAction
 from ..api.lib.prepolicy import prepolicy, check_base_action
 from ..lib.clients import (get_client, get_clients, create_client, update_client,
                            rotate_client_key, delete_client, client_to_dict)
-from ..lib.remembered_device import (get_client_device, get_client_devices, get_user_devices,
-                               revoke_client_devices, revoke_devices, devices_to_dicts, user_identity)
+from ..lib.remembered_device import (find_user_identity, get_client_device, get_client_devices,
+                                     get_user_devices, revoke_client_devices, revoke_devices, devices_to_dicts,
+                                     user_identity)
 from ..lib.policies.helper import admin_granted_realms
 from ..lib.realm import get_realm_id
 
@@ -323,6 +324,12 @@ def list_client_remembered_devices_api(client_id):
     :query page: 1-indexed page number, default ``1``; values below 1 are treated as 1.
     :query pagesize: page size, default ``50``, capped at ``1000``.
     :query realm: optional realm name to narrow the listing to.
+    :query username: optional login to narrow the listing to; requires ``realm``, in whose
+        user store it is looked up. It is matched exactly, and a login that does not
+        resolve matches no device.
+    :query ip_address: optional IP address to narrow the listing to; ``*`` is a wildcard.
+    :query user_agent: optional user agent to narrow the listing to; ``*`` is a wildcard,
+        which also makes the match case-insensitive.
     :status 200: ``result.value`` is a dict with ``devices`` (this page),
         ``count`` (total matching devices), ``prev`` and ``next`` (page numbers,
         or ``null`` when there is no such page).
@@ -341,9 +348,24 @@ def list_client_remembered_devices_api(client_id):
         realm_id = get_realm_id(realm)
         if realm_id is None:
             raise ParameterError(f"The realm {realm!r} does not exist.")
+    # Not named "user": before_request would resolve that parameter into request.User and refuse an
+    # unknown login, where a filter should simply match nothing.
+    username = get_optional(request.all_data, "username")
+    identity = None
+    if username:
+        # A login is only looked up in one realm: looking it up in every realm costs a user store
+        # lookup per realm.
+        if not realm:
+            raise ParameterError("A 'realm' is required when filtering by 'username'.")
+        identity = find_user_identity(username, realm)
 
-    result = get_client_devices(client_id, realm_ids=allowed_realm_ids, realm_id=realm_id,
-                                page=page, page_size=page_size)
+    if username and identity is None:
+        result = {"devices": [], "count": 0, "prev": None, "next": None}
+    else:
+        result = get_client_devices(client_id, realm_ids=allowed_realm_ids, realm_id=realm_id, identity=identity,
+                                    ip_address=get_optional(request.all_data, "ip_address"),
+                                    user_agent=get_optional(request.all_data, "user_agent"),
+                                    page=page, page_size=page_size)
 
     g.audit_object.log({"success": True, "info": f"Client ID: {client_id}"})
     return send_result({

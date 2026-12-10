@@ -16,8 +16,10 @@
 #
 #
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.sql import ColumnElement
 from sqlalchemy.sql.expression import ClauseElement, Delete
 
 
@@ -121,3 +123,43 @@ def delete_matching_rows(session, table, filter, chunksize=None):
         return result.rowcount
     else:
         return delete_chunked(session, table, filter, chunksize)
+
+
+def _wildcard_pattern(value: str) -> str:
+    """
+    Turn a filter value into a SQL ``LIKE`` pattern in which only ``*`` is a wildcard. The ``LIKE`` special
+    characters ``%`` and ``_`` (and the ``\\`` escape character itself) are escaped so they match literally -- e.g.
+    the ``_`` in an event type like ``MFA_FAIL`` is not treated as a single-character wildcard -- and only ``*`` is
+    then mapped to the wildcard ``%``. Used with ``like(..., escape="\\")``.
+    """
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return escaped.replace("*", "%")
+
+
+def match_condition(column: InstrumentedAttribute, value: str | list[str] | None,
+                     case_insensitive: bool = False) -> ColumnElement[bool] | None:
+    """
+    Build the match condition for one column from a single value or a list of values, or ``None`` for no filter on
+    that field. An entry matches if it equals any plain value, or matches any value containing a ``*`` wildcard;
+    ``*`` is the only wildcard (see :func:`_wildcard_pattern`). Plain values are batched into a single ``IN``; only
+    wildcard values cost a ``LIKE`` each, so a list without wildcards stays a single indexed ``IN``.
+
+    Plain values are matched with a plain ``IN`` so an index on the column can still be used. The match is
+    **case-sensitive on every backend**. Setting *case_insensitive* lowers both sides to match case-insensitively
+    instead -- note this defeats the column index (the ``LOWER()`` wrapper prevents an index seek), so it is the slower
+    path. Wildcard values always match case-insensitively (via ``ILIKE``), since the DB-default ``LIKE`` case semantics
+    differ per backend.
+    """
+    if value is None:
+        return None
+    values = [str(item) for item in value] if isinstance(value, (list, tuple)) else [str(value)]
+    if not values:
+        return None
+    exact = [v for v in values if "*" not in v]
+    terms = [column.ilike(_wildcard_pattern(v), escape="\\") for v in values if "*" in v]
+    if exact:
+        if case_insensitive:
+            terms.append(func.lower(column).in_([v.lower() for v in exact]))
+        else:
+            terms.append(column.in_(exact))
+    return or_(*terms) if len(terms) > 1 else terms[0]

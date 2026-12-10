@@ -46,7 +46,7 @@ from sqlalchemy.orm import Query
 
 from privacyidea.lib.error import AuthError, ParameterError
 from privacyidea.lib.framework import get_app_config_value
-from privacyidea.lib.sqlutils import delete_matching_rows
+from privacyidea.lib.sqlutils import delete_matching_rows, match_condition
 from privacyidea.lib.utils import parse_timedelta
 from privacyidea.models import Client, RememberedDevice, Realm, db
 
@@ -726,12 +726,41 @@ def remove_idle_devices(client_id: str, identity: UserIdentity, idle_timeout: ti
     return count
 
 
+def find_user_identity(login: str, realm: str) -> UserIdentity | None:
+    """
+    Resolve a login in one realm to the identity a remembered device is bound to.
+
+    Devices store the resolver-stable identity and not the login, so the login is
+    looked up in the user store of the realm (an LDAP round trip for LDAP
+    resolvers). It is matched exactly, without a wildcard.
+
+    :param login: the login to resolve
+    :param realm: the name of the realm to resolve the login in
+    :return: the identity of the account the login names, or ``None`` if it names none
+    """
+    # Imported lazily: privacyidea.lib.user pulls in a large part of the library.
+    from privacyidea.lib.error import UserError
+    from privacyidea.lib.user import User
+    try:
+        return user_identity(User(login=login, realm=realm))
+    except UserError as error:
+        log.debug(f"The login does not resolve in realm {realm!r}: {error}")
+        return None
+
+
 def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = None,
-                       realm_id: int | None = None, page: int = 1, page_size: int = 50) -> dict:
+                       realm_id: int | None = None, identity: UserIdentity | None = None,
+                       ip_address: str | None = None, user_agent: str | None = None,
+                       page: int = 1, page_size: int = 50) -> dict:
     """
     Return a page of the remembered devices belonging to a client, newest
     first, optionally restricted to a set of realms and/or narrowed to a single
-    realm.
+    realm, to one user, an IP address and a user agent.
+
+    The IP address and user agent match exactly, or with ``*`` as the only
+    wildcard (see :func:`~privacyidea.lib.sqlutils.match_condition`). Every
+    condition is combined with the client id, so a wildcard that no index can
+    serve still only reads the rows of this one client.
 
     Paginated: a client shared across many browsers/devices per user can
     accumulate a very large number of devices, and returning them all in one
@@ -744,6 +773,11 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         realms); ``None`` considers all, an empty set considers none
     :param realm_id: if given, further narrows the listing to this single realm
         (e.g. an admin-selected realm filter)
+    :param identity: if given, only devices bound to this user identity are considered
+        (see :func:`find_user_identity`)
+    :param ip_address: if given, only devices whose IP address matches it are considered
+    :param user_agent: if given, only devices whose user agent matches it (case-insensitively
+        with a wildcard) are considered
     :param page: 1-indexed page number
     :param page_size: number of devices per page
     :return: dict with ``devices`` (the page, as ``RememberedDevice`` objects),
@@ -755,6 +789,13 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         query = query.filter(RememberedDevice.realm_id.in_(realm_ids))
     if realm_id is not None:
         query = query.filter_by(realm_id=realm_id)
+    if identity is not None:
+        # Together with the client id, this is the ix_remembered_devices_identity index
+        query = query.filter_by(resolver=identity.resolver, user_id=identity.user_id, realm_id=identity.realm_id)
+    for column, value in ((RememberedDevice.ip_address, ip_address), (RememberedDevice.user_agent, user_agent)):
+        condition = match_condition(column, value)
+        if condition is not None:
+            query = query.filter(condition)
     return _device_page(query, page, page_size)
 
 

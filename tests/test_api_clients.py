@@ -524,6 +524,44 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
             res = self.app.full_dispatch_request()
             self.assertEqual(400, res.status_code, res)
 
+    def _list_client_devices_response(self, client_id, **params):
+        with self.app.test_request_context(f'/clients/{client_id}/remembered_devices', query_string=params,
+                                           method='GET', headers={'Authorization': self.at}):
+            return self.app.full_dispatch_request()
+
+    def _list_client_devices(self, client_id, **params):
+        res = self._list_client_devices_response(client_id, **params)
+        self.assertEqual(200, res.status_code, res.json)
+        return {entry["device_id"] for entry in res.json['result']['value']['devices']}
+
+    def test_01e_list_devices_username_filter(self):
+        set_realm("xcuserfilter", [{"name": self.resolvername1}])
+        client, _key = create_client("user filtered client", "privacyidea-cp")
+        self._device(client.id, "cornelius")
+        cornelius_other_realm = self._device(client.id, "cornelius", realm="xcuserfilter").device_id
+        self._device(client.id, "selfservice", realm="xcuserfilter")
+
+        self.assertSetEqual({cornelius_other_realm},
+                            self._list_client_devices(client.id, username="cornelius", realm="xcuserfilter"))
+        # A login that does not resolve, or a wildcard, matches no device instead of failing the request
+        self.assertSetEqual(set(), self._list_client_devices(client.id, username="nobody-has-this-login",
+                                                             realm="xcuserfilter"))
+        self.assertSetEqual(set(), self._list_client_devices(client.id, username="corn*", realm="xcuserfilter"))
+        # The login is only looked up in one realm
+        res = self._list_client_devices_response(client.id, username="cornelius")
+        self.assertEqual(400, res.status_code, res.json)
+
+    def test_01f_list_devices_ip_address_and_user_agent_filter(self):
+        client, _key = create_client("ip filtered client", "privacyidea-cp")
+        office, _cookie = create_remembered_device(self.identity, client.id, ip_address="10.0.0.1",
+                                                   user_agent="Mozilla/5.0")
+        remote, _cookie = create_remembered_device(self.identity, client.id, ip_address="192.168.1.1",
+                                                   user_agent="curl/8.5")
+
+        self.assertSetEqual({office.device_id}, self._list_client_devices(client.id, ip_address="10.0.0.1"))
+        self.assertSetEqual({remote.device_id}, self._list_client_devices(client.id, user_agent="CURL*"))
+        self.assertSetEqual(set(), self._list_client_devices(client.id, ip_address="10.*", user_agent="curl*"))
+
     def test_02_revoke_device(self):
         client, _key = create_client("revoke client", "privacyidea-cp")
         device, _cookie = create_remembered_device(self.identity, client.id)
@@ -864,6 +902,21 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
             self.assertNotIn(out_scope, listed)
         finally:
             delete_policy("clients_list_scoped")
+
+    def test_20a_username_filter_respects_admin_realm_scope(self):
+        set_realm("xcuserscope", [{"name": self.resolvername1}])
+        client, _ = create_client("scoped user filter client", "privacyidea-cp")
+        in_scope = self._device(client.id, "cornelius", realm="xcuserscope").device_id
+        self._device(client.id, "cornelius", realm=self.realm1)
+        set_policy("clients_user_filter_scoped", scope=SCOPE.ADMIN,
+                   action=PolicyAction.REMEMBERED_DEVICE_LIST, realm="xcuserscope")
+        try:
+            self.assertSetEqual({in_scope}, self._list_client_devices(client.id, username="cornelius",
+                                                                      realm="xcuserscope"))
+            res = self._list_client_devices_response(client.id, username="cornelius", realm=self.realm1)
+            self.assertEqual(403, res.status_code, res.json)
+        finally:
+            delete_policy("clients_user_filter_scoped")
 
 
     def test_18_list_the_devices_of_a_user_across_clients(self):
