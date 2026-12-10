@@ -58,7 +58,6 @@ import {
   MockTokenService,
   MockUserService
 } from "@testing/mock-services";
-import { MockHttpResourceRef } from "@testing/mock-services/mock-utils";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { of, throwError } from "rxjs";
 import { axe } from "@testing/axe";
