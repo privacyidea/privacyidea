@@ -62,7 +62,13 @@ The user scans a QR code. This QR code contains the
 basic information for the push token and an enrollment URL, to which
 the smartphone should respond in the enrollment process.
 
-The smartphone stores this data and creates a new key pair.
+The QR code of a privacyIDEA server of this version also contains the parameter ``capabilities``, which tells
+the app what the server can do at the enrollment. If the enrollment policy
+:ref:`policy_push_key_algorithms` allows more than ``rsa_4096``, it contains the parameter ``key_algorithm`` as well,
+a comma separated list of the allowed key algorithms in the order of preference set in the policy.
+
+The smartphone stores this data and creates a new key pair. It takes the first entry of ``key_algorithm`` that it
+can create and generates exactly one key pair. Without ``key_algorithm`` it creates an RSA 4096 key pair.
 
 Step 2
 ......
@@ -71,8 +77,75 @@ The smartphone sends its device token (named ``fbtoken`` in the enrollment API
 for compatibility), the public key of the keypair,
 the serial number and an enrollment credential back to the
 enrollment URL of the privacyIDEA server.
+If the QR code contained ``capabilities``, the app also sends its own capabilities in the optional parameter
+``capabilities`` as a JSON object, for example
+``{"decline_reason":true,"key_algorithm":{"values":["rsa_4096","secp256r1"]}}``.
+Older apps send the array of capability names or no ``capabilities`` at all.
 
 The server responds with its public key for this token.
+
+.. _push_key_algorithms:
+
+Key algorithms
+~~~~~~~~~~~~~~
+
+.. versionadded:: 3.15
+
+By default, push tokens use RSA keys with 4096 bits. With the enrollment policy
+:ref:`policy_push_key_algorithms` you can additionally allow ECDSA keys on the curve P-256 (``secp256r1``).
+The server offers the allowed algorithms in the order in which they are stored in the policy, and the smartphone
+app uses the first algorithm it supports.
+
+The server decides the key type of its own key pair by the type of the public key of the smartphone and checks
+it against the allowed key algorithms of the policy. The server reads the capabilities the app sends in the second
+enrollment step only to name the key algorithms of the app in an error message. It does not store them.
+The server accepts an RSA public key only with exactly 4096 bits and stores it as ``rsa_4096``. An RSA key with fewer
+or more bits is refused with HTTP status 400 and the token stays in the rollout state ``clientwait``.
+
+.. note:: The enrollment URL of a privacyIDEA server of this version differs from the URL of an older server, even
+   with the default policy, because it contains ``capabilities``. Older apps ignore unknown parameters in the URL
+   and use RSA.
+
+The two key types differ in the following places:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 35 40
+
+   * - Place
+     - RSA 4096 (default)
+     - ECDSA P-256
+   * - Enrollment URL (step 1)
+     - Always ``capabilities`` (what the server can do), no parameter ``key_algorithm`` if the policy allows only
+       ``rsa_4096``
+     - Always ``capabilities``, and ``key_algorithm`` as a comma separated list in the order of preference,
+       for example ``secp256r1,rsa_4096``
+   * - ``pubkey`` (smartphone to server, step 2)
+     - SubjectPublicKeyInfo (SPKI) in DER format, base64 encoded, without PEM header
+     - The same, containing an EC key on the curve secp256r1
+   * - ``detail.public_key`` (server to smartphone)
+     - PKCS#1 in DER format, base64 encoded, without header, with a line break after every 64 characters
+     - SPKI in DER format, base64 encoded, without header and whitespace
+   * - Signatures (both directions)
+     - RSA PKCS#1 v1.5 with SHA-256
+     - ECDSA with SHA-256, DER encoded
+   * - Encoding of signatures
+     - base32
+     - base32
+
+The signed messages are the same for both key types.
+
+If the policy does not allow the key type that the smartphone sends, the server answers the second enrollment step
+with the HTTP status 400. The token keeps waiting for the enrollment (state ``clientwait``). The error message
+depends on the key:
+
+* If the app reported an allowed key algorithm but sent an RSA key, the message names the allowed key algorithms and
+  the algorithm of the sent key and asks to scan the QR code again.
+* For any other RSA key it names the allowed key algorithms and asks to update the app and to scan the QR code again.
+  If the app reported key algorithms and none of them is allowed, the message names the reported ones as well.
+* For an ECDSA key it names only the algorithm of that key.
+
+.. warning:: A push token with an ECDSA key cannot be exported to an older privacyIDEA version.
 
 Authentication
 ~~~~~~~~~~~~~~
@@ -182,6 +255,15 @@ bounds how long the application can finalize the enrollment via
 window, the token is still enrolled, but the login that started the enrollment
 fails and has to be repeated. Both windows behave identically whether or not
 the Redis challenge cache is enabled.
+
+If :ref:`passthru_policy` or :ref:`passonnotoken` is set and :ref:`policy_enroll_via_multichallenge` is ``push``, an
+older smartphone app that sends an RSA key is refused in the second enrollment step when
+:ref:`policy_push_key_algorithms` allows only ``secp256r1``. The token stays in the rollout state ``clientwait``. At the
+next login it counts as a token of the user, so ``passthru`` and ``passOnNoToken`` no longer apply. No new enrollment
+is offered, and the user cannot log in until an administrator deletes the token. To avoid this, keep ``rsa_4096`` in
+:ref:`policy_push_key_algorithms`. Alternatively, set :ref:`policy_passthru_ignore_rollout_state` or
+:ref:`policy_passonnotoken_ignore_rollout_state` to ``clientwait``. The user can then log in like a user without a
+token, but gets no new QR code until an administrator deletes the token.
 
 
 More information
