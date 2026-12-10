@@ -18,6 +18,8 @@
  **/
 import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { CdkDragEnd, CdkDragMove, CdkDragStart } from "@angular/cdk/drag-drop";
+import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { Component, provideZonelessChangeDetection } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
@@ -114,6 +116,8 @@ describe("DashboardComponent", () => {
       providers: [
         DashboardLayoutService,
         provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
         PendingChangesService,
         { provide: AuthService, useClass: MockAuthService },
