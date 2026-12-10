@@ -20,6 +20,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { Router } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
   ContainerDetails,
@@ -140,6 +141,36 @@ describe("ContainerDetailsActionsComponent", () => {
     expect(dialogOpen).toHaveBeenCalled();
     expect(mockContainerService.deleteContainer).toHaveBeenCalledWith("SMPH-1");
     expect(component["router"].navigateByUrl).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["user", true],
+    ["admin", false]
+  ] as const)("shows Unassign with container_unassign_user to a %s: %p", (role, shown) => {
+    authServiceMock.role.set(role);
+    authServiceMock.actionAllowed.mockImplementation((action: string) => action === "container_unassign_user");
+    fixture.detectChanges();
+
+    const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("button")).map((button) =>
+      button.textContent?.trim()
+    );
+    expect(labels.some((label) => label?.endsWith("Unassign"))).toBe(shown);
+  });
+
+  it("unassigns the logged-in user, confirms it and returns to the container list", () => {
+    authServiceMock.role.set("user");
+    authServiceMock.username.set("alice");
+    authServiceMock.realm.set("r1");
+    mockContainerService.unassignUser = jest.fn().mockReturnValue(of({}));
+    jest.spyOn(component["router"], "navigateByUrl");
+    jest.spyOn(mockNotificationService, "success");
+
+    component.unassignContainerFromSelf();
+
+    expect(dialogOpen).toHaveBeenCalled();
+    expect(mockContainerService.unassignUser).toHaveBeenCalledWith("SMPH-1", "alice", "r1");
+    expect(mockNotificationService.success).toHaveBeenCalledWith("Container unassigned successfully.");
+    expect(component["router"].navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.CONTAINERS);
   });
 
   it("should call openRegisterInitDialog", () => {

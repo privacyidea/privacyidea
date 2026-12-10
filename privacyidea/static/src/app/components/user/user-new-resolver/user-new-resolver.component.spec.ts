@@ -389,7 +389,7 @@ describe("UserNewResolverComponent", () => {
     success = await component.onSave();
     expect(success).toBe(false);
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields or correct invalid entries.");
   });
 
   it.each([
@@ -539,7 +539,7 @@ describe("UserNewResolverComponent", () => {
     component.passwdResolver()?.model.set({ fileName: "" });
     component.onTest();
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields or correct invalid entries.");
   });
 
   it("should include resolver name in test payload when in edit mode", async () => {

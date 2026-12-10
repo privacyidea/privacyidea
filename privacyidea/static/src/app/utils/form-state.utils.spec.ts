@@ -18,7 +18,7 @@
  **/
 import { Component, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { FieldTree, FormField, form, required } from "@angular/forms/signals";
+import { FieldTree, FormField, form, pattern, required } from "@angular/forms/signals";
 import { MatFormFieldModule } from "@angular/material/form-field";
 import { MatInputModule } from "@angular/material/input";
 import { NotificationService } from "@services/notification/notification.service";
@@ -66,6 +66,15 @@ class RevealHostComponent {
     required(f.first);
     required(f.second);
     required(f.third);
+  });
+  /** An empty required field next to a filled field that violates a pattern. */
+  readonly mixedForm = form(signal({ empty: "", bad: "abc" }), (f) => {
+    required(f.empty);
+    pattern(f.bad, /^\d+$/);
+  });
+  /** Only a filled field that violates a pattern, no required error. */
+  readonly invalidOnlyForm = form(signal({ bad: "abc" }), (f) => {
+    pattern(f.bad, /^\d+$/);
   });
   readonly reveal = injectRevealInvalid();
   readonly revealSilent = injectRevealInvalid({ warning: false });
@@ -363,8 +372,56 @@ describe("form-state.utils", () => {
         expect(document.activeElement).toBe(input("first"));
       });
 
-      it("shows the common required-fields warning by default", () => {
+      it("names the required fields in the warning when a required field is empty", () => {
         host.reveal(host.form);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      });
+
+      it("names the required fields when an empty required field comes with a filled invalid one", () => {
+        host.reveal(host.mixedForm);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      });
+
+      it("asks to correct the entries when only a filled field is invalid", () => {
+        host.reveal(host.invalidOnlyForm);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+      });
+
+      it("shows the combined warning when the only target is a callback", () => {
+        host.reveal(jest.fn());
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("shows the combined warning when there are no targets", () => {
+        host.reveal();
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("shows the combined warning when a form with only an invalid value comes with a callback", () => {
+        host.reveal(host.invalidOnlyForm, jest.fn());
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("names the required fields when a form with a required error comes with a callback", () => {
+        host.reveal(host.form, jest.fn());
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
         expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");

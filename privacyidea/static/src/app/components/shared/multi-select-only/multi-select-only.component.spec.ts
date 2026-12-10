@@ -77,13 +77,24 @@ describe("MultiSelectOnlyComponent", () => {
     });
   });
 
-  describe("accessible name", () => {
-    it("names the select after ariaLabel although a visible label is set", () => {
-      fixture.componentRef.setInput("label", "Value");
-      fixture.componentRef.setInput("ariaLabel", "live-check-action");
+  describe("description", () => {
+    it("adds a given describedby id to the aria-describedby of the select", () => {
+      fixture.componentRef.setInput("ariaDescribedby", "policy-action-label-7");
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector("mat-select").getAttribute("aria-label")).toBe("live-check-action");
+      const describedBy = fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? "";
+      expect(describedBy.split(" ")).toContain("policy-action-label-7");
+    });
+
+    it("keeps the hint in the aria-describedby of the select next to a given describedby id", () => {
+      fixture.componentRef.setInput("hint", "Only some items");
+      fixture.componentRef.setInput("ariaDescribedby", "policy-action-label-7");
+      fixture.detectChanges();
+
+      const hint: HTMLElement = fixture.nativeElement.querySelector("mat-hint");
+      const describedBy = (fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? "").split(" ");
+      expect(describedBy).toContain("policy-action-label-7");
+      expect(describedBy).toContain(hint.id);
     });
   });
 

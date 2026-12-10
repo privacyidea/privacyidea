@@ -365,6 +365,10 @@ characters ``+`` and ``-``.
    *1122* would be a valid PIN.
    *1177* would not be a valid PIN.
 
+For a random PIN (see :ref:`policy_otp_pin_random`), this policy applies to the
+token owner if the token already exists and has an owner. Otherwise it applies
+to the user in the request.
+
 .. versionadded:: 2.18
 
 otp_pin_set_random
@@ -402,6 +406,8 @@ If the ``resync`` action is defined, the administrator is
 allowed to resynchronize a token.
 
 .. versionadded:: 2.0
+
+.. _policy_assign:
 
 assign
 ~~~~~~
@@ -1160,6 +1166,13 @@ removed from the audit table, but the administrator is simply not allowed to
 view older entries.
 
 Can be something like 10m (10 minutes), 10h (10 hours) or 10d (ten days).
+
+If several policies apply, only the policies with the highest priority count.
+Among them, the shortest time applies, for the whole audit query. This is also
+true for policies of different realms: a policy for one realm with 10d and a
+policy for another realm with 1d show the entries of the last day in both
+realms. A time of 0 sets no limit, so among several policies it counts as the
+longest time.
 
 .. versionadded:: 2.17
 

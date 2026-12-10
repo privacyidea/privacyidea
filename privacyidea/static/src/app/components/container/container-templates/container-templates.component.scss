@@ -48,14 +48,19 @@
   .table-header-container {
     display: flex;
     align-items: center;
-    gap: 8px;
     white-space: nowrap;
-    // A label too long for its tier lets the buttons drop beneath it rather than widen the column.
-    flex-wrap: wrap;
-    row-gap: 0;
+    flex-wrap: nowrap;
 
     > div {
       flex-shrink: 0;
+    }
+
+    // A label too long for its tier wraps beside the filter and sort buttons, hyphenated by the header cell's
+    // hyphens: auto (styles/table-global.scss), instead of pushing the buttons beneath it or widening the column.
+    > .table-header-label {
+      flex-shrink: 1;
+      min-width: 0;
+      white-space: normal;
     }
   }
 

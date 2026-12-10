@@ -24,6 +24,7 @@
   <mat-form-field>
     <mat-label i18n="@@common.scope">Scope</mat-label>
     <mat-select
+      #scopeSelect
       required
       [appErrorState]="touched() && !scope()"
       [value]="scope()"
@@ -41,7 +42,7 @@
     <!-- stopPropagation, or the click falls through to the form field and opens the select again. -->
     @if (scope() && !disabled()) {
       <app-clear-button
-        (clearButtonClick)="scopeChange.emit(''); $event.stopPropagation()"
+        (clearButtonClick)="scopeChange.emit(''); scopeSelect.focus(); $event.stopPropagation()"
         i18n-toolTipText="@@common.clearInput"
         toolTipText="Clear Input"
         matSuffix />

@@ -40,7 +40,7 @@ export class DialogWrapperComponent<R = unknown> implements OnInit {
   title = input.required<string>();
   icon = input<string>();
   // Width tier, see --dialog-width-* in styles.scss. Default holds ~65 characters of prose.
-  width = input<"s" | "m" | "l">("m");
+  width = input<"s" | "m" | "l" | "xl">("m");
   // Header and footer stay in place, only the body scrolls.
   scrollBody = input<boolean>(false);
   // Keeps width and height while the content changes, see the enrollment dialog. Implies scrollBody.

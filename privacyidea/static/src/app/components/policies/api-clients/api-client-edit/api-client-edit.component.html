@@ -19,10 +19,9 @@
 <div class="api-client-page-layout">
   <div class="api-client-page-container">
     @if (isEditMode()) {
-      <h3
-        class="margin-8"
-        i18n="@@apiClient.apiClientNamed">
-        API Client "{{ apiClientModel().display_name }}"
+      <h3 class="margin-8">
+        <span i18n="@@apiClient.editApiClient">Edit API Client:</span
+        >&ngsp;<span class="h3-color">{{ apiClientModel().display_name }}</span>
       </h3>
     } @else {
       <h3
@@ -38,8 +37,7 @@
           (click)="onCancel()"
           class="action-button-secondary button-width-s"
           mat-stroked-button>
-          <mat-icon>chevron_left</mat-icon>
-          <span>{{ cancelLabel() }}</span>
+          <span i18n="@@common.cancel">Cancel</span>
         </button>
         @if (isEditMode() && authService.actionAllowed("api_client_delete")) {
           <button

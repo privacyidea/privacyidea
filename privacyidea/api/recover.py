@@ -34,7 +34,7 @@ from flask import (Blueprint, request, g)
 from .lib.utils import send_result
 from ..lib.params import get_required
 from privacyidea.lib.framework import get_base_url
-from privacyidea.lib.user import get_user_from_param
+from privacyidea.lib.user import get_user_from_param, refuse_unencodable_password
 import logging
 from privacyidea.lib.passwordreset import (create_recoverycode,
                                            check_recoverycode)
@@ -107,11 +107,15 @@ def reset_password():
     :jsonparam password: the new password to set for the user (required).
     :status 200: ``result.value`` is ``True`` if the password was changed,
         ``False`` if the recovery code was invalid or expired.
+    :status 400: the password contains characters that are not valid
+        Unicode. The recovery code stays valid.
     """
     r = False
     user_obj = get_user_from_param(request.all_data, False)
     recoverycode = get_required(request.all_data, "recoverycode")
     password = get_required(request.all_data, "password")
+    # Refused before the check, which uses up the recovery code
+    refuse_unencodable_password(password)
     if check_recoverycode(user_obj, recoverycode):
         # set password
         r = user_obj.update_user_info({"password": password})

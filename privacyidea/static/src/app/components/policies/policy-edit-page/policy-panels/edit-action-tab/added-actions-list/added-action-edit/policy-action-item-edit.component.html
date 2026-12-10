@@ -23,6 +23,7 @@
     <div class="detail-title">
       <span
         class="detail-label"
+        [id]="actionLabelId"
         [innerHTML]="action().name | highlight: highlight()"></span>
     </div>
     @if (actionDetail()?.desc; as description) {
@@ -41,7 +42,7 @@
               class="flex-2"
               label="Value"
               i18n-label="@@common.value"
-              [ariaLabel]="valueLabel()"
+              [ariaDescribedby]="actionLabelId"
               subscriptSizing="dynamic"
               i18n-placeholder="@@policy.selectOptions"
               placeholder="Select options..."
@@ -77,7 +78,7 @@
               subscriptSizing="dynamic">
               <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
-                [aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateValue($event.value)">
@@ -96,7 +97,7 @@
                 <mat-label i18n="@@common.value">Value</mat-label>
                 <input
                   matInput
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   type="text"
                   [formField]="textField" />
@@ -116,7 +117,7 @@
                 <mat-label i18n="@@common.value">Value</mat-label>
                 <input
                   matInput
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   type="number"
                   [formField]="textField" />
@@ -140,7 +141,7 @@
                   cdkTextareaAutosize
                   [cdkAutosizeMinRows]="1"
                   [cdkAutosizeMaxRows]="8"
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   [formField]="textField"></textarea>
                 @if (errorHint(); as hint) {

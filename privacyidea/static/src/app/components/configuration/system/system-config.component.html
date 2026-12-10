@@ -57,7 +57,7 @@
       </div>
 
       <div class="flex-row full-width-grid-column gap-16 ali-center">
-        <div class="form-group">
+        <div class="form-group checkbox-beside-input">
           <mat-checkbox
             [formField]="systemConfigForm.IncFailCountOnFalsePin"
             i18n="@@systemConfig.increaseFailcounter"
@@ -66,7 +66,7 @@
           >
         </div>
 
-        <mat-form-field class="margin-left-auto input-width-s">
+        <mat-form-field class="margin-left-auto input-width-l">
           <mat-label i18n="@@systemConfig.clearFailcounter">Clear Failcounter</mat-label>
           <input
             [formField]="systemConfigForm.failcounter_clear_timeout"
@@ -96,7 +96,7 @@
       </div>
 
       <div class="flex-row full-width-grid-column gap-16 ali-center margin-bottom-16">
-        <div class="form-group">
+        <div class="form-group checkbox-beside-input">
           <mat-checkbox
             [formField]="systemConfigForm.AutoResync"
             i18n="@@systemConfig.automaticResync"
@@ -104,7 +104,7 @@
           >
         </div>
 
-        <mat-form-field class="margin-left-auto input-width-s">
+        <mat-form-field class="margin-left-auto input-width-l">
           <mat-label i18n="@@systemConfig.autoResync">Auto Resync</mat-label>
           <input
             [formField]="systemConfigForm.AutoResyncTimeout"
@@ -189,7 +189,7 @@
           >
 
           <div class="flex-row gap-16">
-            <mat-form-field class="input-width-s">
+            <mat-form-field class="input-width-m">
               <mat-label i18n="@@common.otpLength">OTP Length</mat-label>
               <input
                 [formField]="systemConfigForm.DefaultOtpLen"
@@ -200,7 +200,7 @@
               }
             </mat-form-field>
 
-            <mat-form-field class="input-width-s">
+            <mat-form-field class="input-width-m">
               <mat-label i18n="@@common.countWindow">Count Window</mat-label>
               <input
                 [formField]="systemConfigForm.DefaultCountWindow"
@@ -211,7 +211,7 @@
               }
             </mat-form-field>
 
-            <mat-form-field class="input-width-s">
+            <mat-form-field class="input-width-m">
               <mat-label i18n="@@systemConfig.maxFailcount">Max Failcount</mat-label>
               <input
                 [formField]="systemConfigForm.DefaultMaxFailCount"
@@ -224,7 +224,7 @@
           </div>
 
           <div class="flex-row gap-16">
-            <mat-form-field class="input-width-s">
+            <mat-form-field class="input-width-m">
               <mat-label i18n="@@common.syncWindow">Sync Window</mat-label>
               <input
                 [formField]="systemConfigForm.DefaultSyncWindow"
@@ -235,7 +235,7 @@
               }
             </mat-form-field>
 
-            <mat-form-field class="input-width-s">
+            <mat-form-field class="input-width-m">
               <mat-label i18n="@@systemConfig.challengeValidity">Challenge Validity</mat-label>
               <input
                 [formField]="systemConfigForm.DefaultChallengeValidityTime"

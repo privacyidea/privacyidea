@@ -222,8 +222,9 @@ class IndexedSecretTokenClass(TokenClass):
         validity = 120
 
         if self.is_active() is True:
-            # We need to get a number of random positions from the secret string
-            secret_length = len(self.token.get_otpkey().getKey())
+            # We need to get a number of random positions from the secret string. The answer is checked against the
+            # characters of the secret, so a character of more than one byte counts as one position.
+            secret_length = len(to_unicode(self.token.get_otpkey().getKey()))
             if not secret_length:
                 raise ValidateError("The indexedsecret token has an empty secret and "
                                     "can not be used for authentication.")
@@ -299,6 +300,12 @@ class IndexedSecretTokenClass(TokenClass):
                     options["data"] = positions
                     # Now see if the answer is the right indexes
                     secret_string = to_unicode(self.token.get_otpkey().getKey())
+                    if not all(1 <= position <= len(secret_string) for position in positions):
+                        # A position outside the secret has no character to compare, the answer can not be right
+                        log.warning(f"Challenge {challengeobject.transaction_id} asks for a position outside the "
+                                    f"secret of token {self.token.serial}.")
+                        challengeobject.set_otp_status()
+                        continue
                     if len(positions) == len(passw):
                         expected_answer = "".join([secret_string[x - 1] for x in positions])
                         if safe_compare(passw, expected_answer):
