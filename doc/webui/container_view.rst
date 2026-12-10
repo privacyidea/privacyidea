@@ -71,6 +71,10 @@ in *Select Realm of User* and start typing the user's name in *Enter User*. Sele
 the assignment. The unassign icon button in the header of the *User* card unassigns the user. Clicking on the assigned
 user's name redirects to the :ref:`user_details` page.
 
+Users do not see the *User* card, as they only see their own containers. With the policy action
+``container_unassign_user``, *Unassign* in the container actions removes the user from the container after a
+confirmation. The container then no longer appears in their container list.
+
 .. _container_template_comparison:
 
 Template

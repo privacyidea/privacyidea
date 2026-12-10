@@ -31,7 +31,7 @@
             [showClearButton]="auditService.filterDraft().isNotEmpty">
             <input
               #filterHTMLInputElement
-              [appFilterAutocomplete]="auditService.apiFilterKeys"
+              [appFilterAutocomplete]="filterKeys"
               (input)="auditService.handleFilterInput($event)"
               [value]="auditService.filterDraft().value"
               i18n-placeholder="@@audit.exampleQueryAction"
@@ -165,22 +165,6 @@
                           column="container_serial"
                           [value]="element.container_serial"
                           (filterValue)="addFilterValue('container_serial', $event)" />
-                      </app-copyable>
-                    }
-                  }
-                  @case ("user-link") {
-                    @if (element[column.key]) {
-                      <app-copyable [copyText]="element[column.key]">
-                        <a
-                          [appTruncationTooltip]="element[column.key]"
-                          [routerLink]="ROUTE_PATHS.USERS_DETAILS"
-                          class="cell-truncate">
-                          {{ element[column.key] }}
-                        </a>
-                        <app-filter-value-button
-                          column="user"
-                          [value]="element[column.key]"
-                          (filterValue)="addFilterValue('user', $event)" />
                       </app-copyable>
                     }
                   }

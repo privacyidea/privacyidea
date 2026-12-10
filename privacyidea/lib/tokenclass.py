@@ -1637,11 +1637,19 @@ class TokenClass:
         :param password: Do no set next_pin_change but next_password_change
         :return: None
         """
-        days = int(diff.lower().strip("d"))
         key = "next_pin_change"
         if password:
             key = "next_password_change"
-        new_date = datetime.now(tzlocal()) + timedelta(days=days)
+        try:
+            days = int(diff.lower().strip("d"))
+            new_date = datetime.now(tzlocal()) + timedelta(days=days)
+        except (ValueError, OverflowError):
+            # The value comes from a policy. A value like "3m" must not fail the request that set the PIN, and the
+            # date of an earlier interval must not stay: the token then has no date for the next change.
+            log.warning(f"The interval {diff!r} for {key} of token {self.token.serial} is not a number of days, "
+                        f"for example '90d'. No date for the next change is set.")
+            self.remove_tokeninfo(key)
+            return
         self.write_tokeninfo(key, new_date.strftime(DATE_FORMAT))
 
     def is_pin_change(self, password=False):
