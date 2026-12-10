@@ -20,14 +20,16 @@
 import { afterNextRender, EnvironmentInjector, inject, Injectable } from "@angular/core";
 import { DOCUMENT } from "@angular/common";
 import { NavigationEnd, Router } from "@angular/router";
-import { MatDialog } from "@angular/material/dialog";
+import { MatDialog, MatDialogState } from "@angular/material/dialog";
 import { filter } from "rxjs";
 
 /**
  * Moves focus to the page heading when the router lands on another page, so keyboard and screen reader users start at
  * the top of the new content instead of on the control that triggered the navigation (which has often been removed).
  * A navigation that keeps the path (a query parameter, a sort, a filter) leaves focus where it is, and so does the
- * first navigation after load. While a dialog is open, focus stays in the dialog, which manages its own focus.
+ * first navigation after load. While a dialog is open, focus stays in the dialog, which manages its own focus. A dialog
+ * that is closing (it stays in `openDialogs` until its exit animation ends) does not count: when it navigates as it
+ * closes, the heading takes focus, and the dialog then leaves focus there instead of returning it to its trigger.
  */
 @Injectable({ providedIn: "root" })
 export class PageFocusService {
@@ -55,7 +57,7 @@ export class PageFocusService {
   // The heading is focusable by script only (tabindex -1), so it never joins the tab order. It is visually hidden and
   // out of the scroll flow, so focusing it does not move the page or place it under the sticky toolbar.
   private focusHeading(): void {
-    if (this.dialog.openDialogs.length > 0) return;
+    if (this.dialog.openDialogs.some((ref) => ref.getState() === MatDialogState.OPEN)) return;
     const heading = this.document.querySelector<HTMLElement>("h1");
     if (!heading) return;
     heading.setAttribute("tabindex", "-1");

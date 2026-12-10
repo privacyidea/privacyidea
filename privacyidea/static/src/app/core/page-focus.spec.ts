@@ -19,7 +19,7 @@
 
 import { ApplicationRef, Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { MatDialog } from "@angular/material/dialog";
+import { MatDialog, MatDialogState } from "@angular/material/dialog";
 import { provideRouter, Router } from "@angular/router";
 import { PageFocusService } from "./page-focus";
 
@@ -30,7 +30,8 @@ describe("PageFocusService", () => {
   let router: Router;
   let heading: HTMLHeadingElement;
   let filter: HTMLInputElement;
-  const dialog = { openDialogs: [] as unknown[] };
+  const dialog = { openDialogs: [] as { getState: () => MatDialogState }[] };
+  const dialogIn = (state: MatDialogState) => ({ getState: () => state });
 
   beforeEach(() => {
     dialog.openDialogs = [];
@@ -73,12 +74,28 @@ describe("PageFocusService", () => {
   });
 
   it("leaves focus in an open dialog", async () => {
-    dialog.openDialogs = [{}];
+    dialog.openDialogs = [dialogIn(MatDialogState.OPEN)];
     await navigate("/tokens");
     filter.focus();
     await navigate("/policies");
     expect(document.activeElement).toBe(filter);
     expect(heading.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("focuses the heading when a closing dialog navigates", async () => {
+    dialog.openDialogs = [dialogIn(MatDialogState.CLOSING)];
+    await navigate("/tokens");
+    filter.focus();
+    await navigate("/policies");
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it("leaves focus in an open dialog while another one is closing", async () => {
+    dialog.openDialogs = [dialogIn(MatDialogState.CLOSING), dialogIn(MatDialogState.OPEN)];
+    await navigate("/tokens");
+    filter.focus();
+    await navigate("/policies");
+    expect(document.activeElement).toBe(filter);
   });
 
   it("keeps focus when only the query parameters change", async () => {
