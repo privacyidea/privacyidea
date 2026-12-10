@@ -10,8 +10,9 @@ from privacyidea.api.lib.utils import (check_policy_name,
                                        attestation_certificate_allowed, get_priority_from_param,
                                        get_required_one_of, get_optional_one_of, get_required, get_optional,
                                        to_list_param, build_ca_context, send_error, request_endpoint,
-                                       log_authentication)
-from flask import request as flask_request
+                                       log_authentication, GENERIC_AUTH_FAILURE)
+from flask import Response, request as flask_request
+from sqlalchemy.exc import OperationalError
 from privacyidea.lib.conditional_access.request_context import get_ca_context
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                            AUTH_EVENT_TYPE_KEY,
@@ -22,10 +23,10 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
 from privacyidea.lib.params import get_optional_timestamp, get_required_timestamp
 from privacyidea.config import pubtest_key
 from privacyidea.lib.utils import prepare_result
-from privacyidea.lib.policy import SCOPE, set_policy, delete_policy
+from privacyidea.lib.policy import Match, SCOPE, set_policy, delete_policy
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.user import User
-from privacyidea.lib.error import ParameterError, ResolverError
+from privacyidea.lib.error import Error, ParameterError, ResolverError
 from privacyidea.lib.cache import flush_user_cache
 from privacyidea.lib.resolvers.PasswdIdResolver import IdResolver as PasswdIdResolver
 from privacyidea.lib.params import MAX_PAGE_SIZE, get_optional_int, get_pagination_params
@@ -733,3 +734,101 @@ class UtilsTestCase(MyApiTestCase):
         # A non-integer value is a parameter error
         self.assertRaises(ParameterError, get_pagination_params, {"page": "abc"})
         self.assertRaises(ParameterError, get_pagination_params, {"pagesize": "abc"})
+
+
+class EarlyRequestFailureTestCase(MyApiTestCase):
+    """
+    A request whose before_request fails before it sets the client IP still passes all response hooks. The hooks
+    sign the error response, and the policy hide_specific_error_message masks it.
+    """
+
+    # Each target raises before the client IP is set. continue_attempt raises before the policy object and the audit
+    # object exist as well.
+    FAILURES = {
+        "/validate/check": ("privacyidea.api.lib.utils.EventConfiguration",
+                            "privacyidea.api.validate.continue_attempt"),
+        "/auth": ("privacyidea.api.auth.EventConfiguration",
+                  "privacyidea.api.auth.continue_attempt"),
+    }
+
+    def _post_with_failure(self, path: str, target: str) -> tuple[Response, list[str]]:
+        data = {"transaction_id": "12345678901234567890"}
+        if path == "/validate/check":
+            data.update({"user": "cornelius", "pass": "test"})
+        else:
+            data.update({"username": "cornelius", "password": "test"})
+        failure = OperationalError("SELECT 1", {}, Exception("database unreachable"))
+        # Flask hands an unhandled error to the error handlers only if it does not propagate it, as in production.
+        with (mock.patch(target, side_effect=failure),
+              mock.patch.dict(self.app.config, {"PROPAGATE_EXCEPTIONS": False}),
+              self.assertLogs(level="WARNING") as logs):
+            response = self.app.test_client().post(path, data=data)
+        return response, [record.getMessage() for record in logs.records]
+
+    def _assert_hooks_completed(self, response: Response, messages: list[str]) -> None:
+        self.assertEqual(500, response.status_code)
+        self.assertFalse(response.json["result"]["status"], response.json)
+        self.assertIn("signature", response.json)
+        # The last hook sets the header.
+        self.assertIn(response.headers.get("Cache-Control"), ("no-cache", "no-store"))
+        self.assertFalse([message for message in messages if "Request finalizing failed" in message], messages)
+
+    def test_01_error_response_passes_all_hooks(self):
+        for path, targets in self.FAILURES.items():
+            for target in targets:
+                with self.subTest(path=path, target=target):
+                    response, messages = self._post_with_failure(path, target)
+                    self._assert_hooks_completed(response, messages)
+                    self.assertEqual(-500, response.json["result"]["error"]["code"], response.json)
+
+    def test_02_hide_specific_error_message_masks_the_error_response(self):
+        set_policy(name="hide", scope=SCOPE.AUTH, action=PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE)
+        try:
+            for path, targets in self.FAILURES.items():
+                for target in targets:
+                    with self.subTest(path=path, target=target):
+                        response, messages = self._post_with_failure(path, target)
+                        self._assert_hooks_completed(response, messages)
+                        error = response.json["result"]["error"]
+                        self.assertEqual(str(GENERIC_AUTH_FAILURE), error["message"], response.json)
+                        self.assertEqual(Error.AUTHENTICATE, error["code"], response.json)
+        finally:
+            delete_policy("hide")
+
+    def test_03_failed_policy_check_masks_the_error_response(self):
+        # The check fails before it can tell whether a policy is set, so the response is masked without one as well.
+        failure = OperationalError("SELECT 1", {}, Exception("database unreachable"))
+        with mock.patch("privacyidea.lib.policy.PolicyClass.match_policies", side_effect=failure):
+            response, messages = self._post_with_failure("/validate/check",
+                                                         "privacyidea.api.lib.utils.EventConfiguration")
+        self._assert_hooks_completed(response, messages)
+        error = response.json["result"]["error"]
+        self.assertEqual(str(GENERIC_AUTH_FAILURE), error["message"], response.json)
+        self.assertEqual(Error.AUTHENTICATE, error["code"], response.json)
+        self.assertTrue([message for message in messages
+                         if "Could not check the policy action 'hide_specific_error_message'" in message],
+                        messages)
+
+    def test_04_failed_policy_check_masks_a_failed_authentication(self):
+        # The request passes before_request, and only the check in the response hook fails.
+        failure = OperationalError("SELECT 1", {}, Exception("database unreachable"))
+
+        class FailingHideCheck(Match):
+            @classmethod
+            def user(cls, g, scope, action, user_object):
+                if action == PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE:
+                    raise failure
+                return super().user(g, scope, action, user_object)
+
+        with (mock.patch("privacyidea.api.lib.utils.Match", FailingHideCheck),
+              mock.patch.dict(self.app.config, {"PROPAGATE_EXCEPTIONS": False}),
+              self.assertLogs(level="WARNING") as logs):
+            response = self.app.test_client().post("/validate/check", data={"user": "nobody", "pass": "test"})
+        messages = [record.getMessage() for record in logs.records]
+        self.assertIn("signature", response.json)
+        error = response.json["result"]["error"]
+        self.assertEqual(str(GENERIC_AUTH_FAILURE), error["message"], response.json)
+        self.assertEqual(Error.AUTHENTICATE, error["code"], response.json)
+        self.assertTrue([message for message in messages
+                         if "Could not check the policy action 'hide_specific_error_message'" in message],
+                        messages)

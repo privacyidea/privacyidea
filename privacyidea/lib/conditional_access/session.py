@@ -22,10 +22,16 @@ flight, and they must never interfere with the request's own work. On the shared
 a log entry commits whatever else the request has pending at that moment, and rolling back a failed write discards
 it. Both effects are invisible at the call site, which is why these writes get a session of their own.
 
-The session is bound to the very same engine as ``db.session`` -- same database, same connection pool. Only the
-transaction is separate; nothing here implies (or supports) storing the conditional-access tables elsewhere.
-Sharing the pool is what makes :func:`release_ca_connection` worth calling: a caller that is done reading hands
-the connection back rather than holding it beside ``db.session``'s own until teardown.
+The session is bound to the secondary engine (see :func:`~privacyidea.models.db.get_secondary_engine`): the same
+database with the same options, but a connection pool of its own. The request holds the connection of ``db.session``
+while this session reads and writes, so a shared pool would let a thread wait for a second connection while it holds
+one, and a busy server would run the pool empty. Nothing here implies (or supports) storing the conditional-access
+tables elsewhere.
+
+A request holds at most one connection of the secondary pool at a time. The metric session takes its connection from
+the same pool, so the request teardown closes this session before the finalizers write the metrics (see
+``teardown_request``), and :func:`release_ca_connection` hands a connection back as soon as the reads that needed it
+are done.
 """
 import logging
 from collections.abc import Iterator
@@ -36,7 +42,7 @@ from sqlalchemy.orm import Session
 
 from privacyidea.lib.framework import get_request_local_store
 from privacyidea.lib.lifecycle import register_finalizer
-from privacyidea.models import db
+from privacyidea.models.db import get_secondary_engine
 
 log = logging.getLogger(__name__)
 
@@ -59,7 +65,7 @@ def get_ca_session() -> Session:
     store = get_request_local_store()
     session = store.get(_SESSION_KEY)
     if session is None:
-        session = Session(bind=db.engine)
+        session = Session(bind=get_secondary_engine())
         store[_SESSION_KEY] = session
         register_finalizer(close_ca_session)
     return session
@@ -72,9 +78,9 @@ def release_ca_connection() -> None:
 
     The authentication pre-check reads the lock, the block and the policies and then hands the request on. Its
     reads open a transaction that nothing commits, so without this the connection stays checked out until
-    teardown -- alongside ``db.session``'s own, out of the same pool -- for the whole request, while the only
-    conditional-access work left is the write at teardown. Releasing it here hands it back for the duration of the
-    request the pre-check just let through, and the next use opens a fresh transaction.
+    teardown -- for the whole request, while the only conditional-access work left is the write at teardown.
+    Releasing it here hands it back to the secondary pool for the duration of the request the pre-check just let
+    through, and the next use opens a fresh transaction.
 
     It also ends the read view: under MySQL/MariaDB's REPEATABLE READ an open transaction hides rows a concurrent
     request committed since it began, which is exactly what the counts at teardown must not read (see

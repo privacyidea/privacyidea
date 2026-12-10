@@ -99,6 +99,7 @@ from privacyidea.lib.log import DEFAULT_LOGGING_CONFIG, DOCKER_LOGGING_CONFIG
 from privacyidea.lib.pooling import dispose_registry_engines
 from privacyidea.lib.utils import censor_connect_string
 from privacyidea.models import db, NodeName
+from privacyidea.models.db import SECONDARY_BIND_KEY
 from privacyidea.webui.certificate import cert_blueprint
 from privacyidea.webui.login import (DEFAULT_LANGUAGE_LIST, WEBUI_DIST_PATH, login_blueprint,
                                      get_accepted_language)
@@ -444,12 +445,28 @@ def _warn_if_webui_missing(app: Flask) -> None:
                 f"'{ConfigKey.TEMPLATE_FOLDER} = \"{legacy_folder}templates/\"' in pi.cfg.")
 
 
+def _is_in_memory_sqlite(database_uri: str) -> bool:
+    """
+    Check whether the URI names an in-memory SQLite database, which exists only on the connection that created it.
+
+    :param database_uri: the value of ``SQLALCHEMY_DATABASE_URI``
+    :return: True for ``sqlite://`` and ``sqlite:///:memory:``
+    """
+    url = sa.engine.make_url(database_uri)
+    return url.get_backend_name() == "sqlite" and url.database in (None, "", ":memory:")
+
+
 def _setup_database_engine_options(app: Flask):
     """
-    Resolve the options for the main database engine before ``db.init_app()`` creates it.
+    Resolve the options for the main database engine before ``db.init_app()`` creates it, and configure the
+    secondary engine (see :func:`~privacyidea.models.db.get_secondary_engine`).
 
     Anything the operator put into ``SQLALCHEMY_ENGINE_OPTIONS`` is kept as is, only
     the defaults privacyIDEA wants on top of SQLAlchemy's own are filled in.
+
+    The secondary engine is a bind of Flask-SQLAlchemy with the same URI and the same options as the main engine.
+    Flask-SQLAlchemy then applies the same driver defaults to both, and each engine gets a connection pool of its
+    own. An in-memory SQLite database gets no secondary engine, because a second engine would open an empty database.
     """
     # The options may come from a class attribute of the configuration object, so work
     # on a copy. Mutating it in place would leak into later create_app() calls in the
@@ -467,6 +484,10 @@ def _setup_database_engine_options(app: Flask):
         engine_options["pool_pre_ping"] = True
 
     app.config[ConfigKey.SQLALCHEMY_ENGINE_OPTIONS] = engine_options
+    if database_uri and not _is_in_memory_sqlite(database_uri):
+        binds = dict(app.config.get(ConfigKey.SQLALCHEMY_BINDS) or {})
+        binds.setdefault(SECONDARY_BIND_KEY, {"url": database_uri, **engine_options})
+        app.config[ConfigKey.SQLALCHEMY_BINDS] = binds
     log.debug(f"Database engine options: {engine_options}")
     if app.config.get(ConfigKey.VERBOSE):
         sys.stderr.write(f"Database engine options: {engine_options}\n")
@@ -724,7 +745,8 @@ def create_app(config_name="development",
     def exit_func():
         # Destroy the engine pool and close all open database connections on exit
         with app.app_context():
-            db.engine.dispose()
+            for engine in db.engines.values():
+                engine.dispose()
             dispose_registry_engines()
 
     atexit.register(exit_func)
@@ -826,7 +848,8 @@ def create_docker_app():
     def exit_func():
         # Destroy the engine pool and close all open database connections on exit
         with app.app_context():
-            db.engine.dispose()
+            for engine in db.engines.values():
+                engine.dispose()
             dispose_registry_engines()
 
     atexit.register(exit_func)

@@ -31,6 +31,29 @@ if TYPE_CHECKING:
 
 db = SQLAlchemy()
 
+#: The bind key of the secondary engine, see :func:`get_secondary_engine`.
+SECONDARY_BIND_KEY = "privacyidea_secondary"
+
+
+def get_secondary_engine() -> Engine:
+    """
+    Return the engine of the sessions that run their own transaction beside ``db.session``: the
+    conditional-access session and the metric session.
+
+    These sessions read and write while the request still holds the connection of ``db.session``. A request
+    must never wait for a connection of a pool while it holds a connection of the same pool: if every thread holds
+    one connection and waits for a second one, the pool runs empty and no thread continues. So the secondary engine
+    connects to the same database with the same options, but it has a connection pool of its own.
+
+    An in-memory SQLite database exists only on the connection that created it, and a second engine would open an
+    empty database. For such a database ``create_app`` configures no secondary engine, and this returns
+    ``db.engine``.
+
+    :return: the secondary engine of the current app
+    """
+    return db.engines.get(SECONDARY_BIND_KEY, db.engine)
+
+
 # Add fractions to the MySQL DataTime column type
 @compiles(db.DateTime, "mysql")
 def compile_datetime_mysql(type_, compiler, **kw):  # pragma: no cover

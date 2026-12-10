@@ -38,6 +38,7 @@ from .container import container_blueprint
 from ..lib.container import find_container_for_token, find_container_by_serial
 from .lib.conditional_access import restore_rejection_audit
 from ..lib.conditional_access.request_context import peek_ca_context, reset_ca_context
+from ..lib.conditional_access.session import close_ca_session
 from ..lib.framework import get_app_config_value
 from ..lib.clients import identify_client_by_key, touch_client
 from ..models import ClientStatus, db
@@ -193,6 +194,9 @@ def identify_api_client():
 @token_blueprint.teardown_app_request
 def teardown_request(exc):
     _finalize_conditional_access()
+    # Closed before the finalizers run, because the metric flush among them takes a connection of the same
+    # secondary pool: a request never waits for a connection of a pool while it holds one of the same pool.
+    close_ca_session()
     try:
         if g.audit_object.has_data:
             g.audit_object.finalize_log()
@@ -210,14 +214,14 @@ def _finalize_conditional_access():
     Write the authentication-log rows this request staged, then let the conditional-access engine react to them.
 
     This runs before the audit entry is written, so a later change can record the engine's outcome on it, and before
-    ``call_finalizers`` closes the conditional-access session. Requests that logged no authentication event have no
+    ``teardown_request`` closes the conditional-access session. Requests that logged no authentication event have no
     buffer and skip it entirely.
 
     The buffer is then discarded, because it describes *this* request. It lives on ``g``, and ``g`` is per app
     context rather than per request: Flask reuses an app context that is already pushed, so several requests can share
     one - every request dispatched by a test, for instance. Without the reset the second request would re-flush the
-    first one's events and find its policy evaluation already done. The conditional-access session is released the
-    same way, by ``call_finalizers`` below.
+    first one's events and find its policy evaluation already done. The conditional-access session is closed the
+    same way, by ``teardown_request``.
     """
     context = peek_ca_context()
     if context is None:
