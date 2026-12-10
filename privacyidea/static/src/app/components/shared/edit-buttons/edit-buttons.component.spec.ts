@@ -81,6 +81,20 @@ describe("EditButtonsComponent", () => {
       setElement(undefined, true);
       expect(names()).toEqual(["Save", "Cancel"]);
     });
+
+    it("falls back to plain names with a label of only spaces", () => {
+      setElement("   ", false);
+      expect(names()).toEqual(["Edit"]);
+
+      setElement("   ", true);
+      expect(names()).toEqual(["Save", "Cancel"]);
+    });
+
+    it("uses the key map label when the label input is only spaces", () => {
+      fixture.componentRef.setInput("label", "   ");
+      setElement("Description", false);
+      expect(names()).toEqual(["Edit Description"]);
+    });
   });
 
   describe("save button", () => {

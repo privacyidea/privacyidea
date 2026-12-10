@@ -37,7 +37,7 @@ export class CopyButtonComponent {
   copyClicked = output<void>();
 
   protected readonly name = computed(() => {
-    const label = String(this.label() ?? "");
+    const label = String(this.label() ?? "").trim();
     return label && label.length <= 64 && !/[\r\n]/.test(label)
       ? $localize`:@@common.copyValue:Copy ${label}:value:`
       : $localize`:@@common.copy:Copy`;

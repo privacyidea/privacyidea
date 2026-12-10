@@ -43,11 +43,13 @@ export class EditButtonsComponent<T extends EditableElement> {
   element = input.required<T>();
   /**
    * The name of the edited field, so the buttons of a page can be told apart ("Edit Description"). Defaults to the
-   * key map's label.
+   * key map's label when it is empty or only spaces.
    */
   label = input<string>("");
 
-  private readonly fieldLabel = computed(() => this.label() || this.element().keyMap.label || "");
+  private readonly fieldLabel = computed(
+    () => String(this.label() ?? "").trim() || String(this.element().keyMap.label ?? "").trim()
+  );
 
   protected readonly editName = computed(() => {
     const field = this.fieldLabel();

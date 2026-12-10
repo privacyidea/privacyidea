@@ -96,6 +96,11 @@ describe("CopyButtonComponent", () => {
       expect(name()).toBe("Copy OATH0001");
     });
 
+    it("is Copy with a label of only spaces", () => {
+      setLabel("   ");
+      expect(name()).toBe("Copy");
+    });
+
     it("leaves a long or multi-line label out", () => {
       setLabel("x".repeat(65));
       expect(name()).toBe("Copy");
