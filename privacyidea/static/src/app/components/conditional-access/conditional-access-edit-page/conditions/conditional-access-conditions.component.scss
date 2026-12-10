@@ -1,5 +1,11 @@
 @use "styles-api" as styles;
 
+// The query below measures the conditions block itself, not the content area around the page.
+:host {
+  container-type: inline-size;
+  display: block;
+}
+
 .ca-conditions {
   display: flex;
   flex-direction: column;
@@ -17,9 +23,10 @@
   gap: 16px;
 }
 
-// The value select is pinned to the right edge of the row.
+// The value select takes the rest of the row, but at least input-width-l before the row wraps.
 .ca-condition-row mat-form-field {
-  margin-left: auto;
+  flex: 1 1 var(--input-width-l);
+  min-width: min(var(--input-width-l), 100%);
 }
 
 .ca-condition-subject {
@@ -32,12 +39,35 @@
   padding-bottom: 19.5px;
 }
 
-// A shared minimum width lines the operator controls of the rows up with each other.
+// In the wrapping layout, a shared minimum width lines up the operator controls of rows with short labels.
 .ca-condition-label {
   flex: 0 0 auto;
   font-weight: 500;
   min-width: 96px;
   white-space: nowrap;
+}
+
+// Where the rows fit on one line, a shared grid lines up the operator toggles and selects of all rows, however long
+// the translated labels are. Rows cannot wrap in the grid: after the 8px margin, the two 16px gaps and the 300px
+// select, 428px remain for a label and its operator toggles. Narrower blocks keep the wrapping rows above.
+@container (width >= 768px) {
+  .ca-conditions {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(var(--input-width-l), 1fr);
+  }
+
+  .ca-condition-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .ca-condition-subject {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    justify-items: start;
+  }
 }
 
 .ca-condition-stale {

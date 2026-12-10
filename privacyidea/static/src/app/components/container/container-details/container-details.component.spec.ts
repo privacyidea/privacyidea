@@ -22,15 +22,15 @@ import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import { By } from "@angular/platform-browser";
 import {
   ContainerDetailsComponent,
   formatContainerTimestamp
 } from "@components/container/container-details/container-details.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
-import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { TokenDetailsComponent } from "@components/token/token-details/token-details.component";
-import { JwtData } from "@services/auth/auth.service";
 import { AuditService } from "@services/audit/audit.service";
 import {
   ContainerDetailData,
@@ -46,9 +46,11 @@ import { TokenService } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { ValidateService } from "@services/validate/validate.service";
 import {
+  failResourceLoad,
   MockAuditService,
   MockContainerService,
   MockContentService,
+  MockHttpResourceRef,
   MockNotificationService,
   MockRealmService,
   MockTableUtilsService,
@@ -56,8 +58,9 @@ import {
   MockUserService
 } from "@testing/mock-services";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 import { axe } from "@testing/axe";
+import { AuthService, JwtData } from "@services/auth/auth.service";
 
 class MockValidateService {
   testToken = jest.fn().mockReturnValue(of(null));
@@ -154,6 +157,160 @@ describe("ContainerDetailsComponent", () => {
     expect(containerService.addTokenToContainer).toHaveBeenCalledWith("container1", "Mock Serial");
   });
 
+  it("saveInfo sends one request per entry and reloads the container", () => {
+    const saveSpy = jest.spyOn(containerService, "setContainerInfos").mockReturnValue([of({}), of({})] as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.isEditingInfo.set(true);
+
+    component.saveInfo({ a: "1", b: "2" });
+
+    expect(saveSpy).toHaveBeenCalledWith("Mock serial", { a: "1", b: "2" });
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(component.isEditingInfo()).toBe(false);
+  });
+
+  it("saveInfo sends nothing without changed entries and ends the editing", () => {
+    jest.spyOn(containerService, "setContainerInfos").mockReturnValue([]);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+    component.isEditingInfo.set(true);
+
+    component.saveInfo({});
+
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(component.isEditingInfo()).toBe(false);
+  });
+
+  it("saveInfo keeps the Information card in edit mode when a request fails", () => {
+    jest
+      .spyOn(containerService, "setContainerInfos")
+      .mockReturnValue([of({}), throwError(() => new Error("403"))] as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+    component.isEditingInfo.set(true);
+
+    component.saveInfo({ a: "1", b: "2" });
+
+    expect(component.isEditingInfo()).toBe(true);
+    expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
+  it("deleteInfo deletes the entry and reloads the container", () => {
+    const deleteSpy = jest.spyOn(containerService, "deleteInfo").mockReturnValue(of({}) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    component.deleteInfo("a");
+
+    expect(deleteSpy).toHaveBeenCalledWith("Mock serial", "a");
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  describe("Description card", () => {
+    const grantRights = (rights: string[]): void => {
+      TestBed.inject(AuthService).jwtData.set({ rights } as unknown as JwtData);
+      fixture.detectChanges();
+    };
+    const card = (): HTMLElement => fixture.nativeElement.querySelector(".details-card--description");
+    const editButton = (): HTMLButtonElement | null => card().querySelector('button[aria-label="Edit"]');
+
+    it("offers Edit only with the container_description right", () => {
+      grantRights([]);
+      expect(editButton()).toBeNull();
+
+      grantRights(["container_description"]);
+      expect(editButton()).not.toBeNull();
+    });
+
+    it("limits the description to the 1024 characters of a container", () => {
+      grantRights(["container_description"]);
+      editButton()!.click();
+      fixture.detectChanges();
+
+      expect(card().querySelector("textarea")!.getAttribute("maxlength")).toBe("1024");
+      expect(card().querySelector(".mat-mdc-form-field-hint-end")!.textContent).toContain("/ 1024");
+    });
+
+    it("saves the text typed into the card through the container service and reloads", async () => {
+      const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+      grantRights(["container_description"]);
+      editButton()!.click();
+      fixture.detectChanges();
+      const field: HTMLTextAreaElement = card().querySelector("textarea")!;
+      field.value = "new text";
+      field.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      card().querySelector<HTMLButtonElement>('button[aria-label="Save"]')!.click();
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(containerService.setContainerDescription).toHaveBeenCalledWith("Mock serial", "new text");
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(card().querySelector("textarea")).toBeNull();
+    });
+  });
+
+  it("hides the registration state in the Information card, which the Status card shows", () => {
+    component.infoData.set([
+      {
+        keyMap: { key: "info", label: "Info" },
+        value: { registration_state: "registered", custom: "mine" },
+        isEditing: signal(false)
+      }
+    ]);
+    fixture.detectChanges();
+
+    const keys = Array.from(fixture.nativeElement.querySelectorAll("app-details-info-card dt") as HTMLElement[]).map(
+      (dt) => dt.textContent?.trim()
+    );
+    expect(keys).toEqual(["custom:"]);
+  });
+
+  it("offers no field and no delete button for an internal info entry while editing", () => {
+    component.containerDetails.set({ ...component.containerDetails(), internal_info_keys: ["creation_date"] });
+    component.infoData.set([
+      {
+        keyMap: { key: "info", label: "Info" },
+        value: { creation_date: "2026-12-01", custom: "mine" },
+        isEditing: signal(false)
+      }
+    ]);
+    component.isEditingInfo.set(true);
+    fixture.detectChanges();
+
+    const valueOf = (key: string): HTMLElement =>
+      Array.from(fixture.nativeElement.querySelectorAll("app-details-info-card dt") as HTMLElement[]).find(
+        (dt) => dt.textContent?.trim() === `${key}:`
+      )!.nextElementSibling as HTMLElement;
+    expect(valueOf("creation_date").querySelector("textarea")).toBeNull();
+    expect(valueOf("creation_date").querySelector("button[aria-label='Delete creation_date']")).toBeNull();
+    expect(valueOf("creation_date").textContent).toContain("2026-12-01");
+    expect(valueOf("custom").querySelector("textarea")).not.toBeNull();
+    expect(valueOf("custom").querySelector("button[aria-label='Delete custom']")).not.toBeNull();
+  });
+
+  it("saveDescription saves the description, reloads the container and reports the success", async () => {
+    const saveSpy = jest.spyOn(containerService, "setContainerDescription").mockReturnValue(of({}) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    const saved = await component.saveDescription("new text");
+
+    expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
+    expect(reloadSpy).toHaveBeenCalled();
+    expect(saved).toBe(true);
+  });
+
+  it("saveDescription reports a failed save, so the card keeps the typed text", async () => {
+    jest
+      .spyOn(containerService, "setContainerDescription")
+      .mockReturnValue(throwError(() => new Error("403")) as never);
+    const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
+
+    const saved = await component.saveDescription("new text");
+
+    expect(saved).toBe(false);
+    expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
   it("enters user edit mode, saves, and exits", () => {
     jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
 
@@ -172,13 +329,71 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     component.saveUser();
+    fixture.detectChanges();
 
     expect(containerService.assignUser).toHaveBeenCalledWith({
       containerSerial: "Mock serial",
       username: "alice",
       userRealm: "realmUser"
     });
+    // Until the reloaded details arrive, the form stays open, so the card does not show "No user assigned".
+    expect(component.isEditingUser()).toBe(true);
+
+    const resource = containerService.containerDetailsResource;
+    resource.value.set({ ...resource.value() } as never);
+    fixture.detectChanges();
+
     expect(component.isEditingUser()).toBe(false);
+  });
+
+  it("closes the assign form when the reload after the assignment fails", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
+    userService.selectedUserRealm.set("realmUser");
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+    expect(component.isEditingUser()).toBe(true);
+
+    const resource = containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>;
+    failResourceLoad(resource, new Error("network"));
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(false);
+    expect(userService.selectedUserRealm()).toBe("");
+  });
+
+  it("sends no second assignment while the first one is being reloaded", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(of({}) as never);
+    userService.selectedUserRealm.set("realmUser");
+    component.isEditingUser.set(true);
+    fixture.detectChanges();
+    const userCard = (): DetailsUserCardComponent =>
+      fixture.debugElement.query(By.directive(DetailsUserCardComponent)).componentInstance;
+
+    component.saveUser();
+    fixture.detectChanges();
+    component.saveUser();
+
+    expect(containerService.assignUser).toHaveBeenCalledTimes(1);
+    expect(userCard().saving()).toBe(true);
+
+    const resource = containerService.containerDetailsResource;
+    resource.value.set({ ...resource.value() } as never);
+    fixture.detectChanges();
+
+    expect(component.isAssigningUser()).toBe(false);
+  });
+
+  it("keeps the assign form open when assigning the user fails", () => {
+    jest.spyOn(containerService, "assignUser").mockReturnValue(throwError(() => new Error("403")) as never);
+    component.isEditingUser.set(true);
+
+    component.saveUser();
+    fixture.detectChanges();
+
+    expect(component.isEditingUser()).toBe(true);
+    expect(component.isAssigningUser()).toBe(false);
   });
 
   it("selectedStates linkedSignal defaults to [] when containerDetails has no states", () => {
@@ -431,18 +646,12 @@ describe("ContainerDetailsComponent", () => {
     });
 
     it("saveAllInlineEdits delegates info save to infoChild when isEditingInfo and info exists", async () => {
-      const infoEl: EditableElement<Record<string, string>> = {
-        keyMap: { key: "info", label: "Info" } as { key: string },
-        value: { foo: "bar" },
-        isEditing: signal(true)
-      };
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [infoEl];
       component.isEditingInfo.set(true);
       const infoSaveSpy = jest.fn();
       component.infoChild = {
         canSave: signal(true),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
 
       await component.saveAllInlineEdits();
 
@@ -468,7 +677,7 @@ describe("ContainerDetailsComponent", () => {
 
     it("validChanges reports false while the info 'add' row is incomplete", () => {
       const fn = (pendingChangesService.registerValidChanges as jest.Mock).mock.calls[0][0] as () => boolean;
-      component.infoChild = { canSave: signal(false) } as unknown as ContainerDetailsInfoComponent;
+      component.infoChild = { canSave: signal(false) } as unknown as DetailsInfoCardComponent;
 
       expect(fn()).toBe(false);
     });
@@ -491,7 +700,7 @@ describe("ContainerDetailsComponent", () => {
       component.infoChild = {
         canSave: signal(false),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
       component.isEditingInfo.set(true);
 
       const result = await component.saveAllInlineEdits();
@@ -500,12 +709,23 @@ describe("ContainerDetailsComponent", () => {
       expect(infoSaveSpy).not.toHaveBeenCalled();
     });
 
+    it("saveAllInlineEdits saves nothing while the user assignment is incomplete", async () => {
+      const userSaveSpy = jest.spyOn(component, "saveUser").mockReturnValue();
+      component.userChild = { canSave: signal(false) } as unknown as DetailsUserCardComponent;
+      component.isEditingUser.set(true);
+
+      const result = await component.saveAllInlineEdits();
+
+      expect(result).toBe(false);
+      expect(userSaveSpy).not.toHaveBeenCalled();
+    });
+
     it("saveAllInlineEdits is a no-op when nothing is in edit mode", async () => {
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [];
+      component.infoData.set([]);
       component.isEditingUser.set(false);
       component.isEditingInfo.set(false);
       const userSpy = jest.spyOn(component, "saveUser").mockReturnValue();
-      component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as ContainerDetailsInfoComponent;
+      component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as DetailsInfoCardComponent;
 
       const result = await component.saveAllInlineEdits();
 
@@ -515,13 +735,13 @@ describe("ContainerDetailsComponent", () => {
     });
 
     it("saveAllInlineEdits clears isEditingInfo when info element is missing", async () => {
-      (component as unknown as { infoData: () => EditableElement[] }).infoData = () => [];
+      component.infoData.set([]);
       component.isEditingInfo.set(true);
       const infoSaveSpy = jest.fn();
       component.infoChild = {
         canSave: signal(true),
         saveInfo: infoSaveSpy
-      } as unknown as ContainerDetailsInfoComponent;
+      } as unknown as DetailsInfoCardComponent;
 
       await component.saveAllInlineEdits();
 

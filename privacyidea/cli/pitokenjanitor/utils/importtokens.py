@@ -48,11 +48,13 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE
 import json
+from typing import TextIO
 
 import click
 from cryptography.fernet import Fernet
 from flask.cli import AppGroup
 
+from privacyidea.lib.error import TokenImportException
 from privacyidea.lib.token import import_token, import_tokens
 
 importtokens_cli = AppGroup("import", help="Import tokens from different sources.")
@@ -69,7 +71,8 @@ importtokens_cli = AppGroup("import", help="Import tokens from different sources
               'no_check': Every token is parsed, ignoring HMAC
               'check_fail_soft': Skip tokens with invalid HMAC
               'check_fail_hard': Only import tokens if all HMAC are valid.""")
-def pskc(pskc_file, preshared_key, validate_mac):
+@click.pass_context
+def pskc(ctx: click.Context, pskc_file: TextIO, preshared_key: str | None, validate_mac: str) -> None:
     """
     Loads token data from the PSKC_FILE.
     """
@@ -77,9 +80,13 @@ def pskc(pskc_file, preshared_key, validate_mac):
 
     file_contents = pskc_file.read()
 
-    tokens, not_parsed_tokens = parsePSKCdata(file_contents,
-                                              preshared_key_hex=preshared_key,
-                                              validate_mac=validate_mac)
+    try:
+        tokens, not_parsed_tokens = parsePSKCdata(file_contents,
+                                                  preshared_key_hex=preshared_key,
+                                                  validate_mac=validate_mac)
+    except TokenImportException as error:
+        click.secho(f"Error: {error.message} No tokens were imported.", fg="red", err=True)
+        ctx.exit(1)
     success = 0
     failed = 0
     failed_tokens = []
