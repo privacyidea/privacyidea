@@ -48,7 +48,9 @@
     </app-details-header>
 
     @if (hasHeaderActions()) {
-      <div class="header-status-actions">
+      <div
+        class="header-status-actions"
+        appOverflowNav>
         @if (toggleActiveAllowed()) {
           <button
             (click)="toggleActive()"
@@ -107,65 +109,88 @@
       </div>
     }
 
-    @if (showVerifyEnrollment()) {
-      <app-verify-enrollment class="details-verify-card" />
-    }
-
     <div class="details-grid">
-      <app-token-details-status
-        [tokenDetails]="tokenDetails()"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+      <div class="details-info">
+        <div class="details-column details-column--info-a">
+          <app-token-details-status
+            [tokenDetails]="tokenDetails()"
+            [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
-      @if (showCounters()) {
-        <app-token-details-counters
-          [tokenDetails]="tokenDetails()"
-          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
-      }
+          @if (showCounters()) {
+            <app-token-details-counters
+              [tokenDetails]="tokenDetails()"
+              [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+          }
 
-      <app-token-details-assignments
-        [tokenDetails]="tokenDetails()"
-        [userRealm]="userRealm"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-        [assignmentDate]="assignmentDate()"
-        [selfService]="true" />
+          @if (infoInFirstColumn()) {
+            <ng-container [ngTemplateOutlet]="infoCard" />
+          }
+        </div>
+        <div class="details-column details-column--info-b">
+          @if (descriptionRow(); as desc) {
+            <app-details-description-card
+              [description]="desc.value"
+              [maxLength]="tokenService.maxDescriptionLength"
+              [editable]="isEditableElement(desc.keyMap.key)"
+              [blockEditing]="isAnyEditingOrRevoked()"
+              [save]="saveDescription" />
+          }
 
-      @if (tokenType() === "sshkey" || tokenType() === "hotp") {
-        <app-token-details-machine class="details-card--machine" />
-      }
+          <app-token-details-assignments
+            [tokenDetails]="tokenDetails()"
+            [userRealm]="userRealm"
+            [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
+            [assignmentDate]="assignmentDate()"
+            [selfService]="true" />
 
-      <app-token-details-actions
-        class="details-card--actions"
-        [tokenType]="tokenType"
-        [token]="tokenDetails()"></app-token-details-actions>
+          @if (tokenType() === "sshkey" || tokenType() === "hotp") {
+            <app-token-details-machine class="details-card--machine" />
+          }
 
-      @if (descriptionRow(); as desc) {
-        <app-token-details-description
-          [element]="desc"
-          [editable]="isEditableElement(desc.keyMap.key)"
-          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()"
-          [selfService]="true" />
-      }
+          @if (showCertificateData()) {
+            <app-details-card
+              class="details-certificate-area"
+              title="Certificate"
+              i18n-title="@@token.certificate">
+              <app-certificate-data
+                [certificate]="certificateInfo()"
+                [pkcs12]="pkcs12Info()"
+                [rolloutState]="tokenDetails().rollout_state"
+                [serial]="tokenDetails().serial" />
+            </app-details-card>
+          }
 
-      @if (showCertificateData()) {
-        <app-details-card
-          class="details-certificate-area"
-          title="Certificate"
-          i18n-title="@@token.certificate">
-          <app-certificate-data
-            [certificate]="certificateInfo()"
-            [pkcs12]="pkcs12Info()"
-            [rolloutState]="tokenDetails().rollout_state"
-            [serial]="tokenDetails().serial" />
-        </app-details-card>
-      }
+          @if (!infoInFirstColumn()) {
+            <ng-container [ngTemplateOutlet]="infoCard" />
+          }
+        </div>
+      </div>
+      <div class="details-column details-column--side">
+        @if (showVerifyEnrollment()) {
+          <app-verify-enrollment />
+        }
 
-      <app-token-details-info
-        class="details-info-area"
-        [detailData]="tokenDetailData"
-        [infoData]="infoData"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-        [isEditingInfo]="isEditingInfo"
-        [isEditingUser]="isEditingUser"></app-token-details-info>
+        <app-token-details-actions
+          class="details-card--actions"
+          [tokenType]="tokenType"
+          [token]="tokenDetails()"></app-token-details-actions>
+      </div>
+
+      <ng-template #infoCard>
+        <app-details-info-card
+          class="details-info-area"
+          [info]="tokenInfo()"
+          [hiddenKeys]="hiddenInfoKeys"
+          [readonlyKeys]="readonlyInfoKeys()"
+          [settableKeys]="settableInfoKeys()"
+          [undeletableKeys]="undeletableInfoKeys()"
+          [editable]="authService.actionAllowed('settokeninfo') || settableInfoKeys().length > 0"
+          [settableOnly]="!authService.actionAllowed('settokeninfo')"
+          [blockEditing]="isAnyEditingOrRevoked()"
+          [(isEditing)]="isEditingInfo"
+          (save)="saveInfo($event)"
+          (deleteEntry)="deleteInfo($event)" />
+      </ng-template>
     </div>
   </div>
 </div>

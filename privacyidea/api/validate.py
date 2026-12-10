@@ -126,7 +126,7 @@ from privacyidea.lib.remembered_device import (consume_remember_device_cookie, u
                                                CookieAction, PERSISTENT_COOKIE_NAME, RememberStatus,
                                                handle_device_theft, token_usability, MissReason)
 from privacyidea.api.register import register_blueprint
-from privacyidea.lib.applications.offline import MachineApplication
+from privacyidea.lib.applications.offline import MachineApplication, OFFLINE_TOKEN_TYPES
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.cache import ChallengeDTO
 from privacyidea.lib.challenge import get_challenges, extract_answered_challenges, cancel_enrollment_via_multichallenge
@@ -355,6 +355,11 @@ def offlinerefill():
             log.info(f"Failed to offline refill: {message_list}")
             raise ParameterError(_("The token is not valid."))
         token_attachments = list_machine_tokens(serial=serial, application="offline")
+        if token_attachments and token.type.lower() not in OFFLINE_TOKEN_TYPES:
+            # The token is attached to the offline application, but its type has no offline values to renew. The
+            # answer is the generic one, only the authentication log names the reason.
+            reason = AuthEventReason.NOT_AN_OFFLINE_TOKEN
+            raise ParameterError(_("Token is not an offline token or refill token is incorrect"))
         if token_attachments:
             # TODO: Currently we do not distinguish, if a token had more than one offline attachment
             if (token.type.lower() in ["webauthn", "passkey"]
@@ -549,7 +554,8 @@ def check():
     :jsonparam realm: realm of the user; defaults to the default
         realm if omitted.
     :jsonparam pass: PIN concatenated with OTP. For WebAuthn/Passkey
-        endpoints it may be empty.
+        endpoints it may be empty. A request without ``pass`` gets the
+        answer of a request with an empty ``pass``.
     :jsonparam type: restrict the authentication to tokens of this
         type. Requires the AUTHZ policy
         :ref:`application_tokentype_policy`. Ignored when a serial
@@ -579,10 +585,11 @@ def check():
         token or container.
 
     The request selects the method it is answered with, in this order:
-    ``credential_id`` (FIDO2), then ``serial``, then ``user`` with
-    ``pass``. A request that does not carry everything the selected
-    method needs is malformed and is answered with a 400, without
-    counting as an authentication attempt. A FIDO2 request always
+    ``credential_id`` (FIDO2), then ``serial``, then ``user``. A FIDO2
+    request that does not carry everything it needs is malformed and is
+    answered with a 400, without counting as an authentication attempt.
+    A ``serial`` or ``user`` request without ``pass`` counts as an
+    attempt with an empty ``pass``. A FIDO2 request always
     needs ``transaction_id`` and the ``Origin`` header, and beyond
     that either the assertion (``authenticatorData``,
     ``clientDataJSON`` and ``signature``, or their legacy spellings
@@ -670,6 +677,12 @@ def check():
 
 
     """
+    # A request without pass, or with null in JSON, gets the answer of an empty pass. The handlers, the token options,
+    # the policy decorators of the lib and the post-policies read pass from the request data. The post-policies also
+    # run after a cancellation.
+    if request.all_data.get("pass") is None:
+        request.all_data["pass"] = ""
+
     # Handle Enrollment Cancellation (Immediate Return)
     if is_true(request.all_data.get("cancel_enrollment")):
         response = _handle_enrollment_cancellation(request.all_data)
@@ -1088,7 +1101,9 @@ def _handle_fido2_auth(context: dict, credential_id: str):
     elif not attestation_object:
         context[AUTH_EVENT_TYPE_KEY] = AuthEventType.CHALLENGE_ANSWERED_FAIL
         context[AUTH_EVENT_SERIALS_KEY] = [token.get_serial()]
-        _record_context_reason(context, AuthEventReason.CHALLENGE_WRONG_RESPONSE, token.get_serial())
+        # The token names a more exact reason, for example a missing user verification
+        reason = token.auth_details.get(AUTH_EVENT_REASON_KEY) or AuthEventReason.CHALLENGE_WRONG_RESPONSE
+        _record_context_reason(context, reason, token.get_serial())
 
 
 def _check_time_limit(context: dict, user: User, serial: str) -> bool:
@@ -2113,7 +2128,9 @@ def initialize():
         decision yet); ``detail.transaction_id`` carries the
         transaction id and ``detail.passkey`` carries the FIDO2
         challenge payload that the client must pass to the
-        authenticator.
+        authenticator. ``detail.passkey.validity_time`` is the
+        number of seconds that privacyIDEA accepts an answer to the
+        challenge.
     :status 400: the requested ``type`` is unsupported, the token
         type is disabled by policy, or the relying-party id policy
         is missing.

@@ -81,6 +81,21 @@ export class MockHttpResourceRef<T> implements HttpResourceRef<T> {
   reload = jest.fn().mockReturnValue(true);
 }
 
+// Ends the load of a resource with an error. Like the real resource, it then throws when its value is read.
+export function failResourceLoad<T>(resource: MockHttpResourceRef<T>, error: Error): void {
+  const loaded = resource.value;
+  resource.value = Object.assign(
+    computed(() => {
+      const loadError = resource.error();
+      if (loadError) throw loadError;
+      return loaded();
+    }),
+    { set: loaded.set, update: loaded.update, asReadonly: loaded.asReadonly }
+  ) as WritableSignal<T>;
+  resource.hasValue = (() => !resource.error() && loaded() !== undefined) as MockHttpResourceRef<T>["hasValue"];
+  resource.error.set(error);
+}
+
 export class MockBase64Service {
   base64URLToBytes = jest.fn(() => new Uint8Array([1, 2]));
   bytesToBase64 = jest.fn(() => "b64");

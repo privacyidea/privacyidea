@@ -20,6 +20,7 @@
 import { Injectable } from "@angular/core";
 import { TokenDetails, TokenTypeKey } from "@services/token/token.service";
 import { isTrue } from "@utils/parse-boolean-value";
+import { TokenRolloutState } from "@utils/value-label.utils";
 
 export interface EnrollmentResponse<D extends EnrollmentResponseDetail = EnrollmentResponseDetail> {
   type: string;
@@ -69,7 +70,7 @@ export interface U2fRegisterRequest {
 export interface EnrollmentResponseDetail {
   type: TokenTypeKey;
   serial: string;
-  rollout_state?: string;
+  rollout_state?: TokenRolloutState;
   threadid?: number;
   passkey_registration?: PasskeyRegistrationOptions;
   u2fRegisterRequest?: U2fRegisterRequest;

@@ -1,6 +1,11 @@
 @use "styles-api" as styles;
 @use "table";
-@use "@angular/material" as mat;
+
+// The widths of the page area (its size container) from which the information takes two columns, and from which the
+// side column fits next to it: the cards, the gaps and the panel's padding. Container queries cannot read custom
+// properties, so they are literals.
+$three-columns: 1376px;
+$two-columns: 832px;
 
 :host {
   display: flex;
@@ -10,29 +15,36 @@
   width: 100%;
 }
 
+// As wide as the columns of .details-grid, plus a classic scrollbar when the page scrolls: the columns have fixed
+// widths, so the browser can size the panel to them, which it cannot do for wrapping cards.
 .details-container {
   @include styles.main-component-style;
   display: flex;
   flex-direction: column;
-  // Width is fixed to the rendered top-row width by the component (see
-  // fitWidthToTopRow) so the panel hugs the cards with no trailing whitespace.
-  // Falls back to a representative width (the default status+counters+user top
-  // row) until that measurement runs, so the loading placeholder below is not
-  // narrower than the loaded page.
-  width: table.details-panel-width(s, m, m);
+  width: fit-content;
   height: 100%;
+
+  // The header takes the width of the columns instead of widening the panel; its overflow menu handles the rest.
+  :is(app-details-header, .sticky-header, .header-status-actions) {
+    contain: inline-size;
+  }
 
   .mat-mdc-select-value-text {
     font-size: 14px;
   }
 }
 
-// The pre-data state: the same fallback width as .details-container above, just
+// The pre-data state has no columns to size it, so it takes the width of the loaded page with a side column, just
 // centering the spinner in it meanwhile.
 .details-container--loading {
   align-items: center;
   justify-content: center;
   min-height: 15rem;
+  width: table.details-panel-width(m, xs);
+
+  @container (min-width: #{$three-columns}) {
+    width: table.details-panel-width(m, m, xs);
+  }
 }
 
 .details-header h3 {
@@ -46,73 +58,62 @@
   align-items: center;
   gap: 8px;
   overflow: hidden;
-
-  // The overflow directive creates the "More" button from this component's renderer, so it carries
-  // this component's scoping attribute and these rules reach it directly. The compound selector
-  // outranks the global .overflow-more-btn.mat-mdc-button rule in overflow.scss.
-  .overflow-more-btn.mat-mdc-button {
-    @include mat.button-overrides(
-      (
-        text-label-text-color: var(--mat-sys-primary)
-      )
-    );
-    border: 1px solid var(--mat-sys-primary);
-    background: var(--mat-sys-surface-container-lowest);
-    box-sizing: border-box;
-    width: 180px;
-    min-width: 180px;
-
-    &:hover {
-      background: var(--sky-bg);
-    }
-  }
 }
 
-// Full width above the grid, outside it, so that it does not count as the top row the panel width is fitted to.
-.details-verify-card {
-  display: block;
-  margin-top: 8px;
-  // With the grid's own top margin, the cards below keep the 16px gap the grid has between its cards.
-  margin-bottom: 8px;
-}
-
+// Information on the left, the action cards on the right. The information is two columns, A (the token itself) and
+// B (what it is linked to): side by side where the page is wide enough, otherwise B continues below A. Where the
+// information and the side column do not fit next to each other, the side column goes below and every column takes
+// the width the panel has, up to an m card. The order is A, B, side in every mode, so the reading and tab order follow
+// the visual order. The side column is an implicit column, so a page without one has no empty track.
 .details-grid {
-  @include table.details-cards-flex;
+  display: grid;
+  grid-template-columns: minmax(0, var(--card-width-m));
+  // Within a scrollbar's width above a breakpoint, the panel is capped at the page area and the side column gives way.
+  grid-auto-columns: minmax(0, var(--card-width-xs));
+  align-items: start;
+  gap: 16px;
   margin-top: 8px;
-  // Cards keep their own width (no growing); the panel is fixed to the rendered
-  // top-row width by the component (fitWidthToTopRow) so there is no trailing
-  // whitespace.
-  > * {
-    flex-grow: 0;
+
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: auto;
+    grid-auto-flow: column;
+  }
+}
+
+.details-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+
+  // Next to the side column the information keeps its width, so the side column is the one that gives way.
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: var(--card-width-m);
+    min-width: auto;
   }
 
-  // app-token-details-machine is display:contents and renders 0..N machine
-  // panels; size those unwrapped panels like the sibling cards.
-  > .details-card--machine > * {
-    flex: 0 0 28rem;
+  @container (min-width: #{$three-columns}) {
+    grid-template-columns: repeat(2, var(--card-width-m));
+  }
+}
+
+.details-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  max-width: var(--card-width-m);
+
+  // All cards take the column's width, whatever width tier they have elsewhere.
+  > * {
+    width: auto;
+    max-width: none;
     min-width: 0;
     box-sizing: border-box;
   }
 }
 
-.details-card--machine {
-  display: contents;
-}
-
-// Scoped under .details-grid so this beats the grid's `> *` flex rule (which,
-// after view-encapsulation attributes, is more specific than a lone class).
-.details-grid > .details-card--user {
-  @include table.card-width(m);
-  display: block;
-  align-self: flex-start;
-  box-sizing: border-box;
-}
-
-// Scoped under .details-grid so this beats the grid's `> *` flex rule.
-.details-grid > .details-info-area {
-  @include table.card-width(m);
-}
-
-.details-grid > .details-certificate-area {
-  @include table.card-width(m);
+.details-column--side:not(:has(app-details-card)) {
+  display: none;
 }

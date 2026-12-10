@@ -37,6 +37,7 @@ from privacyidea.lib.containerclass import TokenContainerClass
 from privacyidea.lib.containers.container_info import (PI_INTERNAL, TokenContainerInfoData, RegistrationState,
                                                        SERVER_URL, CHALLENGE_TTL)
 from privacyidea.lib.containertemplate.containertemplatebase import ContainerTemplateBase
+from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.error import (ResourceNotFoundError, ParameterError, EnrollmentError, UserError, PolicyError,
                                    ContainerNotRegistered, ContainerError, ContainerInvalidChallenge, PrivacyIDEAError)
 from privacyidea.lib.log import log_with
@@ -839,7 +840,7 @@ def create_container_tokens_from_template(container_serial: str, template_tokens
                 twostep_enrollment_parameters(request, None)
                 init_random_pin(request, None)
                 encrypt_pin(request, None)
-                check_otp_pin(request, None)
+                check_otp_pin(request, PolicyAction.INIT)
                 check_external(request, None)
                 init_token_defaults(request, None)
                 init_token_length_contents(request, None)

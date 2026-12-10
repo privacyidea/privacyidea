@@ -311,6 +311,10 @@ class AuthEventReason(str, Enum):
     CHALLENGE_NOT_DELIVERED = "CHALLENGE_NOT_DELIVERED"
     # The response did not match the challenge.
     CHALLENGE_WRONG_RESPONSE = "CHALLENGE_WRONG_RESPONSE"
+    # A passkey or WebAuthn token gave a valid answer to the challenge, but did not verify the user (with a PIN or a
+    # fingerprint, for example), and the request requires the user verification. The event type stays the one of a
+    # wrong answer, so conditional access counts it in the same way.
+    USER_VERIFICATION_MISSING = "USER_VERIFICATION_MISSING"
     # The transaction the response names holds no challenge for this token: already consumed, belonging to another
     # token, never issued - or expired and no longer stored (see CHALLENGE_EXPIRED).
     CHALLENGE_UNKNOWN_TRANSACTION = "CHALLENGE_UNKNOWN_TRANSACTION"
