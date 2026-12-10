@@ -3,6 +3,7 @@
 """Tests for token-enrollment prepolicies (privacyidea.api.lib.prepolicy)."""
 
 import logging
+from unittest import mock
 
 from flask import Request, g
 from testfixtures import LogCapture
@@ -28,6 +29,7 @@ from privacyidea.api.lib.prepolicy import (check_token_upload,
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.error import ParameterError, PolicyError
 from privacyidea.lib.policies.actions import PolicyAction
+from privacyidea.lib.policies.evaluators import EVALUATOR_FUNCTIONS
 from privacyidea.lib.policy import (set_policy, delete_policy, delete_policies, PolicyClass, SCOPE,
                                     get_static_policy_definitions)
 from privacyidea.lib.realm import delete_realm
@@ -84,6 +86,16 @@ tA==
 
 APPLSPEC_DEFAULT_LENGTH = ApplicationSpecificPasswordTokenClass.default_length
 APPLSPEC_DEFAULT_CONTENTS = ApplicationSpecificPasswordTokenClass.default_contents
+
+
+def set_push_key_algorithms_policy_without_value_check(name: str, value: str, priority: int = 1) -> None:
+    """
+    Store an enrollment policy push_key_algorithms with a value that set_policy refuses, as a change in the database
+    stores it.
+    """
+    with mock.patch.dict(EVALUATOR_FUNCTIONS):
+        del EVALUATOR_FUNCTIONS[PushAction.KEY_ALGORITHMS]
+        set_policy(name=name, scope=SCOPE.ENROLL, priority=priority, action=f"{PushAction.KEY_ALGORITHMS}={value}")
 
 
 class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
@@ -1584,7 +1596,7 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
             set_policy(name="push_keys_base", scope=SCOPE.ENROLL,
                        action=f"{PushAction.FIREBASE_CONFIG}=fb-config-keys,"
                               f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
-            set_policy(name="push_keys", scope=SCOPE.ENROLL, action=f"{PushAction.KEY_ALGORITHMS}=ed25519")
+            set_push_key_algorithms_policy_without_value_check("push_keys", "ed25519")
             g.policy_object = PolicyClass()
             g.policies = {}
             req.all_data = {"type": "push"}
@@ -1750,8 +1762,7 @@ class PrePolicyEnrollTestCase(PrePolicyHelperMixin, MyApiTestCase):
                               f"{PushAction.REGISTRATION_URL}=https://pi.example.org/ttype/push")
             set_policy(name="push_keys_high", scope=SCOPE.ENROLL, priority=1,
                        action=f"{PushAction.KEY_ALGORITHMS}={rsa}")
-            set_policy(name="push_keys_low", scope=SCOPE.ENROLL, priority=2,
-                       action=f"{PushAction.KEY_ALGORITHMS}=ed25519")
+            set_push_key_algorithms_policy_without_value_check("push_keys_low", "ed25519", priority=2)
             g.policy_object = PolicyClass()
             g.policies = {}
             req.all_data = {"type": "push"}

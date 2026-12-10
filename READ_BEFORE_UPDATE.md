@@ -89,9 +89,11 @@
   privacyIDEA nodes run 3.15. A push token with an ECDSA key cannot be exported to an older privacyIDEA version. After
   you allow `secp256r1`, do not downgrade to an older version, because its push tokens with ECDSA keys stop working.
   `secp256r1` requires the privacyIDEA Authenticator 4.9.0 or higher. If the policy allows only `secp256r1`,
-  older apps cannot enroll. With `passOnNoToken` and `enroll_via_multichallenge` set to `push`, such an app leaves a
-  token in the rollout state `clientwait` that blocks the user until an administrator deletes it. Keep `rsa_4096` in the
-  policy or set `passonnotoken_ignore_rollout_state` to `clientwait`.
+  older apps cannot enroll. With `passthru` or `passOnNoToken` and `enroll_via_multichallenge` set to `push`, such an
+  app leaves a token in the rollout state `clientwait` that blocks the user until an administrator deletes it. Keep
+  `rsa_4096` in the policy, or set `passthru_ignore_rollout_state` or `passonnotoken_ignore_rollout_state` to
+  `clientwait`. With `clientwait` in one of these actions, the user can log in like a user without a token, but gets no
+  new QR code until an administrator deletes the token.
 
 * **The second enrollment step of a push token now refuses an RSA public key that does not have exactly 4096 bits.** The server
   answers with HTTP status 400 and the token stays in the rollout state `clientwait`. Before, any RSA key size was
