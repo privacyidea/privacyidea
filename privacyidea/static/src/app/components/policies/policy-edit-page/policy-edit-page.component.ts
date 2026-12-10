@@ -219,7 +219,7 @@ export class PolicyEditPageComponent implements OnDestroy {
     this.onSave();
   }
 
-  /** The reason a save is refused: a rule of the panel's fields, an action value with a comma, or a missing resolver. */
+  /** Why a save is refused: a rule of the panel's fields, an action value with a comma, or a missing resolver. */
   private refusalWarning(): string {
     if (!this.panel()?.valid()) {
       return $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`;
