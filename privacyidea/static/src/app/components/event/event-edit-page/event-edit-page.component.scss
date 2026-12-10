@@ -10,10 +10,14 @@
   display: grid;
   position: relative;
   box-sizing: border-box;
+  // Fits a condition row (event-condition-list: 16px padding, 304px name column, 16px gap, the value field, 16px gap,
+  // the 40px button, 16px padding) inside the panel body, the tab margin, the card padding and a reserved scrollbar.
   width: min(
-    calc(2 * var(--input-width-l) + 16px + 2 * 16px),
+    calc(16px + 304px + 16px + var(--input-width-m) + 16px + 40px + 16px + 2 * 16px + 2 * 8px + 2 * 16px + 16px),
     calc(100vw - 4 * 16px)
   );
+  // The scrollbar's room stays reserved, so the content does not shift when the card starts or stops scrolling.
+  scrollbar-gutter: stable;
 }
 
 .header-row {

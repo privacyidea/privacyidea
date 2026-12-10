@@ -17,9 +17,7 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 @if (showInitialLoading()) {
-  <!-- Shares the .details-container class so it renders at close to the width the loaded page will
-    take (via details-panel-width fallback below), rather than a narrower box that jumps wider once
-    the top-row measurement (fitWidthToTopRow) runs. -->
+  <!-- Shares the .details-container class so it renders at the width the loaded page will take. -->
   <div
     aria-label="Details"
     class="details-container details-container--loading"
@@ -57,7 +55,7 @@
     [serial]="tokenSerial()"
     entityLabel="Token"
     i18n-entityLabel="@@common.token"
-    [showAuditButton]="false"
+    [showAuditButton]="authService.actionAllowed('auditlog')"
     [auditRoute]="ROUTE_PATHS.AUDIT"
     (auditClick)="showTokenAuditLog()">
     <ng-container headerExtra>
@@ -130,19 +128,10 @@
           <span i18n="@@common.rollover">Rollover</span>
         </button>
       }
-      @if (authService.actionAllowed("auditlog")) {
-        <button
-          (click)="showTokenAuditLog()"
-          [routerLink]="[ROUTE_PATHS.AUDIT]"
-          class="action-button-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>receipt_long</mat-icon>
-          <span i18n="@@token.showAudit">Show in Audit</span>
-        </button>
-      }
       @if (authService.actionsAllowed(["manage_machine_tokens", "machinelist"])) {
         @if (tokenType() === "sshkey") {
           <button
+            #machineAction
             (click)="attachSshToMachineDialog()"
             class="action-button-secondary button-width-l"
             mat-stroked-button>
@@ -169,6 +158,7 @@
           }
         } @else if (tokenType() === "hotp" && !isAttachedToMachine()) {
           <button
+            #machineAction
             (click)="attachHotpToMachineDialog()"
             class="action-button-secondary button-width-l"
             mat-stroked-button>
@@ -180,78 +170,101 @@
     </div>
   </div>
 
-  @if (showVerifyEnrollment()) {
-    <app-verify-enrollment class="details-verify-card" />
-  }
+  <div class="details-grid margin-bottom-16">
+    <div class="details-info">
+      <div class="details-column details-column--info-a">
+        <app-token-details-status
+          [tokenDetails]="tokenDetails()"
+          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
-  <div
-    #detailsGrid
-    class="details-grid margin-bottom-16">
-    <app-token-details-status
-      [tokenDetails]="tokenDetails()"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+        @if (descriptionRow(); as desc) {
+          <app-details-description-card
+            [description]="desc.value"
+            [maxLength]="tokenService.maxDescriptionLength"
+            [editable]="isEditableElement(desc.keyMap.key)"
+            [blockEditing]="isAnyEditingOrRevoked()"
+            [save]="saveDescription" />
+        }
 
-    @if (showCounters()) {
-      <app-token-details-counters
-        [tokenDetails]="tokenDetails()"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
-    }
+        @if (showCounters()) {
+          <app-token-details-counters
+            [tokenDetails]="tokenDetails()"
+            [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+        }
 
-    <app-details-user-card
-      class="details-card--user"
-      userKey="username"
-      [userData]="userData()"
-      [assignAllowed]="authService.actionAllowed('assign')"
-      [unassignAllowed]="authService.actionAllowed('unassign')"
-      [blockEditing]="isAnyEditingOrRevoked()"
-      [(isEditing)]="isEditingUser"
-      (assign)="saveUser()"
-      (unassign)="unassignUser()" />
+        @if (infoInFirstColumn()) {
+          <ng-container [ngTemplateOutlet]="infoCard" />
+        }
+      </div>
+      <div class="details-column details-column--info-b">
+        <app-details-user-card
+          class="details-card--user"
+          userKey="username"
+          [historyKeys]="userHistoryKeys"
+          [userData]="userData()"
+          [assignAllowed]="authService.actionAllowed('assign')"
+          [unassignAllowed]="authService.actionAllowed('unassign')"
+          [blockEditing]="isAnyEditingOrRevoked()"
+          [(isEditing)]="isEditingUser"
+          [saving]="isAssigningUser()"
+          (assign)="saveUser()"
+          (unassign)="unassignUser()" />
 
-    <app-token-details-assignments
-      [tokenDetails]="tokenDetails()"
-      [userRealm]="userRealm"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
+        <app-token-details-assignments
+          [tokenDetails]="tokenDetails()"
+          [userRealm]="userRealm"
+          [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
 
-    @if ((tokenType() === "sshkey" || tokenType() === "hotp") && machineService.canListTokenApplications()) {
-      <app-token-details-machine class="details-card--machine" />
-    }
+        @if ((tokenType() === "sshkey" || tokenType() === "hotp") && machineService.canListTokenApplications()) {
+          <app-token-details-machine
+            class="details-card--machine"
+            (removed)="focusMachineActionAfterRemoval()" />
+        }
 
-    <app-token-details-actions
-      class="details-card--actions"
-      [tokenType]="tokenType"
-      [token]="tokenDetails()"></app-token-details-actions>
+        @if (showCertificateData()) {
+          <app-details-card
+            class="details-certificate-area"
+            title="Certificate"
+            i18n-title="@@token.certificate">
+            <app-certificate-data
+              [certificate]="certificateInfo()"
+              [pkcs12]="pkcs12Info()"
+              [rolloutState]="tokenDetails().rollout_state"
+              [serial]="tokenDetails().serial" />
+          </app-details-card>
+        }
 
-    @if (descriptionRow(); as desc) {
-      <app-token-details-description
-        [element]="desc"
-        [editable]="isEditableElement(desc.keyMap.key)"
-        [isAnyEditingOrRevoked]="isAnyEditingOrRevoked()" />
-    }
+        @if (!infoInFirstColumn()) {
+          <ng-container [ngTemplateOutlet]="infoCard" />
+        }
+      </div>
+    </div>
+    <div class="details-column details-column--side">
+      @if (showVerifyEnrollment()) {
+        <app-verify-enrollment />
+      }
 
-    @if (showCertificateData()) {
-      <app-details-card
-        class="details-certificate-area"
-        title="Certificate"
-        i18n-title="@@token.certificate">
-        <app-certificate-data
-          [certificate]="certificateInfo()"
-          [pkcs12]="pkcs12Info()"
-          [rolloutState]="tokenDetails().rollout_state"
-          [serial]="tokenDetails().serial" />
-      </app-details-card>
-    }
+      <app-token-details-actions
+        class="details-card--actions"
+        [tokenType]="tokenType"
+        [token]="tokenDetails()"></app-token-details-actions>
+    </div>
 
-    <app-token-details-info
-      class="details-info-area"
-      [detailData]="tokenDetailData"
-      [infoData]="infoData"
-      [isAnyEditingOrRevoked]="isAnyEditingOrRevoked"
-      [isEditingInfo]="isEditingInfo"
-      [isEditingUser]="isEditingUser"
-      [readonlyInfoKeys]="readonlyInfoKeys"
-      [settableInfoKeys]="settableInfoKeys"
-      [undeletableInfoKeys]="undeletableInfoKeys"></app-token-details-info>
+    <ng-template #infoCard>
+      <app-details-info-card
+        class="details-info-area"
+        [info]="tokenInfo()"
+        [hiddenKeys]="hiddenInfoKeys"
+        [readonlyKeys]="readonlyInfoKeys()"
+        [settableKeys]="settableInfoKeys()"
+        [undeletableKeys]="undeletableInfoKeys()"
+        [editable]="authService.actionAllowed('settokeninfo') || settableInfoKeys().length > 0"
+        [settableOnly]="!authService.actionAllowed('settokeninfo')"
+        [blockEditing]="isAnyEditingOrRevoked()"
+        [(isEditing)]="isEditingInfo"
+        (save)="saveInfo($event)"
+        (deleteEntry)="deleteInfo($event)" />
+    </ng-template>
   </div>
 </div>
 }

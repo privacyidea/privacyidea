@@ -53,8 +53,12 @@ def create_fido2_challenge(rp_id: str, user_verification: str = "preferred", tra
                 "challenge": <32 random bytes base64url encoded>,
                 "rpId": "example.com",
                 "message": "Please authenticate with your Passkey!",
-                "userVerification": "preferred"
+                "user_verification": "preferred",
+                "validity_time": 120
             }
+
+    ``validity_time`` is the validity of the challenge in seconds. A client that keeps the challenge open, for example
+    for the passkeys in the autofill list of a login page, requests a new challenge before this time is over.
     """
     if not nonce:
         nonce = fido2.challenge.get_fido2_nonce()
@@ -79,7 +83,8 @@ def create_fido2_challenge(rp_id: str, user_verification: str = "preferred", tra
         "message": message,
         "rpId": rp_id,
         # "user_verification" is the browser-facing field name
-        "user_verification": user_verification
+        "user_verification": user_verification,
+        "validity_time": validity
     }
 
 

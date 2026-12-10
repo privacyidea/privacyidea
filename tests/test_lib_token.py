@@ -32,7 +32,7 @@ from privacyidea.lib.challenge import get_challenges
 from privacyidea.lib.config import (set_privacyidea_config, get_token_types)
 from privacyidea.lib.container import (init_container, add_token_to_container,
                                        find_container_by_serial)
-from privacyidea.lib.error import (TokenAdminError, ParameterError,
+from privacyidea.lib.error import (TokenAdminError, ParameterError, PolicyError,
                                    PrivacyIDEAError, ResourceNotFoundError)
 from privacyidea.lib.error import UserError
 from privacyidea.lib.framework import get_app_config
@@ -2768,3 +2768,56 @@ class InitTokenFailingSaveTestCase(MyTestCase):
         self.assertTrue(any("Could not remove the token REMOVALFAILS" in line and "the removal fails" in line
                             for line in logs.output), logs.output)
         remove_token("REMOVALFAILS")
+
+
+class UnencodablePinTestCase(MyTestCase):
+    """
+    A PIN that UTF-8 can not encode, for example with a lone surrogate character, is refused like a character that the
+    PIN contents policy does not allow. The lib functions refuse it before they change the token, so the event
+    handlers need no check of their own. The autoassignment checks the PIN before the OTP value, so that it does not
+    move the counter. passthru_assign checks the OTP value before it assigns the token, but only after the RADIUS
+    server accepts the password, and RADIUSServer.request does not send a password that UTF-8 cannot encode.
+    """
+
+    def test_01_lib_functions_refuse_before_any_change(self):
+        self.setUp_user_realms()
+        serial = "UNENCODABLE1"
+        unencodable = "\ud800"
+        new_key = "3132333435363738393031323334353637383931"
+        user = User("cornelius", self.realm1)
+        calls = {
+            "assign_token": lambda: assign_token(serial, user, pin=unencodable),
+            "init_token new": lambda: init_token({"serial": "UNENCODABLE2", "type": "hotp", "genkey": 1,
+                                                  "pin": unencodable}, user=user),
+            "init_token rollover": lambda: init_token({"serial": serial, "type": "hotp", "otpkey": new_key,
+                                                       "pin": unencodable}, user=user),
+            "set_pin": lambda: set_pin(serial, unencodable),
+            "set_pin_user": lambda: set_pin_user(serial, unencodable),
+            "set_pin_so": lambda: set_pin_so(serial, unencodable),
+        }
+        for name, call in calls.items():
+            with self.subTest(call=name):
+                token = init_token({"serial": serial, "type": "hotp", "otpkey": self.otpkey, "pin": "oldpin"})
+                before = (token.token.key_enc, token.token.pin_hash, token.token.user_pin, token.token.so_pin)
+                try:
+                    with self.assertRaisesRegex(PolicyError, "Not allowed character in PIN!"):
+                        call()
+                    token = get_one_token(serial=serial)
+                    self.assertEqual(before, (token.token.key_enc, token.token.pin_hash, token.token.user_pin,
+                                              token.token.so_pin))
+                    self.assertIsNone(token.user)
+                    self.assertFalse(token_exist("UNENCODABLE2"))
+                finally:
+                    remove_token(serial)
+
+        # The mOTP token stores the parameter motppin as its user PIN
+        token = init_token({"serial": serial, "type": "motp", "otpkey": self.otpkey, "motppin": "1234"})
+        before = (token.token.key_enc, token.token.user_pin)
+        try:
+            with self.assertRaisesRegex(PolicyError, "Not allowed character in PIN!"):
+                init_token({"serial": serial, "type": "motp", "otpkey": new_key, "motppin": unencodable}, user=user)
+            token = get_one_token(serial=serial)
+            self.assertEqual(before, (token.token.key_enc, token.token.user_pin))
+            self.assertIsNone(token.user)
+        finally:
+            remove_token(serial)

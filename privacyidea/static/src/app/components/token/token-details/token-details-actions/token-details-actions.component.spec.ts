@@ -88,6 +88,24 @@ describe("TokenDetailsActionsComponent", () => {
     expect(fixture.nativeElement.querySelector("app-test-passkey-action")).not.toBeNull();
   });
 
+  it("shows each action in a details card with its title", () => {
+    fixture.destroy();
+    const authService = TestBed.inject(AuthService);
+    jest.spyOn(authService, "actionAllowed").mockReturnValue(true);
+    jest.spyOn(authService, "actionsAllowed").mockReturnValue(true);
+    const allowedFixture = TestBed.createComponent(TokenDetailsActionsComponent);
+    allowedFixture.componentInstance.tokenType = signal("hotp");
+    allowedFixture.componentRef.setInput("token", mockTokenDetails());
+    allowedFixture.detectChanges();
+
+    const cards: HTMLElement[] = Array.from(allowedFixture.nativeElement.querySelectorAll("app-details-card"));
+    const titles = cards.map((card) => card.querySelector(".details-card-title")?.textContent?.trim());
+    expect(titles).toEqual(["PIN Setup", "Sync", "Test"]);
+    expect(cards[0].querySelector("app-set-pin-action")).not.toBeNull();
+    expect(cards[1].querySelector("app-resync-token-action")).not.toBeNull();
+    expect(cards[2].querySelector("app-test-otp-pin-action")).not.toBeNull();
+  });
+
   describe("hasAnyAction", () => {
     it("returns true for a non-webauthn/non-passkey token type", () => {
       component.tokenType = signal("hotp");

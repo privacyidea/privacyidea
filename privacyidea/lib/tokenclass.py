@@ -122,6 +122,9 @@ DATE_FORMAT = '%Y-%m-%dT%H:%M%z'
 AUTH_DATE_FORMAT = "%Y-%m-%d %H:%M:%S.%f%z"
 FAILCOUNTER_EXCEEDED = "failcounter_exceeded"
 FAILCOUNTER_CLEAR_TIMEOUT = "failcounter_clear_timeout"
+# Option key: TokenClass.check_challenge_response sets it to True when it answers the challenge of an enrollment via
+# multichallenge in this request
+ANSWERED_ENROLLMENT_CHALLENGE_KEY = "answered_enrollment_challenge"
 
 TWOSTEP_DEFAULT_CLIENTSIZE = 8
 TWOSTEP_DEFAULT_DIFFICULTY = 10000
@@ -1634,11 +1637,19 @@ class TokenClass:
         :param password: Do no set next_pin_change but next_password_change
         :return: None
         """
-        days = int(diff.lower().strip("d"))
         key = "next_pin_change"
         if password:
             key = "next_password_change"
-        new_date = datetime.now(tzlocal()) + timedelta(days=days)
+        try:
+            days = int(diff.lower().strip("d"))
+            new_date = datetime.now(tzlocal()) + timedelta(days=days)
+        except (ValueError, OverflowError):
+            # The value comes from a policy. A value like "3m" must not fail the request that set the PIN, and the
+            # date of an earlier interval must not stay: the token then has no date for the next change.
+            log.warning(f"The interval {diff!r} for {key} of token {self.token.serial} is not a number of days, "
+                        f"for example '90d'. No date for the next change is set.")
+            self.remove_tokeninfo(key)
+            return
         self.write_tokeninfo(key, new_date.strftime(DATE_FORMAT))
 
     def is_pin_change(self, password=False):
@@ -2101,7 +2112,8 @@ class TokenClass:
                     # challenge is still valid
                     # Add the challenge to the options for check_otp
                     options["challenge"] = challenge.challenge
-                    options["data"] = challenge.get_data()
+                    challenge_data = challenge.get_data()
+                    options["data"] = challenge_data
                     if challenge.session == ChallengeSession.ENROLLMENT:
                         # Claim the challenge before enrolling, so a second request cannot overwrite what this one
                         # enrolls. An enrollment that rejects its input ends the enrollment either way: the only
@@ -2111,6 +2123,10 @@ class TokenClass:
                                      f"request.")
                             break
                         self.enroll_via_validate_2nd_step(passw, options=options)
+                        # A further challenge of this token belongs to the same enrollment via multichallenge. The data
+                        # is read before the challenge is consumed.
+                        options[ANSWERED_ENROLLMENT_CHALLENGE_KEY] = bool(
+                            challenge_data.get(PolicyAction.ENROLL_VIA_MULTICHALLENGE))
                         # Basically we have a successfully answered challenge
                         otp_counter = 0
                     else:

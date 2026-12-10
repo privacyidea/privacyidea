@@ -41,7 +41,7 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { buildFilterParams, filterParamsEqual, toWildcardParam, withDefaultRealm } from "@utils/filter.utils";
 import { StringUtils } from "@utils/string.utils";
-import { CONTAINER_STATE_VALUES, containerStateLabel } from "@utils/value-label.utils";
+import { CONTAINER_STATE_VALUES, containerStateLabel, TokenRolloutState } from "@utils/value-label.utils";
 import { catchError, forkJoin, lastValueFrom, Observable, of, Subject, throwError } from "rxjs";
 
 // `realm` is the realm of the assigned user: the backend resolves `user` together with `realm` into
@@ -136,7 +136,7 @@ export interface ContainerDetailToken {
   realms?: string[];
   resolver?: string;
   revoked: boolean;
-  rollout_state?: string;
+  rollout_state?: TokenRolloutState;
   serial: string;
   sync_window: number;
   tokengroup: string[];
@@ -217,6 +217,7 @@ export interface ContainerUnregisterData {
 }
 
 export interface ContainerServiceInterface extends FilterableTableServiceInterface {
+  readonly maxDescriptionLength: number;
   compatibleWithSelectedTokenType: WritableSignal<string | null>;
   filterContainersByTokenOwner: WritableSignal<boolean>;
   isPollingActive: Signal<boolean>;
@@ -302,6 +303,8 @@ export class ContainerService extends FilterableTableService implements Containe
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly authService: AuthServiceInterface = inject(AuthService);
+  // The length of the description column of the container table.
+  readonly maxDescriptionLength = 1024;
   private readonly userService: UserServiceInterface = inject(UserService);
   private readonly realmService: RealmServiceInterface = inject(RealmService);
   private readonly http = inject(HttpClient);

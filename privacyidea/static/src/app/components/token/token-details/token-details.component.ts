@@ -17,23 +17,25 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import {
-  AfterViewInit,
+  afterNextRender,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   OnDestroy,
   OnInit,
-  Renderer2,
   signal,
+  untracked,
+  viewChild,
   ViewChild,
   WritableSignal
 } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
-import { Router, RouterLink } from "@angular/router";
+import { Router } from "@angular/router";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
@@ -47,6 +49,7 @@ import { tokenTypes } from "@utils/token.utils";
 import { LostTokenComponent } from "./token-details-actions/lost-token/lost-token.component";
 import { TokenRolloverComponent } from "./token-details-actions/token-rollover/token-rollover.component";
 import {
+  BLOB_INFO_KEYS,
   CERTIFICATE_HINT_STATES,
   formatTokenTimestamp,
   infoDetailsKeyMap,
@@ -61,10 +64,13 @@ import {
   TokenHotpMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-hotp-machine-attach-dialog/token-hotp-machine-attach-dialog";
 
-import { NgClass } from "@angular/common";
+import { NgClass, NgTemplateOutlet } from "@angular/common";
+import { catchError, firstValueFrom, map, of } from "rxjs";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
@@ -75,12 +81,11 @@ import { AuditService, AuditServiceInterface } from "@services/audit/audit.servi
 import { PolicyAction } from "@services/auth/policy-actions";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
 import { TokenDetailsCountersComponent } from "./token-details-counters/token-details-counters.component";
-import { TokenDetailsDescriptionComponent } from "./token-details-description/token-details-description.component";
-import { TokenDetailsInfoComponent } from "./token-details-info/token-details-info.component";
 import { TokenDetailsMachineComponent } from "./token-details-machine/token-details-machine.component";
 import { TokenDetailsStatusComponent } from "./token-details-status/token-details-status.component";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -95,16 +100,16 @@ import {
     StickyHeaderDirective,
     MatIcon,
     NgClass,
+    NgTemplateOutlet,
     DetailsUserCardComponent,
-    TokenDetailsInfoComponent,
+    DetailsInfoCardComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,
     TokenDetailsStatusComponent,
     TokenDetailsCountersComponent,
     TokenDetailsAssignmentsComponent,
-    TokenDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     MatButton,
-    RouterLink,
     ScrollToTopDirective,
     TokenDetailsMachineComponent,
     DetailsHeaderComponent,
@@ -117,8 +122,7 @@ import {
   templateUrl: "./token-details.component.html",
   styleUrls: ["./token-details.component.scss"]
 })
-export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly renderer = inject(Renderer2);
+export class TokenDetailsComponent implements OnInit, OnDestroy {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
@@ -129,6 +133,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly auditService: AuditServiceInterface = inject(AuditService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly router = inject(Router);
@@ -155,7 +160,13 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   tokenIsActive = this.tokenService.tokenIsActive;
   tokenIsRevoked = this.tokenService.tokenIsRevoked;
   tokenSerial = this.tokenService.tokenSerial;
+  protected readonly userHistoryKeys: readonly string[] = USER_TIMESTAMP_INFO_KEYS;
   isEditingUser = signal(false);
+  // The token details loaded when an assignment succeeded, null if none were; the form stays open until
+  // the reloaded ones arrive.
+  private readonly detailsBeforeAssignment = signal<unknown>(undefined);
+  // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
+  readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
   isAttachedToMachine = computed<boolean>(() => {
     const tokenApplications = this.machineService.tokenApplications();
@@ -240,8 +251,13 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   readonlyInfoKeys = computed(() => this.tokenDetails()?.readonly_info_keys ?? []);
   /** Info entries the token info endpoint refuses to remove, a subset of readonlyInfoKeys */
   undeletableInfoKeys = computed(() => this.tokenDetails()?.undeletable_info_keys ?? []);
-  /** Info entries that POST /token/set accepts, a subset of readonlyInfoKeys */
-  settableInfoKeys = computed(() => this.tokenDetails()?.settable_info_keys ?? []);
+  /**
+   * Info entries that POST /token/set accepts, a subset of readonlyInfoKeys. That endpoint needs the set right; without
+   * it they stay read only like the other entries of readonlyInfoKeys.
+   */
+  settableInfoKeys = computed(() =>
+    this.authService.actionAllowed("set") ? (this.tokenDetails()?.settable_info_keys ?? []) : []
+  );
   infoData = linkedSignal({
     source: this.tokenDetails,
     computation: (details) => {
@@ -261,6 +277,12 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
         .filter((detail) => detail.value !== undefined);
     }
   });
+  // The token info, for the Information card; empty until the token has loaded.
+  protected readonly tokenInfo = computed(
+    () => (this.infoData()[0]?.value || undefined) as Record<string, string> | undefined
+  );
+  // Timestamps are shown in the Status and User cards, files in the Certificate card.
+  protected readonly hiddenInfoKeys: readonly string[] = [...TIMESTAMP_INFO_KEYS, ...BLOB_INFO_KEYS];
   userData = linkedSignal({
     source: this.tokenDetails,
     computation: (details) => {
@@ -290,6 +312,10 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     const type = this.tokenDetails()?.tokentype;
     return !(type === "webauthn" || type === "passkey" || type === "push");
   });
+  // Without a Counters card, or with the tall Certificate card in the second column, the Information card balances the
+  // two information columns better at the end of the first one. It depends on the token type only, so nothing moves
+  // while a card is edited or expanded.
+  protected readonly infoInFirstColumn = computed(() => !this.showCounters() || this.showCertificateData());
   descriptionRow = computed(
     () => this.tokenDetailData().find((r) => r.keyMap.key === "description") as EditableElement<string> | undefined
   );
@@ -323,6 +349,22 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   constructor() {
+    // The assign form closes only once the reloaded details show the new owner, or the reload failed, so the User card
+    // does not show "No user assigned" in between.
+    effect(() => {
+      const before = this.detailsBeforeAssignment();
+      if (before === undefined) return;
+      // The value of a failed load throws when read, so the error is checked first.
+      if (!this.tokenDetailResource.error() && this.tokenDetailResource.value() === before) return;
+      untracked(() => {
+        this.detailsBeforeAssignment.set(undefined);
+        this.isAssigningUser.set(false);
+        this.userService.selectionFilter.set("");
+        this.userService.selectedUserRealm.set("");
+        this.isEditingUser.set(false);
+      });
+    });
+
     effect(() => {
       if (!this.tokenDetails()) return;
       this.tokenIsActive.set(this.tokenDetails().active);
@@ -332,22 +374,48 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.containerService.compatibleWithSelectedTokenType.set(this.tokenDetails().tokentype);
     });
 
-    // Re-fit the panel width whenever the set of rendered cards can change.
+    // A focus restore still waiting when another token opens belongs to the previous one, for example after a failed
+    // reload.
     effect(() => {
-      this.tokenType();
-      this.showCounters();
-      this.descriptionRow();
-      this.isAttachedToMachine();
-      this.scheduleFit();
+      this.tokenSerial();
+      this.focusMachineActionPending.set(false);
+    });
+
+    // A deleted machine card takes the focus with it. When the reloaded assignments arrive, the focus goes to the
+    // header button that adds one again, or to "More" when the header has moved it there. For an HOTP token that
+    // button only appears when no assignment is left; otherwise the focus goes to the next assignment's card.
+    // If the user has moved the focus elsewhere meanwhile, it stays there.
+    effect(() => {
+      const applications = this.machineService.tokenApplications();
+      if (!this.focusMachineActionPending() || applications === this.applicationsBeforeRemoval) return;
+      afterNextRender(
+        () => {
+          this.focusMachineActionPending.set(false);
+          // The header's overflow menu moves a new button into "More" only after this render, so look after it.
+          setTimeout(() => {
+            const active = document.activeElement;
+            if (active && active !== document.body) return;
+            const button: HTMLElement | undefined = this.machineAction()?.nativeElement;
+            const overflowed = button?.classList.contains("sub-overflow-hidden");
+            const target = overflowed
+              ? button?.closest(".header-status-actions")?.querySelector<HTMLElement>(".overflow-more-btn")
+              : (button ??
+                this.hostRef.nativeElement.querySelector<HTMLElement>(".machine-panel .details-card-actions button"));
+            target?.focus();
+          });
+        },
+        { injector: this.injector }
+      );
     });
   }
 
-  @ViewChild(TokenDetailsInfoComponent) infoChild?: TokenDetailsInfoComponent;
-  @ViewChild("scrollContainer") scrollContainer!: ElementRef<HTMLElement>;
-  @ViewChild("detailsGrid") private detailsGrid?: ElementRef<HTMLElement>;
+  @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
+  @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
-  private resizeObserver?: ResizeObserver;
-  private fitRafId = 0;
+  private readonly machineAction = viewChild("machineAction", { read: ElementRef });
+  private readonly focusMachineActionPending = signal(false);
+  private applicationsBeforeRemoval: unknown;
+  private readonly injector = inject(Injector);
 
   ngOnInit(): void {
     this.pendingChangesService.registerHasChanges(
@@ -359,7 +427,9 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** False while an open inline edit holds a value that must not be saved. */
   protected canSaveInlineEdits(): boolean {
-    return !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true);
+    return (
+      !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true) && (this.userChild?.canSave() ?? true)
+    );
   }
 
   async saveAllInlineEdits(): Promise<boolean> {
@@ -371,9 +441,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.saveUser();
     }
     if (this.isEditingInfo()) {
-      const infoElement = this.infoData().find((d) => d.keyMap.key === "info");
-      if (infoElement) {
-        this.infoChild?.saveInfo(infoElement as unknown as EditableElement<Record<string, string>>);
+      if (this.tokenInfo()) {
+        this.infoChild?.saveInfo();
       } else {
         this.isEditingInfo.set(false);
       }
@@ -381,65 +450,8 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
     return true;
   }
 
-  ngAfterViewInit(): void {
-    // Track the available width (viewport/zoom changes) and re-fit the panel.
-    this.resizeObserver = new ResizeObserver(() => this.scheduleFit());
-    this.resizeObserver.observe(this.hostRef.nativeElement);
-    this.scheduleFit();
-  }
-
   ngOnDestroy(): void {
     this.pendingChangesService.clearAllRegistrations();
-    this.resizeObserver?.disconnect();
-    if (this.fitRafId) cancelAnimationFrame(this.fitRafId);
-  }
-
-  private scheduleFit(): void {
-    if (this.fitRafId) cancelAnimationFrame(this.fitRafId);
-    this.fitRafId = requestAnimationFrame(() => {
-      this.fitRafId = 0;
-      this.fitWidthToTopRow();
-    });
-  }
-
-  // Fixes the panel width to the rendered top row so it hugs the cards with no
-  // trailing whitespace. Cards have non-uniform widths and do not grow, so this
-  // is measured rather than computed: lay the grid out at full width, then read
-  // back the span of the first row and size the container's content box to it.
-  private fitWidthToTopRow(): void {
-    const container = this.scrollContainer?.nativeElement;
-    const grid = this.detailsGrid?.nativeElement;
-    if (!container || !grid) return;
-
-    // Let the grid wrap at the full available width before measuring.
-    this.renderer.setStyle(container, "width", "100%");
-
-    const items: HTMLElement[] = [];
-    for (const child of Array.from(grid.children) as HTMLElement[]) {
-      // display:contents wrappers (e.g. the machine card) have no box of their
-      // own; their children are the actual flex items.
-      if (child.getClientRects().length === 0) {
-        items.push(...(Array.from(child.children) as HTMLElement[]));
-      } else {
-        items.push(child);
-      }
-    }
-
-    const rects = items.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
-    if (!rects.length) {
-      this.renderer.removeStyle(container, "width");
-      return;
-    }
-
-    const top = Math.min(...rects.map((r) => r.top));
-    const firstRow = rects.filter((r) => r.top - top < 2);
-    const rowSpan = Math.max(...firstRow.map((r) => r.right)) - Math.min(...firstRow.map((r) => r.left));
-
-    const styles = getComputedStyle(container);
-    const padX = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    const borderX = parseFloat(styles.borderLeftWidth) + parseFloat(styles.borderRightWidth);
-
-    this.renderer.setStyle(container, "width", `${Math.ceil(rowSpan + padX + borderX)}px`);
   }
 
   resetFailCount(): void {
@@ -451,6 +463,10 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   saveUser(): void {
+    if (this.isAssigningUser()) {
+      return;
+    }
+    this.isAssigningUser.set(true);
     this.tokenService
       .assignUser({
         tokenSerial: this.tokenSerial(),
@@ -459,13 +475,47 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.userService.selectionFilter.set("");
-          this.userService.selectedUserRealm.set("");
-          this.isEditingUser.set(false);
+          const loaded = this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : null;
+          this.detailsBeforeAssignment.set(loaded);
           this.tokenDetailResource.reload();
-        }
+        },
+        // The service has shown the error; the form stays open with the chosen user.
+        error: () => this.isAssigningUser.set(false)
       });
   }
+
+  saveInfo(entries: Record<string, string>): void {
+    this.tokenService
+      .setTokenInfos(this.tokenSerial(), entries, this.readonlyInfoKeys(), this.settableInfoKeys())
+      .subscribe({
+        next: () => {
+          this.isEditingInfo.set(false);
+          this.tokenDetailResource.reload();
+        },
+        // The service has shown the error; the card stays in edit mode with the typed values.
+        error: () => undefined
+      });
+  }
+
+  deleteInfo(key: string): void {
+    this.tokenService.deleteInfo(this.tokenSerial(), key).subscribe({
+      next: () => {
+        this.tokenDetailResource.reload();
+      }
+    });
+  }
+
+  // Resolves to false when the save failed; the service has shown the error and the card keeps the typed text.
+  readonly saveDescription = (description: string): Promise<boolean> =>
+    firstValueFrom(
+      this.tokenService.saveTokenDetail(this.tokenSerial(), "description", description).pipe(
+        map(() => {
+          this.tokenDetailResource.reload();
+          return true;
+        }),
+        catchError(() => of(false))
+      )
+    );
 
   unassignUser(): void {
     this.tokenService.unassignUser(this.tokenSerial()).subscribe({
@@ -527,6 +577,7 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           if (result) {
             this.tokenService.unassignUser(this.tokenSerial()).subscribe({
               next: () => {
+                this.notificationService.success($localize`:@@token.tokenUnassigned:Token unassigned successfully.`);
                 this.router.navigateByUrl(ROUTE_PATHS.TOKENS).then();
                 this.tokenSerial.set("");
               }
@@ -559,6 +610,11 @@ export class TokenDetailsComponent implements OnInit, AfterViewInit, OnDestroy {
           }
         }
       });
+  }
+
+  focusMachineActionAfterRemoval(): void {
+    this.applicationsBeforeRemoval = this.machineService.tokenApplications();
+    this.focusMachineActionPending.set(true);
   }
 
   attachSshToMachineDialog(): void {

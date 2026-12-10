@@ -20,9 +20,11 @@
 import codecs
 import datetime
 import json
+from collections.abc import Callable
 from io import BytesIO
 import string
 import unittest
+from types import SimpleNamespace
 from urllib.parse import quote, urlencode
 
 import pytest
@@ -31,6 +33,8 @@ from dateutil.tz import tzlocal
 from flask import Response
 from mock import mock
 
+from privacyidea.api.lib.prepolicy import refuse_unencodable_pins
+from privacyidea.api.token import WRITTEN_SET_FIELDS
 from privacyidea.lib import _
 from privacyidea.lib.cache import redis_feature_enabled
 from privacyidea.lib.caconnector import save_caconnector
@@ -46,7 +50,7 @@ from privacyidea.lib.container import (
     init_container,
     set_container_realms,
 )
-from privacyidea.lib.error import ParameterError, ResolverError, ResourceNotFoundError, TokenAdminError
+from privacyidea.lib.error import ParameterError, PolicyError, ResolverError, ResourceNotFoundError, TokenAdminError
 from privacyidea.lib.event import EventConfiguration, delete_event, set_event
 from privacyidea.lib.eventhandler.logginghandler import LoggingEventHandler
 from privacyidea.lib.policies.actions import PolicyAction
@@ -7191,3 +7195,601 @@ class HideTokeninfoPerTokenTestCase(MyApiTestCase):
                            action=f"{PolicyAction.HIDE_TOKENINFO}=secretinfo")
                 self.assertDictEqual(expected, self.secretinfo_shown("/token/"))
 
+
+def pskc_key(serial: str, token_type: str, data: str) -> str:
+    """A KeyPackage with a plain secret and the given elements in Data."""
+    return (f'<KeyPackage><Key Id="{serial}" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:{token_type}">'
+            '<AlgorithmParameters><ResponseFormat Length="6" Encoding="DECIMAL"/></AlgorithmParameters>'
+            f'<Data><Secret><PlainValue>MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=</PlainValue></Secret>{data}</Data></Key>'
+            '</KeyPackage>')
+
+
+def pskc_container(packages: str) -> str:
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            f'<KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">{packages}</KeyContainer>')
+
+
+# A good HOTP Key, a HOTP Key whose counter is not a number, and a TOTP Key with a time step and a time drift that
+# the token import does not check
+PSKC_GOOD_BAD_AND_TOTP_KEYS = pskc_container(
+    pskc_key("GOOD1", "hotp", "<Counter><PlainValue>3</PlainValue></Counter>")
+    + pskc_key("BAD1", "hotp", "<Counter><PlainValue>ten</PlainValue></Counter>")
+    + pskc_key("TOTP1", "totp", "<TimeInterval><PlainValue>1m</PlainValue></TimeInterval>"
+                                "<TimeDrift><PlainValue>None</PlainValue></TimeDrift>"))
+# Two Keys with the same serial: the first one has a counter that is not a number
+PSKC_DUPLICATE_SERIAL = pskc_container(pskc_key("DUP1", "hotp", "<Counter><PlainValue>ten</PlainValue></Counter>")
+                                       + pskc_key("DUP1", "hotp", "<Counter><PlainValue>4</PlainValue></Counter>"))
+
+
+class APITokenInvalidInputTestCase(MyApiTestCase):
+    """
+    Invalid input to the token endpoints gives an error message, not an internal error.
+    """
+    serial = "INVALID01"
+    # JSON allows a lone surrogate, UTF-8 can not encode it
+    lone_surrogate_pin = "\ud800"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.setUp_user_realms()
+        self.addCleanup(self._remove_tokens)
+
+    @staticmethod
+    def _remove_tokens() -> None:
+        for token in get_tokens():
+            remove_token(token.get_serial())
+
+    def _request(self, endpoint: str, data: dict, auth_token: str | None = None) -> Response:
+        with self.app.test_request_context(endpoint, method="POST", json=data,
+                                           headers={"Authorization": auth_token or self.at}):
+            return self.app.full_dispatch_request()
+
+    @staticmethod
+    def _token_state(serial: str) -> tuple | None:
+        if not token_exist(serial):
+            return None
+        token = get_one_token(serial=serial)
+        return (token.token.key_enc, token.token.pin_hash, token.token.user_pin, token.token.so_pin,
+                [(owner.user_id, owner.resolver, owner.realm_id) for owner in token.token.all_owners],
+                token.token.rollout_state)
+
+    def test_01_a_pin_that_utf8_can_not_encode_is_refused_before_anything_changes(self):
+        # JSON allows the lone surrogate, UTF-8 can not encode it. Every request that sets a PIN fails like a PIN
+        # that a policy refuses, and the token stays as it was.
+        unencodable = self.lone_surrogate_pin * 6
+        new_key = "3132333435363738393031323334353637383931"
+        self.authenticate_selfservice_user()
+        self.addCleanup(delete_policies, ["user_rights", "pin_length", "autoassign"])
+
+        def owned_by(login: str) -> Callable[[], None]:
+            return lambda: init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey, "pin": "oldpin"},
+                                      user=User(login, self.realm1))
+
+        def unassigned() -> None:
+            init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey, "pin": "oldpin"},
+                       tokenrealms=[self.realm1])
+
+        def unassigned_motp() -> None:
+            init_token({"serial": self.serial, "type": "motp", "otpkey": self.otpkey, "motppin": "1234"},
+                       tokenrealms=[self.realm1])
+
+        def user_rights() -> None:
+            owned_by("selfservice")()
+            set_policy("user_rights", scope=SCOPE.USER,
+                       action=f"enrollHOTP, {PolicyAction.TOKENROLLOVER}, {PolicyAction.ENROLLPIN}")
+
+        def pin_length() -> None:
+            unassigned()
+            set_policy("pin_length", scope=SCOPE.ADMIN, action=f"{PolicyAction.OTPPINMINLEN}=6, assign")
+
+        rows = {
+            "init new admin": (lambda: None, "/token/init", {"serial": self.serial, "type": "hotp", "genkey": 1,
+                                                             "pin": unencodable}, self.at),
+            "init new user": (lambda: None, "/token/init", {"serial": self.serial, "type": "hotp", "genkey": 1,
+                                                            "pin": unencodable}, self.at_user),
+            "init rollover admin": (owned_by("cornelius"), "/token/init",
+                                    {"serial": self.serial, "type": "hotp", "otpkey": new_key, "pin": unencodable,
+                                     "user": "cornelius", "realm": self.realm1}, self.at),
+            "init rollover user": (user_rights, "/token/init", {"serial": self.serial, "type": "hotp",
+                                                                "otpkey": new_key, "pin": unencodable}, self.at_user),
+            # The mOTP token stores the parameter motppin as its user PIN
+            "init rollover motp admin": (unassigned_motp, "/token/init",
+                                         {"serial": self.serial, "type": "motp", "otpkey": new_key,
+                                          "motppin": unencodable, "user": "cornelius", "realm": self.realm1},
+                                         self.at),
+            "assign": (pin_length, "/token/assign", {"serial": self.serial, "user": "cornelius",
+                                                     "realm": self.realm1, "pin": unencodable}, self.at),
+            "setpin otppin": (owned_by("cornelius"), "/token/setpin", {"serial": self.serial, "otppin": unencodable},
+                              self.at),
+            "setpin userpin": (owned_by("cornelius"), "/token/setpin", {"serial": self.serial,
+                                                                        "userpin": unencodable}, self.at),
+            "setpin sopin": (owned_by("cornelius"), "/token/setpin", {"serial": self.serial, "sopin": unencodable},
+                             self.at),
+            "setpin userpin before otppin": (owned_by("cornelius"), "/token/setpin",
+                                             {"serial": self.serial, "userpin": "1234", "sopin": "5678",
+                                              "otppin": unencodable}, self.at),
+        }
+        for name, (prepare, endpoint, data, auth_token) in rows.items():
+            with self.subTest(path=name):
+                try:
+                    prepare()
+                    before = self._token_state(self.serial)
+                    res = self._request(endpoint, data, auth_token=auth_token)
+                    self.assertEqual(403, res.status_code, res.json)
+                    self.assertEqual("Not allowed character in PIN!", res.json["result"]["error"]["message"])
+                    self.assertEqual(before, self._token_state(self.serial))
+                finally:
+                    self._remove_tokens()
+                    delete_policies(["user_rights", "pin_length"])
+
+    def test_02_pin_parameters_that_the_endpoint_does_not_use_are_not_checked(self):
+        # Each endpoint checks only the PIN parameters that it stores. Another parameter gives the same answer with an
+        # unencodable value as with a normal one.
+        unencodable = self.lone_surrogate_pin * 6
+
+        def unassigned() -> None:
+            init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey}, tokenrealms=[self.realm1])
+
+        def owned() -> None:
+            init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey}, user=User("cornelius",
+                                                                                                   self.realm1))
+
+        init_data = {"serial": self.serial, "type": "hotp", "otpkey": self.otpkey, "pin": "123456"}
+        assign_data = {"serial": self.serial, "user": "cornelius", "realm": self.realm1, "pin": "123456"}
+        setpin_data = {"serial": self.serial, "otppin": "123456"}
+        rows = {}
+        for unused in ("otppin", "userpin", "sopin", "motppin"):
+            # motppin is used only for an mOTP token
+            rows[f"init {unused}"] = (lambda: None, "/token/init", init_data, unused)
+            rows[f"assign {unused}"] = (unassigned, "/token/assign", assign_data, unused)
+        for unused in ("pin", "motppin"):
+            rows[f"setpin {unused}"] = (owned, "/token/setpin", setpin_data, unused)
+        # A new token without a type is a HOTP token
+        rows["init motppin without type"] = (lambda: None, "/token/init",
+                                             {key: value for key, value in init_data.items() if key != "type"},
+                                             "motppin")
+        for name, (prepare, endpoint, data, unused) in rows.items():
+            with self.subTest(path=name):
+                answers = []
+                for value in ("abcdef", unencodable):
+                    try:
+                        prepare()
+                        res = self._request(endpoint, {**data, unused: value})
+                        answers.append((res.status_code, res.json["result"]["status"], res.json["result"]["value"]))
+                    finally:
+                        self._remove_tokens()
+                self.assertEqual(200, answers[0][0], answers[0])
+                self.assertEqual(answers[0], answers[1])
+
+    def test_02a_a_type_that_the_endpoint_does_not_use_is_not_read(self):
+        # The PIN check on /token/assign and /token/setpin does not depend on a type, so it does not read a type of the
+        # request. A type value of any kind gives the same answer as no type, and the exceptions for the PIN of a
+        # passkey and an mOTP token do not apply.
+        unencodable = self.lone_surrogate_pin * 6
+        type_values = (42, True, {"type": "hotp"}, ["hotp"], "passkey", "motp")
+
+        def owned() -> None:
+            init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey}, user=User("cornelius",
+                                                                                                   self.realm1))
+
+        for type_value in type_values:
+            with self.subTest(endpoint="setpin", type=type_value):
+                answers = []
+                for request_data in ({"serial": self.serial, "otppin": "123456"},
+                                     {"serial": self.serial, "otppin": "123456", "type": type_value}):
+                    try:
+                        owned()
+                        res = self._request("/token/setpin", request_data)
+                        answers.append((res.status_code, res.json["result"]["status"], res.json["result"]["value"]))
+                    finally:
+                        self._remove_tokens()
+                self.assertEqual(200, answers[0][0], answers[0])
+                self.assertEqual(answers[0], answers[1])
+
+                try:
+                    owned()
+                    res = self._request("/token/setpin", {"serial": self.serial, "otppin": unencodable,
+                                                          "type": type_value})
+                    self.assertEqual(403, res.status_code, res.json)
+                    self.assertEqual("Not allowed character in PIN!", res.json["result"]["error"]["message"])
+                finally:
+                    self._remove_tokens()
+
+        # On /token/assign, the token limit of the user also reads the type of the request. So the PIN check is called
+        # directly here.
+        for type_value in type_values:
+            with self.subTest(endpoint="assign", type=type_value):
+                self.assertTrue(refuse_unencodable_pins(SimpleNamespace(all_data={"pin": "123456", "type": type_value,
+                                                                                  "motppin": unencodable}),
+                                                        action="assign"))
+                with self.assertRaisesRegex(PolicyError, "Not allowed character in PIN!"):
+                    refuse_unencodable_pins(SimpleNamespace(all_data={"pin": unencodable, "type": type_value}),
+                                            action="assign")
+
+    def test_02b_a_pin_that_the_token_does_not_get_is_not_checked(self):
+        # The policy otp_pin_random replaces the PIN of the request with a random PIN, and the passkey token ignores
+        # the PIN at enrollment. Such a request gives the same answer with an unencodable PIN as with a normal one.
+        unencodable = self.lone_surrogate_pin * 6
+        set_policy("random_pin", scope=SCOPE.ENROLL, action=f"{PolicyAction.OTPPINRANDOM}=8")
+        self.addCleanup(delete_policies, ["random_pin"])
+        answers = []
+        for value in ("abcdef", unencodable):
+            try:
+                res = self._request("/token/init", {"serial": self.serial, "type": "hotp", "otpkey": self.otpkey,
+                                                    "user": "cornelius", "realm": self.realm1, "pin": value})
+                answers.append((res.status_code, res.json["result"]["value"]))
+                # The token has the random PIN
+                self.assertFalse(get_one_token(serial=self.serial).check_pin(value))
+            finally:
+                self._remove_tokens()
+        self.assertEqual([(200, True), (200, True)], answers)
+
+        # The check of the endpoint and the library function leave the PIN of a passkey alone. The enrollment of a
+        # passkey needs the relying party.
+        set_policy("relying_party", scope=SCOPE.ENROLL,
+                   action="webauthn_relying_party_id=example.com, webauthn_relying_party_name=example")
+        self.addCleanup(delete_policies, ["relying_party"])
+        passkey_answers = []
+        for value in ("abcdef", unencodable):
+            try:
+                res = self._request("/token/init", {"type": "passkey", "pin": value, "user": "cornelius",
+                                                    "realm": self.realm1})
+                passkey_answers.append((res.status_code, res.json["result"]["status"],
+                                        res.json["result"].get("error", {}).get("message")))
+            finally:
+                self._remove_tokens()
+        self.assertEqual([(200, True, None), (200, True, None)], passkey_answers)
+        self.assertTrue(refuse_unencodable_pins(SimpleNamespace(all_data={"type": "passkey", "pin": unencodable}),
+                                                action="init"))
+        token = init_token({"serial": "PASSKEY01", "type": "passkey", "pin": unencodable})
+        self.assertEqual("", token.token.pin_hash or "")
+
+    def test_09_rollover_of_an_motp_token_without_type(self):
+        # The type of the existing token makes motppin a PIN. The request is refused before the pre event handlers
+        # run. A caller without rights on the token gets the error about the rights, so the answer does not tell the
+        # type of the token.
+        unencodable = self.lone_surrogate_pin * 6
+        token = init_token({"serial": self.serial, "type": "motp", "otpkey": self.otpkey, "motppin": "1234"},
+                           user=User("cornelius", self.realm1))
+        token.set_description("old")
+        token.save()
+        event_id = set_event("pre_set_description", ["token_init"], "Token", "set description", conditions={},
+                             options={"description": "changed"}, position="pre")
+        self.addCleanup(delete_event, event_id)
+        rollover = {"serial": self.serial, "otpkey": "3132333435363738393031323334353637383931"}
+
+        res = self._request("/token/init", {**rollover, "motppin": unencodable})
+        self.assertEqual(403, res.status_code, res.json)
+        self.assertEqual("Not allowed character in PIN!", res.json["result"]["error"]["message"])
+        token = get_one_token(serial=self.serial)
+        self.assertEqual("old", token.token.description)
+        self.assertEqual(User("cornelius", self.realm1), token.user)
+
+        self.authenticate_selfservice_user()
+        answers = []
+        for motppin in ("1234", unencodable):
+            res = self._request("/token/init", {**rollover, "motppin": motppin}, auth_token=self.at_user)
+            answers.append((res.status_code, res.json["result"]["error"]["message"]))
+        self.assertEqual(403, answers[0][0], answers[0])
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual("old", get_one_token(serial=self.serial).token.description)
+
+    def test_08_autoassignment_with_a_pin_that_utf8_can_not_encode(self):
+        # The answer is the one for a wrong OTP value, and the OTP value stays valid: the counter does not move
+        init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey}, tokenrealms=[self.realm1])
+        set_policy("autoassign", scope=SCOPE.ENROLL, action=f"{PolicyAction.AUTOASSIGN}=any_pin")
+        self.addCleanup(delete_policy, "autoassign")
+
+        def summary(password: str) -> tuple:
+            res = self._validate_check({"user": "usernotoken", "realm": self.realm1, "pass": password})
+            result = res.json["result"]
+            return (res.status_code, result["status"], result.get("value"), (res.json.get("detail") or {}).get(
+                "message"), (result.get("error") or {}).get("message"))
+
+        unencodable_answer = summary(self.lone_surrogate_pin * 4 + self.valid_otp_values[0])
+        self.assertEqual(0, get_one_token(serial=self.serial).token.count)
+        self.assertEqual(summary("1234" + "000000"), unencodable_answer)
+        self.assertIsNone(get_one_token(serial=self.serial).user)
+        # The same OTP value with a PIN that can be stored assigns the token
+        self.assertTrue(summary("1234" + self.valid_otp_values[0])[2])
+        self.assertEqual(User("usernotoken", self.realm1), get_one_token(serial=self.serial).user)
+
+    def test_03_init_refuses_an_unknown_token_type(self):
+        res = self._request("/token/init", {"serial": self.serial, "type": "nosuchtype", "genkey": 1})
+        self.assertEqual(400, res.status_code, res.json)
+        self.assertEqual("ERR905: Unknown token type: nosuchtype", res.json["result"]["error"]["message"])
+        self.assertFalse(token_exist(self.serial))
+
+    def test_04_change_pin_every_that_is_not_a_number_of_days(self):
+        # The PIN is set and the request completes. There is no date for the next change.
+        self.authenticate_selfservice_user()
+        set_policy("change_pin", scope=SCOPE.ENROLL, action=f"{PolicyAction.CHANGE_PIN_EVERY}=3m")
+        self.addCleanup(delete_policy, "change_pin")
+
+        res = self._request("/token/init", {"serial": self.serial, "type": "spass", "pin": "123456"},
+                            auth_token=self.at_user)
+        self.assertEqual(200, res.status_code, res.json)
+        token = get_one_token(serial=self.serial)
+        self.assertTrue(token.check_pin("123456"))
+        self.assertIsNone(token.get_tokeninfo("next_pin_change"))
+
+        res = self._request(f"/token/setpin/{self.serial}", {"otppin": "654321"}, auth_token=self.at_user)
+        self.assertEqual(200, res.status_code, res.json)
+        token = get_one_token(serial=self.serial)
+        self.assertTrue(token.check_pin("654321"))
+        self.assertIsNone(token.get_tokeninfo("next_pin_change"))
+
+    def _validate_check(self, data: dict) -> Response:
+        with self.app.test_request_context("/validate/check", method="POST", json=data):
+            return self.app.full_dispatch_request()
+
+    def _change_pin_via_validate(self, new_pin: str) -> Response:
+        res = self._validate_check({"serial": self.serial, "pass": "123456"})
+        self.assertEqual("Please enter a new PIN", res.json["detail"]["message"], res.json)
+        transaction_id = res.json["detail"]["transaction_id"]
+        res = self._validate_check({"serial": self.serial, "pass": new_pin, "transaction_id": transaction_id})
+        self.assertEqual("Please enter the new PIN again", res.json["detail"]["message"], res.json)
+        transaction_id = res.json["detail"]["transaction_id"]
+        return self._validate_check({"serial": self.serial, "pass": new_pin, "transaction_id": transaction_id})
+
+    def test_05_setting_a_pin_never_keeps_an_old_change_date(self):
+        # After the user sets a PIN with setpin, setrandompin, an init rollover or the change via validate, the next
+        # change date is the one of the new interval. If change_pin_every is not a number of days, there is none.
+        # None of these paths keeps an old due date.
+        self.authenticate_selfservice_user()
+        set_policy("user_rights", scope=SCOPE.USER,
+                   action=f"enrollSPASS, {PolicyAction.TOKENROLLOVER}, {PolicyAction.ENROLLPIN}, "
+                          f"{PolicyAction.SETPIN}, {PolicyAction.SETRANDOMPIN}, {PolicyAction.OTPPINSETRANDOM}=8")
+        set_policy("via_validate", scope=SCOPE.AUTH, action=PolicyAction.CHANGE_PIN_VIA_VALIDATE)
+        self.addCleanup(delete_policies, ["user_rights", "via_validate", "change_pin"])
+        paths = {
+            "setpin": lambda: self._request(f"/token/setpin/{self.serial}", {"otppin": "654321"},
+                                            auth_token=self.at_user),
+            "setrandompin": lambda: self._request(f"/token/setrandompin/{self.serial}", {},
+                                                  auth_token=self.at_user),
+            "init rollover": lambda: self._request("/token/init", {"serial": self.serial, "type": "spass",
+                                                                   "pin": "654321"}, auth_token=self.at_user),
+            "change via validate": lambda: self._change_pin_via_validate("654321"),
+        }
+        for interval, expected_days in (("3m", None), ("2d", 2)):
+            set_policy("change_pin", scope=SCOPE.ENROLL, action=f"{PolicyAction.CHANGE_PIN_EVERY}={interval}")
+            for path, send in paths.items():
+                with self.subTest(interval=interval, path=path):
+                    token = init_token({"serial": self.serial, "type": "spass", "pin": "123456"},
+                                       user=User("selfservice", self.realm1))
+                    token.set_next_pin_change(diff="-1d")
+                    old_date = token.get_tokeninfo("next_pin_change")
+                    # The stored date has minutes, and the request runs between these two points in time
+                    before = datetime.datetime.now(tzlocal()).replace(second=0, microsecond=0)
+                    res = send()
+                    after = datetime.datetime.now(tzlocal())
+                    self.assertEqual(200, res.status_code, res.json)
+                    self.assertTrue(res.json["result"]["status"], res.json)
+                    next_change = get_one_token(serial=self.serial).get_tokeninfo("next_pin_change")
+                    if expected_days is None:
+                        self.assertIsNone(next_change, path)
+                    else:
+                        self.assertNotEqual(old_date, next_change)
+                        interval = datetime.timedelta(days=expected_days)
+                        self.assertTrue(before + interval <= datetime.datetime.strptime(next_change, DATE_FORMAT)
+                                        <= after + interval, next_change)
+                    remove_token(self.serial)
+
+    def test_07_load_a_broken_import_file(self):
+        # The error answers HTTP 400. Neither the answer nor the audit entry repeats the key of the file.
+        key = "3132333435363738393031323334353637383930"
+        for import_type, content, message in (
+                ("oathcsv", f"tok1, {key}, totp, 6, x{key}\n",
+                 "ERR304: Line 1 contains a value that is not valid."),
+                ("oathcsv", f"tok1, {key}, hotp, x{key}\n", "ERR304: Line 1 contains a value that is not valid."),
+                # A line without a serial has the key in the first column
+                ("oathcsv", f"{key}, hotp, 6\n", "ERR304: Unknown token type in line 1."),
+                ("yubikeycsv", f"Yubico OTP,12/11/2013 11:10,1,{key},ab86c04de6a3,{key},,,0,0,0,0\n",
+                 "ERR304: The public ID in line 1 is not modhex.")):
+            with self.subTest(content=content):
+                with self.app.test_request_context("/token/load/import.csv", method="POST",
+                                                   data={"type": import_type,
+                                                         "file": (BytesIO(content.encode()), "import.csv")},
+                                                   headers={"Authorization": self.at}):
+                    res = self.app.full_dispatch_request()
+                self.assertEqual(400, res.status_code, res.json)
+                self.assertEqual(message, res.json["result"]["error"]["message"])
+                entry = self.find_most_recent_audit_entry(action="*/token/load/*")
+                self.assertEqual(0, entry["success"], entry)
+                self.assertNotIn(key, entry["info"])
+                self.assertFalse(token_exist("tok1"))
+
+    def test_07b_load_files_whose_good_tokens_import(self):
+        # A password token takes its OTP length from the password, so the fourth column of its line is not read. A
+        # PSKC Key with a counter that is not a number is not imported, the other Keys are. The TOTP time step and
+        # the time drift are not checked.
+        key = "3132333435363738393031323334353637383930"
+        for import_type, content, imported, not_imported in (
+                ("oathcsv", f"OK1, {key}, hotp, 6\nPW1, mypassword, pw, \n", ["OK1", "PW1"], 0),
+                ("pskc", PSKC_GOOD_BAD_AND_TOTP_KEYS, ["GOOD1", "TOTP1"], 1),
+                # The later Key with the same serial is imported, so the serial is not reported as not imported
+                ("pskc", PSKC_DUPLICATE_SERIAL, ["DUP1"], 0)):
+            with self.subTest(import_type=import_type, imported=imported):
+                with self.app.test_request_context("/token/load/import.txt", method="POST",
+                                                   data={"type": import_type,
+                                                         "file": (BytesIO(content.encode()), "import.txt")},
+                                                   headers={"Authorization": self.at}):
+                    res = self.app.full_dispatch_request()
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertEqual({"n_imported": len(imported), "n_not_imported": not_imported},
+                                 res.json["result"]["value"])
+                self.assertEqual(imported, sorted(token.get_serial() for token in get_tokens()))
+                self._remove_tokens()
+
+    def test_06_change_pin_on_first_use_replaces_an_old_change_date(self):
+        set_policy("first_use", scope=SCOPE.ENROLL, action=PolicyAction.CHANGE_PIN_FIRST_USE)
+        self.addCleanup(delete_policy, "first_use")
+        token = init_token({"serial": self.serial, "type": "spass", "pin": "123456"},
+                           user=User("cornelius", self.realm1))
+        token.set_next_pin_change(diff="30d")
+        res = self._request(f"/token/setpin/{self.serial}", {"otppin": "654321"})
+        self.assertEqual(200, res.status_code, res.json)
+        next_change = datetime.datetime.strptime(get_one_token(serial=self.serial).get_tokeninfo("next_pin_change"),
+                                                 DATE_FORMAT)
+        self.assertLessEqual(next_change, datetime.datetime.now(tzlocal()))
+
+
+class RealmTokenLimitEnrollmentStepTestCase(MyApiTestCase):
+    """The realm token limit does not count the token that the second step of an enrollment names"""
+
+    key = "3132333435363738393031323334353637383930"
+    # The first HOTP value of the RFC 4226 test key
+    first_otp = "755224"
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        set_policy("verify_hotp", scope=SCOPE.ENROLL, action=f"{PolicyAction.VERIFY_ENROLLMENT}=hotp")
+        self.addCleanup(delete_policy, "verify_hotp")
+        set_policy("realm_limit", scope=SCOPE.ENROLL, action=f"{PolicyAction.MAXTOKENREALM}=2", realm=self.realm1)
+        self.addCleanup(delete_policy, "realm_limit")
+        for serial in ("LIMIT_EXISTING", "LIMIT_NEW", "LIMIT_THIRD"):
+            self.addCleanup(lambda token_serial=serial: token_exist(token_serial) and remove_token(token_serial))
+        init_token({"type": "hotp", "serial": "LIMIT_EXISTING", "otpkey": self.key},
+                   user=User("cornelius", self.realm1))
+
+    def _init(self, data: dict) -> Response:
+        data.update({"user": "cornelius", "realm": self.realm1})
+        with self.app.test_request_context("/token/init", method="POST", data=data,
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_verification_completes_at_the_limit(self):
+        res = self._init({"type": "hotp", "serial": "LIMIT_NEW", "otpkey": self.key})
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertEqual(RolloutState.VERIFY_PENDING, res.json["detail"]["rollout_state"])
+
+        # The new token fills the realm up to the limit, and its verification completes the enrollment
+        res = self._init({"type": "hotp", "serial": "LIMIT_NEW", "verify": self.first_otp})
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertEqual(RolloutState.ENROLLED, get_one_token(serial="LIMIT_NEW").token.rollout_state)
+
+        # A third token still exceeds the limit
+        res = self._init({"type": "hotp", "serial": "LIMIT_THIRD", "otpkey": self.key})
+        self.assertEqual(403, res.status_code, res.json)
+        self.assertEqual("The number of tokens in this realm is limited!", res.json["result"]["error"]["message"])
+
+
+class TokenActionForUserWithoutSerialTestCase(MyApiTestCase):
+    """
+    disable, enable, reset, set and revoke with a user and without a serial act on the one token of the user that
+    the caller may act on
+    """
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        for serial in ("ACTION_ONE", "ACTION_TWO"):
+            self.addCleanup(lambda token_serial=serial: token_exist(token_serial) and remove_token(token_serial))
+        init_token({"type": "hotp", "serial": "ACTION_ONE", "genkey": 1}, user=User("cornelius", self.realm1))
+
+    def _post(self, endpoint: str, data: dict | None = None) -> Response:
+        with self.app.test_request_context(f"/token/{endpoint}", method="POST",
+                                           data={"user": "cornelius", "realm": self.realm1, **(data or {})},
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_one_token(self) -> None:
+        token = get_one_token(serial="ACTION_ONE")
+        token.token.failcount = 3
+        token.token.save()
+        # revoke comes last, because a revoked token can not be changed anymore
+        for endpoint, data, token_state in (
+                ("disable", {}, lambda token: not token.token.active),
+                ("enable", {}, lambda token: token.token.active),
+                ("reset", {}, lambda token: token.token.failcount == 0),
+                ("set", {"description": "set for the user"},
+                 lambda token: token.token.description == "set for the user"),
+                ("revoke", {}, lambda token: token.is_revoked())):
+            with self.subTest(endpoint=endpoint):
+                res = self._post(endpoint, data)
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertTrue(token_state(get_one_token(serial="ACTION_ONE")), endpoint)
+
+    def test_02_more_than_one_token_asks_for_the_serial(self) -> None:
+        # The second token is a remote token, so that the request for remote.user names a token that takes it
+        init_token({"type": "remote", "serial": "ACTION_TWO", "remote.server": "https://remote.example.com",
+                    "remote.user": "unchanged"}, user=User("cornelius", self.realm1))
+        # A fail counter above 0 shows a reset
+        for serial in ("ACTION_ONE", "ACTION_TWO"):
+            token = get_one_token(serial=serial)
+            token.token.failcount = 3
+            token.token.save()
+        written_field_values = {"description": "changed", "count_window": "20", "sync_window": "2000",
+                                "hashlib": "sha256", "max_failcount": "20", "count_auth_max": "20",
+                                "count_auth_success_max": "20", "validity_period_start": "2030-01-01T10:00+0200",
+                                "validity_period_end": "2031-01-01T10:00+0200"}
+        # Every field that POST /token/set writes is in the table
+        self.assertEqual(WRITTEN_SET_FIELDS, set(written_field_values))
+        set_rows = [("set", {field: value}) for field, value in sorted(written_field_values.items())]
+        tokens_before = {serial: get_one_token(serial=serial).get_as_dict() for serial in ("ACTION_ONE", "ACTION_TWO")}
+        for endpoint, data in (("disable", {}), ("enable", {}), ("reset", {}), *set_rows,
+                               ("set", {"remote.user": "changed"}), ("revoke", {})):
+            with self.subTest(endpoint=endpoint, data=data):
+                res = self._post(endpoint, data)
+                self.assertEqual(400, res.status_code, res.json)
+                self.assertIn("Give the serial of the token", res.json["result"]["error"]["message"])
+                # No token was changed. The check after each request also finds a change that a later request undoes.
+                for serial, token_before in tokens_before.items():
+                    self.assertEqual(token_before, get_one_token(serial=serial).get_as_dict(), serial)
+
+    def test_03_policy_condition_leaves_one_token(self) -> None:
+        # The user has two tokens, but the admin policy allows the action only for the HOTP token
+        init_token({"type": "totp", "serial": "ACTION_TWO", "genkey": 1}, user=User("cornelius", self.realm1))
+        set_policy("disable_hotp", scope=SCOPE.ADMIN, action=PolicyAction.DISABLE,
+                   conditions=[(ConditionSection.TOKEN, "tokentype", PrimaryComparators.EQUALS, "hotp", True)])
+        self.addCleanup(delete_policy, "disable_hotp")
+        res = self._post("disable")
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertFalse(get_one_token(serial="ACTION_ONE").token.active)
+        self.assertTrue(get_one_token(serial="ACTION_TWO").token.active)
+
+    def test_04_set_without_a_field_changes_nothing(self) -> None:
+        # A set request without a field changes no token, also for a user with more than one token
+        for token_count in (1, 2):
+            with self.subTest(tokens=token_count):
+                if token_count == 2:
+                    init_token({"type": "hotp", "serial": "ACTION_TWO", "genkey": 1},
+                               user=User("cornelius", self.realm1))
+                res = self._post("set")
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertEqual(0, res.json["result"]["value"], res.json)
+
+
+class TokenListSerialListConditionTestCase(MyApiTestCase):
+    """A list of serials gives a token condition no single token, so the missing-data handling decides"""
+
+    def setUp(self) -> None:
+        self.setUp_user_realms()
+        for serial in ("LISTA", "LISTB"):
+            init_token({"type": "hotp", "serial": serial, "genkey": 1})
+            self.addCleanup(remove_token, serial)
+
+    def _list(self, serial: str) -> Response:
+        with self.app.test_request_context("/token/", method="GET", query_string={"serial": serial},
+                                           headers={"Authorization": self.at}):
+            return self.app.full_dispatch_request()
+
+    def test_01_serial_list(self):
+        self.addCleanup(delete_policy, "tokenlist_condition")
+        for handle_missing_data, expected_status, expected_count in (("condition_is_true", 200, 2),
+                                                                     ("raise_error", 403, None)):
+            with self.subTest(handle_missing_data=handle_missing_data):
+                set_policy("tokenlist_condition", scope=SCOPE.ADMIN, action=PolicyAction.TOKENLIST,
+                           conditions=[(ConditionSection.TOKEN, "tokentype", PrimaryComparators.EQUALS, "hotp",
+                                        True, handle_missing_data)])
+                # One serial gives the condition its token
+                res = self._list("LISTA")
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertEqual(1, res.json["result"]["value"]["count"])
+
+                res = self._list("LISTA,LISTB")
+                self.assertEqual(expected_status, res.status_code, res.json)
+                if expected_count is not None:
+                    self.assertEqual(expected_count, res.json["result"]["value"]["count"])
+                else:
+                    # The error of the missing-data handling, not "More than one matching token was found."
+                    self.assertEqual(303, res.json["result"]["error"]["code"], res.json)
