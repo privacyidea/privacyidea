@@ -62,10 +62,11 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
-                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [multiple]="true"
                 [required]="inputRequired()"
                 [value]="multiValueConditions()[conditionName] || []"
@@ -82,10 +83,11 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
-                [aria-labelledby]="conditionLabelId(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [required]="inputRequired()"
                 [value]="editConditions()[conditionName]"
                 i18n-placeholder="@@event.selectOneOption"
@@ -101,19 +103,13 @@
           <mat-form-field
             class="input-width-m"
             subscriptSizing="dynamic">
-            <!-- The name of the native inputs starts with the word "Value" and ends with the condition. -->
-            <span
-              class="visually-hidden"
-              [id]="valueLabelId(conditionName)"
-              i18n="@@common.value"
-              >Value</span
-            >
+            <mat-label i18n="@@common.value">Value</mat-label>
             @switch (conditionDetails?.type) {
               @case ("int") {
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="valueLabelId(conditionName) + ' ' + conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"
@@ -127,8 +123,8 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
-                  [attr.aria-labelledby]="valueLabelId(conditionName) + ' ' + conditionLabelId(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"

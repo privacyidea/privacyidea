@@ -52,28 +52,67 @@ describe("EventConditionListComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("names every condition control with the visible condition name", () => {
-    const root: HTMLElement = fixture.nativeElement;
-    const labelled = Array.from(root.querySelectorAll("[aria-labelledby]"));
-    expect(labelled.length).toBeGreaterThan(0);
-    for (const el of labelled) {
-      const ids = el.getAttribute("aria-labelledby")!.split(" ");
-      const target = root.querySelector(`[id="${ids[ids.length - 1]}"]`);
-      expect(target?.classList).toContain("action-label");
-    }
-  });
+  describe("value controls", () => {
+    // Text of an element as a screen reader reads it: aria-hidden parts such as the required asterisk are left out.
+    const readText = (el: Element | null): string => {
+      const clone = el!.cloneNode(true) as Element;
+      clone.querySelectorAll("[aria-hidden='true']").forEach((hidden) => hidden.remove());
+      return clone.textContent!.trim();
+    };
+    const textsOf = (root: HTMLElement, ids: string | null): string[] =>
+      (ids ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .map((id) => readText(root.querySelector(`[id="${id}"]`)));
+    const accessibleName = (root: HTMLElement, control: HTMLElement): string => {
+      if (control.hasAttribute("aria-labelledby")) {
+        return textsOf(root, control.getAttribute("aria-labelledby")).join(" ");
+      }
+      if (control.hasAttribute("aria-label")) {
+        return control.getAttribute("aria-label")!;
+      }
+      return readText(root.querySelector(`label[for="${control.id}"]`));
+    };
+    const valueControlOf = (root: HTMLElement, conditionName: string): HTMLElement => {
+      const row = Array.from(root.querySelectorAll(".action-card-row-grid")).find(
+        (r) => r.querySelector(".action-label")?.textContent?.trim() === conditionName
+      )!;
+      return row.querySelector(".condition-value-container input, .condition-value-container mat-select")!;
+    };
 
-  it("starts the name of a native value input with the word Value and ends it with the condition", () => {
-    const root: HTMLElement = fixture.nativeElement;
-    const input = root.querySelector("input[aria-labelledby]") as HTMLInputElement;
-    expect(input).not.toBeNull();
-    const names = input
-      .getAttribute("aria-labelledby")!
-      .split(" ")
-      .map((id) => root.querySelector(`[id="${id}"]`)?.textContent?.trim());
-    expect(names[0]).toBe("Value");
-    expect(names.length).toBe(2);
-    expect(names[1]).toBeTruthy();
+    beforeEach(() => {
+      const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+      eventService.moduleConditions.update((conditions) => ({
+        ...conditions,
+        condE: { type: "int", desc: "descE" }
+      }));
+      fixture.componentRef.setInput("conditions", {
+        condA: "valA",
+        condB: "valB",
+        condC: "1",
+        condD: ["option1"],
+        condE: "5"
+      });
+      fixture.detectChanges();
+    });
+
+    it.each([
+      ["condA", "input"],
+      ["condB", "input"],
+      ["condC", "mat-select"],
+      ["condD", "mat-select"],
+      ["condE", "input"]
+    ])(
+      "names the value control of %s by its visible Value label and describes it with the condition",
+      (conditionName, tag) => {
+        const root: HTMLElement = fixture.nativeElement;
+        const control = valueControlOf(root, conditionName);
+
+        expect(control.tagName.toLowerCase()).toBe(tag);
+        expect(accessibleName(root, control)).toBe("Value");
+        expect(textsOf(root, control.getAttribute("aria-describedby"))).toContain(conditionName);
+      }
+    );
   });
 
   it("should initialize editConditions from input", () => {

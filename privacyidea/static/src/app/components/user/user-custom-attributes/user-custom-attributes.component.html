@@ -148,21 +148,16 @@
               class="input-width-m details-field-height"
               fieldValue
               subscriptSizing="dynamic">
+              <mat-label i18n="@@user.attributeValue">Attribute Value</mat-label>
               @if (draft().isEditValueInput()) {
-                <span
-                  class="visually-hidden"
-                  [id]="row.labelId + '-value'"
-                  i18n="@@user.attributeValue"
-                  >Attribute Value</span
-                >
                 <input
                   [formField]="draft().editValueForm"
-                  [attr.aria-labelledby]="row.labelId + '-value ' + row.labelId"
+                  [aria-describedby]="row.labelId"
                   matInput />
               } @else {
                 <mat-select
                   [formField]="draft().editValueForm"
-                  [aria-labelledby]="row.labelId">
+                  [aria-describedby]="row.labelId">
                   @for (v of draft().editValueOptions(); track v) {
                     <mat-option [value]="v">{{ v }}</mat-option>
                   }
