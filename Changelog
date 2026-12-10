@@ -1,3 +1,10 @@
+Version 3.14.2
+
+  Fixes:
+  * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
+    PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
+    `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
+
 Version 3.14.1
 
   Features:

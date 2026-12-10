@@ -55,6 +55,7 @@ import { filterParamsEqual, splitExactMatch, toBooleanParam, withDefaultRealm } 
 import { formatList, pluralize } from "@utils/i18n.utils";
 import { StringUtils } from "@utils/string.utils";
 import { tokenTypeDisplayLabel, tokenTypes } from "@utils/token.utils";
+import { TokenRolloutState } from "@utils/value-label.utils";
 import {
   catchError,
   filter,
@@ -261,7 +262,7 @@ export interface TokenDetails {
   readonly_info_keys?: string[];
   resolver: string;
   revoked: boolean;
-  rollout_state: string;
+  rollout_state: TokenRolloutState;
   serial: string;
   sync_window: number;
   tokengroup: TokenGroup[];

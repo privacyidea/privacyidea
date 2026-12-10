@@ -37,13 +37,26 @@ from privacyidea.lib.containers.container_info import TokenContainerInfoData, PI
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.lib.realm import set_realm, get_realms
 from privacyidea.lib.resolver import save_resolver
-from privacyidea.lib.token import init_token, get_one_token
+from privacyidea.lib.token import init_token, get_one_token, get_tokens
 from privacyidea.lib.tokenclass import AUTH_DATE_FORMAT, TokenClass
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import get_version_number
 from privacyidea.models import db, TokenContainerOwner
 from privacyidea.models.token import TokenOwner
 from ..base import _reset_database
+
+PSKC_PACKAGE = ('<KeyPackage><Key Id="{serial}" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:hotp">'
+                '<AlgorithmParameters><ResponseFormat Length="6" Encoding="DECIMAL"/></AlgorithmParameters>'
+                '<Data><Secret><PlainValue>MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=</PlainValue></Secret>'
+                '<Counter><PlainValue>{counter}</PlainValue></Counter></Data></Key></KeyPackage>')
+PSKC_CONTAINER = ('<?xml version="1.0" encoding="UTF-8"?>'
+                  '<KeyContainer Version="1.0" xmlns="urn:ietf:params:xml:ns:keyprov:pskc">{packages}</KeyContainer>')
+# A PSKC file with a good Key and a KeyPackage without a Key
+BROKEN_PSKC = PSKC_CONTAINER.format(packages=PSKC_PACKAGE.format(serial="GOOD1", counter="3")
+                                    + "<KeyPackage></KeyPackage>")
+# A HOTP Key GOOD1 and a HOTP Key BAD1 whose counter is not a number
+GOOD_AND_BAD_PSKC = PSKC_CONTAINER.format(packages=PSKC_PACKAGE.format(serial="GOOD1", counter="3")
+                                          + PSKC_PACKAGE.format(serial="BAD1", counter="ten"))
 
 
 @pytest.fixture(scope="function")
@@ -920,6 +933,36 @@ class TestPiTokenJanitorActions:
         assert result.exit_code == 0, result.output
         assert "3 tokens updated." in result.output
 
+    def test_import_pskc_file_with_a_broken_key(self, app, tmp_path):
+        """
+        Tests that a PSKC file that the parser refuses gives the error without a traceback and imports no token.
+        """
+        pskc_file = tmp_path / "tokens.xml"
+        pskc_file.write_text(BROKEN_PSKC)
+        result = app.test_cli_runner().invoke(cli, ["import", "pskc", str(pskc_file)])
+        assert result.exit_code == 1, result.output
+        assert isinstance(result.exception, SystemExit), result.exception
+        assert ("Error: The KeyPackage number 2 has no Key with the attributes Algorithm and Id. No tokens were "
+                "imported.") in result.output
+        with app.app_context():
+            assert get_tokens() == []
+
+    def test_import_pskc_file_with_a_good_and_a_bad_key(self, app, tmp_path):
+        """
+        Tests that a Key with a counter that is not a number is not imported and is named, and the good Key is
+        imported.
+        """
+        pskc_file = tmp_path / "tokens.xml"
+        pskc_file.write_text(GOOD_AND_BAD_PSKC)
+        result = app.test_cli_runner().invoke(cli, ["import", "pskc", str(pskc_file)])
+        assert result.exit_code == 0, result.output
+        assert "Successfully imported 1 tokens." in result.output
+        assert ("The following tokens were not read from the PSKC file because they could not be validated: "
+                "['BAD1']") in result.output
+        with app.app_context():
+            assert [token.get_serial() for token in get_tokens()] == ["GOOD1"]
+            assert get_one_token(serial="GOOD1").token.count == 3
+
     def test_export_pi_format_asks_to_save_the_key_on_a_terminal(self, app, tokens, tmp_path, monkeypatch):
         """
         Tests that on a terminal the export asks whether to save the key and writes it to the given file.
@@ -1364,6 +1407,27 @@ class TestPiTokenJanitorContainer:
         assert "C2" not in result.output
         assert "C3" not in result.output
         assert "C4" not in result.output
+
+    @pytest.mark.parametrize("info, exit_code, found", [
+        # An empty value is no filter, as without the option
+        ("", 0, {"C1", "C2", "C3", "C4"}),
+        ("key1=value1", 0, {"C1"}),
+        # Only the first "=" separates the key from the value
+        ("query=a=b", 0, {"C3"}),
+        # A value without "=" is a usage error
+        ("query", 2, set()),
+    ])
+    def test_findcontainer_by_info_values(self, app, containers, info, exit_code, found):
+        with app.app_context():
+            container = find_container_by_serial("C3")
+            container.update_container_info([TokenContainerInfoData(key="query", value="a=b")])
+            db.session.commit()
+        runner = app.test_cli_runner()
+        result = runner.invoke(findcontainer, ["--info", info, "list"])
+        assert result.exit_code == exit_code, result.output
+        assert found == {serial for serial in ("C1", "C2", "C3", "C4") if serial in result.output}
+        if exit_code == 2:
+            assert "'query' has no '='" in result.output
 
     def test_findcontainer_orphaned(self, app, containers):
         """
