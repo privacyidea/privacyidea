@@ -45,8 +45,11 @@ describe("StateAnnouncerService", () => {
     expect(announce).toHaveBeenCalledWith("Fail counter of token S-1 reset.", "polite");
   });
 
-  it("announces a bulk container state toggle", () => {
-    service.containersActiveToggled(3);
-    expect(announce).toHaveBeenCalledWith("The active state of 3 containers was toggled.", "polite");
+  it.each([
+    [1, "The active state of 1 container was toggled."],
+    [3, "The active state of 3 containers was toggled."]
+  ])("announces a bulk state toggle of %i containers", (count, message) => {
+    service.containersActiveToggled(count);
+    expect(announce).toHaveBeenCalledWith(message, "polite");
   });
 });

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
@@ -266,6 +267,16 @@ describe("UserDetailsContainerTableComponent", () => {
     component.toggleActiveSelected();
 
     expect(announce).toHaveBeenCalledWith(2);
+  });
+
+  it("toggleActiveSelected announces a single container in the singular", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showContainers({ serial: "C-1", states: ["active"] } as unknown as ContainerDetailData);
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith("The active state of 1 container was toggled.", "polite");
   });
 
   it("keys its rows by serial and keeps the focus in the table when a row goes", () => {

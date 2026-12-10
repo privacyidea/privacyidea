@@ -17,7 +17,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { LiveAnnouncer } from "@angular/cdk/a11y";
-import { inject, Injectable } from "@angular/core";
+import { inject, Injectable, LOCALE_ID } from "@angular/core";
+import { pluralize } from "@utils/i18n.utils";
 
 /**
  * Announces the result of a row action to screen readers. After a toggle only the text and colour of a
@@ -26,6 +27,7 @@ import { inject, Injectable } from "@angular/core";
 @Injectable({ providedIn: "root" })
 export class StateAnnouncerService {
   private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly localeId: string = inject(LOCALE_ID);
 
   tokenActiveChanged(serial: string, nowActive: boolean): void {
     this.announce(
@@ -44,7 +46,14 @@ export class StateAnnouncerService {
   }
 
   containersActiveToggled(count: number): void {
-    this.announce($localize`:@@container.bulkActiveToggled:The active state of ${count}:COUNT: containers was toggled.`);
+    this.announce(
+      pluralize(this.localeId, count, {
+        one: $localize`:@@container.bulkActiveToggledOne:The active state of 1 container was toggled.`,
+        few: $localize`:@@container.bulkActiveToggledFew:The active state of ${count}:COUNT: containers was toggled.`,
+        many: $localize`:@@container.bulkActiveToggledMany:The active state of ${count}:COUNT: containers was toggled.`,
+        other: $localize`:@@container.bulkActiveToggledOther:The active state of ${count}:COUNT: containers was toggled.`
+      })
+    );
   }
 
   failCountReset(serial: string): void {
