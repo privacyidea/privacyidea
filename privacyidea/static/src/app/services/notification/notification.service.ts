@@ -148,7 +148,7 @@ export class NotificationService implements NotificationServiceInterface {
       if (!isOpen(m) && !added.some((a) => a.severity === m.severity && a.message === m.message)) added.push(m);
     }
     // Every queued message is already on screen: reopening the same text would animate and announce it again.
-    if (added.length === 0 && open.length === shown.length) return;
+    if (added.length === 0) return;
     const entries = [...open, ...added];
 
     if (entries.length === 1) {

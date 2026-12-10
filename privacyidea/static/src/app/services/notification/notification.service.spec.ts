@@ -472,7 +472,7 @@ describe("NotificationService", () => {
       expect(snackBar.call(0).message).toBe("Could not save");
     });
 
-    it("drops a merged timed warning when it is reported again", () => {
+    it("keeps a merged timed warning and is not announced again when it is reported again", () => {
       service.error("Could not save");
       flushDebounce();
       service.warning("Fill in the required fields", { persistent: false });
@@ -480,8 +480,9 @@ describe("NotificationService", () => {
       service.error("Could not save");
       flushDebounce();
 
-      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
-      expect(snackBar.call(2).message).toBe("Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toContain("• Fill in the required fields");
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
     it("does not keep a timed warning merged into it for later notifications", () => {
