@@ -13,7 +13,8 @@ any arbitrary order.
 A *tan* token can either be initialized with random OTP values. In this case the HOTP mechanism is used.
 Or it can be initialized or imported with a dedicated list of TANs.
 
-After enrollment, you are prompted to print the generated TAN list.
+After enrollment, you are prompted to print the generated TAN list with *Print OTP Values*. The list is printed
+without opening the collapsed section *OTP Values*, which shows the values on screen.
 
 .. figure:: images/enroll_tan2.png
    :width: 500
