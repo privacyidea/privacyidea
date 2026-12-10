@@ -542,7 +542,7 @@ describe("ContainerDetailsComponent", () => {
   });
 
   describe("container that cannot be shown", () => {
-    const notFound = () => fixture.nativeElement.querySelector(".details-container--empty") as HTMLElement | null;
+    const notFound = () => fixture.nativeElement.querySelector("app-details-not-found") as HTMLElement | null;
 
     it("shows the details of an existing container and no empty state", () => {
       expect(notFound()).toBeNull();
@@ -554,7 +554,9 @@ describe("ContainerDetailsComponent", () => {
       fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(notFound()!.getAttribute("role")).toBe("status");
+      expect(notFound()!.querySelector("p")!.textContent).toContain("does not exist");
+      expect(notFound()!.querySelector("h2")).toBeNull();
+      expect(notFound()!.querySelector("mat-icon")!.textContent!.trim()).toBe("disabled_visible");
       expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
       expect(navigateSpy).not.toHaveBeenCalled();
     });

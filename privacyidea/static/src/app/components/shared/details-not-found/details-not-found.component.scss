@@ -1,0 +1,34 @@
+// A centered notice in the box of the loaded page (the host carries the page's box class).
+:host {
+  display: flex;
+}
+
+.details-not-found {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 15rem;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.details-not-found-icon-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.details-not-found-text {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}

@@ -29,22 +29,11 @@
       mode="indeterminate" />
   </div>
 } @else if (tokenNotFound()) {
-  <div
-    class="details-container details-container--empty"
-    role="status">
-    <span class="details-empty-icon-frame">
-      <mat-icon
-        aria-hidden="true"
-        class="details-empty-icon">
-        search_off
-      </mat-icon>
-    </span>
-    <h2
-      class="details-empty-heading"
-      i18n="@@token.details.notFound">
-      This token does not exist or you are not allowed to see it.
-    </h2>
-  </div>
+  <app-details-not-found
+    class="details-container"
+    i18n="@@token.details.notFound">
+    This token does not exist or you are not allowed to see it.
+  </app-details-not-found>
 } @else {
 <div
   appScrollToTop

@@ -94,9 +94,11 @@ import {
   SshMachineAssignDialogData,
   TokenSshMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-ssh-machine-attach-dialog/token-ssh-machine-attach-dialog";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 @Component({
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     MatIcon,
     NgClass,

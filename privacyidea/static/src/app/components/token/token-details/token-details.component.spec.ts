@@ -173,7 +173,7 @@ describe("TokenDetailsComponent", () => {
   });
 
   describe("token that cannot be shown", () => {
-    const notFound = () => fixture.nativeElement.querySelector(".details-container--empty") as HTMLElement | null;
+    const notFound = () => fixture.nativeElement.querySelector("app-details-not-found") as HTMLElement | null;
     const detailResource = () => tokenSvc.tokenDetailResource as unknown as MockHttpResourceRef<unknown>;
 
     it("shows the details of an existing token and no empty state", () => {
@@ -185,7 +185,9 @@ describe("TokenDetailsComponent", () => {
       tokenSvc.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
       fixture.detectChanges();
 
-      expect(notFound()!.getAttribute("role")).toBe("status");
+      expect(notFound()!.querySelector("p")!.textContent).toContain("does not exist");
+      expect(notFound()!.querySelector("h2")).toBeNull();
+      expect(notFound()!.querySelector("mat-icon")!.textContent!.trim()).toBe("disabled_visible");
       expect(notFound()!.textContent).toContain("This token does not exist or you are not allowed to see it.");
       expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
     });

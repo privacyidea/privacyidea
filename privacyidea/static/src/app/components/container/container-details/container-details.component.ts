@@ -20,6 +20,7 @@
 import {
   Component,
   computed,
+  effect,
   inject,
   linkedSignal,
   OnDestroy,
@@ -30,7 +31,6 @@ import {
   WritableSignal
 } from "@angular/core";
 import { MatPaginator } from "@angular/material/paginator";
-import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableDataSource } from "@angular/material/table";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -66,6 +66,7 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { catchError, firstValueFrom, forkJoin, map, of } from "rxjs";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 export function formatContainerTimestamp(value: string | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
@@ -90,6 +91,7 @@ interface TokenOption {
   selector: "app-container-details",
   standalone: true,
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     DetailsInfoCardComponent,
     ContainerDetailsTokenTableComponent,
@@ -103,8 +105,7 @@ interface TokenOption {
     DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
     ContainerAddTokenComponent,
-    MatProgressSpinner,
-    MatIcon
+    MatProgressSpinner
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./container-details.component.html",
