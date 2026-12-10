@@ -15,8 +15,13 @@ on:
   pull_request:
     paths:
       - 'tests_new/**'
+      # What the new suite depends on besides its own folder: pytest settings, test packages and test data
+      - 'pyproject.toml'
+      - 'tests/requirements.txt'
+      - 'tests/testdata/**'
       - '.github/workflows/unit-tests-new.yml'
       - '.github/workflows/unit-tests.yml'
+      - '.github/python-versions.env'
   schedule:
     # Nightly at 02:30 UTC, after the old suite, on all Python versions for MariaDB
     - cron: '30 2 * * *'
@@ -31,7 +36,8 @@ concurrency:
 
 jobs:
   mariadb:
-    name: MariaDB
+    # Not just "MariaDB", so its checks differ from the ones of the old suite
+    name: tests_new MariaDB
     permissions:
       contents: read
       checks: write # allow the python tests to mark an action run as failed
@@ -44,7 +50,7 @@ jobs:
       full-matrix-on-schedule: true
 
   postgres:
-    name: PostgreSQL
+    name: tests_new PostgreSQL
     permissions:
       contents: read
       checks: write

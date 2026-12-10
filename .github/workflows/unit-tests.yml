@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: (C) 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: CC0-1.0
 #
-# Reusable unit-test workflow shared by unit-tests-mariadb.yml and
-# unit-tests-postgres.yml. It runs one test suite, selected by the `suite`
-# input, against the database selected by the `db-kind` input. Each caller runs
-# it once for the old suite in tests/ (migration tests excluded) and once for
-# the new suite in tests_new/ (#6368), as separate jobs that run in parallel.
+# Reusable unit-test workflow, called by unit-tests-mariadb.yml and
+# unit-tests-postgres.yml for the old suite in tests/ (migration tests
+# excluded), and by unit-tests-new.yml for the new suite in tests_new/ (#6368).
+# It runs the suite selected by the `suite` input against the database selected
+# by the `db-kind` input.
 #
 # Both a MariaDB and a PostgreSQL service container are declared below; a job
 # can only declare services statically, so both start every run and the unused
@@ -39,7 +39,7 @@ on:
         type: boolean
         default: false
       coverage:
-        description: Collect coverage on the max Python version and upload it to Codecov. Codecov unions the uploads of both suites.
+        description: Collect coverage on the max Python version and upload it to Codecov. Only the old suite does so.
         type: boolean
         default: false
     secrets:

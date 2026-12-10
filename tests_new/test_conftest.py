@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from flask import current_app, g, has_app_context
 from pytest_socket import SocketConnectBlockedError
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, select
 
 from privacyidea.lib import health
 from privacyidea.lib.audit import getAudit
@@ -200,11 +200,15 @@ def test_column_that_keeps_the_empty_string_on_oracle_keeps_it(clean_db):
     assert [(row.labels_key, row.node) for row in found] == [("", "")]
 
 
-def test_session_stops_before_it_drops_the_tables_of_another_database(tmp_path):
-    # A PRIVACYIDEA_* variable in the shell points create_app to another database, here one with a table to keep
+def test_session_stops_before_it_writes_to_another_database(tmp_path):
+    # A PRIVACYIDEA_* variable in the shell points create_app to another database, here one with the schema of
+    # privacyIDEA. create_app would write the node name into it, drop_all would empty it.
     other = tmp_path / "other.sqlite"
+    engine = create_engine(f"sqlite:///{other}")
+    db.metadata.create_all(engine)
+    engine.dispose()
     with sqlite3.connect(other) as connection:
-        connection.execute("CREATE TABLE keep (id INTEGER)")
+        tables = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
     environment = {name: value for name, value in os.environ.items()
                    if not name.startswith(("PYTEST_", "PRIVACYIDEA_"))}
     environment |= {"TEST_DATABASE_URL": f"sqlite:///{tmp_path / 'test.sqlite'}",
@@ -217,4 +221,5 @@ def test_session_stops_before_it_drops_the_tables_of_another_database(tmp_path):
     # The return code that the app fixture passes to pytest.exit
     assert result.returncode == 3, result.stdout
     with sqlite3.connect(other) as connection:
-        assert connection.execute("SELECT name FROM sqlite_master").fetchall() == [("keep",)]
+        assert (connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall(),
+                connection.execute("SELECT count(*) FROM nodename").fetchone()) == (tables, (0,))

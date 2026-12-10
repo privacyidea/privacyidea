@@ -47,7 +47,14 @@ elif _worker:
         os.environ["TEST_DATABASE_URL"] = _parsed.set(
             username=f"{_parsed.username}_{_worker}").render_as_string(hide_password=False)
     else:
-        os.environ["TEST_DATABASE_URL"] = f"{_url}_{_worker}"
+        # The database name gets the suffix, not the end of the URL, which may be a query like ?charset=utf8mb4
+        os.environ["TEST_DATABASE_URL"] = _parsed.set(
+            database=f"{_parsed.database}_{_worker}").render_as_string(hide_password=False)
+
+# TestingConfig reads the Redis settings from the environment as well. The suite runs without Redis, so a Redis of the
+# shell can not carry challenges or cache entries from one test or worker to another.
+for _name in [name for name in os.environ if name.startswith("PI_REDIS_")]:
+    del os.environ[_name]
 
 import pytest  # noqa: E402
 
@@ -218,6 +225,10 @@ def _empty_all_tables() -> None:
     db.session.commit()
 
 
+# Environment variables with which create_app chooses another database than TEST_DATABASE_URL
+_OVERRIDING_VARIABLES = ["PRIVACYIDEA_SQLALCHEMY_DATABASE_URI", "PRIVACYIDEA_CONFIGFILE", "PI_CONFIG_NAME"]
+
+
 @pytest.fixture(scope="session")
 def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
     """
@@ -225,13 +236,17 @@ def app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flask]:
 
     The log file goes to a temporary folder instead of the working directory. pytest captures the log records anyway.
     """
+    # create_app lets these override TestingConfig, and it already writes to the database it chose
+    overriding = [name for name in _OVERRIDING_VARIABLES if os.environ.get(name)]
+    if overriding:
+        pytest.exit(f"Unset {', '.join(overriding)}: the tests must only use TEST_DATABASE_URL.", returncode=3)
     make_sqlite_strict(os.environ["TEST_DATABASE_URL"])
     with pytest.MonkeyPatch.context() as monkeypatch:
         # create_app reads settings from PRIVACYIDEA_* environment variables
         monkeypatch.setenv("PRIVACYIDEA_PI_LOGFILE", str(tmp_path_factory.mktemp("log") / "privacyidea.log"))
         application = create_app("testing", CONFIG_FILE)
-    # create_app lets PRIVACYIDEA_* variables and other config files override TestingConfig. drop_all below must never
-    # hit another database than the test database.
+    # A last check for any other way to the database. drop_all below must never hit another database than the test
+    # database.
     if make_url(application.config["SQLALCHEMY_DATABASE_URI"]) != make_url(os.environ["TEST_DATABASE_URL"]):
         pytest.exit("The app does not use TEST_DATABASE_URL. Unset PRIVACYIDEA_SQLALCHEMY_DATABASE_URI, "
                     "PRIVACYIDEA_CONFIGFILE and PI_CONFIG_NAME.", returncode=3)
