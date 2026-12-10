@@ -35,13 +35,15 @@ import { DialogService } from "@services/dialog/dialog.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
+import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
   MockApiClientService,
   MockAuthService,
   MockContentService,
   MockDialogService,
   MockIntegrationsService,
-  MockRealmService
+  MockRealmService,
+  MockTableUtilsService
 } from "@testing/mock-services";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
@@ -73,7 +75,8 @@ describe("ApiClientEditComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
-        { provide: DialogService, useClass: MockDialogService }
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService }
       ]
     }).compileComponents();
 
@@ -118,6 +121,7 @@ describe("ApiClientEditComponent", () => {
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: RealmService, useClass: MockRealmService }
       ]
     }).compileComponents();
@@ -161,7 +165,8 @@ describe("ApiClientEditComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
-        { provide: DialogService, useClass: MockDialogService }
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService }
       ]
     }).compileComponents();
     apiClientServiceMock = TestBed.inject(ApiClientService) as unknown as MockApiClientService;
@@ -249,6 +254,7 @@ describe("ApiClientEditComponent", () => {
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: RealmService, useClass: MockRealmService }
       ]
     }).compileComponents();

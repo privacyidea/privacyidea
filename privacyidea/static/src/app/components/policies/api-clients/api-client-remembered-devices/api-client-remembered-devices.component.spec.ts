@@ -23,10 +23,13 @@ import { ApiClientService } from "@services/api-client/api-client.service";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
+import { IntegrationsService } from "@services/integrations/integrations.service";
 import { RealmService } from "@services/realm/realm.service";
+import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { MockApiClientService, MockContentService, MockDialogService, MockRealmService } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
+import { MockIntegrationsService } from "@testing/mock-services/mock-integrations-service";
 import { Subject } from "rxjs";
 import { ApiClientRememberedDevicesComponent } from "./api-client-remembered-devices.component";
 import { axe } from "@testing/axe";
@@ -81,7 +84,9 @@ describe("ApiClientRememberedDevicesComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: ContentService, useClass: MockContentService },
         { provide: DialogService, useClass: MockDialogService },
-        { provide: RealmService, useClass: MockRealmService }
+        { provide: RealmService, useClass: MockRealmService },
+        { provide: IntegrationsService, useClass: MockIntegrationsService },
+        TableUtilsService
       ]
     }).compileComponents();
 
@@ -357,6 +362,180 @@ describe("ApiClientRememberedDevicesComponent", () => {
     apiClientServiceMock.reloadRememberedDevices();
     await fixture.whenStable();
     expect(apiClientServiceMock.getRememberedDevices.mock.calls.length).toBe(before + 1);
+  });
+
+  describe("keyword filter and sorting", () => {
+    const inputEvent = (value: string): Event => ({ target: { value } }) as unknown as Event;
+    const lastQuery = () => apiClientServiceMock.getRememberedDevices.mock.calls.at(-1)?.[1];
+
+    it("should send typed IP address and user agent filters as partial matches", async () => {
+      component.pageIndex.set(2);
+      component.applyFilterInput(inputEvent("ip_address: 10.0 user_agent: curl"));
+      await settle();
+
+      expect(component.pageIndex()).toBe(0);
+      expect(lastQuery()).toEqual(
+        expect.objectContaining({ page: 1, ipAddress: "*10.0*", userAgent: "*curl*", username: undefined })
+      );
+    });
+
+    it("should apply a typed filter without a user after the user stopped typing", async () => {
+      jest.useFakeTimers();
+      try {
+        component.onFilterInput(inputEvent("ip_address: 10.0"));
+        expect(component.filter().filterString).toBe("");
+        jest.runOnlyPendingTimers();
+        expect(component.filter().filterString).toBe("ip_address: 10.0");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("should apply a typed user filter only on enter, and look the login up exactly", async () => {
+      jest.useFakeTimers();
+      try {
+        component.realmFilter.set("realm1");
+        component.onFilterInput(inputEvent("user: alice"));
+        jest.runOnlyPendingTimers();
+        expect(component.filter().filterString).toBe("");
+        expect(component.showApplyHint()).toBe(true);
+      } finally {
+        jest.useRealTimers();
+      }
+
+      component.applyFilterInput(inputEvent("user: alice"));
+      await settle();
+      expect(component.showApplyHint()).toBe(false);
+      expect(lastQuery()).toEqual(expect.objectContaining({ realm: "realm1", username: "alice" }));
+    });
+
+    it("should show an error and load nothing for a user filter without a realm", async () => {
+      const fetchesBefore = apiClientServiceMock.getRememberedDevices.mock.calls.length;
+      component.applyFilterInput(inputEvent("user: alice"));
+      await settle();
+
+      expect(component.userFilterWithoutRealm()).toBe(true);
+      expect(apiClientServiceMock.getRememberedDevices.mock.calls.length).toBe(fetchesBefore);
+      const error = (fixture.nativeElement as HTMLElement).querySelector(".filter-error");
+      expect(error?.textContent).toContain("Select a realm to filter by user");
+      expect(error?.getAttribute("role")).toBe("alert");
+
+      component.realmFilterForm().controlValue.set("realm1");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ realm: "realm1", username: "alice" }));
+      expect((fixture.nativeElement as HTMLElement).querySelector(".filter-error")).toBeNull();
+    });
+
+    it("should filter by the user and realm of a device from its cell", async () => {
+      component.filterByUser(device1);
+      await settle();
+
+      expect(component.realmFilter()).toBe("realm1");
+      expect(component.filter().getValueOfKey("user")).toBe("alice");
+      expect(lastQuery()).toEqual(expect.objectContaining({ realm: "realm1", username: "alice" }));
+    });
+
+    it("should offer the cell filter button only for a user that resolves", () => {
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll("app-filter-value-button");
+      expect(buttons.length).toBe(1);
+    });
+
+    it("should offer the known user agents, named by their integration", () => {
+      const integrations = TestBed.inject(IntegrationsService) as unknown as MockIntegrationsService;
+      const expected = integrations
+        .integrations()
+        .map((integration) => ({ label: integration.label, value: integration.policy_value }));
+      expect(component.userAgentOptions()).toEqual(expected);
+    });
+
+    it("should filter by a picked user agent and clear it again", async () => {
+      component.setUserAgent("privacyIDEA-Keycloak");
+      await settle();
+      expect(component.filter().getValueOfKey("user_agent")).toBe("privacyIDEA-Keycloak");
+      expect(lastQuery()?.userAgent).toBe("*privacyIDEA-Keycloak*");
+
+      component.setUserAgent("privacyIDEA-CP");
+      await settle();
+      expect(lastQuery()?.userAgent).toBe("*privacyIDEA-CP*");
+
+      component.setUserAgent("");
+      await settle();
+      expect(component.filter().hasKey("user_agent")).toBe(false);
+      expect(lastQuery()?.userAgent).toBeUndefined();
+    });
+
+    it("should toggle a keyword from the column header", () => {
+      component.onKeywordClick("ip_address");
+      expect(component.filter().hasKey("ip_address")).toBe(true);
+      expect(component.getFilterIconName("ip_address")).toBe("filter_alt_off");
+      component.onKeywordClick("ip_address");
+      expect(component.filter().hasKey("ip_address")).toBe(false);
+    });
+
+    it("should cycle a column through ascending, descending and the default order", async () => {
+      component.onSortButtonClick("ip_address");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "ip_address", sortDir: "asc" }));
+
+      component.onSortButtonClick("ip_address");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "ip_address", sortDir: "desc" }));
+
+      component.onSortButtonClick("ip_address");
+      await settle();
+      expect(lastQuery()?.sortBy).toBeUndefined();
+      expect(lastQuery()?.sortDir).toBeUndefined();
+    });
+
+    it("should sort the default column ascending on its first click", async () => {
+      component.onSortButtonClick("created_at");
+      await settle();
+      expect(lastQuery()).toEqual(expect.objectContaining({ sortBy: "created_at", sortDir: "asc" }));
+    });
+
+    it("should go back to the first page when the sort order changes", async () => {
+      component.pageIndex.set(2);
+      component.onSortButtonClick("expires_at");
+      expect(component.pageIndex()).toBe(0);
+    });
+
+    it("should not offer to revoke all while a keyword filter is applied", async () => {
+      component.applyFilterInput(inputEvent("ip_address: 10.0"));
+      await settle();
+
+      expect(component.keywordFilterActive()).toBe(true);
+      expect(component.revokeAllDisabledTooltip()).toContain("Clear the filter");
+      component.revokeAll();
+      expect(dialogServiceMock.openDialog).not.toHaveBeenCalled();
+
+      component.clearFilter();
+      expect(component.keywordFilterActive()).toBe(false);
+      expect(component.revokeAllDisabledTooltip()).toBe("");
+    });
+
+    it("should clear the keyword filter together with the realm when the filter is reset", () => {
+      component.realmFilter.set("realm1");
+      component.applyFilterInput(inputEvent("ip_address: 10.0"));
+
+      component.tableState.resetFilter();
+
+      expect(component.realmFilter()).toBe("");
+      expect(component.filter().isEmpty).toBe(true);
+    });
+
+    it("should reset the keyword filter and the sort order when the viewed client changes", async () => {
+      component.applyFilterInput(inputEvent("ip_address: 10.0"));
+      component.onSortButtonClick("ip_address");
+
+      fixture.componentRef.setInput("clientId", "client2");
+      await settle();
+
+      expect(component.filter().isEmpty).toBe(true);
+      expect(component.sort().direction).toBe("");
+      expect(apiClientServiceMock.getRememberedDevices.mock.calls.at(-1)?.[0]).toBe("client2");
+      expect(lastQuery()?.ipAddress).toBeUndefined();
+      expect(lastQuery()?.sortBy).toBeUndefined();
+    });
   });
 
   it("passes the axe accessibility checks", async () => {
