@@ -57,6 +57,12 @@ export interface NotificationServiceInterface {
   /** Closes the notification on screen, including a persistent one, and drops the ones still waiting. */
   clear(): void;
 
+  /**
+   * Removes one message from the notifications still waiting and from a notification on screen that stays until
+   * closed. The other messages of that notification stay on screen; it closes when none is left.
+   */
+  dismiss(message: string): void;
+
   handleResourceError(error: Error | undefined, subject: string): void;
 }
 
@@ -113,6 +119,21 @@ export class NotificationService implements NotificationServiceInterface {
     ref?.dismiss();
   }
 
+  dismiss(message: string): void {
+    this._queue = this._queue.filter((m) => m.message !== message);
+    const shown = this._persistent;
+    if (!shown?.entries.some((m) => m.message === message)) return;
+    // Like any other change to the snackbar, this drops the timed messages merged into it.
+    const rest = shown.entries.filter((m) => m.persistent && m.message !== message);
+    if (rest.length > 0) {
+      this._show(rest);
+      return;
+    }
+    this._persistent = undefined;
+    this.activeRef = undefined;
+    shown.ref.dismiss();
+  }
+
   handleResourceError(error: Error | undefined, subject: string): void {
     if (error) {
       const err = error as HttpErrorResponse;
@@ -149,8 +170,11 @@ export class NotificationService implements NotificationServiceInterface {
     }
     // Every queued message is already on screen: reopening the same text would animate and announce it again.
     if (added.length === 0) return;
-    const entries = [...open, ...added];
+    this._show([...open, ...added]);
+  }
 
+  /** Opens one snackbar that lists the given messages, grouped by severity when there is more than one. */
+  private _show(entries: QueuedNotification[]): void {
     if (entries.length === 1) {
       const m = entries[0];
       this._open(m.message, m.severity, [m], m.duration);

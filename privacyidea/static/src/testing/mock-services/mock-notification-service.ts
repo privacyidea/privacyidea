@@ -29,5 +29,6 @@ export class MockNotificationService implements NotificationServiceInterface {
   startTime = 0;
 
   clear = jest.fn();
+  dismiss = jest.fn();
   handleResourceError = jest.fn();
 }

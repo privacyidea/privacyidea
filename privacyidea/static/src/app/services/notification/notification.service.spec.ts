@@ -656,6 +656,68 @@ describe("NotificationService", () => {
     });
   });
 
+  describe("dismiss", () => {
+    it("closes the snackbar when the message is the only one on screen", () => {
+      service.warning("Session will expire");
+      flushDebounce();
+
+      service.dismiss("Session will expire");
+
+      expect(snackBar.ref.dismiss).toHaveBeenCalledTimes(1);
+      service.success("Saved");
+      flushDebounce();
+      expect(snackBar.call(1).message).toBe("Saved");
+    });
+
+    it("keeps the other errors on screen", () => {
+      service.error("Could not save");
+      service.warning("Session will expire");
+      flushDebounce();
+
+      service.dismiss("Session will expire");
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      const { message, config } = snackBar.call(1);
+      expect(message).toBe("Could not save");
+      expect(config.panelClass).toEqual(["error-snackbar"]);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("drops a timed message merged into the snackbar with it", () => {
+      service.error("Could not save");
+      service.warning("Session will expire");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+
+      service.dismiss("Session will expire");
+
+      expect(snackBar.call(2).message).toBe("Could not save");
+    });
+
+    it("drops the message while it waits for the debounce and keeps the others", () => {
+      service.warning("Session will expire");
+      service.error("Could not save");
+      service.dismiss("Session will expire");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.call(0).message).toBe("Could not save");
+    });
+
+    it("leaves the snackbar alone when the message is not on screen", () => {
+      service.error("Could not save");
+      flushDebounce();
+
+      service.dismiss("Session will expire");
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+  });
+
   describe("clear", () => {
     it("closes an open persistent error and stops it from merging into the next notification", () => {
       service.error("Could not save");
