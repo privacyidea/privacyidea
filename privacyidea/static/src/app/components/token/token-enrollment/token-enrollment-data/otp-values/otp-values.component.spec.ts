@@ -35,30 +35,57 @@ describe("OtpValuesComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("names the print button", () => {
+  const printButton = (): HTMLButtonElement => fixture.nativeElement.querySelector("button");
+
+  it("names the print button with its visible text", () => {
     fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
     fixture.detectChanges();
 
-    const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("button[mat-icon-button]");
-    expect(printButton.getAttribute("aria-label")).toBe("Print OTP Values");
+    expect(printButton().textContent).toContain("Print OTP Values");
+    expect(printButton().querySelector("mat-icon")?.textContent).toBe("print");
+    expect(printButton().hasAttribute("mat-icon-button")).toBe(false);
   });
 
-  it("opens the panel so the print button is visible", () => {
+  it("keeps the panel closed by default", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);
     fixture.detectChanges();
 
     const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
-    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(header.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("keeps every control out of the expansion panel header", () => {
+  it("keeps the print button outside the expansion panel", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);
     fixture.detectChanges();
 
     const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
     expect(header.querySelectorAll("input, button, a, select, textarea, [role=button], [tabindex]").length).toBe(0);
-    const printButton: HTMLButtonElement = fixture.nativeElement.querySelector("button[aria-label='Print OTP Values']");
-    expect(printButton.closest(".mat-expansion-panel-body")).toBeTruthy();
+    expect(printButton().closest("mat-expansion-panel")).toBeNull();
+  });
+
+  it("prints the values while the panel is closed", () => {
+    fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
+    fixture.detectChanges();
+    const write = jest.fn();
+    const mockPrintWindow = {
+      document: { open: jest.fn(), write, close: jest.fn() },
+      focus: jest.fn(),
+      print: jest.fn(),
+      close: jest.fn()
+    };
+    jest.spyOn(window, "open").mockReturnValue(mockPrintWindow as unknown as Window);
+    const printed = jest.fn();
+    component.printed.subscribe(printed);
+    expect(fixture.nativeElement.querySelector("mat-expansion-panel-header").getAttribute("aria-expanded")).toBe(
+      "false"
+    );
+
+    printButton().click();
+
+    expect(write).toHaveBeenCalledWith(expect.stringContaining("#0: 123456"));
+    expect(write).toHaveBeenCalledWith(expect.stringContaining("#1: 654321"));
+    expect(mockPrintWindow.print).toHaveBeenCalled();
+    expect(printed).toHaveBeenCalled();
   });
 
   it("leaves the print button out of the printed values", () => {

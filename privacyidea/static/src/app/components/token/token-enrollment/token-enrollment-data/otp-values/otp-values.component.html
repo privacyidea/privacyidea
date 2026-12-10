@@ -16,23 +16,21 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<div class="otp-actions">
+  <button
+    (click)="printOtps()"
+    class="action-button-primary button-width-l"
+    mat-stroked-button
+    type="button">
+    <mat-icon>print</mat-icon>
+    <span i18n="@@token.printOtpValues">Print OTP Values</span>
+  </button>
+</div>
 <mat-accordion>
-  <mat-expansion-panel
-    class="otpkey-expansion"
-    [expanded]="true">
+  <mat-expansion-panel class="otpkey-expansion">
     <mat-expansion-panel-header>
       <mat-panel-title i18n="@@token.otpValues">OTP Values</mat-panel-title>
     </mat-expansion-panel-header>
-    <div class="otp-actions">
-      <button
-        (click)="printOtps()"
-        aria-label="Print OTP Values"
-        i18n-aria-label="@@token.printOtpValues"
-        mat-icon-button
-        type="button">
-        <mat-icon>print</mat-icon>
-      </button>
-    </div>
     <div id="otp-values">
       <div class="otp-values">
         @for (otp of Object.entries(otpValues()); track otp[0]) {
