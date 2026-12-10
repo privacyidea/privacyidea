@@ -223,6 +223,18 @@ describe("EditAdditionalConditionsComponent", () => {
     AXE_TIMEOUT
   );
 
+  it(
+    "passes the axe accessibility checks with the edit form open",
+    async () => {
+      fixture.nativeElement.querySelector('button[aria-label="Edit condition Token serial Equals 12345"]').click();
+      await flush();
+      expect(fixture.nativeElement.querySelectorAll(".new-condition-form mat-select").length).toBe(3);
+      expect(fixture.nativeElement.querySelectorAll(".new-condition-form input").length).toBe(2);
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
+
   it("should remove a condition and emit the updated list", () => {
     const spy = jest.spyOn(component.policyEdit, "emit");
 
