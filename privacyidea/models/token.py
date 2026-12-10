@@ -31,7 +31,7 @@ from privacyidea.lib.crypto import (geturandom, encrypt, hexlify_and_unicode,
                                     verify_pass_hash, safe_compare, SecretObj)
 from privacyidea.lib.error import ResourceNotFoundError
 from privacyidea.lib.log import log_with, redacted_attributes
-from privacyidea.lib.utils import convert_column_to_unicode
+from privacyidea.lib.utils import convert_column_to_unicode, is_utf8_encodable, refuse_unencodable_pin
 from privacyidea.models import db
 from privacyidea.models.realm import Realm
 from privacyidea.models.utils import MethodsMixin
@@ -222,6 +222,7 @@ class Token(MethodsMixin, db.Model):
 
     @log_with(log)
     def set_user_pin(self, user_pin):
+        refuse_unencodable_pin(user_pin)
         iv = geturandom(16)
         self.user_pin = encrypt(user_pin, iv)
         self.user_pin_iv = hexlify_and_unicode(iv)
@@ -292,6 +293,7 @@ class Token(MethodsMixin, db.Model):
         Set the OTP pin in a hashed way
         """
         real_pin = pin or ""
+        refuse_unencodable_pin(real_pin)
         if hashed:
             self.set_hashed_pin(real_pin)
             log.debug(f"set_pin hash: {self.pin_hash!r}")
@@ -302,6 +304,10 @@ class Token(MethodsMixin, db.Model):
 
     def check_pin(self, pin):
         res = False
+        # A PIN that UTF-8 cannot encode can not be hashed, and no stored PIN can contain it: it is a wrong PIN
+        if not is_utf8_encodable(pin):
+            log.info("The given PIN contains characters that UTF-8 cannot encode.")
+            return False
         # check for a valid input
         if pin is not None:
             if self.is_pin_encrypted() is True:
@@ -354,6 +360,7 @@ class Token(MethodsMixin, db.Model):
 
         :rtype : None
         """
+        refuse_unencodable_pin(security_officer_pin)
         iv = geturandom(16)
         self.so_pin = encrypt(security_officer_pin, iv)
         self.so_pin_iv = hexlify_and_unicode(iv)
