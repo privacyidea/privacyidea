@@ -123,10 +123,14 @@ export class SessionTimerService implements SessionTimerServiceInterface {
 
   startTimer(): void {
     this.resetTimer();
-    // A restarted inactivity timer ends the current expiry, so its warning is out of date and the next
-    // expiry warns again, however short the restarted session is.
-    this.warned = false;
-    this.closeExpiryWarning();
+    // Read before the restart, so it describes the expiry the current warning is about.
+    if (this.activityExtendsSession()) {
+      // The restarted inactivity timer ends the current expiry, so its warning is out of date and the next
+      // expiry warns again, however short the restarted session is. When the session limit ends the session,
+      // activity does not move the expiry, so its warning stays open instead of closing and reopening.
+      this.warned = false;
+      this.closeExpiryWarning();
+    }
     this.startTime.set(Date.now());
     let sessionTimeoutMs = this.remainingTime();
     if (sessionTimeoutMs != null) {

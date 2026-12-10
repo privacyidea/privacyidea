@@ -250,7 +250,8 @@ describe("SessionTimerService", () => {
     it("opens the dialog only once while it is open", () => {
       authService.logoutTimeS.set(30.9);
       warnAt30Seconds();
-      jest.advanceTimersByTime(500);
+      // One refresh interval, so the warning effect runs again while the dialog is open.
+      jest.advanceTimersByTime(1_000);
       TestBed.tick();
 
       expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
@@ -314,6 +315,38 @@ describe("SessionTimerService", () => {
       expect(first.close).toHaveBeenCalled();
       // The restarted session is inside the warning window again, so it warns for the new expiry.
       expect(dialogs.openDialog).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the session limit warning open when activity cannot extend the session", () => {
+      authService.logoutTimeS.set(600);
+      authService.jwtLogoutTimeS.set(30.5);
+      warnAt30Seconds();
+      const first = openedDialog();
+
+      service.startTimer();
+      jest.advanceTimersByTime(1_000);
+      TestBed.tick();
+
+      expect(first.close).not.toHaveBeenCalled();
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it("warns about the session limit once staying signed in no longer extends the session", () => {
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(100);
+      service.initialTimerStart();
+      // After 30 s the inactivity timeout is 30.5 s away and the session limit 70 s.
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+      expect(dialogData().extendable).toBe(true);
+
+      // The restarted inactivity timeout ends 9.5 s before the session limit, so the limit ends the session next.
+      openedDialog().close(true);
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(2);
+      expect(dialogs.openDialog.mock.calls[1][0].data.extendable).toBe(false);
     });
 
     it("closes the dialog when the session times out", () => {
