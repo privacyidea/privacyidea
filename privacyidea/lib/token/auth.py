@@ -1113,8 +1113,9 @@ def challenge_text_replace(message: str, user: User | None, token_obj: TokenClas
     # Append the answer to the message
     presence_answer = tags.get("presence_answer", None)
     if presence_answer and token_type == "push" and "{presence_answer}" not in message:
-        # PyBabel gettext and f-strings don't like each other
-        message += _(f" Please press: {presence_answer}")
+        # The placeholder is filled by format_map below, after the lookup: a value formatted into the msgid would never
+        # match the catalog.
+        message += _(" Please press: {presence_answer}")
 
     message = message.format_map(defaultdict(str, tags))
 
