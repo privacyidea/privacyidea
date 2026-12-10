@@ -571,3 +571,47 @@ class SMTPServerExportImportTestCase(MyTestCase):
         self.assertEqual(465, stored.port)
         self.assertEqual(30, stored.timeout)
         delete_smtpserver("valid")
+
+    def test_06_passwords_that_do_not_fit_into_the_column_are_refused(self):
+        from privacyidea.lib.smtpserver import list_smtpservers, import_smtpserver
+        # The encrypted value is the hex IV, a colon and the hex AES-CBC data: 95 bytes fit into 255 characters,
+        # 96 bytes need 257
+        add_smtpserver("longpassword", server="mail.example", sender="pi@example.com", password="a" * 95,
+                       private_key_password="b" * 95)
+        self.assertEqual("a" * 95, list_smtpservers("longpassword")["longpassword"]["password"])
+        # A database that keeps the column to its length refuses or cuts a longer value
+        with patch("privacyidea.lib.smtpserver._database_limits_column_length", return_value=True):
+            for settings, message in (({"password": "a" * 96}, "The password is too long."),
+                                      ({"private_key_password": "b" * 96},
+                                       "The private key password is too long.")):
+                with self.subTest(message=message):
+                    with self.assertRaises(ParameterError) as cm:
+                        add_smtpserver("longpassword", server="mail.example", sender="pi@example.com", **settings)
+                    self.assertIn(message, cm.exception.message)
+                    with self.assertRaises(ParameterError):
+                        add_smtpserver("newserver", server="mail.example", sender="pi@example.com", **settings)
+                    # The configuration import saves each server with add_smtpserver
+                    with self.assertRaises(ConfigAdminError):
+                        import_smtpserver({"newserver": {"server": "mail.example", "sender": "pi@example.com",
+                                                         **settings}})
+        self.assertEqual("a" * 95, list_smtpservers("longpassword")["longpassword"]["password"])
+        self.assertEqual([], get_smtpservers(identifier="newserver"))
+        delete_smtpserver("longpassword")
+
+    def test_07_long_passwords_keep_working_on_sqlite(self):
+        from privacyidea.lib.crypto import decryptPassword
+        from privacyidea.lib.smtpserver import list_smtpservers, import_smtpserver
+        from privacyidea.models import db
+        if db.session.get_bind().dialect.name != "sqlite":
+            self.skipTest("Only SQLite stores a value that is longer than its column")
+        # SQLite stores the whole encrypted value, so a long password is saved and decrypted as before
+        add_smtpserver("longpassword", server="mail.example", sender="pi@example.com", password="a" * 120,
+                       private_key_password="b" * 120)
+        import_smtpserver({"imported": {"server": "mail.example", "sender": "pi@example.com", "password": "c" * 120}})
+        servers = list_smtpservers()
+        self.assertEqual("a" * 120, servers["longpassword"]["password"])
+        # The listing gives the private key password encrypted, sending an email decrypts it
+        self.assertEqual("b" * 120, decryptPassword(servers["longpassword"]["private_key_password"]))
+        self.assertEqual("c" * 120, servers["imported"]["password"])
+        delete_smtpserver("longpassword")
+        delete_smtpserver("imported")

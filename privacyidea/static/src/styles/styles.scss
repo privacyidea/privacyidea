@@ -77,11 +77,12 @@ body {
   // Table column widths, applied via the col-width-* utility classes below (or table.column-width()
   // for a component-scoped rule): s fits a short code or badge (the checkbox column has its own
   // fixed 42px via .table-checkbox instead of a tier), m the existing 170px convention (e.g. a
-  // serial), l/xl the existing 240/300px conventions (e.g. a wrapped description).
+  // serial), l/xl the existing 240/300px conventions (e.g. a wrapped description), xxl a long name.
   --column-width-s: 140px;
   --column-width-m: 190px;
   --column-width-l: 240px;
   --column-width-xl: 290px;
+  --column-width-xxl: 340px;
 
   // Pre-baked Material elevation shadows (0..24) as CSS variables.
   // Generated at build time so that elevation can be re-skinned at runtime
@@ -197,6 +198,8 @@ body {
   --input-width-l: 300px;
   --input-width-xl: 616px;
   --input-width-xxl: 932px;
+  // Content column of the token enrollment forms: as wide as the largest enrollment form needs.
+  --enroll-content-width: 948px;
 
   // Width of a config form body: one input-width-xl field plus its leading inset.
   --config-form-width: calc(var(--input-width-xl) + 16px);
@@ -214,6 +217,7 @@ body {
   --dialog-width-s: 280px; // a 2-button footer, = Material's panel min-width
   --dialog-width-m: calc(var(--dialog-prose-width) + 32px); // + the wrapper's content padding
   --dialog-width-l: calc(var(--dialog-width-m) + 300px + 16px); // a QR code and its gap beside it
+  --dialog-width-xl: calc(var(--enroll-content-width) + 32px + 16px); // an enrollment form, padding, body margin
   --dialog-height-fixed: 720px; // the tallest regular enrollment step: header, QR code and enrollment data
   --enrolled-card-width: 220px; // a card in the enrollment header: token serial, user, realm, container
   --enrolled-card-gap: 8px;
@@ -255,8 +259,6 @@ body {
     inset var(--shadow-distance) var(--shadow-distance) var(--blur) var(--green-dark),
     inset var(--light-distance) var(--light-distance) var(--blur) var(--green-light-active);
 
-  --background-red: linear-gradient(145deg, var(--red-base), var(--red-light));
-  --background-red-inset: linear-gradient(145deg, var(--red-light), var(--red-base));
   --box-shadow-red:
     inset var(--shadow-distance) var(--shadow-distance) var(--blur) var(--red-light-active),
     inset var(--light-distance) var(--light-distance) var(--blur) var(--red-dark);
@@ -570,10 +572,6 @@ $status-colors: (
   color: var(--red-base);
 }
 
-.red-light {
-  color: var(--red-light);
-}
-
 .red-light-active {
   color: var(--red-light-active);
 }
@@ -743,6 +741,12 @@ $status-colors: (
   width: var(--column-width-xl);
   min-width: var(--column-width-xl);
   max-width: var(--column-width-xl);
+}
+
+.col-width-xxl {
+  width: var(--column-width-xxl);
+  min-width: var(--column-width-xxl);
+  max-width: var(--column-width-xxl);
 }
 
 .copy-button {

@@ -134,6 +134,24 @@ describe("PolicyActionItemComponent", () => {
     expect(component.currentAction().value).toBe("myDefault");
   });
 
+  it("keeps the entered value when the same action arrives as a new object", () => {
+    component.updateSelectedActionValue("entered");
+
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { ...mockActionDetail } });
+    fixture.detectChanges();
+
+    expect(component.currentAction().value).toBe("entered");
+  });
+
+  it("resets the entered value when another action takes the row", () => {
+    component.updateSelectedActionValue("entered");
+
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, actionName: "otherAction", label: "otherAction" });
+    fixture.detectChanges();
+
+    expect(component.currentAction().value).toBe("defaultVal");
+  });
+
   it("names the value input and the add button after the action", () => {
     fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "A string" } });
     fixture.detectChanges();

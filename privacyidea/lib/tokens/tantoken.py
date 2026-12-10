@@ -31,6 +31,7 @@ from privacyidea.lib.policy import SCOPE, GROUP
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib import _
 from privacyidea.lib.crypto import geturandom, hash, safe_compare
+from privacyidea.lib.utils import is_utf8_encodable
 
 log = logging.getLogger(__name__)
 DEFAULT_COUNT = 100
@@ -172,6 +173,10 @@ class TanTokenClass(PaperTokenClass):
         :rtype: int
         """
         res = -1
+        if not is_utf8_encodable(anOtpVal):
+            # A value that UTF-8 cannot encode can not be hashed, and no TAN contains it
+            log.info(f"The value for token {self.token.serial} contains characters that UTF-8 cannot encode.")
+            return res
         tans = self.get_tokeninfo()
         for tankey, tanvalue in tans.items():
             if tankey.startswith("tan.tan"):

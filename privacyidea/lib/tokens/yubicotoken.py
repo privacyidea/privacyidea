@@ -55,6 +55,7 @@ from privacyidea.lib.log import log_with
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, GROUP
 from privacyidea.lib.tokenclass import TokenClass, Tokenkind
+from privacyidea.lib.utils import is_utf8_encodable
 from privacyidea.lib.tokens.yubikeytoken import (yubico_check_api_signature,
                                                  yubico_api_signature)
 
@@ -171,7 +172,11 @@ class YubicoTokenClass(TokenClass):
                         "privacyidea manage config menu!")
 
         tokenid = self.get_tokeninfo("yubico.tokenid")
-        if len(anOtpVal) < 12:
+        if not is_utf8_encodable(anOtpVal):
+            # The signature and the request to the Yubico server can not carry a value that UTF-8 cannot encode, and
+            # it can not be a valid OTP value
+            log.info(f"The value for token {self.token.serial} contains characters that UTF-8 cannot encode.")
+        elif len(anOtpVal) < 12:
             log.warning(f"The otpval is too short: length {len(anOtpVal)}")
         elif anOtpVal[:12] != tokenid:
             log.warning("The tokenid in the OTP value does not match "

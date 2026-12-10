@@ -134,6 +134,16 @@ describe("ContainerDetailsComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it.each([
+    ["admin", true],
+    ["user", false]
+  ])("shows the user card to a %s: %p", (role, shown) => {
+    component["authService"].jwtData.set({ role } as unknown as JwtData);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("app-details-user-card") !== null).toBe(shown);
+  });
+
   it("addTokenToContainer calls service with correct params", () => {
     component.containerSerial = signal("container1");
 
