@@ -599,6 +599,58 @@ class RememberedDeviceLibTestCase(MyTestCase):
             with self.subTest(filters=filters):
                 self.assertSetEqual(expected, listed(**filters))
 
+    def test_client_devices_sorted(self):
+        client_id = self._client_id()
+        identity = self._identity("sorted-vera")
+        now = utc_now()
+        # Every column sorts the devices differently, so a column that is ignored shows
+        devices = {}
+        for name, ip_address, user_agent, created, used, expires in [
+                ("first", "10.0.0.3", "b-agent", 3, 1, 2),
+                ("second", "10.0.0.1", "c-agent", 1, 2, 3),
+                ("third", "10.0.0.2", "a-agent", 2, 3, 1)]:
+            device, _cookie = create_remembered_device(identity, client_id, ip_address=ip_address,
+                                                       user_agent=user_agent)
+            device.created_at = now - timedelta(hours=10 - created)
+            device.last_used_at = now - timedelta(hours=10 - used)
+            device.expires_at = now + timedelta(days=expires)
+            device.save()
+            devices[device.device_id] = name
+
+        cases = {"created_at": ["second", "third", "first"],
+                 "last_used_at": ["first", "second", "third"],
+                 "expires_at": ["third", "first", "second"],
+                 "ip_address": ["second", "third", "first"],
+                 "user_agent": ["third", "first", "second"]}
+        for sort_by, ascending in cases.items():
+            for sort_dir, expected in [("asc", ascending), ("desc", ascending[::-1])]:
+                with self.subTest(sort_by=sort_by, sort_dir=sort_dir):
+                    page = get_client_devices(client_id, sort_by=sort_by, sort_dir=sort_dir)
+                    self.assertListEqual(expected, [devices[device.device_id] for device in page["devices"]])
+
+    def test_client_devices_with_the_same_value_are_ordered_by_device_id(self):
+        client_id = self._client_id()
+        identity = self._identity("sorted-tara")
+        for suffix in ["c", "a", "b"]:
+            device, _cookie = create_remembered_device(identity, client_id, ip_address="10.0.0.1")
+            device.device_id = f"{client_id}{suffix}"
+            device.save()
+
+        for sort_dir, suffixes in [("asc", ["a", "b", "c"]), ("desc", ["c", "b", "a"])]:
+            with self.subTest(sort_dir=sort_dir):
+                pages = [[device.device_id for device in get_client_devices(
+                    client_id, sort_by="ip_address", sort_dir=sort_dir, page=page, page_size=2)["devices"]]
+                    for page in [1, 2]]
+                expected_ids = [f"{client_id}{suffix}" for suffix in suffixes]
+                self.assertListEqual([expected_ids[:2], expected_ids[2:]], pages)
+
+    def test_client_devices_refuse_an_unknown_sort_order(self):
+        client_id = self._client_id()
+        for sort_by, sort_dir in [("user", "asc"), ("series_id", "asc"), ("created_at", "up")]:
+            with self.subTest(sort_by=sort_by, sort_dir=sort_dir):
+                with self.assertRaises(ParameterError):
+                    get_client_devices(client_id, sort_by=sort_by, sort_dir=sort_dir)
+
     def test_duration_policy_values_are_checked_when_saved(self):
         self.addCleanup(lambda: delete_policy("duration_check") if get_policies(name="duration_check") else None)
         for action in (PolicyAction.REMEMBER_DEVICE_VALIDITY, PolicyAction.REMEMBER_DEVICE_IDLE_TIMEOUT):

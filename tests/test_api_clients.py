@@ -562,6 +562,28 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
         self.assertSetEqual({remote.device_id}, self._list_client_devices(client.id, user_agent="CURL*"))
         self.assertSetEqual(set(), self._list_client_devices(client.id, ip_address="10.*", user_agent="curl*"))
 
+    def test_01g_list_devices_sorted(self):
+        client, _key = create_client("sorted client", "privacyidea-cp")
+        office, _cookie = create_remembered_device(self.identity, client.id, ip_address="10.0.0.1")
+        remote, _cookie = create_remembered_device(self.identity, client.id, ip_address="192.168.1.1")
+
+        for sort_dir, expected in [("asc", [office.device_id, remote.device_id]),
+                                   ("desc", [remote.device_id, office.device_id])]:
+            with self.subTest(sort_dir=sort_dir):
+                res = self._list_client_devices_response(client.id, sortby="ip_address", sortdir=sort_dir)
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertListEqual(expected, [entry["device_id"]
+                                                for entry in res.json['result']['value']['devices']])
+
+    def test_01h_list_devices_refuses_an_unknown_sort_order(self):
+        client, _key = create_client("unsortable client", "privacyidea-cp")
+        # Also when the user does not resolve and no device is read
+        for params in [{"sortby": "user"}, {"sortdir": "up"},
+                       {"sortby": "user", "username": "nobody-has-this-login", "realm": self.realm1}]:
+            with self.subTest(params=params):
+                res = self._list_client_devices_response(client.id, **params)
+                self.assertEqual(400, res.status_code, res.json)
+
     def test_02_revoke_device(self):
         client, _key = create_client("revoke client", "privacyidea-cp")
         device, _cookie = create_remembered_device(self.identity, client.id)

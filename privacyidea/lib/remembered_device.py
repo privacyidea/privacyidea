@@ -42,7 +42,8 @@ from typing import NamedTuple, TYPE_CHECKING
 from flask_babel import _
 
 from sqlalchemy import func, update
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import InstrumentedAttribute, Query
+from sqlalchemy.sql import ColumnElement
 
 from privacyidea.lib.error import AuthError, ParameterError
 from privacyidea.lib.framework import get_app_config_value
@@ -748,14 +749,26 @@ def find_user_identity(login: str, realm: str) -> UserIdentity | None:
         return None
 
 
+#: The columns a listing of a client's remembered devices may be sorted by, keyed by the name the API accepts. The
+#: user is not among them: a device stores the resolver-stable identity of its user, not the login.
+SORTABLE_DEVICE_COLUMNS: dict[str, InstrumentedAttribute] = {
+    "created_at": RememberedDevice.created_at,
+    "last_used_at": RememberedDevice.last_used_at,
+    "expires_at": RememberedDevice.expires_at,
+    "ip_address": RememberedDevice.ip_address,
+    "user_agent": RememberedDevice.user_agent,
+}
+
+
 def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = None,
                        realm_id: int | None = None, identity: UserIdentity | None = None,
                        ip_address: str | None = None, user_agent: str | None = None,
+                       sort_by: str = "created_at", sort_dir: str = "desc",
                        page: int = 1, page_size: int = 50) -> dict:
     """
     Return a page of the remembered devices belonging to a client, newest
-    first, optionally restricted to a set of realms and/or narrowed to a single
-    realm, to one user, an IP address and a user agent.
+    first unless sorted otherwise, optionally restricted to a set of realms
+    and/or narrowed to a single realm, to one user, an IP address and a user agent.
 
     The IP address and user agent match exactly, or with ``*`` as the only
     wildcard (see :func:`~privacyidea.lib.sqlutils.match_condition`). Every
@@ -778,12 +791,16 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
     :param ip_address: if given, only devices whose IP address matches it are considered
     :param user_agent: if given, only devices whose user agent matches it (case-insensitively
         with a wildcard) are considered
+    :param sort_by: the column to sort by, one of :data:`SORTABLE_DEVICE_COLUMNS`
+    :param sort_dir: ``asc`` or ``desc``, see :func:`device_sort_order`
     :param page: 1-indexed page number
     :param page_size: number of devices per page
     :return: dict with ``devices`` (the page, as ``RememberedDevice`` objects),
         ``count`` (total matching devices across all pages), ``prev`` and
         ``next`` (page numbers, or ``None`` when there is no such page)
+    :raises ParameterError: if *sort_by* or *sort_dir* is not one of the accepted values
     """
+    order = device_sort_order(sort_by, sort_dir)
     query = RememberedDevice.query.filter_by(client_id=client_id)
     if realm_ids is not None:
         query = query.filter(RememberedDevice.realm_id.in_(realm_ids))
@@ -796,7 +813,7 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         condition = match_condition(column, value)
         if condition is not None:
             query = query.filter(condition)
-    return _device_page(query, page, page_size)
+    return _device_page(query, page, page_size, order)
 
 
 def get_user_devices(identity: UserIdentity, page: int = 1, page_size: int = 50) -> dict:
@@ -813,14 +830,45 @@ def get_user_devices(identity: UserIdentity, page: int = 1, page_size: int = 50)
     return _device_page(query, page, page_size)
 
 
-def _device_page(query: Query, page: int, page_size: int) -> dict:
-    """Return one page of the devices *query* selects, newest first, with the total count and the adjacent pages."""
+def device_sort_order(sort_by: str, sort_dir: str) -> tuple[ColumnElement, ColumnElement]:
+    """
+    Check a requested sort order of remembered devices and build its ``ORDER BY`` clauses.
+
+    Devices with the same value are ordered by their device id, so that each page query returns the same order and
+    a device appears on exactly one page. Where NULLs sort is left to the database.
+
+    :param sort_by: the column to sort by, one of :data:`SORTABLE_DEVICE_COLUMNS`
+    :param sort_dir: ``asc`` or ``desc``
+    :return: the clauses to pass to ``order_by``
+    :raises ParameterError: if *sort_by* or *sort_dir* is not one of the accepted values
+    """
+    sort_column = SORTABLE_DEVICE_COLUMNS.get(sort_by)
+    if sort_column is None:
+        raise ParameterError(f"Remembered devices cannot be sorted by {sort_by!r}. "
+                             f"Use one of {', '.join(SORTABLE_DEVICE_COLUMNS)}.")
+    if sort_dir == "asc":
+        return sort_column.asc(), RememberedDevice.device_id.asc()
+    if sort_dir == "desc":
+        return sort_column.desc(), RememberedDevice.device_id.desc()
+    raise ParameterError(f"The sort direction must be 'asc' or 'desc', not {sort_dir!r}.")
+
+
+def _device_page(query: Query, page: int, page_size: int,
+                 order: tuple[ColumnElement, ColumnElement] | None = None) -> dict:
+    """
+    Return one page of the devices *query* selects, with the total count and the adjacent pages.
+
+    :param query: the query selecting the devices
+    :param page: 1-indexed page number
+    :param page_size: number of devices per page
+    :param order: the ``ORDER BY`` clauses from :func:`device_sort_order`; ``None`` sorts newest first
+    :return: dict with ``devices``, ``count``, ``prev`` and ``next`` as :func:`get_client_devices` returns it
+    """
+    if order is None:
+        order = device_sort_order("created_at", "desc")
     total_count = query.count()
     offset = (page - 1) * page_size
-    # Devices created at the same time are ordered by their device id, so that each page query returns the same
-    # order and a device appears on exactly one page.
-    devices = (query.order_by(RememberedDevice.created_at.desc(), RememberedDevice.device_id.desc())
-               .limit(page_size).offset(offset).all())
+    devices = query.order_by(*order).limit(page_size).offset(offset).all()
     return {
         "devices": devices,
         "count": total_count,
