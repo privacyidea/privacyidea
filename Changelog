@@ -58,6 +58,15 @@ Version 3.15
     sets the two-step enrollment and the SMS gateway of its tokens regardless of these policies, which apply when the
     template is used. An empty SMS gateway uses the system default gateway. The rollover of an enrolled SMS token
     offers no gateway, the token keeps its gateway (#6253)
+  * WebUI: Without admin policies, an administrator can enroll HOTP, TOTP, mOTP, daypassword and application specific
+    password tokens with an own OTP key. The same applies to users without user policies. The rights no longer
+    contain the actions `<type>_force_server_generate` if a scope has no policies, as the server does not force the key
+    generation in this case either (#2638)
+  * WebUI: Without admin or user policies, the rights no longer contain the actions that take a value, like
+    `otp_pin_set_random`, `hotp_hashlib` or `sms_gateways`, as only a policy gives them a value. The WebUI no longer
+    offers to set a random PIN, which the server refuses without an `otp_pin_set_random` policy. The previous WebUI
+    now shows the OTP length, hash algorithm and time step in the enrollment of HOTP, TOTP and daypassword tokens
+    (#2638)
 
 Version 3.14.1
 
