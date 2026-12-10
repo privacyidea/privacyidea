@@ -593,7 +593,11 @@ describe("NotificationService", () => {
   });
 
   describe("closing an error with the close action", () => {
-    type Entry = { ref: MockRef; action$: Subject<void>; dismissed$: Subject<void> };
+    interface Entry {
+      ref: MockRef;
+      action$: Subject<void>;
+      dismissed$: Subject<void>;
+    }
     let refs: Entry[];
 
     beforeEach(() => {
