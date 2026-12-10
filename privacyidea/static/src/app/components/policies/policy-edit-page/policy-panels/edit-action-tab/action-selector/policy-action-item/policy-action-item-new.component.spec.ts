@@ -18,7 +18,7 @@
  **/
 
 import { CdkTextareaAutosize } from "@angular/cdk/text-field";
-import { Component, ElementRef, input, output } from "@angular/core";
+import { ElementRef } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { FormField } from "@angular/forms/signals";
 import { MatInputModule } from "@angular/material/input";
@@ -157,7 +157,7 @@ describe("PolicyActionItemComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector(".detail-value input[matInput]").getAttribute("aria-label")).toBe(
-      "Value testAction"
+      "testAction"
     );
     expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Add testAction");
   });
@@ -651,18 +651,6 @@ describe("PolicyActionItemComponent", () => {
     expect(fixture.debugElement.query(By.css("mat-select"))).not.toBeNull();
   });
 
-  it("names the value select Value followed by the action", () => {
-    fixture.componentRef.setInput("selectableAction", {
-      ...defaultAction,
-      detail: { type: "str", desc: "three", value: ["1", "2", "3"] }
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector(".detail-value mat-select").getAttribute("aria-label")).toBe(
-      "Value testAction"
-    );
-  });
-
   it("should handle multi-value actions with mat-select if > 3 values", () => {
     fixture.componentRef.setInput("selectableAction", {
       ...defaultAction,
@@ -743,40 +731,5 @@ describe("PolicyActionItemComponent", () => {
     fixture.detectChanges();
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-  });
-});
-
-describe("PolicyActionItemComponent multi select name", () => {
-  @Component({ selector: "app-multi-select-only", standalone: true, template: "" })
-  class MultiSelectNameStubComponent {
-    readonly ariaLabel = input("");
-    readonly placeholder = input("");
-    readonly subscriptSizing = input("");
-    readonly items = input<unknown>();
-    readonly itemLabel = input<unknown>();
-    readonly selectedItems = input<unknown>();
-    readonly selectionChange = output<unknown>();
-  }
-
-  it("names the multi select Value followed by the action", async () => {
-    await TestBed.configureTestingModule({
-      imports: [PolicyActionItemComponent],
-      providers: [{ provide: PolicyService, useClass: MockPolicyService }]
-    })
-      .overrideComponent(PolicyActionItemComponent, {
-        set: { imports: [FormField, MultiSelectNameStubComponent, HighlightPipe] }
-      })
-      .compileComponents();
-    const fixture = TestBed.createComponent(PolicyActionItemComponent);
-    fixture.componentRef.setInput("selectableAction", {
-      actionName: "testAction",
-      label: "testAction",
-      scope: "admin",
-      detail: { type: "str", desc: "multi", value: ["1", "2", "3"], multiple: true }
-    });
-    fixture.detectChanges();
-
-    const multiSelect = fixture.debugElement.query(By.directive(MultiSelectNameStubComponent));
-    expect(multiSelect.componentInstance.ariaLabel()).toBe("Value testAction");
   });
 });

@@ -52,7 +52,7 @@ const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 export class MultiSelectOnlyComponent<T = string | number> {
   // Inputs
   readonly label = input<string>("");
-  // The select's name when it has no visible label, or when it starts with the visible label.
+  // The select's name when it has no visible label.
   readonly ariaLabel = input<string>("");
   readonly items = input<T[] | Set<T> | T[] | undefined>([]);
   readonly selectedItems = input<T[]>([]);
@@ -127,13 +127,6 @@ export class MultiSelectOnlyComponent<T = string | number> {
    * Disables the select if no items are available.
    */
   readonly isDisabled = computed(() => this.uniqueItems().length === 0);
-
-  /**
-   * The select's aria-label. MatSelect drops the visible label from the name whenever an aria-label is set, so
-   * ariaLabel applies only without a visible label or when it starts with the visible label; otherwise the
-   * visible label names the select.
-   */
-  readonly selectName = computed(() => (this.ariaLabel().startsWith(this.label()) ? this.ariaLabel() : ""));
 
   /**
    * Determines if all available unique items are currently selected.

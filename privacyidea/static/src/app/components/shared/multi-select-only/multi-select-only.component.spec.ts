@@ -106,36 +106,6 @@ describe("MultiSelectOnlyComponent", () => {
     });
   });
 
-  describe("select name", () => {
-    const select = (): HTMLElement => fixture.nativeElement.querySelector("mat-select");
-    const setLabels = (label: string, ariaLabel: string) => {
-      fixture.componentRef.setInput("items", ["A", "B"]);
-      fixture.componentRef.setInput("label", label);
-      fixture.componentRef.setInput("ariaLabel", ariaLabel);
-      fixture.detectChanges();
-    };
-
-    it("names the select after ariaLabel when there is no visible label", () => {
-      setLabels("", "otppin");
-
-      expect(select().getAttribute("aria-label")).toBe("otppin");
-    });
-
-    it("names the select after ariaLabel when it starts with the visible label", () => {
-      setLabels("Value", "Value otppin");
-
-      expect(select().getAttribute("aria-label")).toBe("Value otppin");
-    });
-
-    it("names the select after the visible label when ariaLabel does not start with it", () => {
-      setLabels("Value", "otppin");
-      const labelId = fixture.nativeElement.querySelector("mat-form-field label").id;
-
-      expect(select().getAttribute("aria-label")).toBeNull();
-      expect(select().getAttribute("aria-labelledby")?.split(" ")).toContain(labelId);
-    });
-  });
-
   describe("Single Selection (Toggle)", () => {
     it("should add item to selection if not present", () => {
       fixture.componentRef.setInput("items", ["A", "B"]);

@@ -47,7 +47,7 @@
         @if (selectableAction().detail.multiple) {
           <app-multi-select-only
             class="flex-2"
-            [ariaLabel]="valueName()"
+            [ariaLabel]="valueLabel()"
             subscriptSizing="dynamic"
             i18n-placeholder="@@policy.selectOptions"
             placeholder="Select options..."
@@ -75,7 +75,7 @@
               subscriptSizing="dynamic">
               <mat-select
                 #selectElement
-                [aria-label]="valueName()"
+                [aria-label]="valueLabel()"
                 [value]="selectedValue()"
                 (selectionChange)="updateSelectedActionValue($event.value)">
                 @for (option of valueOptions(); track option.value) {
@@ -94,7 +94,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueName()"
+                [attr.aria-label]="valueLabel()"
                 type="text"
                 [formField]="textField"
                 (keydown.enter)="onEnter()" />
@@ -107,7 +107,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueName()"
+                [attr.aria-label]="valueLabel()"
                 type="number"
                 [formField]="valueForm"
                 (keydown.enter)="onEnter()" />
@@ -124,7 +124,7 @@
                 cdkTextareaAutosize
                 [cdkAutosizeMinRows]="1"
                 [cdkAutosizeMaxRows]="8"
-                [attr.aria-label]="valueName()"
+                [attr.aria-label]="valueLabel()"
                 [formField]="textField"></textarea>
             </mat-form-field>
           }
