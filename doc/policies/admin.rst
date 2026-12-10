@@ -50,10 +50,11 @@ do not name the administrator, but the users the administrator may act on.
 .. note:: As long as no admin policy is active, all administrators are allowed to do
    everything, except the actions that always need their policy:
    :ref:`policy_set_custom_user_attributes`, :ref:`policy_delete_custom_user_attributes`,
-   ``otp_pin_set_random`` (needed by ``setrandompin``) and ``sms_gateways`` (choosing a
-   gateway at enrollment). As soon as any admin policy is active - also one that only
-   sets a value such as ``hide_tokeninfo``, or one for another admin realm - every
-   administrator may only do what a matching policy grants.
+   ``otp_pin_set_random`` (needed by ``setrandompin``), ``sms_gateways`` (choosing a
+   gateway at enrollment) and :ref:`admin_policy_2step` (two-step enrollment). As soon as
+   any admin policy is active - also one that only sets a value such as ``hide_tokeninfo``,
+   or one for another admin realm - every administrator may only do what a matching
+   policy grants.
 
 .. note:: Admin policies are also checked for all local administrators. A local
    administrator has no admin realm: only the policies without an admin realm, or with
@@ -185,6 +186,12 @@ type: ``bool``
 
 If the ``setrandompin`` action is defined, the administrator
 is allowed to call the endpoint that sets a random token PIN.
+
+The action ``otp_pin_set_random`` sets the length of the PIN. Without a
+matching ``otp_pin_set_random`` policy, the request fails. The WebUI shows the
+action only if the administrator has both actions. It does not check the realm
+of the token, so the request also fails for a token that no
+``otp_pin_set_random`` policy matches.
 
 .. versionadded:: 3.2
 
