@@ -32,6 +32,13 @@
     padding: 0;
     text-decoration: underline;
 
+    mat-icon {
+      font-size: 1em;
+      height: 1em;
+      width: 1em;
+      vertical-align: text-bottom;
+    }
+
     &:hover {
       opacity: 0.8;
     }

@@ -101,6 +101,16 @@ describe("EditConditionsTabComponent", () => {
       expect(text).toContain("A policy applies only if the request matches all its conditions.");
     });
 
+    it("announces that the documentation opens in a new tab", () => {
+      expect(link().textContent).toContain("opens in a new tab");
+    });
+
+    it("shows a decorative open-in-new icon in the documentation link", () => {
+      const icon = link().querySelector("mat-icon")!;
+      expect(icon.textContent!.trim()).toBe("open_in_new");
+      expect(icon.getAttribute("aria-hidden")).toBe("true");
+    });
+
     it("opens the documentation page of the condition checks", () => {
       const docs = TestBed.inject(DocumentationService) as unknown as MockDocumentationService;
       link().click();

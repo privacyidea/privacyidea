@@ -18,6 +18,7 @@
  **/
 
 import { Component, inject, input, output } from "@angular/core";
+import { MatIcon } from "@angular/material/icon";
 import { DocumentationService, DocumentationServiceInterface } from "@services/documentation/documentation.service";
 import { PolicyDetail, PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
 import { EditAdditionalConditionsComponent } from "./edit-additional-conditions/edit-additional-conditions.component";
@@ -32,7 +33,8 @@ import { EditUserConditionsComponent } from "./edit-user-conditions/edit-user-co
     EditAdminConditionsComponent,
     EditUserConditionsComponent,
     EditEnvironmentConditionsComponent,
-    EditAdditionalConditionsComponent
+    EditAdditionalConditionsComponent,
+    MatIcon
   ],
   templateUrl: "./edit-conditions-tab.component.html",
   styleUrl: "./edit-conditions-tab.component.scss"
