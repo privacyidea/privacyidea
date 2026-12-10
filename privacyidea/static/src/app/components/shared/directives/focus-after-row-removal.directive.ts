@@ -39,8 +39,9 @@ interface RememberedRow {
  * then. The table's trackBy keeps a row's element across reloads and new data sources, so a row
  * element that left the document is a row that is no longer shown. Focus is only moved when the
  * focus is lost after a render, the remembered row is gone and at least one of the other rows is
- * still shown. When the removed row was the only one shown, the table itself takes the focus. A click that removes nothing, a cancelled dialog or a reload that keeps the row never
- * moves the focus, and neither does a page, filter or sort change that replaces all of the rows.
+ * still shown. When the removed row was the only one shown, the table itself takes the focus. A
+ * click that removes nothing, a cancelled dialog or a reload that keeps the row never moves the
+ * focus, and neither does a page, filter or sort change that replaces all of the rows.
  */
 @Directive({
   selector: "table[appFocusAfterRowRemoval]",

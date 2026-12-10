@@ -133,7 +133,7 @@ describe("UserDetailsTokenTableComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("table").getAttribute("tabindex")).toBe("-1");
-    expect((component as any).trackBySerial(0, { serial: "T-1" })).toBe("T-1");
+    expect(component["trackBySerial"](0, { serial: "T-1" })).toBe("T-1");
   });
 
   it("announces that the fail counter was reset", () => {

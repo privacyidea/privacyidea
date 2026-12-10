@@ -140,13 +140,13 @@ describe("TokenDetailsStatusComponent", () => {
     });
 
     it("announces the new state after the status toggle", () => {
-      (component as any).toggleActive();
+      component["toggleActive"]();
       expect(tokenServiceMock.toggleActive).toHaveBeenCalledWith("SER-1", true);
       expect(announcer.tokenActiveChanged).toHaveBeenCalledWith("SER-1", false);
     });
 
     it("announces the reset of the fail counter", () => {
-      (component as any).resetFailCount();
+      component["resetFailCount"]();
       expect(announcer.failCountReset).toHaveBeenCalledWith("SER-1");
     });
   });

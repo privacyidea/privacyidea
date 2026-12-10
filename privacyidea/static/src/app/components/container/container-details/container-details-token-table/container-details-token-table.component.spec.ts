@@ -237,7 +237,7 @@ describe("ContainerDetailsTokenTableComponent", () => {
     fixture.detectChanges();
 
     const rows = component.dataSource().data;
-    const keys = rows.map((row) => (component as any).trackByTokenSerial(0, row));
+    const keys = rows.map((row) => component["trackByTokenSerial"](0, row));
     expect(rows.filter((row) => row.status === "missing").length).toBe(3);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain("Mock serial");

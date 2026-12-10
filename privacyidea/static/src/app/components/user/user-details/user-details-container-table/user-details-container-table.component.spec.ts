@@ -272,7 +272,7 @@ describe("UserDetailsContainerTableComponent", () => {
     showContainers({ serial: "C-1", states: ["active"] } as unknown as ContainerDetailData);
     const table = fixture.nativeElement.querySelector("table") as HTMLElement;
     expect(table.getAttribute("tabindex")).toBe("-1");
-    expect((component as any).trackBySerial(0, { serial: "C-1" })).toBe("C-1");
+    expect(component["trackBySerial"](0, { serial: "C-1" })).toBe("C-1");
   });
 
   it("passes the axe accessibility checks", async () => {
