@@ -207,22 +207,12 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(actions.querySelector("button[aria-label='Remove Token']")).toBeTruthy();
     });
 
-    it("shows no flag in the header while neither checkbox is set", () => {
+    it("shows only the token type in the header while the flags are set", () => {
+      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: true, change_pin_on_first_use: true });
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector(".token-flags").textContent.trim()).toBe("");
-    });
-
-    it("shows the set flags as text in the header", () => {
-      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: true });
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector(".token-flags").textContent).toContain("Assign to user");
-      expect(fixture.nativeElement.querySelector(".token-flags").textContent).not.toContain("Change PIN");
-
-      changePinCheckbox().click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector(".token-flags").textContent).toContain("Change PIN on first use");
+      const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
+      expect(header.textContent.trim()).toBe("hotp");
     });
 
     it("passes the axe accessibility checks while the panel is open", async () => {

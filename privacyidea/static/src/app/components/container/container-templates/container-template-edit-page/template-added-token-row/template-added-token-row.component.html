@@ -21,14 +21,6 @@
     <mat-panel-title>
       {{ tokenEnrollmentPayload().type }}
     </mat-panel-title>
-    <mat-panel-description class="token-flags">
-      @if (userAssign()) {
-        <span i18n="@@container.assignToUser">Assign to user</span>
-      }
-      @if (changePinOnFirstUse()) {
-        <span i18n="@@container.changePinOnFirstUse">Change PIN on first use</span>
-      }
-    </mat-panel-description>
   </mat-expansion-panel-header>
 
   <div class="token-actions">
