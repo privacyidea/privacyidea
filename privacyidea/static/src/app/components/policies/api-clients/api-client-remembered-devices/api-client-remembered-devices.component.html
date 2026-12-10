@@ -131,6 +131,7 @@
         <ng-container matColumnDef="realm">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('realm')"
             class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">
@@ -166,6 +167,7 @@
         <ng-container matColumnDef="ip_address">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('ip_address')"
             class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">
@@ -201,6 +203,7 @@
         <ng-container matColumnDef="user_agent">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('user_agent')"
             class="col-width-xl"
             mat-header-cell>
             <div class="flex ali-center">
@@ -236,6 +239,7 @@
         <ng-container matColumnDef="created_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('created_at')"
             class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">
@@ -261,6 +265,7 @@
         <ng-container matColumnDef="last_used_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('last_used_at')"
             class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">
@@ -286,6 +291,7 @@
         <ng-container matColumnDef="expires_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('expires_at')"
             class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">

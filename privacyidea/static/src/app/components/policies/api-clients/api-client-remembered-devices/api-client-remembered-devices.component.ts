@@ -303,6 +303,14 @@ export class ApiClientRememberedDevicesComponent {
     this.tableUtilsService.onSortButtonClick(column, this.sort, DEFAULT_SORT);
   }
 
+  ariaSort(column: RememberedDeviceSortColumn): "ascending" | "descending" | "none" {
+    const { active, direction } = this.sort();
+    if (active !== column || direction === "") {
+      return "none";
+    }
+    return direction === "asc" ? "ascending" : "descending";
+  }
+
   filterByUser(device: RememberedDevice): void {
     if (!device.user) return;
     const user = device.user;

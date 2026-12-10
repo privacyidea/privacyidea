@@ -569,6 +569,20 @@ describe("ApiClientRememberedDevicesComponent", () => {
       expect(createdHeader?.textContent).toContain("keyboard_arrow_downward");
     });
 
+    it("should report the sort order of each sortable column as aria-sort", async () => {
+      const ariaSorts = () =>
+        Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("th")).map((header) =>
+          header.getAttribute("aria-sort")
+        );
+      await settle();
+      // user, realm, ip_address, user_agent, created_at, last_used_at, expires_at, actions
+      expect(ariaSorts()).toEqual([null, "none", "none", "none", "descending", "none", "none", null]);
+
+      component.onSortButtonClick("ip_address");
+      await settle();
+      expect(ariaSorts()).toEqual([null, "none", "ascending", "none", "none", "none", "none", null]);
+    });
+
     it("should toggle the default column between its two directions", async () => {
       component.onSortButtonClick("created_at");
       await settle();
