@@ -611,7 +611,7 @@ describe("EditAdditionalConditionsComponent", () => {
     });
 
     it("says that a future date is not within the time span for both within-last comparators", async () => {
-      for (const comparator of ["!date_within_last", "date_within_last"]) {
+      for (const comparator of ["!date_within_last", "date_within_last"] as const) {
         setCondition({ comparator });
         await flush();
         expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["!date_within_last"]);
@@ -629,7 +629,8 @@ describe("EditAdditionalConditionsComponent", () => {
     });
 
     it("shows the general text for a section or comparator it has no text for", async () => {
-      setCondition({ section: "live-check-section", comparator: "live-check-comparator" });
+      // Values the backend may send but the WebUI has no text for, so cast past the known keys.
+      setCondition({ section: "live-check-section" as never, comparator: "live-check-comparator" as never });
       await flush();
       expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
       expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
