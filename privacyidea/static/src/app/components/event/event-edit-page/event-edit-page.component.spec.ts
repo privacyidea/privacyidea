@@ -519,6 +519,13 @@ describe("EventEditPageComponent — edit mode", () => {
       expect(component.hasChanges()).toBe(false);
     });
 
+    it("should keep the edited event handler when only the module actions reload", () => {
+      const before = component.editEvent();
+      mockEventService.moduleActions.set({ ...mockEventService.moduleActions() });
+      fixture.detectChanges();
+      expect(component.editEvent()).toBe(before);
+    });
+
     it("should ignore the order of the conditions and options", () => {
       component.setNewConditions({ condB: "x", condA: "true" });
       component.setNewConditions({ condA: "true", condB: "x" });

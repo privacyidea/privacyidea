@@ -200,11 +200,14 @@ export class EventEditPageComponent implements OnDestroy {
     effect(() => {
       const handlers = this.eventService.eventHandlers() ?? [];
       if (!this.isNewEvent() && this.editEventId && !this.hasChanges()) {
-        const found = handlers.find((h) => String(h.id) === this.editEventId);
-        if (found) {
-          this.event.set(deepCopy(found));
-          this.editEvent.set(this.withBooleans(deepCopy(found)));
-        }
+        // The module actions are read by withBooleans only, a reload of them must not reset the form.
+        untracked(() => {
+          const found = handlers.find((h) => String(h.id) === this.editEventId);
+          if (found) {
+            this.event.set(deepCopy(found));
+            this.editEvent.set(this.withBooleans(deepCopy(found)));
+          }
+        });
       }
     });
 
