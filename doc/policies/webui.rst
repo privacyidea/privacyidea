@@ -785,6 +785,10 @@ privacyIDEA issues a JWT when a user or admin logs in to the WebUI.
 The default validity is 1 hour.
 You can specify different validity times in seconds.
 
+This validity is the session limit: activity in the WebUI does not extend it. The WebUI warns
+shortly before the session limit ends the session, and the user then logs in again. As a security
+limit, the session limit is an essential exception to WCAG 2.2.1 Timing Adjustable.
+
 .. versionadded:: 3.10
 
 .. _policy_session_persistence:
