@@ -8,6 +8,21 @@ from privacyidea.lib.containerclass import TokenContainerClass
 from privacyidea.lib.error import PolicyError
 
 
+def _check_key_value(ctx: click.Context, param: click.Parameter, value: str | None) -> str | None:
+    """
+    Check that an option value has the form "key=value". An empty value is no filter, like a missing option.
+
+    :param ctx: the click context
+    :param param: the option
+    :param value: the value of the option
+    :return: the unchanged value
+    :raises click.BadParameter: if the value is not empty and contains no "="
+    """
+    if value and "=" not in value:
+        raise click.BadParameter(f"'{value}' has no '='. Give the value as \"key=value\".", ctx=ctx, param=param)
+    return value
+
+
 def _get_container_list(serial: str = None, ctype: str = None, token_serial: str = None,
                         realm: str = None, template: str = None, description: str = None, assigned: bool = None,
                         resolver: str = None, info: str = None, last_auth_delta: str = None,
@@ -18,7 +33,8 @@ def _get_container_list(serial: str = None, ctype: str = None, token_serial: str
     """
 
     if info:
-        info_key, info_value = info.split("=")
+        # Only the first "=" separates the key from the value, the value can contain more of them
+        info_key, info_value = info.split("=", 1)
         info = {info_key: info_value}
 
     container_page = get_container_generator(serial=serial, ctype=ctype,
@@ -54,7 +70,7 @@ def _get_container_list(serial: str = None, ctype: str = None, token_serial: str
 @click.option('--description', '-d', help='Description of the container.')
 @click.option('--assigned', '-a', type=bool, default=None, help='Only show containers that are assigned to a user.')
 @click.option('--resolver', '-R', type=str, help='The resolver of the user.')
-@click.option('--info', '-i', type=str,
+@click.option('--info', '-i', type=str, callback=_check_key_value,
               help='An additional information from the container info table, given as "key=value".')
 @click.option('--last-auth-delta', '-l', type=str,
               help='The maximum time difference the last authentication may have to now, e.g. "1y", "14d", "1h" '

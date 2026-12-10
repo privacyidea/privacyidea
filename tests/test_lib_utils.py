@@ -23,6 +23,7 @@ from privacyidea.lib.utils import (parse_timelimit,
                                    parse_timedelta, to_unicode,
                                    parse_int, convert_column_to_unicode,
                                    truncate_comma_list, check_pin_contents, CHARLIST_CONTENTPOLICY,
+                                   generate_charlists_from_pin_policy,
                                    get_module_class, decode_base32check,
                                    get_client_ip, sanity_name_check, to_utf8,
                                    to_byte_string, hexlify_and_unicode,
@@ -632,6 +633,16 @@ class UtilsTestCase(MyTestCase):
         self.assertTrue(r)
         r, c = check_pin_contents("12345", "[1234]")
         self.assertFalse(r)
+
+        # A second sign after "+" is no character group, so the policy is refused like an unknown letter
+        for policy in ("+-c", "++c"):
+            with self.assertRaisesRegex(PolicyError, "Unknown character specifier in PIN policy."):
+                check_pin_contents("abc1", policy)
+            with self.assertRaisesRegex(PolicyError, "Unknown character specifier in PIN policy."):
+                generate_charlists_from_pin_policy(policy)
+        # A second sign after "-" excludes nothing more, these policies keep their result
+        self.assertEqual((False, "Not allowed character in PIN!"), check_pin_contents("abc1", "-+n"))
+        self.assertEqual((True, ""), check_pin_contents("abc1", "+cn"))
 
     def test_21_get_module_class(self):
         r = get_module_class("privacyidea.lib.auditmodules.sqlaudit", "Audit", "log")
