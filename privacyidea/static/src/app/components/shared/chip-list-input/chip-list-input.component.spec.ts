@@ -105,6 +105,14 @@ describe("ChipListInputComponent", () => {
     );
   });
 
+  it("names the info hint after the label of the field", async () => {
+    host.infoText.set("Explains the field.");
+    await render();
+
+    const button = root().querySelector("mat-form-field app-info-hint button")!;
+    expect(button.getAttribute("aria-label")).toBe("More information: Users");
+  });
+
   it("names the chip grid and the field", () => {
     expect(root().querySelector("mat-chip-grid")!.getAttribute("aria-label")).toBe("User list");
     expect(root().querySelector("mat-label")!.textContent).toBe("Users");

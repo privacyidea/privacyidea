@@ -17,6 +17,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { Platform } from "@angular/cdk/platform";
+import { MatTooltip } from "@angular/material/tooltip";
 import { By } from "@angular/platform-browser";
 import { InfoHintComponent } from "./info-hint.component";
 import { axe } from "@testing/axe";
@@ -53,6 +55,77 @@ describe("InfoHintComponent", () => {
     fixture.detectChanges();
     button = fixture.debugElement.query(By.css("button"));
     expect(button.nativeElement.getAttribute("aria-label")).toBe("About priority");
+  });
+
+  describe("accessible name", () => {
+    const label = () => fixture.debugElement.query(By.css("button")).nativeElement.getAttribute("aria-label");
+
+    it("names the hint after the field it explains", () => {
+      fixture.componentRef.setInput("fieldLabel", "Admin realms");
+      fixture.detectChanges();
+
+      expect(label()).toBe("More information: Admin realms");
+    });
+
+    it("prefers an explicit aria-label over the field label", () => {
+      fixture.componentRef.setInput("fieldLabel", "Admin realms");
+      fixture.componentRef.setInput("ariaLabel", "About priority");
+      fixture.detectChanges();
+
+      expect(label()).toBe("About priority");
+    });
+
+    it("falls back to a general name without aria-label and field label", () => {
+      expect(label()).toBe("More information");
+    });
+  });
+
+  describe("tooltip on click", () => {
+    const tooltip = () => fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
+    const button = () => fixture.debugElement.query(By.css("button")).nativeElement as HTMLButtonElement;
+
+    afterEach(() => jest.useRealTimers());
+
+    it("shows the tooltip when the button is clicked", () => {
+      jest.useFakeTimers();
+      button().click();
+      jest.advanceTimersByTime(500);
+      fixture.detectChanges();
+
+      expect(tooltip()._isTooltipVisible()).toBe(true);
+    });
+
+    it("keeps the tooltip open when the button is clicked while it is shown by hovering", () => {
+      jest.useFakeTimers();
+      button().dispatchEvent(new MouseEvent("mouseenter"));
+      jest.advanceTimersByTime(500);
+      fixture.detectChanges();
+      expect(tooltip()._isTooltipVisible()).toBe(true);
+
+      button().click();
+      jest.advanceTimersByTime(500);
+      fixture.detectChanges();
+
+      expect(tooltip()._isTooltipVisible()).toBe(true);
+    });
+
+    it("shows the tooltip after a short tap on a touch device", () => {
+      // Material decides on the touch path when the view is initialised, so the fixture is created anew.
+      (TestBed.inject(Platform) as unknown as { ANDROID: boolean }).ANDROID = true;
+      fixture = TestBed.createComponent(InfoHintComponent);
+      fixture.componentRef.setInput("text", "Explanation here.");
+      fixture.detectChanges();
+      jest.useFakeTimers();
+
+      button().dispatchEvent(new Event("touchstart", { bubbles: true }));
+      button().dispatchEvent(new Event("touchend", { bubbles: true }));
+      button().click();
+      jest.advanceTimersByTime(0);
+      jest.advanceTimersByTime(2000);
+      fixture.detectChanges();
+
+      expect(tooltip()._isTooltipVisible()).toBe(true);
+    });
   });
 
   it("does not pass a click on to its container", () => {

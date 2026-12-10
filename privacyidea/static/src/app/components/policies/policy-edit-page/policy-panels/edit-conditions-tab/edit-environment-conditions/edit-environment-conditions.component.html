@@ -53,6 +53,8 @@
       }
       <app-info-hint
         matSuffix
+        fieldLabel="Valid Time"
+        i18n-fieldLabel="@@policy.validTime"
         text="The local time of the privacyIDEA server. Both ends of a range count: 8-18 includes 18:00, so 0-23 ends at 23:00. For a whole day, use 0:00-23:59. In the scope webui, session settings do not change after the login."
         i18n-text="@@policy.conditionInfo.validTime" />
     </mat-form-field>
@@ -101,6 +103,8 @@
       }
       <app-info-hint
         matSuffix
+        fieldLabel="Client"
+        i18n-fieldLabel="@@common.client"
         text="The IP address that sends the request to privacyIDEA. Behind a reverse proxy or a RADIUS server, this is the proxy or the server, not the user's device. For the original client, configure Override Authorization Clients. Only exclusions match no client: use 0.0.0.0/0, ::/0, !10.2.0.1."
         i18n-text="@@policy.conditionInfo.client" />
     </mat-form-field>
@@ -134,6 +138,8 @@
     </mat-select>
     <app-info-hint
       matSuffix
+      fieldLabel="User Agent"
+      i18n-fieldLabel="@@common.userAgent"
       text="The name at the start of the User-Agent header: PAM.module/1.0 has the name PAM. Case does not matter. With a plugin, this is the plugin, not the browser. A request without a user agent matches only policies without one."
       i18n-text="@@policy.conditionInfo.userAgent" />
   </mat-form-field>

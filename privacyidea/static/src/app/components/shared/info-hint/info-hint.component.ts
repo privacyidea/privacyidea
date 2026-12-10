@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, input } from "@angular/core";
+import { Component, computed, input } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -37,5 +37,15 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 })
 export class InfoHintComponent {
   readonly text = input.required<string>();
-  readonly ariaLabel = input<string>($localize`:@@common.moreInformation:More information`);
+  /** The label of the field the hint explains, used to give the button a distinct name. */
+  readonly fieldLabel = input<string>("");
+  readonly ariaLabel = input<string>("");
+
+  protected readonly name = computed(
+    () =>
+      this.ariaLabel() ||
+      (this.fieldLabel()
+        ? $localize`:@@common.moreInformationAbout:More information: ${this.fieldLabel()}:FIELD:`
+        : $localize`:@@common.moreInformation:More information`)
+  );
 }

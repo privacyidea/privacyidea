@@ -45,6 +45,7 @@
   @if (infoText(); as text) {
     <app-info-hint
       matSuffix
+      [fieldLabel]="label()"
       [text]="text" />
   }
 </mat-form-field>

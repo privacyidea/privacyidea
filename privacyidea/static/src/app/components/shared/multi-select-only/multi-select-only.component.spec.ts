@@ -57,6 +57,25 @@ describe("MultiSelectOnlyComponent", () => {
       );
     });
 
+    const hintName = (): string | null => infoHint()!.querySelector("button")!.getAttribute("aria-label");
+
+    it("names the info hint after the label of the field", () => {
+      fixture.componentRef.setInput("label", "Select Realms");
+      fixture.componentRef.setInput("infoText", "Explains the field.");
+      fixture.detectChanges();
+
+      expect(hintName()).toBe("More information: Select Realms");
+    });
+
+    it("names the info hint after the aria-label when the field has no label", () => {
+      fixture.componentRef.setInput("label", "");
+      fixture.componentRef.setInput("ariaLabel", "Admin realms");
+      fixture.componentRef.setInput("infoText", "Explains the field.");
+      fixture.detectChanges();
+
+      expect(hintName()).toBe("More information: Admin realms");
+    });
+
     it("does not open the select when the info hint is clicked", () => {
       fixture.componentRef.setInput("items", ["A", "B"]);
       fixture.componentRef.setInput("infoText", "Explains the field.");
