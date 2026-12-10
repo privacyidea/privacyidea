@@ -21,6 +21,7 @@
     <div class="detail-title">
       <span
         class="detail-label"
+        [id]="actionLabelId"
         [innerHTML]="selectableAction().label | highlight: highlight()"></span>
     </div>
     @if (selectableAction().detail.desc; as description) {
@@ -51,7 +52,7 @@
             class="flex-2"
             label="Value"
             i18n-label="@@common.value"
-            [ariaLabel]="valueLabel()"
+            [ariaDescribedby]="actionLabelId"
             subscriptSizing="dynamic"
             i18n-placeholder="@@policy.selectOptions"
             placeholder="Select options..."
@@ -91,7 +92,7 @@
               <mat-select
                 #selectElement
                 [appErrorState]="valueForm().touched() && valueForm().invalid()"
-                [aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateSelectedActionValue($event.value)">
@@ -112,7 +113,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 type="text"
                 [formField]="textField"
                 (keydown.enter)="onEnter()" />
@@ -126,7 +127,7 @@
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 type="number"
                 [formField]="valueForm"
                 (keydown.enter)="onEnter()" />
@@ -144,7 +145,7 @@
                 cdkTextareaAutosize
                 [cdkAutosizeMinRows]="1"
                 [cdkAutosizeMaxRows]="8"
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 [formField]="textField"></textarea>
             </mat-form-field>
           }

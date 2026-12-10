@@ -117,6 +117,26 @@ describe("PolicyScopeEditComponent", () => {
     expect(spy).toHaveBeenCalledWith("");
   });
 
+  it("moves the focus to the scope select when the clear button removes itself by clearing the scope", () => {
+    fixture.componentRef.setInput("scope", "admin");
+    fixture.detectChanges();
+    component.scopeChange.subscribe((scope) => {
+      fixture.componentRef.setInput("scope", scope);
+      fixture.detectChanges();
+    });
+    const clearButton: HTMLButtonElement = fixture.nativeElement.querySelector("app-clear-button button");
+    clearButton.focus();
+    expect(document.activeElement).toBe(clearButton);
+
+    clearButton.click();
+    fixture.detectChanges();
+
+    const select = fixture.debugElement.query(By.directive(MatSelect));
+    expect(fixture.nativeElement.querySelector("app-clear-button")).toBeNull();
+    expect(document.activeElement).toBe(select.nativeElement);
+    expect(select.componentInstance.panelOpen).toBe(false);
+  });
+
   it("shows no clear button while the scope is empty or locked", () => {
     fixture.componentRef.setInput("scope", "");
     fixture.detectChanges();

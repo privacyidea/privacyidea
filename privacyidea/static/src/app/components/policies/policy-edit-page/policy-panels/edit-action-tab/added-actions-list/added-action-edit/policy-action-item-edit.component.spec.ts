@@ -37,6 +37,26 @@ import { INVALID_ACTION_VALUE } from "../../action-value.rule";
 import { PolicyActionItemEditComponent } from "./policy-action-item-edit.component";
 import { axe } from "@testing/axe";
 
+/**
+ * The value control has no aria-label of its own: the visible "Value" label names it and the action label
+ * describes it.
+ */
+function expectNamedByValueLabelAndDescribedBy(control: HTMLElement, actionText: string): void {
+  expect(control.hasAttribute("aria-label")).toBe(false);
+
+  const textOf = (id: string): string => document.getElementById(id)?.textContent ?? "";
+  if (control.tagName === "MAT-SELECT") {
+    const labelledBy = (control.getAttribute("aria-labelledby") ?? "").split(" ").filter(Boolean);
+    expect(labelledBy.some((id) => textOf(id).includes("Value"))).toBe(true);
+  } else {
+    const labels = (control as HTMLInputElement | HTMLTextAreaElement).labels;
+    expect(labels?.[0]?.textContent).toContain("Value");
+  }
+
+  const describedBy = (control.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+  expect(describedBy.some((id) => textOf(id).includes(actionText))).toBe(true);
+}
+
 describe("PolicyActionItemEditComponent", () => {
   let component: PolicyActionItemEditComponent;
   let fixture: ComponentFixture<PolicyActionItemEditComponent>;
@@ -140,22 +160,22 @@ describe("PolicyActionItemEditComponent", () => {
       }
     });
 
-    it("labels the value of a typed action Value with the required marker and keeps the action name as aria-label", () => {
+    it("labels the value of a typed action Value with the required marker and describes it by the action name", () => {
       fixture.componentRef.setInput("actionDetail", { type: "str", desc: "A string" } as PolicyActionDetail);
         fixture.detectChanges();
 
       expect(labelOf()).toBe("Value");
       expect(nativeStar()).not.toBeNull();
-      expect(field()!.querySelector("input")!.getAttribute("aria-label")).toBe("test_action");
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("input")!, "test_action");
     });
 
-    it("labels the value of a number action Value with the required marker", () => {
+    it("labels the value of a number action Value with the required marker and describes it by the action name", () => {
       fixture.componentRef.setInput("actionDetail", { type: "int", desc: "A number" } as PolicyActionDetail);
         fixture.detectChanges();
 
       expect(labelOf()).toBe("Value");
       expect(nativeStar()).not.toBeNull();
-      expect(field()!.querySelector("input")!.getAttribute("aria-label")).toBe("test_action");
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("input")!, "test_action");
     });
 
     it("labels the select of an action with three or more options Value with the required marker", () => {
@@ -164,17 +184,17 @@ describe("PolicyActionItemEditComponent", () => {
 
       expect(labelOf()).toBe("Value");
       expect(nativeStar()).not.toBeNull();
-      expect(field()!.querySelector("mat-select")!.getAttribute("aria-label")).toBe("test_action");
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("mat-select")!, "test_action");
     });
 
-    it("labels the multi select Value with the required marker and keeps the action name as aria-label", () => {
+    it("labels the multi select Value with the required marker and describes it by the action name", () => {
       fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] } as PolicyActionDetail);
         fixture.detectChanges();
 
       const multi = fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-form-field");
       expect(multi.querySelector("mat-label")?.textContent?.replace("*", "").trim()).toBe("Value");
       expect(multi.querySelector(".mat-mdc-form-field-required-marker")).not.toBeNull();
-      expect(multi.querySelector("mat-select").getAttribute("aria-label")).toBe("test_action");
+      expectNamedByValueLabelAndDescribedBy(multi.querySelector("mat-select"), "test_action");
     });
 
     it("shows a Value label with the required marker directly before the toggle group", () => {
@@ -270,16 +290,38 @@ describe("PolicyActionItemEditComponent", () => {
     expect(label.querySelector(".highlight")?.textContent).toBe("action");
   });
 
-  it("should name the value controls after the action", () => {
+  it("should name the value controls after their Value label and describe them by the action name", () => {
     const select = fixture.debugElement.query(By.directive(MatSelect)).nativeElement as HTMLElement;
-    expect(select.getAttribute("aria-label")).toBe("test_action");
+    expectNamedByValueLabelAndDescribedBy(select, "test_action");
 
     for (const type of ["str", "int", "text"] as const) {
       fixture.componentRef.setInput("actionDetail", { type, desc: "" });
       fixture.detectChanges();
       const control = fixture.debugElement.query(By.css(".detail-value input, .detail-value textarea"));
-      expect(control.nativeElement.getAttribute("aria-label")).toBe("test_action");
+      expectNamedByValueLabelAndDescribedBy(control.nativeElement, "test_action");
     }
+  });
+
+  it("should name the multi select after its Value label and describe it by the action name", () => {
+    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] });
+    fixture.detectChanges();
+    expectNamedByValueLabelAndDescribedBy(
+      fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select"),
+      "test_action"
+    );
+  });
+
+  it("gives every action row its own id for the action label", () => {
+    const first = fixture.nativeElement.querySelector(".detail-label") as HTMLElement;
+    const other = TestBed.createComponent(PolicyActionItemEditComponent);
+    other.componentRef.setInput("action", defaultAction);
+    other.componentRef.setInput("actionDetail", defaultDetail);
+    other.detectChanges();
+    const second = other.nativeElement.querySelector(".detail-label") as HTMLElement;
+
+    expect(first.id).not.toBe("");
+    expect(second.id).not.toBe("");
+    expect(first.id).not.toBe(second.id);
   });
 
   describe("value inputs", () => {
@@ -524,6 +566,7 @@ describe("PolicyActionItemEditComponent", () => {
     const row = (): HTMLElement => fixture.nativeElement.querySelector(".policy-action-item");
     const hint = (): HTMLElement | null => fixture.nativeElement.querySelector("mat-error");
     const input = (): HTMLInputElement => fixture.nativeElement.querySelector(".detail-value input");
+    const actionLabelId = (): string => fixture.nativeElement.querySelector(".detail-label").id;
     const typeValue = async (value: string) => {
       input().value = value;
       input().dispatchEvent(new Event("input"));
@@ -542,7 +585,7 @@ describe("PolicyActionItemEditComponent", () => {
       expect(hint()).toBeNull();
       expect(row().classList).not.toContain("invalid");
       expect(input().getAttribute("aria-invalid")).toBe("false");
-      expect(input().hasAttribute("aria-describedby")).toBe(false);
+      expect(input().getAttribute("aria-describedby")).toBe(actionLabelId());
       expect(component.errorHint()).toBeNull();
     });
 
@@ -554,7 +597,9 @@ describe("PolicyActionItemEditComponent", () => {
       expect(hint()?.getAttribute("role")).toBe("alert");
       expect(input().getAttribute("aria-required")).toBe("true");
       expect(input().hasAttribute("aria-invalid")).toBe(false);
-      expect(input().getAttribute("aria-describedby")).toBe(hint()?.id);
+      expect(input().getAttribute("aria-describedby")?.split(" ")).toEqual(
+        expect.arrayContaining([hint()!.id, actionLabelId()])
+      );
     });
 
     it("asks for a valid number when the number input holds text the browser cannot parse", async () => {

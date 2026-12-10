@@ -52,6 +52,8 @@ export interface SelectableAction {
   detail: PolicyActionDetail;
 }
 
+let nextId = 0;
+
 @Component({
   selector: "app-policy-action-item-new",
   standalone: true,
@@ -78,8 +80,10 @@ export class PolicyActionItemComponent {
   readonly highlight = input<string>("");
   readonly actionValue = input<string | number>();
 
-  // Names the value controls and the add button after the action they belong to.
+  // Names the toggle group after the action it belongs to.
   readonly valueLabel = computed(() => this.selectableAction().label);
+  // Describes the value controls with their action. Their name stays the visible label "Value".
+  protected readonly actionLabelId = `policy-action-label-${nextId++}`;
   readonly addLabel = computed(() => {
     const action = this.selectableAction().label;
     return $localize`:@@policy.addAction:Add ${action}:ACTION:`;
