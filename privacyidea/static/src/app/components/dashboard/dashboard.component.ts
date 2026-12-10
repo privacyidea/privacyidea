@@ -327,10 +327,17 @@ export class DashboardComponent implements OnDestroy {
     const cols = Math.min(Math.max(currentCols + dx, min.cols), max.cols);
     const rows = Math.min(Math.max(currentRows + dy, min.rows), max.rows);
     if (cols === currentCols && rows === currentRows) {
-      const message =
-        dx + dy > 0
-          ? $localize`:@@dashboard.widgetMaximumSize:${title}:title: has reached its maximum size`
-          : $localize`:@@dashboard.widgetMinimumSize:${title}:title: has reached its minimum size`;
+      // The width is also capped by the right edge of the field, which can come before the type's maximum width.
+      // The height has no such edge, since the field grows downwards.
+      const typeMaxCols = this.registry.get(widget.type)?.maxSize.cols ?? this.columns;
+      let message: string;
+      if (dx > 0 && cols < typeMaxCols) {
+        message = $localize`:@@dashboard.widgetReachesEdge:${title}:title: cannot grow further, it reaches the edge of the dashboard`;
+      } else if (dx + dy > 0) {
+        message = $localize`:@@dashboard.widgetMaximumSize:${title}:title: has reached its maximum size`;
+      } else {
+        message = $localize`:@@dashboard.widgetMinimumSize:${title}:title: has reached its minimum size`;
+      }
       void this.announcer.announce(message, "polite");
       return;
     }

@@ -585,6 +585,59 @@ describe("DashboardComponent", () => {
 
       expect(widget("tokens-1")).toMatchObject({ cols: 12, rows: 11 });
       expect(lastAnnouncement()).toBe("Token Usage has reached its maximum size");
+
+      press(cell("tokens-1"), "ArrowRight", true);
+
+      expect(widget("tokens-1")).toMatchObject({ cols: 12, rows: 11 });
+      expect(lastAnnouncement()).toBe("Token Usage has reached its maximum size");
+    });
+
+    it("says that the widget reaches the edge of the dashboard when the edge stops it below its maximum width", () => {
+      layoutService.moveWidgetTo("tokens-1", 18, 8);
+      fixture.detectChanges();
+
+      press(cell("tokens-1"), "ArrowRight", true);
+
+      expect(widget("tokens-1")).toMatchObject({ x: 18, cols: 6 });
+      expect(lastAnnouncement()).toBe("Token Usage cannot grow further, it reaches the edge of the dashboard");
+
+      layoutService.resizeWidget("tokens-1", 6, 11);
+      fixture.detectChanges();
+
+      press(cell("tokens-1"), "ArrowDown", true);
+
+      expect(widget("tokens-1")).toMatchObject({ cols: 6, rows: 11 });
+      expect(lastAnnouncement()).toBe("Token Usage has reached its maximum size");
+    });
+
+    it("says that a widget of an unregistered type reaches the edge of the dashboard", () => {
+      const unknown: WidgetInstance = {
+        id: "unknown-1",
+        type: "not-a-real-widget-type" as WidgetTypeId,
+        x: 20,
+        y: 8,
+        cols: 4,
+        rows: 4
+      };
+      layoutService.widgets.set([...layoutService.widgets(), unknown]);
+
+      component["resizeByKey"](unknown, 1, 0);
+
+      expect(lastAnnouncement()).toBe(
+        "not-a-real-widget-type cannot grow further, it reaches the edge of the dashboard"
+      );
+    });
+
+    it("says that the widget has reached its maximum size when its maximum width ends at the edge", () => {
+      layoutService.widgets.update((widgets) => widgets.filter((candidate) => candidate.id !== "pinned-1"));
+      layoutService.moveWidgetTo("tokens-1", 12, 0);
+      layoutService.resizeWidget("tokens-1", 12, 8);
+      fixture.detectChanges();
+
+      press(cell("tokens-1"), "ArrowRight", true);
+
+      expect(widget("tokens-1")).toMatchObject({ x: 12, cols: 12 });
+      expect(lastAnnouncement()).toBe("Token Usage has reached its maximum size");
     });
 
     it("does not grow the widget into another one", () => {
