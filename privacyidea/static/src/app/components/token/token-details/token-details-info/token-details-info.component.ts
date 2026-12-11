@@ -103,8 +103,33 @@ export class TokenDetailsInfoComponent {
   });
   protected authService: AuthServiceInterface = inject(AuthService);
 
+  private static readonly KEY_ALGORITHM_KEY = "key_algorithm";
+
+  private readonly keyAlgorithmLabels: Record<string, string> = {
+    rsa_4096: $localize`:@@token.keyAlgorithm.rsa4096:RSA 4096`,
+    secp256r1: $localize`:@@token.keyAlgorithm.secp256r1:ECDSA P-256`
+  };
+
+  isPushToken(): boolean {
+    return this.detailData?.().find((d) => d.keyMap.key === "tokentype")?.value === "push";
+  }
+
+  /** The stored entries without the hidden ones, and without the key algorithm while a push rollover is pending */
   visibleInfoKeys(value: Record<string, string>): string[] {
-    return Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
+    const keys = Object.keys(value).filter((k) => !this.hiddenInfoKeys.includes(k));
+    const rolloutState = this.detailData?.().find((d) => d.keyMap.key === "rollout_state")?.value;
+    if (this.isPushToken() && rolloutState === "clientwait") {
+      return keys.filter((k) => k !== TokenDetailsInfoComponent.KEY_ALGORITHM_KEY);
+    }
+    return keys;
+  }
+
+  /** The value of an info entry as shown, with a readable label for a stored key algorithm */
+  displayInfoValue(key: string, info: Record<string, string>): string {
+    if (key !== TokenDetailsInfoComponent.KEY_ALGORITHM_KEY) {
+      return info[key];
+    }
+    return this.keyAlgorithmLabels[info[key]] ?? info[key];
   }
 
   asInfoMap(value: unknown): Record<string, string> {

@@ -40,7 +40,7 @@ from privacyidea.lib.policies.conditions import ConditionSection
 from privacyidea.lib.policy import Match, SCOPE
 from privacyidea.lib.realm import realm_is_defined, get_ordered_resolvers
 from privacyidea.lib.remembered_device import parse_device_duration
-from privacyidea.lib.tokens.push_types import PushAction
+from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
 from privacyidea.lib.token import get_one_token, get_token_owner_without_lookup, get_tokens_from_serial_or_user
 from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.user import User
@@ -153,7 +153,47 @@ def get_pushtoken_add_config(g, params=None, user_obj=None):
     use_pia_scheme = Match.user(g, scope=SCOPE.ENROLL, action=PushAction.USE_PIA_SCHEME,
                                 user_object=user).allowed()
     params[PushAction.USE_PIA_SCHEME] = use_pia_scheme
+
+    # The value is always overwritten, so the request can not inject an algorithm.
+    params[PushAction.KEY_ALGORITHMS] = _get_push_key_algorithms(g, user)
     return params
+
+
+def _get_push_key_algorithms(g, user: User) -> list[str]:
+    """
+    Read the enrollment policy push_key_algorithms. The order of the policy value is the
+    preference of the admin, a value given twice keeps its first position.
+    Only the matching policies of the highest priority count, policies without a value are left out.
+
+    :param g: The request-local context with the policy object
+    :param user: The user the token is enrolled for
+    :return: The allowed key algorithms in the order of preference, only rsa_4096 without a policy
+    :raises PolicyError: On an unknown value in a policy of the highest priority or if two of them
+        define different lists
+    """
+    match = Match.user(g, scope=SCOPE.ENROLL, action=PushAction.KEY_ALGORITHMS, user_object=user)
+    # The policies are sorted by priority, the highest priority first
+    policies = match.policies(write_to_audit_log=False)
+    known_algorithms = {algorithm.value for algorithm in PushKeyAlgorithm}
+    parsed_policies = [(policy, list(dict.fromkeys(str(policy["action"].get(PushAction.KEY_ALGORITHMS, "")).split())))
+                       for policy in policies]
+    # A wildcard policy matches the action but names no algorithm, so it takes no part in the priority
+    parsed_policies = [(policy, algorithms) for policy, algorithms in parsed_policies if algorithms]
+    if not parsed_policies:
+        return [PushKeyAlgorithm.RSA_4096.value]
+    highest_priority = parsed_policies[0][0]["priority"]
+    kept_policies = [(policy, algorithms) for policy, algorithms in parsed_policies
+                     if policy["priority"] == highest_priority]
+    for _, algorithms in kept_policies:
+        unknown_algorithms = [algorithm for algorithm in algorithms if algorithm not in known_algorithms]
+        if unknown_algorithms:
+            raise PolicyError(f"Unknown value in the enrollment policy {PushAction.KEY_ALGORITHMS}: "
+                              f"{', '.join(unknown_algorithms)}")
+    if len({tuple(algorithms) for _, algorithms in kept_policies}) > 1:
+        raise PolicyError(f"There are policies with conflicting actions for {PushAction.KEY_ALGORITHMS}: "
+                          f"{sorted(policy['name'] for policy, _ in kept_policies)!r}")
+    g.audit_object.add_policy([policy["name"] for policy, _ in kept_policies])
+    return kept_policies[0][1]
 
 
 def get_token_user_attributes(serial: str):
