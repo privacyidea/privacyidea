@@ -31,6 +31,7 @@ import { FilterableTableService, FilterableTableServiceInterface } from "@servic
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { buildFilterParams, filterParamsEqual } from "@utils/filter.utils";
+import { NeedRegistry } from "@utils/need-registry.utils";
 import { catchError, Observable, shareReplay, throwError } from "rxjs";
 
 export type TokenApplications = TokenApplication[];
@@ -70,6 +71,7 @@ export interface MachineServiceInterface extends FilterableTableServiceInterface
   selectedApplicationType: WritableSignal<"ssh" | "offline">;
   isExactMatchKey(key: string): boolean;
   machinesResource: HttpResourceRef<PiResponse<Machines> | undefined>;
+  useMachinesWhile(needed: Signal<boolean>): void;
   tokenApplicationResource: HttpResourceRef<PiResponse<TokenApplications> | undefined>;
 
   deleteAssignMachineToToken(args: {
@@ -133,6 +135,9 @@ export interface MachineServiceInterface extends FilterableTableServiceInterface
 
   focusActiveInput(): void;
 }
+
+// The token types whose details show or change their machine attachments.
+const TOKEN_TYPES_WITH_MACHINES = ["sshkey", "hotp", "passkey"];
 
 @Injectable()
 export class MachineService extends FilterableTableService implements MachineServiceInterface {
@@ -235,18 +240,31 @@ export class MachineService extends FilterableTableService implements MachineSer
     computation: () => ({ active: "serial", direction: "asc" }) as Sort
   });
 
+  // The machine pickers on screen, each with whether it needs the machines right now.
+  private readonly pickerNeedsMachines = new NeedRegistry();
+
+  /**
+   * Loads the machines while `needed` is true, until the calling component is destroyed. A machine picker calls it
+   * from its injection context, so the machines are only requested once the picker is on screen.
+   *
+   * @param needed Whether the picker currently needs the machines.
+   */
+  useMachinesWhile(needed: Signal<boolean>): void {
+    this.pickerNeedsMachines.register(needed);
+  }
+
   machinesResource = httpResource<PiResponse<Machines>>(() => {
     // Do not load machines if the action is not allowed.
     if (!this.authService.actionAllowed("machinelist")) {
       return undefined;
     }
-    // Only load machines on the token applications or token details routes.
-    const onAllowedRoute =
+    // Load machines on the token applications and machines routes, elsewhere only for a machine picker on screen.
+    const needed =
       this.contentService.onTokensApplications() ||
-      this.contentService.onTokenDetails() ||
-      this.contentService.onConfigurationMachines();
+      this.contentService.onConfigurationMachines() ||
+      this.pickerNeedsMachines.anyNeeded();
 
-    if (!onAllowedRoute) {
+    if (!needed) {
       return undefined;
     }
 
@@ -271,6 +289,18 @@ export class MachineService extends FilterableTableService implements MachineSer
 
     if (!onAllowedRoute) {
       return undefined;
+    }
+    // The token details ask only for the shown token's applications, so they wait until its details are loaded, and
+    // only sshkey, hotp and passkey tokens show them.
+    if (this.contentService.onTokenDetails()) {
+      const token = this.tokenService.tokenDetailResourceValue()?.tokens?.[0];
+      if (
+        !token ||
+        token.serial !== this.tokenService.tokenSerial() ||
+        !TOKEN_TYPES_WITH_MACHINES.includes(token.tokentype)
+      ) {
+        return undefined;
+      }
     }
 
     const params = {
