@@ -27,7 +27,9 @@ import { UserDetailsComponent } from "./user-details.component";
 
 import { MatDialog } from "@angular/material/dialog";
 import { ActivatedRoute } from "@angular/router";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { AuditService } from "@services/audit/audit.service";
 import { AuthService } from "@services/auth/auth.service";
 import { AuthenticationLogService } from "@services/authentication-log/authentication-log.service";
@@ -207,7 +209,7 @@ describe("UserDetailsComponent", () => {
     expect(component.attributeDraft.canAddAttribute()).toBe(true);
   });
 
-  it("adding a custom attribute calls setUserAttribute and reloads userAttributesResource, then clears inputs", async () => {
+  it("adding a custom attribute calls setUserAttribute, reloads userAttributesResource and clears inputs", async () => {
     userServiceMock.attributeSetMap.set({
       department: ["sales", "finance"],
       customKey: ["2", "1"]

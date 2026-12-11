@@ -20,7 +20,9 @@ import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { of, Subject } from "rxjs";
 import { DialogService } from "./dialog.service";
 

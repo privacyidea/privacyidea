@@ -28,12 +28,20 @@ import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatSelectModule } from "@angular/material/select";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PARAMS, ROUTE_PATHS } from "@app/route_paths";
-import { MachineResolverHostsTabComponent } from "@components/machine-resolver/machine-resolver-hosts-tab/machine-resolver-hosts-tab.component";
-import { MachineResolverLdapTabComponent } from "@components/machine-resolver/machine-resolver-ldap-tab/machine-resolver-ldap-tab.component";
+import {
+  MachineResolverHostsTabComponent
+} from "@components/machine-resolver/machine-resolver-hosts-tab/machine-resolver-hosts-tab.component";
+import {
+  MachineResolverLdapTabComponent
+} from "@components/machine-resolver/machine-resolver-ldap-tab/machine-resolver-ldap-tab.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";

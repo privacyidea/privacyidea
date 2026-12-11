@@ -71,9 +71,12 @@ describe("conditional-access-policy-form", () => {
       expect(parseWholeNumber(text)).toBe(expected);
     });
 
-    it.each(["", "   ", "abc", "1.5", "NaN", "Infinity", "1e2", "+5", "0x10", "1_000"])("reads %j as no whole number", (text) => {
-      expect(parseWholeNumber(text)).toBeNull();
-    });
+    it.each(["", "   ", "abc", "1.5", "NaN", "Infinity", "1e2", "+5", "0x10", "1_000"])(
+      "reads %j as no whole number",
+      (text) => {
+        expect(parseWholeNumber(text)).toBeNull();
+      }
+    );
   });
 
   describe("toPolicyFormModel", () => {

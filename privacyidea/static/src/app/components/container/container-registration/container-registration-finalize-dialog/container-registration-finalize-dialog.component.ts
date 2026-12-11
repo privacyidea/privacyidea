@@ -21,7 +21,9 @@ import { MatButtonModule } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
-import { ContainerRegisterFinalizeData } from "@components/container/container-details/container-details-actions/container-details-actions.component";
+import {
+  ContainerRegisterFinalizeData
+} from "@components/container/container-details/container-details-actions/container-details-actions.component";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
 
 @Component({

@@ -27,7 +27,9 @@ import { MatProgressBarModule } from "@angular/material/progress-bar";
 import { MatOption, MatSelect } from "@angular/material/select";
 import { Router } from "@angular/router";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { FindSerialResultDialogComponent } from "@components/token/token-find-serial/find-serial-result-dialog/find-serial-result-dialog.component";
+import {
+  FindSerialResultDialogComponent
+} from "@components/token/token-find-serial/find-serial-result-dialog/find-serial-result-dialog.component";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";

@@ -21,7 +21,9 @@ import { MatTooltip } from "@angular/material/tooltip";
 import { RouterLink } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { WidgetHeaderPickerComponent } from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
+import {
+  WidgetHeaderPickerComponent
+} from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
 import {
   DEFAULT_METRICS_TIME_WINDOW,
   METRICS_TIME_WINDOWS,

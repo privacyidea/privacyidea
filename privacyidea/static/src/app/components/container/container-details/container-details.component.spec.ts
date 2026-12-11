@@ -23,8 +23,12 @@ import { signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ActivatedRoute, Router } from "@angular/router";
-import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
-import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import {
+  DetailsInfoCardComponent
+} from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import {
+  DetailsUserCardComponent
+} from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { By } from "@angular/platform-browser";
 import {
   ContainerDetailsComponent,

@@ -89,7 +89,7 @@ describe("IntegrationsService", () => {
     expect(httpMock.match(() => true).length).toBe(0);
   });
 
-  it("should request and populate integrations on the dashboard, policies, api-clients and authentication log routes", async () => {
+  it("should load integrations on the dashboard, policies, api-clients and authentication log routes", async () => {
     async function testLoadResource(routeUrl: string) {
       contentService.routeUrl.set(routeUrl);
       TestBed.tick();

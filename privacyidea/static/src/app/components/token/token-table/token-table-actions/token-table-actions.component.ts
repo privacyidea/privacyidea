@@ -20,7 +20,9 @@ import { Component, computed, DOCUMENT, inject, LOCALE_ID } from "@angular/core"
 
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";

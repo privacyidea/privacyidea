@@ -40,18 +40,42 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { ActivatedRoute } from "@angular/router";
 import { PiResponse } from "@app/app.component";
-import { DaypasswordConfigComponent } from "@components/configuration/token-type-config/token-types/daypassword-config/daypassword-config.component";
-import { EmailConfigComponent } from "@components/configuration/token-type-config/token-types/email-config/email-config.component";
-import { HotpConfigComponent } from "@components/configuration/token-type-config/token-types/hotp-config/hotp-config.component";
-import { QuestionnaireConfigComponent } from "@components/configuration/token-type-config/token-types/questionnaire-config/questionnaire-config.component";
-import { RadiusConfigComponent } from "@components/configuration/token-type-config/token-types/radius-config/radius-config.component";
-import { RemoteConfigComponent } from "@components/configuration/token-type-config/token-types/remote-config/remote-config.component";
-import { SmsConfigComponent } from "@components/configuration/token-type-config/token-types/sms-config/sms-config.component";
-import { TiqrConfigComponent } from "@components/configuration/token-type-config/token-types/tiqr-config/tiqr-config.component";
-import { TotpConfigComponent } from "@components/configuration/token-type-config/token-types/totp-config/totp-config.component";
-import { U2fConfigComponent } from "@components/configuration/token-type-config/token-types/u2f-config/u2f-config.component";
-import { WebauthnConfigComponent } from "@components/configuration/token-type-config/token-types/webauthn-config/webauthn-config.component";
-import { YubicoConfigComponent } from "@components/configuration/token-type-config/token-types/yubico-config/yubico-config.component";
+import {
+  DaypasswordConfigComponent
+} from "@components/configuration/token-type-config/token-types/daypassword-config/daypassword-config.component";
+import {
+  EmailConfigComponent
+} from "@components/configuration/token-type-config/token-types/email-config/email-config.component";
+import {
+  HotpConfigComponent
+} from "@components/configuration/token-type-config/token-types/hotp-config/hotp-config.component";
+import {
+  QuestionnaireConfigComponent
+} from "@components/configuration/token-type-config/token-types/questionnaire-config/questionnaire-config.component";
+import {
+  RadiusConfigComponent
+} from "@components/configuration/token-type-config/token-types/radius-config/radius-config.component";
+import {
+  RemoteConfigComponent
+} from "@components/configuration/token-type-config/token-types/remote-config/remote-config.component";
+import {
+  SmsConfigComponent
+} from "@components/configuration/token-type-config/token-types/sms-config/sms-config.component";
+import {
+  TiqrConfigComponent
+} from "@components/configuration/token-type-config/token-types/tiqr-config/tiqr-config.component";
+import {
+  TotpConfigComponent
+} from "@components/configuration/token-type-config/token-types/totp-config/totp-config.component";
+import {
+  U2fConfigComponent
+} from "@components/configuration/token-type-config/token-types/u2f-config/u2f-config.component";
+import {
+  WebauthnConfigComponent
+} from "@components/configuration/token-type-config/token-types/webauthn-config/webauthn-config.component";
+import {
+  YubicoConfigComponent
+} from "@components/configuration/token-type-config/token-types/yubico-config/yubico-config.component";
 import {
   ApiKeyData,
   YubikeyConfigComponent

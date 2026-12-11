@@ -22,10 +22,14 @@ import { EnrollmentResponse, TokenEnrollmentData } from "@app/mappers/token-api-
 import { getTokenApiPayloadMapper } from "@app/mappers/token-api-payload/token-api-payload-mapper-registry";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
-import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
+import {
+  EnrollTokenTypeSwitchComponent
+} from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { EnrollmentFlow } from "@components/token/token-enrollment/enrollment-flow";
 import { ENROLL_FORM_FIELD_OPTIONS } from "@components/token/token-enrollment/token-enrollment.constants";
-import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
+import {
+  TokenEnrollmentSuccessComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
 import { DialogAction } from "@models/dialog";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";

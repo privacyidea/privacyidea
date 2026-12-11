@@ -18,9 +18,13 @@
  **/
 import { NgClass } from "@angular/common";
 import { Component, computed, inject, input, signal } from "@angular/core";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { injectEditableField } from "@components/shared/details-shared/field-editing/editable-field";
-import { DetailsMultiSelectCellComponent } from "@components/shared/details-shared/value-cells/details-multi-select-cell/details-multi-select-cell.component";
+import {
+  DetailsMultiSelectCellComponent
+} from "@components/shared/details-shared/value-cells/details-multi-select-cell/details-multi-select-cell.component";
 import { EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import {

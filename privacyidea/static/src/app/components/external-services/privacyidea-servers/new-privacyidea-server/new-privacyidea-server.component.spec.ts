@@ -23,7 +23,9 @@ import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, ParamMap, Router, convertToParamMap, provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { AuthData, AuthService } from "@services/auth/auth.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
@@ -111,7 +113,7 @@ describe("NewPrivacyideaServerComponent", () => {
     );
   });
 
-  it("keeps Test enabled on an invalid server, sends no test request and focuses the first required field", async () => {
+  it("keeps Test enabled on an invalid server, sends no request and focuses the first required field", async () => {
     const testButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Send Test Request")
     )!;

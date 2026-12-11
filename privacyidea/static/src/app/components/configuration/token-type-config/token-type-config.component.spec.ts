@@ -451,7 +451,7 @@ describe("TokenTypeConfigComponent", () => {
         expect(saveButton().disabled).toBe(false);
       });
 
-      it("stays enabled while a partly filled panel has an empty required entry, which the form reports as invalid", async () => {
+      it("stays enabled while a partly filled panel has an empty required entry, so the form is invalid", async () => {
         jest.spyOn(component.authService, "actionAllowed").mockReturnValue(true);
         await typeInto('input[placeholder="https://www.privacyidea.org"]', "https://pi.example");
         expect(component.configForm().valid()).toBe(false);
@@ -472,7 +472,8 @@ describe("TokenTypeConfigComponent", () => {
 
         expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
         const firstInvalid = query(
-          ".mat-form-field-invalid input:not([type=hidden]), .mat-form-field-invalid textarea, .mat-form-field-invalid mat-select"
+          ".mat-form-field-invalid input:not([type=hidden]), " +
+            ".mat-form-field-invalid textarea, .mat-form-field-invalid mat-select"
         );
         expect(firstInvalid).not.toBeNull();
         expect(document.activeElement).toBe(firstInvalid);

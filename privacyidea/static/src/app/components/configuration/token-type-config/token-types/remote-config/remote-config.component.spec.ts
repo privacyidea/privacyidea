@@ -18,7 +18,9 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { RemoteConfigComponent } from "@components/configuration/token-type-config/token-types/remote-config/remote-config.component";
+import {
+  RemoteConfigComponent
+} from "@components/configuration/token-type-config/token-types/remote-config/remote-config.component";
 import { REMOTE_SERVER, REMOTE_VERIFY_SSL } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";

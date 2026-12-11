@@ -20,19 +20,29 @@ import { Component, input, viewChild } from "@angular/core";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollTokenBase } from "@components/token/token-enrollment/enroll-token-base";
 import { EnrollApplspecComponent } from "@components/token/token-enrollment/enroll-asp/enroll-applspec.component";
-import { EnrollCertificateComponent } from "@components/token/token-enrollment/enroll-certificate/enroll-certificate.component";
-import { EnrollDaypasswordComponent } from "@components/token/token-enrollment/enroll-daypassword/enroll-daypassword.component";
+import {
+  EnrollCertificateComponent
+} from "@components/token/token-enrollment/enroll-certificate/enroll-certificate.component";
+import {
+  EnrollDaypasswordComponent
+} from "@components/token/token-enrollment/enroll-daypassword/enroll-daypassword.component";
 import { EnrollEmailComponent } from "@components/token/token-enrollment/enroll-email/enroll-email.component";
 import { EnrollFoureyesComponent } from "@components/token/token-enrollment/enroll-foureyes/enroll-foureyes.component";
 import { EnrollHotpComponent } from "@components/token/token-enrollment/enroll-hotp/enroll-hotp.component";
-import { EnrollIndexedsecretComponent } from "@components/token/token-enrollment/enroll-indexsecret/enroll-indexedsecret.component";
+import {
+  EnrollIndexedsecretComponent
+} from "@components/token/token-enrollment/enroll-indexsecret/enroll-indexedsecret.component";
 import { EnrollMotpComponent } from "@components/token/token-enrollment/enroll-motp/enroll-motp.component";
 import { EnrollPaperComponent } from "@components/token/token-enrollment/enroll-paper/enroll-paper.component";
 import { EnrollPasskeyComponent } from "@components/token/token-enrollment/enroll-passkey/enroll-passkey.component";
 import { EnrollPushComponent } from "@components/token/token-enrollment/enroll-push/enroll-push.component";
-import { EnrollQuestionComponent } from "@components/token/token-enrollment/enroll-questionnaire/enroll-question.component";
+import {
+  EnrollQuestionComponent
+} from "@components/token/token-enrollment/enroll-questionnaire/enroll-question.component";
 import { EnrollRadiusComponent } from "@components/token/token-enrollment/enroll-radius/enroll-radius.component";
-import { EnrollRegistrationComponent } from "@components/token/token-enrollment/enroll-registration/enroll-registration.component";
+import {
+  EnrollRegistrationComponent
+} from "@components/token/token-enrollment/enroll-registration/enroll-registration.component";
 import { EnrollRemoteComponent } from "@components/token/token-enrollment/enroll-remote/enroll-remote.component";
 import { EnrollSmsComponent } from "@components/token/token-enrollment/enroll-sms/enroll-sms.component";
 import { EnrollSpassComponent } from "@components/token/token-enrollment/enroll-spass/enroll-spass.component";

@@ -21,10 +21,18 @@ import { Component, inject, Input, input, WritableSignal } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { ResyncTokenActionComponent } from "@components/token/token-details/token-details-actions/resync-token-action/resync-token-action.component";
-import { TestPasskeyActionComponent } from "@components/token/token-details/token-details-actions/test-passkey-action/test-passkey-action.component";
-import { SetPinActionComponent } from "@components/token/token-details/token-details-actions/set-pin-action/set-pin-action.component";
-import { TestOtpPinActionComponent } from "@components/token/token-details/token-details-actions/test-otp-pin-action/test-otp-pin-action.component";
+import {
+  ResyncTokenActionComponent
+} from "@components/token/token-details/token-details-actions/resync-token-action/resync-token-action.component";
+import {
+  TestPasskeyActionComponent
+} from "@components/token/token-details/token-details-actions/test-passkey-action/test-passkey-action.component";
+import {
+  SetPinActionComponent
+} from "@components/token/token-details/token-details-actions/set-pin-action/set-pin-action.component";
+import {
+  TestOtpPinActionComponent
+} from "@components/token/token-details/token-details-actions/test-otp-pin-action/test-otp-pin-action.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { TokenDetails } from "@services/token/token.service";
 

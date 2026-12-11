@@ -23,7 +23,9 @@ import { SystemService } from "@services/system/system.service";
 import { TokenService } from "@services/token/token.service";
 import { MockSystemService, MockTokenService } from "@testing/mock-services";
 import { ContainerTemplate } from "../../../../../services/container/container.service";
-import { TemplateAddedTokenRowComponent } from "../../container-template-edit-page/template-added-token-row/template-added-token-row.component";
+import {
+  TemplateAddedTokenRowComponent
+} from "../../container-template-edit-page/template-added-token-row/template-added-token-row.component";
 import { ContainerTemplateEditBodyComponent } from "./container-template-edit-body.component";
 
 const baseTemplate: ContainerTemplate = {

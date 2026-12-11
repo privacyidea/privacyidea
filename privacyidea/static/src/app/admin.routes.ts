@@ -31,7 +31,9 @@ import { LockedUsersComponent } from "@components/logs/locked-users/locked-users
 import { BlocklistComponent } from "@components/logs/blocklist/blocklist.component";
 import { MachineDetailsComponent } from "@components/configuration/machines/machine-details/machine-details.component";
 import { MachinesComponent } from "@components/configuration/machines/machines.component";
-import { PeriodicTaskEditComponent } from "@components/configuration/periodic-task/periodic-task-edit/periodic-task-edit.component";
+import {
+  PeriodicTaskEditComponent
+} from "@components/configuration/periodic-task/periodic-task-edit/periodic-task-edit.component";
 import { PeriodicTaskComponent } from "@components/configuration/periodic-task/periodic-task.component";
 import { SubscriptionComponent } from "@components/configuration/subscription/subscription.component";
 import { SystemConfigComponent } from "@components/configuration/system/system-config.component";
@@ -41,33 +43,55 @@ import { EventComponent } from "@components/event/event.component";
 import { CaConnectorsComponent } from "@components/external-services/ca-connectors/ca-connectors.component";
 import { ApiClientEditComponent } from "@components/policies/api-clients/api-client-edit/api-client-edit.component";
 import { ApiClientsComponent } from "@components/policies/api-clients/api-clients.component";
-import { NewCaConnectorComponent } from "@components/external-services/ca-connectors/new-ca-connector/new-ca-connector.component";
-import { NewPrivacyideaServerComponent } from "@components/external-services/privacyidea-servers/new-privacyidea-server/new-privacyidea-server.component";
-import { PrivacyideaServersComponent } from "@components/external-services/privacyidea-servers/privacyidea-servers.component";
-import { NewRadiusServerComponent } from "@components/external-services/radius-servers/new-radius-server/new-radius-server.component";
+import {
+  NewCaConnectorComponent
+} from "@components/external-services/ca-connectors/new-ca-connector/new-ca-connector.component";
+import {
+  NewPrivacyideaServerComponent
+} from "@components/external-services/privacyidea-servers/new-privacyidea-server/new-privacyidea-server.component";
+import {
+  PrivacyideaServersComponent
+} from "@components/external-services/privacyidea-servers/privacyidea-servers.component";
+import {
+  NewRadiusServerComponent
+} from "@components/external-services/radius-servers/new-radius-server/new-radius-server.component";
 import { RadiusServersComponent } from "@components/external-services/radius-servers/radius-servers.component";
-import { NewServiceIdComponent } from "@components/external-services/service-ids/new-service-id/new-service-id.component";
+import {
+  NewServiceIdComponent
+} from "@components/external-services/service-ids/new-service-id/new-service-id.component";
 import { ServiceIdsComponent } from "@components/external-services/service-ids/service-ids.component";
-import { NewSmsGatewayComponent } from "@components/external-services/sms-gateways/new-sms-gateway/new-sms-gateway.component";
+import {
+  NewSmsGatewayComponent
+} from "@components/external-services/sms-gateways/new-sms-gateway/new-sms-gateway.component";
 import { SmsGatewaysComponent } from "@components/external-services/sms-gateways/sms-gateways.component";
-import { NewSmtpServerComponent } from "@components/external-services/smtp-servers/new-smtp-server/new-smtp-server.component";
+import {
+  NewSmtpServerComponent
+} from "@components/external-services/smtp-servers/new-smtp-server/new-smtp-server.component";
 import { SmtpServersComponent } from "@components/external-services/smtp-servers/smtp-servers.component";
-import { NewTokengroupComponent } from "@components/external-services/tokengroups/new-tokengroup/new-tokengroup.component";
+import {
+  NewTokengroupComponent
+} from "@components/external-services/tokengroups/new-tokengroup/new-tokengroup.component";
 import { TokengroupsComponent } from "@components/external-services/tokengroups/tokengroups.component";
-import { MachineResolverDetailsComponent } from "@components/machine-resolver/machine-resolver-details/machine-resolver-details.component";
+import {
+  MachineResolverDetailsComponent
+} from "@components/machine-resolver/machine-resolver-details/machine-resolver-details.component";
 import { MachineResolverComponent } from "@components/machine-resolver/machine-resolver.component";
 import { NewsComponent } from "@components/news/news.component";
 import { PolicyEditPageComponent } from "@components/policies/policy-edit-page/policy-edit-page.component";
 import { UISettingsComponent } from "@components/configuration/ui-settings/ui-settings.component";
 import { PoliciesTableComponent } from "@components/policies/policies-table/policies-table.component";
 import { ConditionalAccessComponent } from "@components/conditional-access/conditional-access.component";
-import { ConditionalAccessEditPageComponent } from "@components/conditional-access/conditional-access-edit-page/conditional-access-edit-page.component";
+import {
+  ConditionalAccessEditPageComponent
+} from "@components/conditional-access/conditional-access-edit-page/conditional-access-edit-page.component";
 import { ChallengesTableComponent } from "@components/token/challenges-table/challenges-table.component";
 import { ContainerCreateComponent } from "@components/container/container-create/container-create.component";
 import { ContainerDetailsComponent } from "@components/container/container-details/container-details.component";
 import { ContainerTableComponent } from "@components/container/container-table/container-table.component";
 import { ContainerTemplatesComponent } from "@components/container/container-templates/container-templates.component";
-import { ContainerTemplateEditPageComponent } from "@components/container/container-templates/container-template-edit-page/container-template-edit-page.component";
+import {
+  ContainerTemplateEditPageComponent
+} from "@components/container/container-templates/container-template-edit-page/container-template-edit-page.component";
 import { TokenApplicationsComponent } from "@components/token/token-applications/token-applications.component";
 import { TokenDetailsComponent } from "@components/token/token-details/token-details.component";
 import { TokenEnrollmentComponent } from "@components/token/token-enrollment/token-enrollment.component";

@@ -20,7 +20,9 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatExpansionPanel } from "@angular/material/expansion";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
-import { TiqrConfigComponent } from "@components/configuration/token-type-config/token-types/tiqr-config/tiqr-config.component";
+import {
+  TiqrConfigComponent
+} from "@components/configuration/token-type-config/token-types/tiqr-config/tiqr-config.component";
 import {
   TIQR_AUTH_SERVER,
   TIQR_INFO_URL,

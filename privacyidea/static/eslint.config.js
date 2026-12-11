@@ -47,10 +47,8 @@ module.exports = defineConfig([
         {
           code: 120,
           ignoreUrls: true,
-          ignoreStrings: true,
-          ignoreTemplateLiterals: true,
           ignoreRegExpLiterals: true,
-          ignorePattern: "^import\\s.+\\sfrom\\s.+;$"
+          ignorePattern: "\\$localize`"
         }
       ]
     }

@@ -20,15 +20,26 @@ import { computed, inject, signal, Type } from "@angular/core";
 import { MatDialogRef } from "@angular/material/dialog";
 import { EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
-import { TokenCompleteEnrollmentFido2Component } from "@components/token/token-enrollment/token-complete-enrollment-fido2/token-complete-enrollment-fido2.component";
-import { TokenCompleteEnrollmentPushComponent } from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
-import { TokenCompleteEnrollmentTwoStepComponent } from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
-import { TokenEnrollmentDialogComponent } from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
+import {
+  TokenCompleteEnrollmentFido2Component
+} from "@components/token/token-enrollment/token-complete-enrollment-fido2/token-complete-enrollment-fido2.component";
+import {
+  TokenCompleteEnrollmentPushComponent
+} from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
+import {
+  TokenCompleteEnrollmentTwoStepComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
+import {
+  TokenEnrollmentDialogComponent
+} from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
 import {
   ENROLLMENT_CANCELLED,
   EnrollmentStepResult
 } from "@components/token/token-enrollment/token-enrollment.constants";
-import { TokenVerifyEnrollmentComponent } from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
+import {
+  TokenVerifyEnrollmentComponent
+} from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { TokenEnrollmentDialogData } from "@services/token/token.service";
 import { defer, finalize, firstValueFrom, Observable, Subject, tap } from "rxjs";

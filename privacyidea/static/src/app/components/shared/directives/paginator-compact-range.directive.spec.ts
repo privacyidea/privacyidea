@@ -299,7 +299,7 @@ describe("PaginatorCompactRangeDirective", () => {
     expect(rangeLabel().textContent?.trim()).toBe("1 – 10");
   });
 
-  it("does not re-enter itself across repeated change-detection passes (regression: a measure-by-mutating design looped here)", () => {
+  it("does not re-enter itself across repeated change-detection passes", () => {
     setGap(0);
     triggerResize();
     expect(rangeLabel().textContent?.trim()).toBe("1 – 10");

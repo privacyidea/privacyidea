@@ -18,7 +18,9 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { WebauthnConfigComponent } from "@components/configuration/token-type-config/token-types/webauthn-config/webauthn-config.component";
+import {
+  WebauthnConfigComponent
+} from "@components/configuration/token-type-config/token-types/webauthn-config/webauthn-config.component";
 import { WEBAUTHN_TRUST_ANCHOR_DIR } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";

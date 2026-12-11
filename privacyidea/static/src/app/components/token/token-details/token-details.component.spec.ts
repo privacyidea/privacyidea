@@ -57,8 +57,12 @@ import {
 } from "@testing/mock-services";
 import { MockHttpResourceRef } from "@testing/mock-services/mock-utils";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
-import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
-import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import {
+  DetailsInfoCardComponent
+} from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import {
+  DetailsUserCardComponent
+} from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { TokenDetailsComponent } from "./token-details.component";
 import { By } from "@angular/platform-browser";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -503,7 +507,8 @@ describe("TokenDetailsComponent", () => {
       .mockImplementation((action) => action === "enable" || action === "disable");
     const activationButton = (): HTMLButtonElement | undefined =>
       Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
-        (button) => button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
+        (button) =>
+          button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
       );
 
     // The mocked rights are no signal, so each step changes the state signal to re-render the header.
@@ -1037,7 +1042,10 @@ describe("TokenDetailsComponent", () => {
     const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
     component.isEditingUser.set(true);
 
-    component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as TokenDetailsComponent["infoChild"];
+    component.infoChild = {
+      canSave: signal(true),
+      saveInfo: jest.fn()
+    } as unknown as TokenDetailsComponent["infoChild"];
     component.isEditingInfo.set(true);
 
     await expect(component.saveAllInlineEdits()).resolves.toBe(true);

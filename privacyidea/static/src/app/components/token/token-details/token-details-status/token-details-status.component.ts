@@ -22,7 +22,9 @@ import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";

@@ -34,19 +34,33 @@ import { MatPaginator } from "@angular/material/paginator";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableDataSource } from "@angular/material/table";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
-import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
-import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
-import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
+import {
+  ContainerDetailsActionsComponent
+} from "@components/container/container-details/container-details-actions/container-details-actions.component";
+import {
+  ContainerDetailsRealmsComponent
+} from "@components/container/container-details/container-details-realms/container-details-realms.component";
+import {
+  ContainerDetailsStatesComponent
+} from "@components/container/container-details/container-details-states/container-details-states.component";
+import {
+  ContainerDetailsTokenTableComponent
+} from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
 import { ContainerAddTokenComponent } from "@components/shared/container-add-token/container-add-token.component";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
-import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
-import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import {
+  DetailsDescriptionCardComponent
+} from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import {
+  DetailsInfoCardComponent
+} from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import {
+  DetailsUserCardComponent
+} from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { infoDetailsKeyMap } from "@components/token/token-details/token-details.constants";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";

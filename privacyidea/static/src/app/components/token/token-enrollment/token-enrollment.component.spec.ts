@@ -27,10 +27,19 @@ import {
   TokenEnrollmentData
 } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { ENROLLMENT_CANCELLED } from "@components/token/token-enrollment/token-enrollment.constants";
-import { ContainerCreateDialogComponent } from "@components/container/container-create-dialog/container-create-dialog.component";
-import { TokenCompleteEnrollmentTwoStepComponent } from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
-import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
-import { TokenVerifyEnrollmentComponent } from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
+import {
+  ContainerCreateDialogComponent
+} from "@components/container/container-create-dialog/container-create-dialog.component";
+import {
+  TokenCompleteEnrollmentTwoStepComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
+import {
+  TokenEnrollmentSuccessComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
+import {
+  TokenVerifyEnrollmentComponent
+} from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
 import { environment } from "@env/environment";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { AuthService } from "@services/auth/auth.service";
@@ -69,12 +78,18 @@ import {
   NO_REGENERATE_TOKEN_TYPES,
   REGENERATE_AS_VALUES_TOKEN_TYPES
 } from "./token-enrollment.constants";
-import { TokenCompleteEnrollmentPushComponent } from "./token-complete-enrollment-push/token-complete-enrollment-push.component";
+import {
+  TokenCompleteEnrollmentPushComponent
+} from "./token-complete-enrollment-push/token-complete-enrollment-push.component";
 import { TokenEnrollmentDialogComponent } from "./token-enrollment-dialog/token-enrollment-dialog.component";
 import { TokenEnrollmentSelfServiceComponent } from "./token-enrollment.self-service.component";
 import { TokenEnrollmentWizardComponent } from "./token-enrollment.wizard.component";
-import { TokenEnrollmentSuccessWizardComponent } from "./token-enrollment-success/token-enrollment-success.wizard.component";
-import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
+import {
+  TokenEnrollmentSuccessWizardComponent
+} from "./token-enrollment-success/token-enrollment-success.wizard.component";
+import {
+  TokenEnrollmentTypeSelectorComponent
+} from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 import { MatTooltip } from "@angular/material/tooltip";
 import { By } from "@angular/platform-browser";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
@@ -415,7 +430,7 @@ describe("TokenEnrollmentComponent", () => {
         expect(component.enrollmentFlow.stepComponent()).toBe(TokenEnrollmentSuccessComponent);
       });
 
-      it("shows the first step of the token type in the enrollment dialog and resets once it deleted the token", async () => {
+      it("shows the token type's first step in the enrollment dialog and resets after deleting the token", async () => {
         tokenService.selectedTokenType.set({ key: "push", name: "Push", info: "", text: "" });
         const firstStep = jest.fn().mockReturnValue({ kind: "push" });
         installStrategy(component, {
@@ -1340,7 +1355,7 @@ describe("TokenEnrollmentComponent", () => {
         expect(active.closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
       });
 
-      it("reveals the description and the HOTP key with one click on Enroll and focuses the first of them", async () => {
+      it("reveals the description and HOTP key with one click on Enroll and focuses the first of them", async () => {
         tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
         const { freshFixture, button } = renderWithMissingDescription();
         const hotp = freshFixture.debugElement.query(By.directive(EnrollHotpComponent))

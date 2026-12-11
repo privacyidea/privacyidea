@@ -37,7 +37,9 @@ import { MatExpansionModule, MatExpansionPanel } from "@angular/material/expansi
 import { MatIconModule } from "@angular/material/icon";
 import { TokenEnrollmentData, TokenEnrollmentPayload } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { getTokenApiPayloadMapper } from "@app/mappers/token-api-payload/token-api-payload-mapper-registry";
-import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
+import {
+  EnrollTokenTypeSwitchComponent
+} from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { ENROLL_FORM_FIELD_OPTIONS } from "@components/token/token-enrollment/token-enrollment.constants";
 import { focusFirstInvalid } from "@utils/form-state.utils";
 import { tokenTypes } from "@utils/token.utils";

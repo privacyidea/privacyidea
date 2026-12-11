@@ -88,7 +88,8 @@ describe("parseBooleanValue", () => {
   });
 
   it("should call assert for an invalid string", () => {
-    const errMsg = "Initial value for parseBooleanValue must be \"true\", \"false\", \"1\" or \"0\" if string, but was invalid";
+    const errMsg = "Initial value for parseBooleanValue must be \"true\", \"false\", \"1\" or \"0\" if string, but " +
+      "was invalid";
     expect(() => parseBooleanValue("invalid")).toThrow(errMsg);
     expect(assert).toHaveBeenCalledWith(false, errMsg);
   });
@@ -103,7 +104,8 @@ describe("parseBooleanValue", () => {
 
   it("should call assert for an object", () => {
     const obj = {};
-    const errMsg = `Initial value for parseBooleanValue must be boolean, 0, 1, "true", "false", "1" or "0", but was ${obj}`;
+    const errMsg =
+      `Initial value for parseBooleanValue must be boolean, 0, 1, "true", "false", "1" or "0", but was ${obj}`;
     expect(() => parseBooleanValue(obj as unknown as boolean)).toThrow(errMsg);
     expect(assert).toHaveBeenCalledWith(false, errMsg);
   });

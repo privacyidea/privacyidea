@@ -18,7 +18,9 @@
  **/
 import { Directive, inject, InjectionToken, Signal, signal } from "@angular/core";
 import type { EnrollmentFlow } from "@components/token/token-enrollment/enrollment-flow";
-import { EnrolledTextState } from "@components/token/token-enrollment/token-enrolled-text/token-enrolled-text.component";
+import {
+  EnrolledTextState
+} from "@components/token/token-enrollment/token-enrolled-text/token-enrolled-text.component";
 import { DialogAction } from "@models/dialog";
 import { TokenEnrollmentDialogData } from "@services/token/token.service";
 import { Observable, of } from "rxjs";

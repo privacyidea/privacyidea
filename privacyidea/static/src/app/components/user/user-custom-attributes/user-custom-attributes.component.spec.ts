@@ -243,7 +243,9 @@ describe("UserCustomAttributesComponent", () => {
     expect(fixture.nativeElement.querySelector(".new-attribute-row")).not.toBeNull();
     expect(addButton()).toBeUndefined();
 
-    (fixture.nativeElement.querySelector(".new-attribute-row button[aria-label='Cancel']") as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector(".new-attribute-row button[aria-label='Cancel']") as HTMLButtonElement
+    ).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector(".new-attribute-row")).toBeNull();
     expect(addButton()).toBeDefined();
@@ -307,7 +309,9 @@ describe("UserCustomAttributesComponent", () => {
       (mode) => {
         openRow(mode);
 
-        const fields = fixture.nativeElement.querySelectorAll(".new-attribute-row mat-form-field") as NodeListOf<HTMLElement>;
+        const fields = fixture.nativeElement.querySelectorAll(
+          ".new-attribute-row mat-form-field"
+        ) as NodeListOf<HTMLElement>;
         expect(fields.length).toBe(2);
         fields.forEach((field) => {
           expect(field.querySelector("mat-label")).not.toBeNull();

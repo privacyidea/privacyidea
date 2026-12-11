@@ -26,8 +26,12 @@ import {
   EnrollmentFlowOptions
 } from "@components/token/token-enrollment/enrollment-flow";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
-import { TokenEnrollmentDialogComponent } from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
-import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
+import {
+  TokenEnrollmentDialogComponent
+} from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
+import {
+  TokenEnrollmentSuccessComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
 import { DialogService } from "@services/dialog/dialog.service";
 import { EnrollTokenArguments, TokenEnrollmentDialogData } from "@services/token/token.service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";

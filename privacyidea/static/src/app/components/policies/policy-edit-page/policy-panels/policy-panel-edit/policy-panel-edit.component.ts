@@ -20,9 +20,15 @@
 import { Component, computed, effect, inject, input, linkedSignal, model, output, viewChild } from "@angular/core";
 import { MatTabsModule } from "@angular/material/tabs";
 
-import { EditActionTabComponent } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/edit-action-tab.component";
-import { PolicyActionDrafts } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/policy-action-drafts";
-import { EditConditionsTabComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-conditions-tab.component";
+import {
+  EditActionTabComponent
+} from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/edit-action-tab.component";
+import {
+  PolicyActionDrafts
+} from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/policy-action-drafts";
+import {
+  EditConditionsTabComponent
+} from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-conditions-tab.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PolicyDetail } from "@services/policies/policies.service";
 import { touchAll } from "@utils/form-state.utils";

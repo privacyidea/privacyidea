@@ -20,7 +20,9 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
-import { RadiusConfigComponent } from "@components/configuration/token-type-config/token-types/radius-config/radius-config.component";
+import {
+  RadiusConfigComponent
+} from "@components/configuration/token-type-config/token-types/radius-config/radius-config.component";
 import { RADIUS_SERVER } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";

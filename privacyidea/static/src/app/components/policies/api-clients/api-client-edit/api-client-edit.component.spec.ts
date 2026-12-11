@@ -145,7 +145,7 @@ describe("ApiClientEditComponent", () => {
     expect(apiClientServiceMock.dismissIssuedKey).toHaveBeenCalled();
   });
 
-  it("should dismiss a lingering issued key again when the router reuses this instance for a different client", async () => {
+  it("should dismiss a lingering issued key when the router reuses this instance for another client", async () => {
     // The router can reuse this component instance across a same-route id change
     // (e.g. navigating directly from one client's detail page to another's), so a
     // plaintext key just issued for the previous client must not linger.

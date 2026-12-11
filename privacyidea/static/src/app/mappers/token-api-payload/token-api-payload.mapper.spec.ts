@@ -1568,15 +1568,35 @@ describe("boolean values of a stored payload and of the token info", () => {
 
   // [name, reader of the payload, field of the result, whether an absent key keeps the field absent]
   const payloadCases: [string, Reader, string, boolean][] = [
-    ["sms dynamic_phone", fromPayload(new SmsApiPayloadMapper(), "sms", "dynamic_phone"), "readNumberDynamically", true],
-    ["email dynamic_email", fromPayload(new EmailApiPayloadMapper(), "email", "dynamic_email"), "readEmailDynamically", false],
+    [
+      "sms dynamic_phone",
+      fromPayload(new SmsApiPayloadMapper(), "sms", "dynamic_phone"),
+      "readNumberDynamically",
+      true
+    ],
+    [
+      "email dynamic_email",
+      fromPayload(new EmailApiPayloadMapper(), "email", "dynamic_email"),
+      "readEmailDynamically",
+      false
+    ],
     ["hotp genkey", fromPayload(new HotpApiPayloadMapper(), "hotp", "genkey"), "generateOnServer", true],
     ["totp genkey", fromPayload(new TotpApiPayloadMapper(), "totp", "genkey"), "generateOnServer", true],
-    ["daypassword genkey", fromPayload(new DaypasswordApiPayloadMapper(), "daypassword", "genkey"), "generateOnServer", true],
+    [
+      "daypassword genkey",
+      fromPayload(new DaypasswordApiPayloadMapper(), "daypassword", "genkey"),
+      "generateOnServer",
+      true
+    ],
     ["applspec genkey", fromPayload(new ApplspecApiPayloadMapper(), "applspec", "genkey"), "generateOnServer", true],
     ["hotp 2stepinit", fromPayload(new HotpApiPayloadMapper(), "hotp", "2stepinit"), "twoStepInit", true],
     ["totp 2stepinit", fromPayload(new TotpApiPayloadMapper(), "totp", "2stepinit"), "twoStepInit", true],
-    ["remote remote.local_checkpin", fromPayload(new RemoteApiPayloadMapper(), "remote", "remote.local_checkpin"), "checkPinLocally", false],
+    [
+      "remote remote.local_checkpin",
+      fromPayload(new RemoteApiPayloadMapper(), "remote", "remote.local_checkpin"),
+      "checkPinLocally",
+      false
+    ],
     ["base rollover", fromPayload(new BaseApiPayloadMapper(), "hotp", "rollover"), "rollover", true]
   ];
   const field = (result: unknown, name: string) => (result as Record<string, unknown>)[name];

@@ -36,9 +36,13 @@ import {
 import { MatButton } from "@angular/material/button";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { Router } from "@angular/router";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
-import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
+import {
+  CertificateDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
@@ -69,10 +73,16 @@ import { catchError, firstValueFrom, map, of } from "rxjs";
 import { MatIcon } from "@angular/material/icon";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
-import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import {
+  DetailsDescriptionCardComponent
+} from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import {
+  DetailsInfoCardComponent
+} from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
-import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import {
+  DetailsUserCardComponent
+} from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";

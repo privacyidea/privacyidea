@@ -22,8 +22,12 @@ import { Component, computed, inject, input } from "@angular/core";
 
 import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { CopyPolicyDialogComponent } from "@components/policies/dialogs/copy-policy-dialog/copy-policy-dialog.component";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  CopyPolicyDialogComponent
+} from "@components/policies/dialogs/copy-policy-dialog/copy-policy-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";

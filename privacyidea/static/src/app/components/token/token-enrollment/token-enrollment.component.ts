@@ -59,12 +59,16 @@ import {
 } from "@components/container/container-create-dialog/container-create-dialog.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
+import {
+  EnrollTokenTypeSwitchComponent
+} from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { EnrollmentPinComponent } from "@components/shared/enrollment-pin/enrollment-pin.component";
 import { EnrollTokenBase } from "@components/token/token-enrollment/enroll-token-base";
 import { EnrollmentFlow } from "@components/token/token-enrollment/enrollment-flow";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
-import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
+import {
+  TokenEnrollmentSuccessComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
 import { UserAssignmentComponent } from "@components/token/user-assignment/user-assignment.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
@@ -79,7 +83,9 @@ import { VersioningService, VersioningServiceInterface } from "@services/version
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
 import { clearField, hasError, injectRevealInvalid, touchAll } from "@utils/form-state.utils";
 import { lastValueFrom, Observable } from "rxjs";
-import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
+import {
+  TokenEnrollmentTypeSelectorComponent
+} from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 import {
   CUSTOM_TOOLTIP_OPTIONS,
   ENROLL_FORM_FIELD_OPTIONS,

@@ -28,7 +28,9 @@ import {
 } from "./container-tokens-enrolled-dialog.component";
 import { BaseApiPayloadMapper, EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { By } from "@angular/platform-browser";
-import { TokenEnrollmentDataComponent } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
+import {
+  TokenEnrollmentDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
 import { TokenService, TokenTypeKey } from "@services/token/token.service";
 import { of, Subject } from "rxjs";
 import { MockTokenService } from "@testing/mock-services";

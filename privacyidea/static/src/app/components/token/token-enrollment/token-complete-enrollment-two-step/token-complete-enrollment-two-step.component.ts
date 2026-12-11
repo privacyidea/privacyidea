@@ -22,7 +22,9 @@ import { MatHint } from "@angular/material/form-field";
 import { MatError, MatFormField, MatInput, MatLabel } from "@angular/material/input";
 import { EnrollmentResponse, TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
-import { TokenEnrollmentDataComponent } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
+import {
+  TokenEnrollmentDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
 import { DialogAction } from "@models/dialog";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { ERR } from "@utils/form-rules.utils";

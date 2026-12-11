@@ -24,9 +24,17 @@ import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
 import { DomSanitizer } from "@angular/platform-browser";
 import { PiResponse } from "@app/app.component";
-import { ContainerCreatedDialogWizardComponent } from "@components/container/container-create/container-created-dialog/container-created-dialog.wizard.component";
-import { ContainerRegistrationCompletedDialogData } from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.component";
-import { ContainerRegistrationCompletedDialogWizardComponent } from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.wizard.component";
+import {
+  ContainerCreatedDialogWizardComponent
+} from "@components/container/container-create/container-created-dialog/container-created-dialog.wizard.component";
+import {
+  ContainerRegistrationCompletedDialogData
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.component";
+import {
+  ContainerRegistrationCompletedDialogWizardComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.wizard.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { environment } from "@env/environment";
 import {

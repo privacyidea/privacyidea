@@ -42,9 +42,13 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import {
   SaveAndExitDialogComponent,
   SaveAndExitDialogResult
@@ -52,7 +56,9 @@ import {
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { CustomAttributeDraft } from "@components/user/user-custom-attributes/custom-attribute-draft";
-import { UserCustomAttributesComponent } from "@components/user/user-custom-attributes/user-custom-attributes.component";
+import {
+  UserCustomAttributesComponent
+} from "@components/user/user-custom-attributes/user-custom-attributes.component";
 import { UserDetailsEditComponent } from "@components/user/user-details-edit/user-details-edit.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
@@ -71,8 +77,12 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { EditUserData, UserService, UserServiceInterface } from "@services/user/user.service";
 import { filter, firstValueFrom } from "rxjs";
-import { UserDetailsContainerTableComponent } from "./user-details-container-table/user-details-container-table.component";
-import { UserDetailsRememberedDevicesComponent } from "./user-details-remembered-devices/user-details-remembered-devices.component";
+import {
+  UserDetailsContainerTableComponent
+} from "./user-details-container-table/user-details-container-table.component";
+import {
+  UserDetailsRememberedDevicesComponent
+} from "./user-details-remembered-devices/user-details-remembered-devices.component";
 import { UserDetailsLockDialogComponent } from "./user-details-lock-dialog/user-details-lock-dialog.component";
 import { UserDetailsPinDialogComponent } from "./user-details-pin-dialog/user-details-pin-dialog.component";
 import { UserDetailsTokenTableComponent } from "./user-details-token-table/user-details-token-table.component";

@@ -31,7 +31,9 @@ import {
   viewChild,
   WritableSignal
 } from "@angular/core";
-import { PolicyActionSearchComponent } from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
+import {
+  PolicyActionSearchComponent
+} from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PolicyActionDetail, PolicyDetail } from "@services/policies/policies.service";
 import { ActionSelectorComponent } from "./action-selector/action-selector.component";

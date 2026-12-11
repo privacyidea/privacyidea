@@ -216,6 +216,7 @@ export class FilterValue {
   }
 }
 
+// eslint-disable-next-line @stylistic/max-len
 const PAIR_RE_SRC = String.raw`(?<=^|\s)([A-Za-z0-9_]+):\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|(.*?))(?=\s*(?:[A-Za-z0-9_]+:|$))`;
 
 function escapeRe(s: string): string {

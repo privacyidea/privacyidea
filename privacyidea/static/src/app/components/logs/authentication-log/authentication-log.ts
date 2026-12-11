@@ -86,7 +86,9 @@ import { TruncationTooltipDirective } from "@components/shared/directives/trunca
 import { BreakableCodeComponent } from "@components/shared/breakable-code/breakable-code.component";
 import { MultiSelectFilterComponent } from "@components/shared/multi-select-filter/multi-select-filter.component";
 import { MultiSelectFilterOption } from "@components/shared/multi-select-filter/multi-select-filter-option";
-import { MultiSelectMenuComponent } from "@components/shared/multi-select-filter/multi-select-menu/multi-select-menu.component";
+import {
+  MultiSelectMenuComponent
+} from "@components/shared/multi-select-filter/multi-select-menu/multi-select-menu.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ClientsService, ClientsServiceInterface } from "@services/clients/clients.service";
 import {

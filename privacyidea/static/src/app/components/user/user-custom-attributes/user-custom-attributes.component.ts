@@ -24,7 +24,9 @@ import { MatFormField, MatInput } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { injectRevealInvalid } from "@utils/form-state.utils";
 import { CustomAttributeDraft } from "./custom-attribute-draft";
 

@@ -26,7 +26,9 @@ import {
 } from "@angular/material/expansion";
 import { MatIcon } from "@angular/material/icon";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
-import { EnrollmentSecretComponent } from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
+import {
+  EnrollmentSecretComponent
+} from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { downloadBlob } from "@utils/download.utils";
 import { TokenRolloutState } from "@utils/value-label.utils";

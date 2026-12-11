@@ -202,7 +202,9 @@ export class SystemDocumentationDialogComponent
     this.downloadDocumentation();
     const anchor = document.createElement("a");
     const recipient = this.authService.hasSubscription() ? SUPPORT_EMAIL_ADDRESS : "";
-    anchor.href = `mailto:${recipient}?subject=${encodeURIComponent(this.emailSubject)}&body=${encodeURIComponent(this.emailBody(this.fileName))}`;
+    const subject = encodeURIComponent(this.emailSubject);
+    const body = encodeURIComponent(this.emailBody(this.fileName));
+    anchor.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
     anchor.target = "_blank";
     anchor.rel = "noopener";
     anchor.click();

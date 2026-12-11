@@ -26,8 +26,12 @@ import { By } from "@angular/platform-browser";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { PolicyEditPageComponent } from "@components/policies/policy-edit-page/policy-edit-page.component";
-import { PolicyActionSearchComponent } from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
-import { PolicyTab } from "@components/policies/policy-edit-page/policy-panels/policy-panel-edit/policy-panel-edit.component";
+import {
+  PolicyActionSearchComponent
+} from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
+import {
+  PolicyTab
+} from "@components/policies/policy-edit-page/policy-panels/policy-panel-edit/policy-panel-edit.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { AuthService } from "@services/auth/auth.service";
@@ -219,7 +223,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(component.canSave()).toBe(true);
   });
 
-  it("registers the validity of the added actions with the pending changes, so that leaving the page cannot save it", () => {
+  it("registers the added actions' validity with the pending changes, so leaving the page cannot save it", () => {
     component.addPolicyEdit({ name: "ValidName" });
     mockPanel().actionsValid.set(false);
 
@@ -228,7 +232,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(registered()).toBe(false);
   });
 
-  it("keeps the save button enabled while the panel reports invalid fields, but saves nothing and reveals them", async () => {
+  it("keeps the save button enabled with invalid fields in the panel, saves nothing and reveals them", async () => {
     const saveButton = () =>
       fixture.debugElement.query(By.css(".sticky-controls .action-button-primary")).nativeElement as HTMLButtonElement;
     component.addPolicyEdit({ name: "ValidName" });
@@ -307,7 +311,7 @@ describe("PolicyEditPageComponent – create mode", () => {
       expect(hasValidChanges()).toBe(false);
     });
 
-    it("does not report a collision while the save is pending, when the service already lists the new policy", async () => {
+    it("reports no collision while saving, when the service already lists the new policy", async () => {
       component.addPolicyEdit({ name: "new-policy" });
       let nameTakenDuringSave: boolean | undefined;
       jest.spyOn(policyService, "saveNewPolicy").mockImplementation(async () => {
@@ -386,7 +390,7 @@ describe("PolicyEditPageComponent – create mode", () => {
       expect(notificationService.error).toHaveBeenCalledWith("A policy with this name already exists.");
     });
 
-    it("does not save a name that the policy list reveals as taken after the pending-changes dialog opened", async () => {
+    it("does not save a name the policy list reveals as taken after the pending-changes dialog opened", async () => {
       const pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       const hasValidChanges = pendingChangesService.registerValidChanges.mock.calls[0][0] as () => boolean;
       const saveFromDialog = pendingChangesService.registerSave.mock.calls[0][0] as () => Promise<boolean>;
@@ -668,7 +672,7 @@ describe("PolicyEditPageComponent – edit mode", () => {
       expect(component.canSave()).toBe(false);
     });
 
-    it("registers the colliding rename as invalid with the pending changes, so that leaving the page cannot save it", () => {
+    it("registers the colliding rename as invalid with the pending changes, so leaving the page cannot save it", () => {
       component.addPolicyEdit({ name: "helpdesk", description: "changed" });
       const pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       fixture.detectChanges();
@@ -676,7 +680,7 @@ describe("PolicyEditPageComponent – edit mode", () => {
       expect(hasValidChanges()).toBe(false);
     });
 
-    it("does not report a collision while the save is pending, when the service already lists the renamed policy", async () => {
+    it("reports no collision while saving, when the service already lists the renamed policy", async () => {
       component.addPolicyEdit({ name: "renamed" });
       let nameTakenDuringSave: boolean | undefined;
       jest.spyOn(policyService, "savePolicyEdits").mockImplementation(async () => {

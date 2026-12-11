@@ -397,9 +397,9 @@ export class ResolverService implements ResolverServiceInterface {
 
   getDefaultResolverConfig(resolverType: string): Observable<PiResponse<unknown>> {
     return this.http
-      .get<
-        PiResponse<unknown>
-      >(this.resolverBaseUrl + encodeURIComponent(resolverType) + "/default", { headers: this.authService.getHeaders() })
+      .get<PiResponse<unknown>>(this.resolverBaseUrl + encodeURIComponent(resolverType) + "/default", {
+        headers: this.authService.getHeaders()
+      })
       .pipe(
         catchError((error) => {
           console.error(`Error during getting default resolver config for ${resolverType}:`, error);

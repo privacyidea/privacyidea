@@ -19,7 +19,9 @@
 import { HttpErrorResponse } from "@angular/common/http";
 import { getDebugNode, provideZonelessChangeDetection } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { WidgetHeaderPickerComponent } from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
+import {
+  WidgetHeaderPickerComponent
+} from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
 import { provideRouter } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -168,7 +170,7 @@ describe("ResolverTimingWidgetComponent", () => {
     expect(firstCell.textContent?.trim()).toBe("ldapresolver");
   });
 
-  it("should keep showing the timing data without resolverread instead of failing on the denied resolver list", async () => {
+  it("should show the timing data without resolverread instead of failing on the denied resolver list", async () => {
     authMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
     resolverMock.listResolvers.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 403, statusText: "Forbidden" }))

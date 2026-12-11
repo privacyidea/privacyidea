@@ -29,7 +29,9 @@ import {
   EMAIL_KEYS,
   TokenTypeConfigForm
 } from "@components/configuration/token-type-config/token-type-config.form";
-import { PanelIncompleteComponent } from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
+import {
+  PanelIncompleteComponent
+} from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
 import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { EMAIL_SMTP_SERVER_KEY, EMAIL_VALIDITY_TIME_KEY } from "@constants/token.constants";
 import { ERR } from "@utils/form-rules.utils";

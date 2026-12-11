@@ -22,7 +22,9 @@ import { MatIcon } from "@angular/material/icon";
 import { PiResponse } from "@app/app.component";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
-import { TokensNotCreatedCalloutComponent } from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
+import {
+  TokensNotCreatedCalloutComponent
+} from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
 import {
   ContainerRegisterData,
   ContainerService,

@@ -24,9 +24,17 @@ import { MatIcon } from "@angular/material/icon";
 import { Router } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
-import { ContainerRegistrationFinalizeDialogComponent } from "@components/container/container-registration/container-registration-finalize-dialog/container-registration-finalize-dialog.component";
-import { ContainerRegistrationInitDialogComponent } from "@components/container/container-registration/container-registration-init-dialog/container-registration-init-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  ContainerRegistrationFinalizeDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-registration/container-registration-finalize-dialog/container-registration-finalize-dialog.component";
+import {
+  ContainerRegistrationInitDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-registration/container-registration-init-dialog/container-registration-init-dialog.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import {
   ContainerRegisterData,

@@ -21,7 +21,10 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
-import { EditEnvironmentConditionsComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
+import {
+  EditEnvironmentConditionsComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
 import { ClientsDict, ClientsService } from "@services/clients/clients.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
 import { PolicyService } from "@services/policies/policies.service";

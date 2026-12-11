@@ -33,8 +33,12 @@ import { MatDivider } from "@angular/material/list";
 import { MatError, MatOption, MatSelect } from "@angular/material/select";
 import { MatTableModule } from "@angular/material/table";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
-import { HttpConfigComponent } from "@components/user/user-new-resolver/http-resolver/http-config/http-config.component";
-import { HttpGroupsAttributeComponent } from "@components/user/user-new-resolver/http-resolver/http-groups-attribute/http-groups-attribute.component";
+import {
+  HttpConfigComponent
+} from "@components/user/user-new-resolver/http-resolver/http-config/http-config.component";
+import {
+  HttpGroupsAttributeComponent
+} from "@components/user/user-new-resolver/http-resolver/http-groups-attribute/http-groups-attribute.component";
 import {
   AttributeMappingRow,
   HttpResolverComponent

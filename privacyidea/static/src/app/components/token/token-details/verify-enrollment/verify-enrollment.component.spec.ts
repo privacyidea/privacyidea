@@ -73,7 +73,7 @@ describe("VerifyEnrollmentComponent", () => {
     expect(snackSpy).not.toHaveBeenCalled();
   });
 
-  it("keeps Verify enabled with an empty OTP, sends nothing, shows the required error and focuses the field", async () => {
+  it("keeps Verify enabled with no OTP, sends nothing, shows the required error and focuses the field", async () => {
     component.otpValue.set("");
     fixture.detectChanges();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");

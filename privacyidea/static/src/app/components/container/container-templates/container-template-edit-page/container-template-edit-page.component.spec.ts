@@ -23,10 +23,18 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute, convertToParamMap, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { ContainerTemplateDeleteDialogComponent } from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
+import {
+  ContainerTemplateDeleteDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
 import { ContainerTemplate } from "@services/container/container.service";
-import { ContainerTemplateEditComponent } from "@components/container/container-templates/container-template-edit/container-template-edit.component";
-import { TemplateAddedTokenRowComponent } from "@components/container/container-templates/container-template-edit-page/template-added-token-row/template-added-token-row.component";
+import {
+  ContainerTemplateEditComponent
+} from "@components/container/container-templates/container-template-edit/container-template-edit.component";
+import {
+  TemplateAddedTokenRowComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/container-template-edit-page/template-added-token-row/template-added-token-row.component";
 import { ContainerTemplateService } from "@services/container-template/container-template.service";
 import { TokenEnrollmentPayload } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { AuthService } from "@services/auth/auth.service";

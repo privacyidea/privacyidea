@@ -17,8 +17,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Component, input, signal } from "@angular/core";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
-import { DetailsDefaultValueCellComponent } from "@components/shared/details-shared/value-cells/details-default-value-cell/details-default-value-cell.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailsDefaultValueCellComponent
+} from "@components/shared/details-shared/value-cells/details-default-value-cell/details-default-value-cell.component";
 import { injectEditableField } from "@components/shared/details-shared/field-editing/editable-field";
 import { EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
 
