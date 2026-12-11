@@ -328,8 +328,9 @@ def list_client_remembered_devices_api(client_id):
         user store it is looked up. It is matched exactly, and a login that does not
         resolve matches no device.
     :query ip_address: optional IP address to narrow the listing to; ``*`` is a wildcard.
-    :query user_agent: optional user agent to narrow the listing to; ``*`` is a wildcard,
-        which also makes the match case-insensitive.
+        The match ignores case.
+    :query user_agent: optional user agent to narrow the listing to; ``*`` is a wildcard.
+        The match ignores case.
     :query sortby: the column to sort by: ``created_at`` (default), ``last_used_at``,
         ``expires_at``, ``realm``, ``ip_address`` or ``user_agent``. Devices without a value sort
         first or last depending on the database.

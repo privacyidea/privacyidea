@@ -145,10 +145,12 @@ def match_condition(column: InstrumentedAttribute, value: str | list[str] | None
     wildcard values cost a ``LIKE`` each, so a list without wildcards stays a single indexed ``IN``.
 
     Plain values are matched with a plain ``IN`` so an index on the column can still be used. The match is
-    **case-sensitive on every backend**. Setting *case_insensitive* lowers both sides to match case-insensitively
-    instead -- note this defeats the column index (the ``LOWER()`` wrapper prevents an index seek), so it is the slower
-    path. Wildcard values always match case-insensitively (via ``ILIKE``), since the DB-default ``LIKE`` case semantics
-    differ per backend.
+    **case-sensitive on every backend** only for a column pinned with
+    :func:`~privacyidea.models.utils.case_sensitive_unicode`; any other column follows the collation the database was
+    set up with, which on MySQL/MariaDB usually ignores case. Setting *case_insensitive* lowers both sides to match
+    case-insensitively instead -- note this defeats the column index (the ``LOWER()`` wrapper prevents an index seek),
+    so it is the slower path. Wildcard values always match case-insensitively (via ``ILIKE``), since the DB-default
+    ``LIKE`` case semantics differ per backend.
     """
     if value is None:
         return None

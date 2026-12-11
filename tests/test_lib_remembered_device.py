@@ -589,7 +589,8 @@ class RememberedDeviceLibTestCase(MyTestCase):
                  ({"ip_address": "10.0.0.*"}, {"office", "office_two"}),
                  ({"ip_address": "10.0.0"}, set()),
                  ({"user_agent": "*keycloak*"}, {"office_two"}),
-                 ({"user_agent": "privacyidea-keycloak/1.5"}, set()),
+                 # Case-insensitive on every database, not only where the collation ignores case
+                 ({"user_agent": "privacyidea-keycloak/1.5"}, {"office_two"}),
                  # % and _ match literally, only * is a wildcard
                  ({"user_agent": "100%_*"}, {"remote"}),
                  ({"user_agent": "100__*"}, set()),

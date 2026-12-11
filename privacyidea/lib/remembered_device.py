@@ -772,10 +772,12 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
     first unless sorted otherwise, optionally restricted to a set of realms
     and/or narrowed to a single realm, to one user, an IP address and a user agent.
 
-    The IP address and user agent match exactly, or with ``*`` as the only
-    wildcard (see :func:`~privacyidea.lib.sqlutils.match_condition`). Every
-    condition is combined with the client id, so a wildcard that no index can
-    serve still only reads the rows of this one client.
+    The IP address and user agent match the whole value, or with ``*`` as the
+    only wildcard (see :func:`~privacyidea.lib.sqlutils.match_condition`). They
+    are matched case-insensitively on purpose, as a plain comparison would
+    behave differently depending on the database configuration and collation.
+    Every condition is combined with the client id, so a match that no index
+    can serve still only reads the rows of this one client.
 
     Paginated: a client shared across many browsers/devices per user can
     accumulate a very large number of devices, and returning them all in one
@@ -791,8 +793,7 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
     :param identity: if given, only devices bound to this user identity are considered
         (see :func:`find_user_identity`)
     :param ip_address: if given, only devices whose IP address matches it are considered
-    :param user_agent: if given, only devices whose user agent matches it (case-insensitively
-        with a wildcard) are considered
+    :param user_agent: if given, only devices whose user agent matches it are considered
     :param sort_by: the column to sort by, one of :data:`SORTABLE_DEVICE_COLUMNS`
     :param sort_dir: ``asc`` or ``desc``, see :func:`device_sort_order`
     :param page: 1-indexed page number
@@ -812,7 +813,7 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         # Together with the client id, this is the ix_remembered_devices_identity index
         query = query.filter_by(resolver=identity.resolver, user_id=identity.user_id, realm_id=identity.realm_id)
     for column, value in ((RememberedDevice.ip_address, ip_address), (RememberedDevice.user_agent, user_agent)):
-        condition = match_condition(column, value)
+        condition = match_condition(column, value, case_insensitive=True)
         if condition is not None:
             query = query.filter(condition)
     if sort_by == "realm":
