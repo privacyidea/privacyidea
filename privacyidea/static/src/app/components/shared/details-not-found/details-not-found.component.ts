@@ -38,10 +38,10 @@ export class DetailsNotFoundComponent implements AfterViewInit {
   readonly heading = input.required<string>();
 
   private readonly liveAnnouncer = inject(LiveAnnouncer);
-  private readonly message = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngAfterViewInit(): void {
-    const hint = this.message.nativeElement.querySelector(".details-not-found-hint")?.textContent?.trim();
+    const hint = this.host.nativeElement.querySelector(".details-not-found-hint")?.textContent?.trim();
     // The period makes screen readers pause between the heading and the sentence
     const text = [this.heading().trim(), hint].filter(Boolean).join(". ");
     if (text) {
