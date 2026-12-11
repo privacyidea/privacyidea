@@ -159,4 +159,40 @@ test.describe("dashboard edit mode", () => {
       }
     });
   });
+
+  test.describe("keyboard move", () => {
+    test.use({ viewport: { width: 1400, height: 650 } });
+
+    test("moving a widget up past the top of the field keeps a gap above it", async ({ page }) => {
+      test.skip(!(await editDashboard(page)), "no dashboard sub-navigation for this admin");
+      try {
+        const cell = page.locator(".widget-cell[tabindex]").first();
+        const scroller = page.locator(".dashboard-field-scroll");
+        await cell.focus();
+        await page.keyboard.press("ArrowDown");
+        await settle(page);
+
+        // Puts the top of the cell 2 px below the top of the scrollport.
+        await page.evaluate(() => {
+          const s = document.querySelector<HTMLElement>(".dashboard-field-scroll")!;
+          const c = document.querySelector<HTMLElement>(".widget-cell[tabindex]")!;
+          s.scrollTop += c.getBoundingClientRect().top - s.getBoundingClientRect().top - 2;
+        });
+        await settle(page);
+        const gap = async () =>
+          (await cell.evaluate((c) => c.getBoundingClientRect().top)) -
+          (await scroller.evaluate((s) => s.getBoundingClientRect().top));
+        expect(Math.abs((await gap()) - 2), "the cell sits 2 px below the top before the move").toBeLessThanOrEqual(1);
+
+        await expect(cell).toBeFocused();
+        await page.keyboard.press("ArrowUp");
+        await settle(page);
+        await expect
+          .poll(gap, { message: "gap between the moved cell and the top of the scrollport" })
+          .toBeGreaterThanOrEqual(5);
+      } finally {
+        await cancelEdit(page);
+      }
+    });
+  });
 });

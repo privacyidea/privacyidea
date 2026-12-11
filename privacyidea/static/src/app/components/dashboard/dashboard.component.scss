@@ -54,6 +54,8 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 16px;
+  // scrollIntoView with block "nearest" then keeps the field padding, so a moved widget's focus ring stays visible.
+  scroll-padding: 16px;
 }
 
 .dashboard-bottom-fade {
