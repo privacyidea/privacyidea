@@ -562,8 +562,8 @@ export class ContainerService extends FilterableTableService implements Containe
   }
 
   containersForTokenTypeResource = httpResource<PiResponse<ContainerDetails>>(() => {
-    // Do not load containers if the action is not allowed, or we are not on the container details page
-    if (!this.authService.actionAllowed("container_list")) {
+    // Listing needs container_list, and both pickers that offer the containers show only with container_add_token.
+    if (!this.authService.actionAllowed("container_list") || !this.authService.actionAllowed("container_add_token")) {
       return undefined;
     }
 
@@ -577,11 +577,8 @@ export class ContainerService extends FilterableTableService implements Containe
       if (!this.tokenService.tokenDetailResource.hasValue() || this.tokenInContainer()) {
         return undefined;
       }
-      // Only the container field offers them, once it is open, and only to admins who may add the token.
-      if (
-        !this.authService.actionAllowed("container_add_token") ||
-        !this.pickerNeedsContainersForTokenType.anyNeeded()
-      ) {
+      // Only the container field offers them, once it is open.
+      if (!this.pickerNeedsContainersForTokenType.anyNeeded()) {
         return undefined;
       }
     }

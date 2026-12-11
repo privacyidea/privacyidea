@@ -1411,10 +1411,19 @@ describe("TokenEnrollmentComponent", () => {
     beforeEach(async () => {
       authServiceMock.authData.set({
         ...authServiceMock.authData()!,
-        rights: ["userlist", "container_list", "enrollpin"],
+        rights: ["userlist", "container_add_token", "enrollpin"],
         require_description: ["hotp"]
       });
       await flushFixture(fixture);
+    });
+
+    it("offers adding the token to a container only with container_add_token", async () => {
+      const heading = () => (fixture.nativeElement as HTMLElement).textContent?.includes("Add Token to a Container");
+      expect(heading()).toBe(true);
+
+      authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["userlist", "container_list"] });
+      await flushFixture(fixture);
+      expect(heading()).toBe(false);
     });
 
     it("reports no changes before any control is touched", () => {
