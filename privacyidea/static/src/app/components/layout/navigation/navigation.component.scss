@@ -258,6 +258,15 @@ $bar-gradient-end-dark: #464646;
   flex: 1 1 auto;
 }
 
+// The section's links form their own navigation landmark inside the toolbar and lay out like its direct items.
+.sub-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .footer-text {
   font-size: 12px;
   color: var(--mat-sys-on-surface-variant);

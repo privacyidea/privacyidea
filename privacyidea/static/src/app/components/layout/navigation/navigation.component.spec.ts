@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { provideHttpClient } from "@angular/common/http";
+import { Component } from "@angular/core";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { provideLocationMocks } from "@angular/common/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -55,6 +56,7 @@ import { SystemService } from "@services/system/system.service";
 import { UserSettingsService } from "@services/user-settings/user-settings.service";
 import { MockUserSettingsService } from "@testing/mock-services/mock-user-settings-service";
 import { axe } from "@testing/axe";
+import { UserUtilsPanelComponent } from "@components/layout/user-utils-panel/user-utils-panel.component";
 
 interface NavigationComponentPrivate {
   getFilteredNavItems: () => NavItem[];
@@ -559,5 +561,199 @@ describe("NavigationComponent (async, no RouterTestingModule, no MatSnackBar)", 
     fixture.detectChanges();
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  });
+});
+
+// Stands in for the user panel of the primary toolbar, which needs the token, container and machine services.
+@Component({ selector: "app-user-utils-panel", standalone: true, template: "" })
+class StubUserUtilsPanelComponent {}
+
+describe("NavigationComponent secondary toolbar (rendered template)", () => {
+  let fixture: ComponentFixture<NavigationComponent>;
+  let contentService: MockContentService;
+  let authService: MockAuthService;
+
+  const ALL_SUB_NAV_RIGHTS = [
+    "auditlog",
+    "authentication_log_read",
+    "clienttype",
+    "user_lock_read",
+    "blocklist_read",
+    "configread",
+    "machinelist",
+    "mresolverread",
+    "periodictask_read",
+    "smtpserver_read",
+    "radiusserver_read",
+    "caconnectorread",
+    "privacyideaserver_read",
+    "tokengroup_list",
+    "serviceid_list",
+    "importtokens",
+    "getchallenges",
+    "api_client_list",
+    "eventhandling_read"
+  ];
+
+  beforeAll(() => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: (q: string) => ({
+        matches: false,
+        media: q,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn()
+      })
+    });
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [NavigationComponent],
+      providers: [
+        DashboardLayoutService,
+        provideRouter([]),
+        provideLocationMocks(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useClass: MockUserService },
+        { provide: ContentService, useClass: MockContentService },
+        { provide: AuthService, useClass: MockAuthService },
+        { provide: SessionTimerService, useClass: MockSessionTimerService },
+        { provide: NotificationService, useClass: MockNotificationService },
+        { provide: ConfigService, useClass: MockConfigService },
+        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        { provide: RealmService, useClass: MockRealmService },
+        { provide: DocumentationService, useClass: MockDocumentationService },
+        { provide: PeriodicTaskService, useClass: MockPeriodicTaskService },
+        { provide: EventService, useClass: MockEventService },
+        { provide: SystemService, useClass: MockSystemService },
+        { provide: UserSettingsService, useClass: MockUserSettingsService },
+        PendingChangesService,
+        MockLocalService
+      ]
+    })
+      .overrideComponent(NavigationComponent, {
+        remove: { imports: [UserUtilsPanelComponent] },
+        add: { imports: [StubUserUtilsPanelComponent] }
+      })
+      .compileComponents();
+
+    contentService = TestBed.inject(ContentService) as unknown as MockContentService;
+    authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authService.authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ALL_SUB_NAV_RIGHTS,
+      admin_dashboard: true,
+      rss_age: 14
+    });
+  });
+
+  function render(url: string, onDashboard = false): HTMLElement {
+    contentService.routeUrl.set(url);
+    contentService.onDashboard.set(onDashboard);
+    fixture = TestBed.createComponent(NavigationComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const SECTIONS: { section: string; url: string; label: string; onDashboard?: boolean }[] = [
+    { section: "dashboard", url: ROUTE_PATHS.DASHBOARD, label: "Dashboard", onDashboard: true },
+    { section: "token", url: ROUTE_PATHS.TOKENS, label: "Token" },
+    { section: "users", url: ROUTE_PATHS.USERS, label: "Users" },
+    { section: "policies", url: ROUTE_PATHS.POLICIES, label: "Policies" },
+    { section: "subscription", url: ROUTE_PATHS.SUBSCRIPTION, label: "Subscription" },
+    { section: "logs", url: ROUTE_PATHS.AUDIT, label: "Audit" },
+    { section: "config", url: ROUTE_PATHS.CONFIGURATION_SYSTEM, label: "Configuration" },
+    { section: "external_services", url: ROUTE_PATHS.EXTERNAL_SERVICES_SMTP, label: "External Services" }
+  ];
+
+  describe.each(SECTIONS)("on the $section section", ({ url, label, onDashboard }) => {
+    it(`renders one sub nav named "${label}" that holds the links of the section`, () => {
+      const root = render(url, onDashboard);
+      const toolbar = root.querySelector(".secondary-toolbar") as HTMLElement;
+      const subNavs = toolbar.querySelectorAll("nav.sub-nav");
+      expect(subNavs.length).toBe(1);
+      const subNav = subNavs[0] as HTMLElement;
+      expect(subNav.hasAttribute("data-overflow-items")).toBe(true);
+      expect(subNav.getAttribute("aria-label")).toBe(label);
+      expect(subNav.querySelectorAll("a").length).toBeGreaterThan(0);
+      // Every link of the toolbar outside the open-source footer text is a sub-nav link.
+      const strayLinks = Array.from(toolbar.querySelectorAll("a")).filter(
+        (a) => !a.closest("nav.sub-nav") && !a.closest(".footer-text")
+      );
+      expect(strayLinks).toEqual([]);
+    });
+
+    it("keeps the footer, the help buttons and the version outside the sub nav", () => {
+      const root = render(url, onDashboard);
+      const toolbar = root.querySelector(".secondary-toolbar") as HTMLElement;
+      for (const selector of [".footer-text", ".footer-icons", ".spacer", ".docs-button-full", ".translate-button", ".version-text"]) {
+        const el = toolbar.querySelector(selector);
+        expect({ selector, present: !!el }).toEqual({ selector, present: true });
+        expect({ selector, inSubNav: !!el?.closest("nav.sub-nav") }).toEqual({ selector, inSubNav: false });
+      }
+    });
+
+    it("places the sub nav after the main navigation in DOM order", () => {
+      const root = render(url, onDashboard);
+      const mainNav = root.querySelector("nav.main-nav") as HTMLElement;
+      const subNav = root.querySelector("nav.sub-nav") as HTMLElement;
+      expect(subNav).toBeTruthy();
+      expect(mainNav.compareDocumentPosition(subNav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it("keeps the dashboard edit button outside the sub nav", () => {
+    const root = render(ROUTE_PATHS.DASHBOARD, true);
+    const editButton = Array.from(root.querySelectorAll(".secondary-toolbar button")).find(
+      (b) => b.textContent?.includes("Edit Dashboard")
+    );
+    expect(editButton).toBeTruthy();
+    expect(root.querySelector("nav.sub-nav")).toBeTruthy();
+    expect(editButton!.closest("nav.sub-nav")).toBeNull();
+  });
+
+  it("renders no sub nav on the dashboard when no sub-nav link is allowed", () => {
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, admin_dashboard: false, rss_age: 0 });
+    const root = render(ROUTE_PATHS.DASHBOARD, true);
+    expect(root.querySelector(".secondary-toolbar")).toBeTruthy();
+    expect(root.querySelector("nav.sub-nav")).toBeNull();
+  });
+
+  it("keeps the sub nav with the active details link on an SMTP server page without any list right", () => {
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
+    const root = render(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS + "relay-north");
+    const subNav = root.querySelector("nav.sub-nav") as HTMLElement;
+    expect(subNav).toBeTruthy();
+    expect(subNav.getAttribute("aria-label")).toBe("External Services");
+    const links = Array.from(subNav.querySelectorAll("a"));
+    expect(links.length).toBe(1);
+    expect(links[0].classList).toContain("sub-nav-active");
+    expect(links[0].getAttribute("aria-current")).toBe("page");
+  });
+
+  it("marks only the active sub-nav link with aria-current page", () => {
+    const root = render(ROUTE_PATHS.TOKENS);
+    const toolbar = root.querySelector(".secondary-toolbar") as HTMLElement;
+    const active = Array.from(toolbar.querySelectorAll("a.sub-nav-active"));
+    expect(active.length).toBe(1);
+    expect(active[0].getAttribute("aria-current")).toBe("page");
+    const inactive = Array.from(toolbar.querySelectorAll("a:not(.sub-nav-active)")).filter(
+      (a) => !a.closest(".footer-text")
+    );
+    expect(inactive.length).toBeGreaterThan(0);
+    inactive.forEach((a) => expect(a.hasAttribute("aria-current")).toBe(false));
+  });
+
+  it("marks the active audit link with aria-current page on the audit page", () => {
+    const root = render(ROUTE_PATHS.AUDIT);
+    const active = root.querySelector(".secondary-toolbar a.sub-nav-active") as HTMLElement;
+    expect(active.textContent).toContain("Audit Log");
+    expect(active.getAttribute("aria-current")).toBe("page");
   });
 });

@@ -186,6 +186,45 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
     if (url.startsWith(ROUTE_PATHS.TOKENS) || url.startsWith(ROUTE_PATHS.CONTAINERS)) return "token";
     return "token";
   });
+  // Names the sub navigation landmark of the secondary toolbar. Looked up in the unfiltered list, so
+  // the label is there even when the section itself is not in the main navigation.
+  activeSectionLabel = computed(
+    () => this.primaryNavItems.find((item) => item.section === this.activeSection())?.label ?? ""
+  );
+  // The sub navigation of a section is only rendered while at least one of its links is.
+  hasLogsLinks = computed(() =>
+    this.authService.oneActionAllowed([
+      "auditlog",
+      "authentication_log_read",
+      "clienttype",
+      "user_lock_read",
+      "blocklist_read"
+    ])
+  );
+  // The detail and create pages keep the sub navigation even without the right to list.
+  hasExternalServicesLinks = computed(
+    () =>
+      this.authService.oneActionAllowed([
+        "smtpserver_read",
+        "radiusserver_read",
+        "caconnectorread",
+        "privacyideaserver_read",
+        "tokengroup_list",
+        "serviceid_list"
+      ]) ||
+      [
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SMS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_NEW]
+      ].some(
+        ([details, create]) =>
+          this.contentService.routeUrl().startsWith(details) || this.contentService.routePath() === create
+      )
+  );
   isOverflowSectionActive = computed(() => {
     return this.overflowNavItems.some((item) => item.section === this.activeSection());
   });
@@ -281,13 +320,7 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
         case "subscription":
           return this.authService.actionAllowed("managesubscription");
         case "logs":
-          return this.authService.oneActionAllowed([
-            "auditlog",
-            "authentication_log_read",
-            "clienttype",
-            "user_lock_read",
-            "blocklist_read"
-          ]);
+          return this.hasLogsLinks();
         case "external_services":
           return this.authService.oneActionAllowed([
             "smtpserver_read",
