@@ -26,8 +26,8 @@ import { MatOption, MatSelect } from "@angular/material/select";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ResolverService, SQLResolverData } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { isTrue } from "@utils/parse-boolean-value";
 
 interface SqlPreset {
   name: string;
@@ -159,7 +159,7 @@ export class SqlResolverComponent {
         ...(initial.poolSize !== undefined ? { poolSize: String(initial.poolSize) } : {}),
         ...(initial.poolTimeout !== undefined ? { poolTimeout: String(initial.poolTimeout) } : {}),
         ...(initial.poolRecycle !== undefined ? { poolRecycle: String(initial.poolRecycle) } : {}),
-        ...(initial.Editable !== undefined ? { Editable: parseBooleanValue(initial.Editable) } : {}),
+        ...(initial.Editable !== undefined ? { Editable: isTrue(initial.Editable) } : {}),
         ...(initial.conParams !== undefined ? { conParams: initial.conParams } : {}),
         ...(initial.Encoding !== undefined ? { Encoding: initial.Encoding } : {}),
         ...(initial.Where !== undefined ? { Where: initial.Where } : {})
@@ -169,6 +169,7 @@ export class SqlResolverComponent {
   }
 
   isValid = () => this.sqlForm().valid();
+  readonly touchAll = () => touchAll(this.sqlForm);
   isDirty = () => this.sqlForm().dirty();
   getValue = () => this.model();
 

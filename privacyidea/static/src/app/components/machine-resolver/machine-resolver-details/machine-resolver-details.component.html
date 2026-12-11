@@ -69,7 +69,7 @@
               </button>
               <button
                 (click)="saveMachineResolver()"
-                [disabled]="!canSaveMachineResolver() || !isEdited()"
+                [disabled]="isEditMode() && !isEdited()"
                 class="action-button-primary button-width-s"
                 mat-stroked-button
                 type="button">

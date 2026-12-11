@@ -20,9 +20,12 @@
   class="policy-action-item"
   [class.invalid]="!valid()">
   <div class="detail-text">
-    <span
-      class="detail-label"
-      [innerHTML]="action().name | highlight: highlight()"></span>
+    <div class="detail-title">
+      <span
+        class="detail-label"
+        [id]="actionLabelId"
+        [innerHTML]="action().name | highlight: highlight()"></span>
+    </div>
     @if (actionDetail()?.desc; as description) {
       <span
         class="detail-description"
@@ -37,10 +40,13 @@
           @if (actionDetail()?.multiple) {
             <app-multi-select-only
               class="flex-2"
-              [ariaLabel]="valueLabel()"
+              label="Value"
+              i18n-label="@@common.value"
+              [ariaDescribedby]="actionLabelId"
               subscriptSizing="dynamic"
               i18n-placeholder="@@policy.selectOptions"
               placeholder="Select options..."
+              [required]="valueForm().required()"
               [items]="actionValues"
               [itemLabel]="valueLabelOf"
               [selectedItems]="selectedItems()"
@@ -51,11 +57,18 @@
           } @else if (actionValues.length === 0) {
             <p i18n="@@policy.noValuesAvailable">No values available.</p>
           } @else if (actionValues.length < 3) {
+            @if (valueForm().required()) {
+              <span i18n="@@common.value">Value</span>
+              <span
+                class="required-marker"
+                aria-hidden="true">*</span>
+            }
             <app-toggle-group
               class="flex-1"
               [values]="actionValues"
               [labels]="valueLabels()"
               [groupLabel]="valueLabel()"
+              [required]="valueForm().required()"
               [hideSelectionIndicator]="true"
               [value]="selectedValue()"
               (valueChange)="updateValue($event)" />
@@ -63,8 +76,10 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
-                [aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
+                [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateValue($event.value)">
                 @for (option of valueOptions(); track option.value) {
@@ -79,9 +94,10 @@
               <mat-form-field
                 class="flex-1 reserve-one-message-line"
                 subscriptSizing="dynamic">
+                <mat-label i18n="@@common.value">Value</mat-label>
                 <input
                   matInput
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   type="text"
                   [formField]="textField" />
@@ -98,9 +114,10 @@
               <mat-form-field
                 class="flex-1 reserve-one-message-line"
                 subscriptSizing="dynamic">
+                <mat-label i18n="@@common.value">Value</mat-label>
                 <input
                   matInput
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   type="number"
                   [formField]="textField" />
@@ -117,13 +134,14 @@
               <mat-form-field
                 class="flex-1 reserve-one-message-line"
                 subscriptSizing="dynamic">
+                <mat-label i18n="@@common.value">Value</mat-label>
                 <!-- The autosize measures 15px per line while the field renders 24px lines, so 8 measured rows are 5 rendered rows. -->
                 <textarea
                   matInput
                   cdkTextareaAutosize
                   [cdkAutosizeMinRows]="1"
                   [cdkAutosizeMaxRows]="8"
-                  [attr.aria-label]="valueLabel()"
+                  [aria-describedby]="actionLabelId"
                   [attr.aria-invalid]="!valid()"
                   [formField]="textField"></textarea>
                 @if (errorHint(); as hint) {

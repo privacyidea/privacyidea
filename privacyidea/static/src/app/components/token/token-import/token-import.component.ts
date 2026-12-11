@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { Component, computed, inject, OnDestroy, OnInit, signal } from "@angular/core";
+import { Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from "@angular/core";
 import { disabled, form, FormField, validate } from "@angular/forms/signals";
 import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatOption } from "@angular/material/core";
@@ -31,7 +31,7 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 const DEFAULT_FILE_TYPE = "OATH CSV";
 const DEFAULT_PSK_VALIDATION = "check_fail_hard";
@@ -82,6 +82,10 @@ export class TokenImportComponent implements OnDestroy, OnInit {
   };
   fileName = signal("");
   file = signal<string | File>("");
+  // Set once Import was clicked without a file, so the missing file shows as an error.
+  readonly fileMissingShown = signal(false);
+  private readonly browseButton = viewChild("browseButton", { read: ElementRef<HTMLButtonElement> });
+  private readonly revealInvalid = injectRevealInvalid();
   pskValidationOptions: Record<string, string> = {
     no_check: $localize`:@@token.doNotVerifyAuthenticity:Do not verify the authenticity`,
     check_fail_soft: $localize`:@@token.skipTokensNot:Skip tokens that can not be verified`,
@@ -113,6 +117,7 @@ export class TokenImportComponent implements OnDestroy, OnInit {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
       this.file.set(input.files[0]);
+      this.fileMissingShown.set(false);
       this.fileName.set(input.files[0].name);
     } else {
       this.fileName.set("");
@@ -120,6 +125,15 @@ export class TokenImportComponent implements OnDestroy, OnInit {
   }
 
   importTokens() {
+    if (!this.file()) {
+      this.fileMissingShown.set(true);
+      this.browseButton()?.nativeElement.focus();
+      return;
+    }
+    if (!this.importForm().valid()) {
+      this.revealInvalid(this.importForm);
+      return;
+    }
     if (this.canImport()) {
       const { fileType, preSharedKey, pskPassword, pskValidation, selectedRealms } = this.importModel();
       const formData = new FormData();

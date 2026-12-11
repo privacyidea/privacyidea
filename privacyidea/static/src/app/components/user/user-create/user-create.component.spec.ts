@@ -163,6 +163,24 @@ describe("UserCreateComponent", () => {
     expect(errors).toEqual(["Resolver is required.", "Username is required."]);
   });
 
+  it("keeps Save enabled on an empty form and focuses the first required field on click", async () => {
+    setUsername("");
+    setResolver("");
+    fixture.detectChanges();
+    const createButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Create")
+    )!;
+    expect(createButton.disabled).toBe(false);
+
+    createButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockUserService.createUser).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector("mat-select"));
+  });
+
   it("should mark form invalid if username is empty", () => {
     setUsername("");
     fixture.detectChanges();
@@ -175,14 +193,13 @@ describe("UserCreateComponent", () => {
     expect(component.canSave()).toBe(false);
   });
 
-  it("should call notificationService if form is invalid on save", () => {
+  it("shows the required-fields warning once when Save is refused", () => {
     setUsername("");
     setResolver("");
     fixture.detectChanges();
     component.onSave();
-    expect(mockNotificationService.warning).toHaveBeenCalledWith(
-      expect.stringContaining("Please fill in all required fields")
-    );
+    expect(mockNotificationService.warning).toHaveBeenCalledTimes(1);
+    expect(mockNotificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
   });
 
   it("should call userService.createUser on valid form", async () => {

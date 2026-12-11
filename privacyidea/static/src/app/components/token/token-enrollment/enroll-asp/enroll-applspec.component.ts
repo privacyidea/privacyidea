@@ -99,11 +99,8 @@ export class EnrollApplspecComponent extends EnrollTokenBase<ApplspecEnrollmentD
     if (this.enrollmentBlockedReason()) {
       return null;
     }
-    if (!this.serviceIdForm().valid()) {
+    if (!this.serviceIdForm().valid() || (!this.generateOnServer() && !this.otpKeyForm().valid())) {
       this.serviceIdForm().markAsTouched();
-      return null;
-    }
-    if (!this.generateOnServer() && !this.otpKeyForm().valid()) {
       this.otpKeyForm().markAsTouched();
       return null;
     }

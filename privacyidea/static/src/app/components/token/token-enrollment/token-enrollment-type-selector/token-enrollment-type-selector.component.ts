@@ -61,7 +61,8 @@ export class TokenEnrollmentTypeSelectorComponent {
   }
 
   scrollContainer = input.required<HTMLElement>();
-  formInvalid = input<boolean>(false);
+  // Whether Enroll is blocked by something the user cannot fix in a field. Invalid fields do not disable it.
+  enrollBlocked = input<boolean>(false);
   // Set while the enrollment request runs.
   enrolling = input<boolean>(false);
   enrollBlockedReason = input<string | null>(null);

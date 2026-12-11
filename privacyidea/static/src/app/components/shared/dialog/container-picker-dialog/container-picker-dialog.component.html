@@ -46,6 +46,7 @@
         [value]="containerSerial()"
         (input)="setContainerSerial($any($event.target).value)"
         [matAutocomplete]="containerAuto"
+        [appErrorState]="addAttempted() && !selectableSerials().includes(trimmedSerial())"
         appAutofocus
         matInput />
     </app-clearable-input>

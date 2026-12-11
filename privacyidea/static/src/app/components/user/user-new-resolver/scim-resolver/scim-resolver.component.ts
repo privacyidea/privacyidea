@@ -23,7 +23,7 @@ import { MatInput } from "@angular/material/input";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { SCIMResolverData } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 
 interface ScimFormModel {
   Authserver: string;
@@ -77,6 +77,7 @@ export class ScimResolverComponent {
   }
 
   isValid = () => this.scimForm().valid();
+  readonly touchAll = () => touchAll(this.scimForm);
   isDirty = () => this.scimForm().dirty();
   getValue = () => this.model();
 

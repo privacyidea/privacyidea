@@ -229,7 +229,7 @@
 // The floated label of an outlined field sits on the top border and reaches above it. The field keeps that room inside
 // its own box, so no sticky header, clipping container or scrolling dialog body can cover or cut off the label.
 // Padding, not margin: a margin collapses with its parent's and reserves nothing inside a clipping container. A field
-// without a label (the paginator's page size, a policy action's value) has nothing to float and keeps its height. No
+// without a label (the paginator's page size) has nothing to float and keeps its height. No
 // specificity, so a field that sets its own top padding keeps it.
 // The text field wrapper of a field with a label. Selectors reach it with child combinators, as :has() cannot be nested.
 $labelled-field-wrapper: ".mat-mdc-text-field-wrapper:not(.mdc-text-field--no-label)";
@@ -335,12 +335,14 @@ $labelled-field-wrapper: ".mat-mdc-text-field-wrapper:not(.mdc-text-field--no-la
   height: 0;
 }
 
-.mat-mdc-form-field-required .mdc-floating-label {
+.mat-mdc-form-field-required-marker,
+.required-marker {
   font-weight: bold;
 }
 
-.mat-mdc-form-field-required-marker {
-  font-weight: bold;
+.mat-mdc-form-field:not(.mat-form-field-disabled):not(.mat-form-field-invalid) .mat-mdc-form-field-required-marker,
+.required-marker {
+  color: var(--mat-sys-error);
 }
 
 .info-container {
@@ -570,6 +572,11 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
 
   .mat-button-toggle-checked .mat-button-toggle-label-content {
     font-weight: 600;
+  }
+
+  // A group the user tried to leave without a choice gets the outline of an invalid form field.
+  .app-toggle-group-invalid.mat-button-toggle-group {
+    border-color: var(--mat-sys-error);
   }
 }
 

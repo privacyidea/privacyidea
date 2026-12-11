@@ -23,7 +23,6 @@ import { MatExpansionModule } from "@angular/material/expansion";
 import { MatIconModule } from "@angular/material/icon";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { PolicyActionDetail, policyActionMatchesFilter, PolicyService } from "@services/policies/policies.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
 import { PolicyActionDrafts } from "../policy-action-drafts";
 import { PolicyActionItemEditComponent } from "./added-action-edit/policy-action-item-edit.component";
 
@@ -55,7 +54,6 @@ export class AddedActionsListComponent {
     );
   });
 
-  parseBooleanValue = parseBooleanValue;
 
   isBooleanAction(actionName: string): boolean {
     return this.policyService.getDetailsOfAction(actionName, this.scope())?.type === "bool";
