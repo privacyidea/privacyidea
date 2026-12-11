@@ -327,10 +327,11 @@ export class MachineService extends FilterableTableService implements MachineSer
     mtid: string;
   }): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(args.serial)}/` +
+      `${encodeURIComponent(args.application)}/${encodeURIComponent(args.mtid)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(args.serial)}/${encodeURIComponent(args.application)}/${encodeURIComponent(args.mtid)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(
         catchError((error) => {
           const message = error.error?.result?.error?.message || "";
@@ -441,19 +442,21 @@ export class MachineService extends FilterableTableService implements MachineSer
     application: string
   ): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(machineid)}/` +
+      `${encodeURIComponent(resolver)}/${encodeURIComponent(application)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(machineid)}/${encodeURIComponent(resolver)}/${encodeURIComponent(application)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(shareReplay(1));
   }
 
   deleteTokenById(serial: string, application: string, id: string): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(serial)}/` +
+      `${encodeURIComponent(application)}/${encodeURIComponent(id)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(application)}/${encodeURIComponent(id)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(shareReplay(1));
   }
 

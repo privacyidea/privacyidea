@@ -209,12 +209,14 @@ describe("MachineService (with mock classes)", () => {
     await lastValueFrom(machineService.deleteToken("S/1", "M/1", "R/1", "ssh/1"));
     const [url] = (httpStub.delete as jest.Mock).mock.calls[0];
     expect(url).toBe(
-      `/api/machine/token/${encodeURIComponent("S/1")}/${encodeURIComponent("M/1")}/${encodeURIComponent("R/1")}/${encodeURIComponent("ssh/1")}`
+      `/api/machine/token/${encodeURIComponent("S/1")}/${encodeURIComponent("M/1")}/` +
+        `${encodeURIComponent("R/1")}/${encodeURIComponent("ssh/1")}`
     );
     await lastValueFrom(machineService.deleteTokenById("S2/1", "offline/1", "MT/1"));
     const [url2] = (httpStub.delete as jest.Mock).mock.calls[1];
     expect(url2).toBe(
-      `/api/machine/token/${encodeURIComponent("S2/1")}/${encodeURIComponent("offline/1")}/${encodeURIComponent("MT/1")}`
+      `/api/machine/token/${encodeURIComponent("S2/1")}/` +
+        `${encodeURIComponent("offline/1")}/${encodeURIComponent("MT/1")}`
     );
   });
 
