@@ -74,6 +74,7 @@ export class MockConditionalAccessPolicyService implements ConditionalAccessPoli
   );
 
   targets = signal<ConditionalAccessTarget[]>([]);
+  tokenTypes = signal<string[]>([]);
 
   templatesResource = new MockHttpResourceRef(MockPiResponse.fromValue<ConditionalAccessPolicyTemplate[]>([]));
 

@@ -61,7 +61,8 @@ from flask_babel import _, lazy_gettext
 from privacyidea.api.lib.utils import get_all_params, get_optional, log_authentication, hardening_action_active
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventType, AuthEventReason,
                                                                           build_reason_detail)
-from privacyidea.lib.conditional_access.request_context import get_ca_context, claimed_ca_message
+from privacyidea.lib.conditional_access.request_context import (authentication_token_type_permitted, claimed_ca_message,
+                                                               filter_authentication_tokens, get_ca_context)
 from privacyidea.config import ConfigKey
 from privacyidea.lib.auth import ROLE
 from privacyidea.lib.config import (get_multichallenge_enrollable_types, get_token_class, get_privacyidea_node)
@@ -1054,7 +1055,7 @@ def autoassign(request, response):
                 realm_tokens = get_tokens(realm=user.realm,
                                           assigned=False)
 
-                for token in realm_tokens:
+                for token in filter_authentication_tokens(realm_tokens):
                     (res, pin, otp) = token.split_pin_pass(password)
                     if res:
                         pin_check = True
@@ -1230,6 +1231,8 @@ def multichallenge_enroll_via_validate(request, response):
         content = container_create_via_multichallenge(request, content, enroll_type)
     else:
         tokentype = enroll_type
+        if not authentication_token_type_permitted(tokentype):
+            return response
         # Check if the user already has a token of the type that should be enrolled
         # If so, do not enroll another one
         if len(get_tokens(tokentype=tokentype, user=user)) == 0:

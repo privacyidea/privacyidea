@@ -80,6 +80,7 @@ from privacyidea.api.lib.utils import (GENERIC_AUTH_FAILURE, log_authentication,
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.conditional_access.engine import (get_subject_lock, get_user_lock, get_user_lock_by_login,
                                                        get_ip_block, can_be_locked, evaluate_access_decision,
+                                                       evaluate_token_restrictions,
                                                        lock_subject, render_error_message, restriction_messages,
                                                        AccessDecision, ConditionalAccessAction, LockSubject,
                                                        RestrictionStatus)
@@ -93,6 +94,18 @@ from privacyidea.lib.user import User
 from privacyidea.lib.utils import AUTH_RESPONSE
 
 log = logging.getLogger(__name__)
+
+
+def ttype_token_permitted(token) -> bool:
+    """
+    Whether the token-type restrictions in force for *token*'s owner permit it. For protocol endpoints that identify
+    the token before its owner, so the restrictions are evaluated for the owner rather than a claimed identity.
+    """
+    try:
+        filters = evaluate_token_restrictions(lambda: build_ca_context(token.user, internal_admin=False))
+        return all(rule.permits(token.get_type()) for rule in filters)
+    finally:
+        release_ca_connection()
 
 
 @dataclass(frozen=True)
@@ -245,6 +258,7 @@ def _evaluate_rejection(user: User) -> "Rejection | None":
                              " ".join(message.text for message in messages) or None,
                              _additional_event_types(binding, user_lock, ip_block))
         decision = evaluate_access_decision(ca_context)
+        context.token_filters = decision.token_filters
         # A DENY decision is part of this request's history, but no authentication-log row exists yet to record it
         # against (and a dry-run DENY lets the request continue, so its row comes later). The context holds the
         # outcomes until the request stages the event they belong to - which, for an enforced DENY, is the row the
@@ -634,7 +648,8 @@ def reject_locked_fallback_user(user: User) -> None:
     admin alone (:func:`~privacyidea.lib.conditional_access.engine.can_be_locked`) without letting the locked
     user in under the bare name.
 
-    Only the user's own lock is re-read. A source-IP block and the pre-auth ``DENY`` decision were evaluated by
+    The user's own lock is re-read, and the token-type restrictions are evaluated again for the resolved user.
+    A source-IP block and the pre-auth ``DENY`` decision were evaluated by
     the gate on this same request and do not change with the principal's realm - and re-running the decision
     would buffer a second copy of its outcomes onto the row this request writes.
 
@@ -643,6 +658,8 @@ def reject_locked_fallback_user(user: User) -> None:
     """
     try:
         lock = get_user_lock(user, clear_expired=True)
+        if lock is None:
+            get_ca_context().token_filters = evaluate_token_restrictions(build_ca_context(user))
     finally:
         # Released for the reason the pre-check documents: this read is the only conditional-access work left
         # before the request goes on, so its transaction must not hold a second connection for the duration.

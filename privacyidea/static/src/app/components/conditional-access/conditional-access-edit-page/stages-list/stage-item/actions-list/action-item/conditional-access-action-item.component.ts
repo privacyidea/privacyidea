@@ -35,7 +35,9 @@ import {
   ConditionalAccessActionType,
   ConditionalAccessStageAction,
   ConditionalAccessTarget,
-  parseActionDurationSeconds
+  parseActionDurationSeconds,
+  STANDING_DECISION_ACTIONS,
+  TokenTypeRestriction
 } from "@services/conditional-access/conditional-access-policy.service";
 import { SmtpService, SmtpServiceInterface } from "@services/smtp/smtp.service";
 import { WebhookService, WebhookServiceInterface } from "@services/webhook/webhook.service";
@@ -50,6 +52,7 @@ const ACTION_DESCRIPTIONS: Record<ConditionalAccessActionType, string> = {
   EMAIL_ADMIN: $localize`:@@conditionalAccess.sendNotificationEmailAdmin:Send a notification email to an admin recipient group.`,
   EMAIL_USER: $localize`:@@conditionalAccess.sendNotificationEmailAffected:Send a notification email to the affected user.`,
   DENY: $localize`:@@conditionalAccess.rejectRequestClearsItself:Reject the request; it clears itself as failures age out of the window.`,
+  RESTRICT_TOKEN_TYPES: $localize`:@@conditionalAccess.restrictTokenTypesDescription:Limit the token types that take part in the authentication. Other tokens are left out before any challenge or OTP check.`,
   WEBHOOK: $localize`:@@conditionalAccess.fireConfiguredWebhook:Fire a configured webhook, to notify another system such as a SIEM.`
 };
 
@@ -58,8 +61,9 @@ const ACTION_DESCRIPTIONS: Record<ConditionalAccessActionType, string> = {
 //   duration_seconds is also accepted on read, because a policy written through the API may use it.
 // - "email": a JSON object with the fields listed in EMAIL_FIELDS.
 // - "webhook": a JSON object naming the webhook definition to fire, plus an optional payload template.
+// - "token_types": a TokenTypeRestriction, the filter mode plus the token types it names.
 // - "none": the action takes no value (stored as null).
-type ActionValueMode = "duration" | "email" | "webhook" | "none";
+type ActionValueMode = "duration" | "email" | "webhook" | "token_types" | "none";
 
 interface EmailField {
   key: string;
@@ -244,14 +248,14 @@ export class ConditionalAccessActionItemComponent {
   );
 
   // Effective checkbox state; when the action carries no explicit value, the display mirrors the
-  // server's action-aware default, where the standing DENY verdict re-triggers and the
+  // server's action-aware default, where the standing verdicts (DENY, RESTRICT_TOKEN_TYPES) re-trigger and the
   // lock/email/block effects fire once at the threshold.
   readonly retriggerChecked = computed<boolean>(() => {
     const action = this.current();
     if (action.retrigger_above_threshold != null) {
       return action.retrigger_above_threshold;
     }
-    return action.action_type === "DENY";
+    return STANDING_DECISION_ACTIONS.includes(action.action_type);
   });
 
   readonly valueMode = computed<ActionValueMode>(() =>
@@ -339,6 +343,9 @@ export class ConditionalAccessActionItemComponent {
     if (actionType === "WEBHOOK") {
       return "webhook";
     }
+    if (actionType === "RESTRICT_TOKEN_TYPES") {
+      return "token_types";
+    }
     return "none";
   }
 
@@ -394,7 +401,10 @@ export class ConditionalAccessActionItemComponent {
   onActionTypeChange(actionType: ConditionalAccessActionType): void {
     // A value shaped for the previous mode is meaningless in a different one, so it resets when the
     // mode changes (e.g. switching an email object to a duration).
-    if (ConditionalAccessActionItemComponent.modeFor(actionType) !== this.valueMode()) {
+    const mode = ConditionalAccessActionItemComponent.modeFor(actionType);
+    if (mode === "token_types" && mode !== this.valueMode()) {
+      this.patch({ action_type: actionType, action_value: this.defaultRestriction("allow") });
+    } else if (mode !== this.valueMode()) {
       this.patch({ action_type: actionType, action_value: null });
     } else {
       this.patch({ action_type: actionType });
@@ -455,6 +465,33 @@ export class ConditionalAccessActionItemComponent {
       next[key] = value;
     }
     this.patch({ action_value: Object.keys(next).length > 0 ? next : null });
+  }
+
+  // The stored restriction, with "allow" and no token types for a value that is not one yet.
+  readonly restriction = computed<TokenTypeRestriction>(() => {
+    const value = this.emailValue();
+    return {
+      mode: value["mode"] === "exclude" ? "exclude" : "allow",
+      token_types: Array.isArray(value["token_types"]) ? (value["token_types"] as string[]) : []
+    };
+  });
+
+  // The registered token types, plus any stored type that is no longer registered, so it stays visible.
+  readonly tokenTypeOptions = computed<string[]>(() => [
+    ...new Set([...this.policyService.tokenTypes(), ...this.restriction().token_types])
+  ]);
+
+  // "Allow only selected types" starts with every token type selected, "Exclude selected types" with none.
+  private defaultRestriction(mode: TokenTypeRestriction["mode"]): TokenTypeRestriction {
+    return { mode, token_types: mode === "allow" ? [...this.policyService.tokenTypes()] : [] };
+  }
+
+  onRestrictionModeChange(mode: TokenTypeRestriction["mode"]): void {
+    this.patch({ action_value: this.defaultRestriction(mode) });
+  }
+
+  onRestrictionTokenTypesChange(tokenTypes: string[]): void {
+    this.patch({ action_value: { mode: this.restriction().mode, token_types: tokenTypes } });
   }
 
   onRetriggerChange(checked: boolean): void {

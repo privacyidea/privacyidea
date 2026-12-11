@@ -272,6 +272,10 @@
             <mat-error i18n="@@conditionalAccess.selectLeastOneEvent"
               >At least one event type is required. A policy that counts nothing never trips.</mat-error
             >
+          } @else if (!counting()) {
+            <mat-hint i18n="@@conditionalAccess.notCountedEveryStageAlways"
+              >Not counted: every stage has a threshold of 0 and applies always.</mat-hint
+            >
           }
         </mat-form-field>
 

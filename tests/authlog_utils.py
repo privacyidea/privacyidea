@@ -35,7 +35,7 @@ from privacyidea.lib.conditional_access.authentication_log import get_authentica
 from privacyidea.lib.policy import set_policy, SCOPE, PolicyAction
 from privacyidea.lib.token import init_token, remove_token, get_tokens
 from privacyidea.lib.user import User
-from privacyidea.models import AuthenticationLog, AuthenticationLogReason, Audit, db
+from privacyidea.models import AuthenticationLog, AuthenticationLogReason, AuthenticationLogToken, Audit, db
 from privacyidea.models.utils import utc_now
 from .base import MyApiTestCase
 
@@ -47,6 +47,7 @@ def clear_authentication_log() -> None:
     # The reasons go first: a bulk delete runs no ORM cascade and SQLite does not enforce the foreign key, so
     # orphaned reason rows would be picked up by the next entry that reuses the freed id (SQLite hands out
     # max(rowid)+1).
+    db.session.query(AuthenticationLogToken).delete()
     db.session.query(AuthenticationLogReason).delete()
     db.session.query(AuthenticationLog).delete()
     db.session.commit()

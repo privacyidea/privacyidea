@@ -402,16 +402,19 @@ def create_policy():
 
     :jsonparam name: unique policy name. Required.
     :jsonparam time_window_seconds: sliding window (in seconds) over which the
-        tracked failures are counted. Required, positive integer.
+        tracked failures are counted. Positive integer. Required unless every
+        stage has a ``failure_threshold`` of 0: such a policy counts nothing and
+        stores 600.
     :jsonparam count_mode: how the tracked counters are counted against the
         thresholds; valid values depend on ``target`` - a ``user`` policy uses
         ``PER_REQUEST`` (per authentication_log row) or ``PER_ATTEMPT`` (per whole
         authentication attempt), a ``source_ip`` policy uses ``DISTINCT_USERS``
         (distinct targeted accounts). Optional; defaults to the target's default
         (``PER_REQUEST`` for ``user``, ``DISTINCT_USERS`` for ``source_ip``).
-    :jsonparam counter_types_to_track: non-empty list of authentication event
+    :jsonparam counter_types_to_track: list of authentication event
         types (e.g. ``["PIN_FAIL", "MFA_FAIL"]``) counted together against the
-        stage thresholds. Required.
+        stage thresholds. Required and non-empty unless every stage has a
+        ``failure_threshold`` of 0, in which case it may be omitted or empty.
     :jsonparam stages: non-empty list of stage definitions, each
         ``{"failure_threshold": <int>, "name": <str, optional>,
         "actions": [{"action_type": <ConditionalAccessAction>, "action_value": <per action type>}]}``.
@@ -455,8 +458,8 @@ def create_policy():
     reset_on_success = get_optional(params, "reset_on_success")
     policy_id = create_conditional_access_policy(
         name=name,
-        time_window_seconds=get_required(params, "time_window_seconds"),
-        counter_types_to_track=_get_json_param(params, "counter_types_to_track", required=True),
+        time_window_seconds=get_optional(params, "time_window_seconds"),
+        counter_types_to_track=_get_json_param(params, "counter_types_to_track"),
         stages=_get_json_param(params, "stages", required=True),
         conditions=_get_json_param(params, "conditions"),
         enabled=is_true(enabled) if enabled is not None else True,

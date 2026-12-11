@@ -96,6 +96,26 @@ const CONDITION_COPY: Partial<Record<KnownConditionType, ConditionRowCopy>> = {
     },
     clearToolTip: $localize`:@@conditionalAccess.removeAllSelectedEndpoints:Remove all selected endpoints`
     // No valueLabels: an endpoint is its request path, and the path is what an admin recognizes it by.
+  },
+  // The tokens the authentication used. It selects which authentications count, and so needs a stage that counts.
+  TOKEN_TYPE: {
+    valuesLabel: $localize`:@@conditionalAccess.tokenTypes:Token types`,
+    operatorAriaLabel: $localize`:@@conditionalAccess.howCompareTokenType:How to compare the token type`,
+    hints: {
+      IN: $localize`:@@conditionalAccess.countOnlyTokenTypes:Count only authentications with these token types. An authentication that names several tokens counts if any of them matches.`,
+      NOT_IN: $localize`:@@conditionalAccess.countExceptTokenTypes:Count authentications unless every token they name has one of these types.`
+    },
+    clearToolTip: $localize`:@@conditionalAccess.removeAllSelectedTokenTypes:Remove all selected token types`
+  },
+  // The tokens the user owns and can authenticate with.
+  USER_TOKEN_TYPE: {
+    valuesLabel: $localize`:@@conditionalAccess.tokenTypes:Token types`,
+    operatorAriaLabel: $localize`:@@conditionalAccess.howCompareUserTokenType:How to compare the user's token types`,
+    hints: {
+      IN: $localize`:@@conditionalAccess.applyToUsersOwningTokenType:Apply this policy to users who have a usable token of one of these types.`,
+      NOT_IN: $localize`:@@conditionalAccess.applyToUsersWithoutTokenType:Apply this policy to users who have no usable token of these types.`
+    },
+    clearToolTip: $localize`:@@conditionalAccess.removeAllSelectedTokenTypes:Remove all selected token types`
   }
 };
 

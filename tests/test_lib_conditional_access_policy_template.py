@@ -78,6 +78,10 @@ class ConditionalAccessPolicyTemplateTestCase(MyTestCase):
         self.assertIn("user_failed_rate_limiting", catalog, "template missing from catalog")
         self.assertIn("ip_failed_rate_limiting", catalog, "template missing from catalog")
         self.assertIn("ip_rate_limiting", catalog, "template missing from catalog")
+        self.assertIn("passkey_only", catalog, "template missing from catalog")
+        self.assertIn("passkey_step_up", catalog, "template missing from catalog")
+        self.assertIn("sms_lock_user", catalog, "template missing from catalog")
+        self.assertIn("sms_exclude", catalog, "template missing from catalog")
         # every entry carries a non-empty description and a policy dict
         for key, entry in catalog.items():
             self.assertTrue(entry["description"].strip(), f"{key}: empty description")

@@ -31,6 +31,7 @@ import {
   parseWholeNumber,
   requiredPositiveWholeNumber,
   stageSchema,
+  stagesAreStanding,
   stageThresholdAllowed,
   toPolicyFormModel,
   toPolicySaveParams,
@@ -253,6 +254,16 @@ describe("conditional-access-policy-form", () => {
     });
   });
 
+  describe("stagesAreStanding", () => {
+    it("is true only when there are stages and all have threshold 0", () => {
+      expect(stagesAreStanding([{ failure_threshold: 0 }])).toBe(true);
+      expect(stagesAreStanding([{ failure_threshold: 0 }, { failure_threshold: 0 }])).toBe(true);
+      expect(stagesAreStanding([{ failure_threshold: 0 }, { failure_threshold: 3 }])).toBe(false);
+      expect(stagesAreStanding([{ failure_threshold: null }])).toBe(false);
+      expect(stagesAreStanding([])).toBe(false);
+    });
+  });
+
   describe("stageThresholdAllowed", () => {
     const stage = (failure_threshold: number, ...types: string[]) => ({
       failure_threshold,
@@ -268,14 +279,16 @@ describe("conditional-access-policy-form", () => {
       expect(stageThresholdAllowed({ failure_threshold: null, actions: [] })).toBe(false);
     });
 
-    it("allows 0 for a stage carrying only a standing DENY", () => {
+    it("allows 0 for a stage carrying only standing verdicts", () => {
       expect(stageThresholdAllowed(stage(0, "DENY"))).toBe(true);
+      expect(stageThresholdAllowed(stage(0, "RESTRICT_TOKEN_TYPES"))).toBe(true);
     });
 
     it.each([
       ["no action", stage(0)],
       ["a counting action", stage(0, "LOCK_USER")],
       ["a standing verdict mixed with a counting action", stage(0, "DENY", "LOCK_USER")],
+      ["a token restriction mixed with a counting action", stage(0, "RESTRICT_TOKEN_TYPES", "EMAIL_ADMIN")],
       ["a negative threshold", stage(-1, "DENY")]
     ])("rejects %s", (_label, candidate) => {
       expect(stageThresholdAllowed(candidate)).toBe(false);
@@ -312,7 +325,7 @@ describe("conditional-access-policy-form", () => {
       expect(kinds(stageTree({ failure_threshold: 1.5 }).failure_threshold)).toEqual([CA_ERR.notInteger]);
     });
 
-    it("allows 0 only on a stage carrying only DENY", () => {
+    it("allows 0 only on a stage carrying only DENY or RESTRICT_TOKEN_TYPES", () => {
       expect(kinds(stageTree({ failure_threshold: 0, actions: denyOnly }).failure_threshold)).toEqual([]);
       expect(kinds(stageTree({ failure_threshold: 0, actions: [] }).failure_threshold)).toEqual([
         CA_ERR.stageThreshold

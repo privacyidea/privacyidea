@@ -31,6 +31,10 @@ context.
 
 Token classes that currently use this endpoint include TiQR
 (:ref:`code_tiqr_token`), push and Yubikey.
+
+Yubikey verification and TiQR challenge answers apply conditional-access token
+filters using each candidate's owner. These handlers do not emit authentication-log
+events or enforce event-based policies. TiQR metadata and enrollment are not filtered.
 """
 import copy
 import json
@@ -139,8 +143,7 @@ def token(ttype=None):
         request.all_data[PushAction.PUSH_CODE_TO_PHONE_MESSAGE] = code_to_phone_message
 
     try:
-        # This dispatcher carries no conditional-access gate: push checks itself inside _api_endpoint_post, and only on
-        # the signed challenge answer, so enrollment and firebase-token updates are never refused by a lock.
+        # Token classes check conditional access after identifying the credential, never during enrollment.
         res = token_class.api_endpoint(request, g)
     except Exception as e:
         if Match.action_only(

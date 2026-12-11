@@ -39,6 +39,7 @@ from .audit import Audit, audit_column_length
 from .authentication_log import AuthenticationLog, authentication_log_column_length
 from .authentication_log_reason import (AuthenticationLogReason,
                                         authentication_log_reason_column_length)
+from .authentication_log_token import AuthenticationLogToken, authentication_log_token_column_length
 from .cache import AuthCache, UserCache
 from .caconnector import CAConnector, CAConnectorConfig
 from .challenge import Challenge, cleanup_challenges
@@ -80,7 +81,8 @@ from .webhook import Webhook, WebhookHeader
 
 # We don't use "import *" but to avoid the unused import warning we define this
 __all__ = ["db", "Audit", "audit_column_length", "AuthenticationLog", "authentication_log_column_length",
-           "AuthenticationLogReason", "authentication_log_reason_column_length", "AuthCache",
+           "AuthenticationLogReason", "authentication_log_reason_column_length", "AuthenticationLogToken",
+           "authentication_log_token_column_length", "AuthCache",
            "UserCache", "CAConnector", "CAConnectorConfig", "Challenge", "cleanup_challenges", "Client", "ClientStatus",
            "RememberedDevice", "ConditionalAccessOutcome", "conditional_access_outcome_column_length",
            "Config", "NodeName", "Admin", "PasswordReset", "save_config_timestamp",

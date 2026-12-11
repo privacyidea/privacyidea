@@ -425,7 +425,8 @@ class YubikeyTokenClass(TokenClass):
                 # yubico server don't send nonce and otp back. Do we want that?
                 data['status'] = "BAD_SIGNATURE"
             else:
-                res, opt = cls.check_yubikey_pass(otp)
+                from privacyidea.api.lib.conditional_access import ttype_token_permitted
+                res, opt = cls.check_yubikey_pass(otp, token_permitted=ttype_token_permitted)
                 if res:
                     data['status'] = "OK"
                 else:
@@ -443,7 +444,7 @@ h={h}
         return "plain", response
 
     @staticmethod
-    def check_yubikey_pass(passw):
+    def check_yubikey_pass(passw, token_permitted=None):
         """
         if the Token has set a PIN the user must also enter the PIN for
         authentication!
@@ -456,6 +457,7 @@ h={h}
         :param passw: The password that consist of the static yubikey prefix and
             the otp
         :type passw: string
+        :param token_permitted: Optional server-side predicate applied to each identified token before verification.
 
         :return: True/False and the User-Object of the token owner
         :rtype: dict
@@ -491,6 +493,8 @@ h={h}
                                               tokeninfo={"yubikey.prefix": prefix})
             token_list.extend(token_candidate_list)
 
+        if token_permitted is not None:
+            token_list = [token for token in token_list if token_permitted(token)]
         if not token_list:
             opt['action_detail'] = (f"The prefix {prefix!s} could not be found!")
             return res, opt

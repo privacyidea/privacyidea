@@ -33,7 +33,7 @@ from privacyidea.api.lib.utils import (report_owner_lookup_error, resolve_token_
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.container import find_container_for_token, find_container_by_serial
 from privacyidea.lib.error import PolicyError, ResourceNotFoundError
-from privacyidea.lib.fido2.util import get_fido2_token_by_credential_id
+from privacyidea.lib.fido2.util import get_fido2_token_by_credential_id, get_fido2_token_by_transaction_id
 from privacyidea.lib.log import log_with
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policies.conditions import ConditionSection
@@ -565,11 +565,11 @@ def get_request_identity(request: Request) -> User:
         if serial:
             token = get_one_token(serial=serial, silent_fail=True)
         elif credential_id:
-            # Only the credential-id lookup, while _handle_fido2_auth also falls back to the transaction id: a
-            # webauthn token predating the credential-id hash is invisible here but resolvable there. Unreachable in
-            # practice - a passkey is hashed at enrollment, the second request of a WebAuthn login carries the user -
-            # and not worth a challenge lookup plus otpkey decrypt on every request.
             token = get_fido2_token_by_credential_id(credential_id)
+            if not token and request.all_data.get("transaction_id"):
+                # The assertion verifier can also resolve older WebAuthn credentials this way. Match user-scoped
+                # policies against the same owner even when the assertion does not name a user.
+                token = get_fido2_token_by_transaction_id(request.all_data["transaction_id"], credential_id)
     except Exception as ex:
         log.debug(f"Could not resolve the owner of the token named in the request: {ex!r}")
     if not token:

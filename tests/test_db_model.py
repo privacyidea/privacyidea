@@ -50,7 +50,7 @@ from privacyidea.models import (Token,
                                 Tokengroup, TokenTokengroup, Serviceid, TokenInfo,
                                 ConditionalAccessPolicy, ConditionalAccessPolicyCondition,
                                 ConditionalAccessPolicyStage, ConditionalAccessStageAction, AuthenticationLog,
-                                AuthenticationLogReason, ConditionalAccessOutcome)
+                                AuthenticationLogReason, AuthenticationLogToken, ConditionalAccessOutcome)
 from privacyidea.models.utils import utc_now
 from .base import MyTestCase, clock_moved_forward, non_utc_time_zone
 from .compare_helpers import recorded_compare_digest
@@ -993,6 +993,7 @@ class ConditionalAccessOutcomeTestCase(MyTestCase):
         # Children first: nothing cascades on SQLite.
         db.session.rollback()
         db.session.query(ConditionalAccessOutcome).delete()
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()

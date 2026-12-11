@@ -26,7 +26,7 @@ from unittest import mock
 from privacyidea.lib.conditional_access import policy as policy_module
 from privacyidea.lib.conditional_access.authentication_event_types import CA_ENFORCEMENT_EVENT_TYPES  # noqa: F401
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType, AuthLogUserRole, CountMode
-from privacyidea.lib.conditional_access.conditions import (AUTHENTICATING_ENDPOINTS, ConditionOperator, ConditionType,
+from privacyidea.lib.conditional_access.conditions import (CONDITION_ENDPOINTS, ConditionOperator, ConditionType,
                                                            get_condition_types)
 from privacyidea.lib.conditional_access.engine import (ACTION_SEVERITY, ConditionalAccessAction,
                                                        ConditionalAccessTarget,
@@ -161,8 +161,8 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         self.assertFalse(by_threshold[5]["actions"][0]["retrigger_above_threshold"])  # LOCK_USER
 
     def test_threshold_zero_is_only_for_standing_decisions(self):
-        # A threshold counts failures, so anything reacting to a count starts at 1. DENY states a standing
-        # verdict instead, so 0 means "always": the lockdown idiom.
+        # A threshold counts failures, so anything reacting to a count starts at 1. DENY and RESTRICT_TOKEN_TYPES
+        # state a standing verdict instead, so 0 means "always": the lockdown idiom.
         usr = ConditionalAccessTarget.USER
         policy_id = create_conditional_access_policy(
             "zero_deny", 600, ["PIN_FAIL"],
@@ -183,6 +183,102 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
                       [{"failure_threshold": 0, "actions": []}]):
             self.assertRaises(ParameterError, create_conditional_access_policy, "zero_bad", 600, ["PIN_FAIL"],
                               stage, target=usr, priority=1)
+
+    def test_token_type_restriction_is_a_standing_decision_on_both_targets(self):
+        restrict = {"action_type": "RESTRICT_TOKEN_TYPES",
+                    "action_value": {"mode": "allow", "token_types": ["passkey", "hotp"]}}
+        for priority, target in enumerate((ConditionalAccessTarget.USER, ConditionalAccessTarget.SOURCE_IP), 1):
+            with self.subTest(target=target):
+                policy_id = create_conditional_access_policy(
+                    f"restrict_{target}", 600, ["PIN_FAIL"], [{"failure_threshold": 0, "actions": [restrict]}],
+                    target=target, priority=priority)
+                db.session.expunge_all()
+                action, = get_conditional_access_policy(policy_id)["stages"][0]["actions"]
+                self.assertEqual(restrict["action_value"], action["action_value"])
+                # A standing verdict re-triggers by default, like DENY.
+                self.assertTrue(action["retrigger_above_threshold"])
+
+    def test_token_type_restriction_value_validation(self):
+        valid = {"mode": "exclude", "token_types": ["hotp"]}
+        for value in (None, {}, [], "exclude", {**valid, "additional": True}, {"mode": "exclude"},
+                      {**valid, "mode": "deny"}, {**valid, "token_types": []}, {**valid, "token_types": "hotp"},
+                      {**valid, "token_types": ["unknown-type"]}, {**valid, "token_types": [{}]},
+                      {**valid, "token_types": ["hotp", "hotp"]}):
+            with self.subTest(value=value), self.assertRaises(ParameterError):
+                create_conditional_access_policy(
+                    "invalid", 600, ["PIN_FAIL"],
+                    [{"failure_threshold": 0, "actions": [{"action_type": "RESTRICT_TOKEN_TYPES",
+                                                          "action_value": value}]}],
+                    target=ConditionalAccessTarget.USER, priority=1)
+        # A denied request selects no token, so a restriction in the same stage could never apply.
+        with self.assertRaises(ParameterError):
+            create_conditional_access_policy(
+                "with_deny", 600, ["PIN_FAIL"],
+                [{"failure_threshold": 0, "actions": [{"action_type": "DENY"},
+                                                      {"action_type": "RESTRICT_TOKEN_TYPES",
+                                                       "action_value": valid}]}],
+                target=ConditionalAccessTarget.USER, priority=1)
+        self.assertFalse(list_conditional_access_policies())
+
+    def test_standing_policy_needs_no_count_fields(self):
+        # Every stage at threshold 0: the policy counts nothing, so it tracks no event types and needs no window.
+        restrict = {"action_type": "RESTRICT_TOKEN_TYPES", "action_value": {"mode": "allow", "token_types": ["hotp"]}}
+        policy_id = create_conditional_access_policy(
+            "standing", stages=[{"failure_threshold": 0, "actions": [restrict]}],
+            target=ConditionalAccessTarget.USER, priority=1)
+        policy = get_conditional_access_policy(policy_id)
+        self.assertEqual([], policy["counter_types_to_track"])
+        self.assertEqual(600, policy["time_window_seconds"])
+        # A stage that counts needs tracked types, also when the window is given.
+        with self.assertRaisesRegex(ParameterError, "counter_types_to_track"):
+            create_conditional_access_policy("counting", 600, [], [_stage()],
+                                             target=ConditionalAccessTarget.USER, priority=2)
+        with self.assertRaisesRegex(ParameterError, "counter_types_to_track"):
+            create_conditional_access_policy("counting", 600, None, [_stage()],
+                                             target=ConditionalAccessTarget.USER, priority=2)
+
+    def test_update_judges_counting_needs_on_the_effective_values(self):
+        restrict = {"action_type": "RESTRICT_TOKEN_TYPES", "action_value": {"mode": "allow", "token_types": ["hotp"]}}
+        standing_id = create_conditional_access_policy(
+            "standing", stages=[{"failure_threshold": 0, "actions": [restrict]}],
+            target=ConditionalAccessTarget.USER, priority=1)
+        counting_id = create_conditional_access_policy("counting", 600, ["PIN_FAIL"], [_stage()],
+                                                       target=ConditionalAccessTarget.USER, priority=2)
+        counting_stage = [{"failure_threshold": 3, "actions": [restrict]}]
+        # Raising a threshold on a policy that tracks nothing would leave a stage that is never reached.
+        with self.assertRaisesRegex(ParameterError, "counter_types_to_track"):
+            update_conditional_access_policy(standing_id, stages=counting_stage)
+        # Clearing the tracked types of a policy that counts, likewise.
+        with self.assertRaisesRegex(ParameterError, "counter_types_to_track"):
+            update_conditional_access_policy(counting_id, counter_types_to_track=[])
+        self.assertEqual(0, get_conditional_access_policy(standing_id)["stages"][0]["failure_threshold"])
+        self.assertEqual(["PIN_FAIL"], get_conditional_access_policy(counting_id)["counter_types_to_track"])
+        # Both in one request is a policy that counts what it needs.
+        update_conditional_access_policy(standing_id, stages=counting_stage, counter_types_to_track=["MFA_FAIL"])
+        policy = get_conditional_access_policy(standing_id)
+        self.assertEqual((3, ["MFA_FAIL"]), (policy["stages"][0]["failure_threshold"],
+                                             policy["counter_types_to_track"]))
+
+    def test_token_type_condition_needs_a_policy_that_counts(self):
+        # TOKEN_TYPE selects which authentications count, which a policy that counts nothing would ignore.
+        restrict = {"action_type": "RESTRICT_TOKEN_TYPES", "action_value": {"mode": "allow", "token_types": ["hotp"]}}
+        used_sms = {"condition_type": "TOKEN_TYPE", "operator": "IN", "value": ["sms"]}
+        owns_sms = {"condition_type": "USER_TOKEN_TYPE", "operator": "IN", "value": ["sms"]}
+        standing = [{"failure_threshold": 0, "actions": [restrict]}]
+        with self.assertRaisesRegex(ParameterError, "TOKEN_TYPE"):
+            create_conditional_access_policy("standing", stages=standing, conditions=[used_sms],
+                                             target=ConditionalAccessTarget.USER, priority=1)
+        policy_id = create_conditional_access_policy("standing", stages=standing, conditions=[owns_sms],
+                                                     target=ConditionalAccessTarget.USER, priority=1)
+        with self.assertRaisesRegex(ParameterError, "TOKEN_TYPE"):
+            update_conditional_access_policy(policy_id, conditions=[used_sms])
+        counting_id = create_conditional_access_policy("counting", 600, ["MFA_FAIL"], [_stage()],
+                                                       target=ConditionalAccessTarget.USER, priority=2,
+                                                       conditions=[used_sms])
+        # Turning the counting policy into a standing one keeps a condition that would no longer apply: refused.
+        with self.assertRaisesRegex(ParameterError, "TOKEN_TYPE"):
+            update_conditional_access_policy(counting_id, stages=standing)
+        self.assertEqual([used_sms], get_conditional_access_policy(counting_id)["conditions"])
 
     def test_create_validation_errors(self):
         valid = dict(
@@ -905,7 +1001,8 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         self.assertSetEqual({t.value for t in ConditionalAccessTarget}, set(constraints))
         for target, entry in constraints.items():
             self.assertSetEqual({"actions", "count_modes", "repeatable_actions", "exclusive_action_groups",
-                                 "reporting_actions"}, set(entry))
+                                 "reporting_actions", "token_types"}, set(entry))
+            self.assertIn("passkey", entry["token_types"])
             self.assertListEqual(sorted(entry["actions"]), entry["actions"])
             self.assertListEqual(sorted(entry["count_modes"]), entry["count_modes"])
             self.assertListEqual(sorted(entry["repeatable_actions"]), entry["repeatable_actions"])
@@ -963,9 +1060,10 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         # to be. What must never happen is a message whose action has no rank - it would sort last by accident.
         self.assertTrue(set(DEFAULT_ERROR_MESSAGES) <= set(ACTION_SEVERITY),
                         set(DEFAULT_ERROR_MESSAGES) - set(ACTION_SEVERITY))
-        # And the ones that are absent are absent for the one reason: they report rather than refuse.
+        # And the ones that are absent are absent for the one reason: they turn no request away. They report, or
+        # narrow the tokens a request may use and leave the answer to the ordinary no-token response.
         self.assertSetEqual({ConditionalAccessAction.EMAIL_USER, ConditionalAccessAction.EMAIL_ADMIN,
-                             ConditionalAccessAction.WEBHOOK},
+                             ConditionalAccessAction.WEBHOOK, ConditionalAccessAction.RESTRICT_TOKEN_TYPES},
                             set(ACTION_SEVERITY) - set(DEFAULT_ERROR_MESSAGES))
 
     def test_a_restriction_row_finds_its_error_message_by_shape(self):
@@ -1511,7 +1609,7 @@ class ConditionalAccessPolicyCrudTestCase(MyTestCase):
         self.assertIn(self.realm1, realm_entry["choices"])
         self.assertListEqual(sorted(role.value for role in AuthLogUserRole),
                              metadata[ConditionType.USER_ROLE.value]["choices"])
-        self.assertListEqual(sorted(AUTHENTICATING_ENDPOINTS), metadata[ConditionType.ENDPOINT.value]["choices"])
+        self.assertListEqual(sorted(CONDITION_ENDPOINTS), metadata[ConditionType.ENDPOINT.value]["choices"])
 
     def test_stage_error_message_round_trips(self):
         message = "Your account is locked. Please try again in about {duration}."
@@ -1598,6 +1696,6 @@ class EndpointConditionChoicesTestCase(MyTestCase):
         # The list is hand-maintained (nothing records which routes authenticate), so at least a rename
         # or typo must not survive: every path offered has to be one this app can dispatch.
         adapter = self.app.url_map.bind("localhost")
-        for path in AUTHENTICATING_ENDPOINTS:
+        for path in CONDITION_ENDPOINTS:
             with self.subTest(path=path):
                 adapter.match(path, method="POST")

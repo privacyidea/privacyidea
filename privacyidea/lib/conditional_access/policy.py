@@ -90,6 +90,9 @@ mutually exclusive group
   is the one thing the engine needs that the write path does not insist on.
 * ``WEBHOOK`` - an object with a non-empty ``webhook`` (the identifier of the webhook definition that owns the
   endpoint) and an optional ``payload`` template. Without a payload the webhook's own ``default_payload`` is sent.
+* ``RESTRICT_TOKEN_TYPES`` - an object with ``mode`` (``allow`` or ``exclude``) and ``token_types``, a non-empty
+  list of registered token types without duplicates. ``allow`` keeps only tokens of the listed types in the
+  authentication, ``exclude`` leaves out tokens of the listed types.
 * ``PERMANENT_LOCK_USER`` / ``PERMANENT_BLOCK_IP`` / ``DENY`` - no value. These never expire and never read
   one, so a duration on them would only describe an expiry that does not happen.
 
@@ -126,11 +129,13 @@ from privacyidea.lib.conditional_access.authentication_event_types import (
     TRACKABLE_EVENT_TYPES,
     CountMode,
 )
-from privacyidea.lib.conditional_access.conditions import CONDITION_TYPES
-from privacyidea.lib.conditional_access.engine import (ACTION_SEVERITY, ADMIN_RECIPIENT_GROUPS, REPORTING_ACTIONS,
+from privacyidea.lib.conditional_access.conditions import CONDITION_TYPES, ConditionType
+from privacyidea.lib.conditional_access.engine import (ACTION_SEVERITY, ADMIN_RECIPIENT_GROUPS, PRE_AUTH_ACTIONS,
+                                                       REPORTING_ACTIONS, TOKEN_RESTRICTION_MODES,
                                                        ConditionalAccessAction, ConditionalAccessTarget,
                                                        MAX_LOCK_DURATION_SECONDS,
                                                        parse_lock_duration_seconds)
+from privacyidea.lib.config import get_token_types
 from privacyidea.lib.error import ConflictError, ParameterError, ResourceNotFoundError
 from privacyidea.lib.log import log_with
 from privacyidea.lib.utils import check_template
@@ -160,12 +165,12 @@ MAX_COLUMN_INT = 2 ** 31 - 1
 #: nothing needs seven digits of it.
 MAX_PRIORITY = 1_000_000
 
-# DENY is a standing pre-auth decision, so it defaults to re-triggering over the range its stage owns; the
-# post-response lock/email/block actions default to firing once. A set because both the threshold-0 rule
-# and the retrigger default ask "is this a standing verdict?".
+# DENY and RESTRICT_TOKEN_TYPES are standing pre-auth decisions, so they default to re-triggering over the range
+# their stage owns; the post-response lock/email/block actions default to firing once. A set because both the
+# threshold-0 rule and the retrigger default ask "is this a standing verdict?".
 #: The actions that state a standing pre-auth verdict rather than reacting to a count. They default to
 #: re-triggering, and a stage carrying only these may use threshold 0.
-DECISION_ACTIONS = frozenset({ConditionalAccessAction.DENY})
+DECISION_ACTIONS = PRE_AUTH_ACTIONS
 
 # The actions a stage may carry more than once. Only the notifications: repeating EMAIL_ADMIN with a
 # different recipient_group (or a different subject and body) is the one case where a second copy of an
@@ -186,6 +191,8 @@ REPEATABLE_ACTIONS = frozenset({ConditionalAccessAction.EMAIL_ADMIN, Conditional
 _EXCLUSIVE_ACTION_GROUPS = (
     frozenset({ConditionalAccessAction.LOCK_USER, ConditionalAccessAction.PERMANENT_LOCK_USER}),
     frozenset({ConditionalAccessAction.BLOCK_IP, ConditionalAccessAction.PERMANENT_BLOCK_IP}),
+    # A denied request selects no token, so a restriction next to a DENY would never apply.
+    frozenset({ConditionalAccessAction.DENY, ConditionalAccessAction.RESTRICT_TOKEN_TYPES}),
 )
 
 
@@ -396,6 +403,7 @@ _ACTIONS_BY_TARGET = {
         ConditionalAccessAction.EMAIL_ADMIN,
         ConditionalAccessAction.WEBHOOK,
         ConditionalAccessAction.DENY,
+        ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
     },
     ConditionalAccessTarget.SOURCE_IP: {
         ConditionalAccessAction.BLOCK_IP,
@@ -403,6 +411,7 @@ _ACTIONS_BY_TARGET = {
         ConditionalAccessAction.EMAIL_ADMIN,
         ConditionalAccessAction.WEBHOOK,
         ConditionalAccessAction.DENY,
+        ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
     },
 }
 
@@ -478,12 +487,14 @@ def get_default_error_messages() -> list[dict[str, str]]:
 def get_target_constraints() -> dict[str, dict[str, list]]:
     """
     The per-target policy constraints, as ``{target_value: {"actions": [...], "count_modes": [...],
-    "repeatable_actions": [...], "exclusive_action_groups": [[...], ...], "reporting_actions": [...]}}``: for each
+    "repeatable_actions": [...], "exclusive_action_groups": [[...], ...], "reporting_actions": [...],
+    "token_types": [...]}}``: for each
     target the stage actions it allows (``_ACTIONS_BY_TARGET``), the count modes it supports
     (``_COUNT_MODES_BY_TARGET``), which of its actions may appear more than once in one stage
     (:data:`REPEATABLE_ACTIONS`), which of its actions contradict each other within one stage
     (``_EXCLUSIVE_ACTION_GROUPS``) and which of them a request can ever be told about
-    (:data:`~privacyidea.lib.conditional_access.engine.REPORTING_ACTIONS`), all sorted.
+    (:data:`~privacyidea.lib.conditional_access.engine.REPORTING_ACTIONS`), all sorted. ``token_types`` lists the
+    registered token types a ``RESTRICT_TOKEN_TYPES`` action can name.
 
     Everything but the first two is served rather than left for the client to hard-code, for the same reason the
     condition-type registry is: a rule the editor enforces should come from the one place that defines it. In
@@ -495,6 +506,7 @@ def get_target_constraints() -> dict[str, dict[str, list]]:
     pair under ``source_ip``, the block pair under ``user``) is not offered as one the editor could never apply.
     """
     constraints = {}
+    token_types = sorted(set(get_token_types()))
     for target in ConditionalAccessTarget:
         actions = _ACTIONS_BY_TARGET[target]
         constraints[target.value] = {
@@ -504,6 +516,7 @@ def get_target_constraints() -> dict[str, dict[str, list]]:
             "exclusive_action_groups": [sorted(action.value for action in group)
                                         for group in _EXCLUSIVE_ACTION_GROUPS if len(group & actions) > 1],
             "reporting_actions": sorted(action.value for action in REPORTING_ACTIONS & actions),
+            "token_types": token_types,
         }
     return constraints
 
@@ -596,15 +609,20 @@ def _validate_reset_on_success(reset_on_success, target: "ConditionalAccessTarge
     return True if reset_on_success is None else bool(reset_on_success)
 
 
-def _validate_counter_types(counter_types) -> list[str]:
+def _validate_counter_types(counter_types, allow_empty: bool = False) -> list[str]:
     """
-    Validate the tracked counter types: a non-empty list of :class:`AuthEventType` values. The same vocabulary
+    Validate the tracked counter types: a list of :class:`AuthEventType` values. The same vocabulary
     applies in both :class:`CountMode`\\ s - the mode changes only whether these events are counted per log row or
     per whole attempt, not what may be tracked.
+
+    With *allow_empty* an omitted or empty list is accepted as ``[]``; whether the policy may count nothing is
+    decided by :func:`_validate_counting_needs`, which sees its stages.
 
     A counter type repeated in the list is de-duplicated (order preserved) rather than rejected - tracking the same
     event type twice has no effect on evaluation, so a copy-paste duplicate should not fail the whole request.
     """
+    if allow_empty and (counter_types is None or counter_types == []):
+        return []
     if not isinstance(counter_types, list) or not counter_types:
         raise ParameterError("'counter_types_to_track' must be a non-empty list of authentication event types.")
     valid_types = {event_type.value for event_type in TRACKABLE_EVENT_TYPES}
@@ -617,6 +635,41 @@ def _validate_counter_types(counter_types) -> list[str]:
         if counter_type not in seen:
             seen.append(counter_type)
     return seen
+
+
+# The time window a policy that counts nothing stores. The column is NOT NULL, and the value only matters once a
+# stage that counts is added, which then asks for the window again in the editor.
+DEFAULT_TIME_WINDOW_SECONDS = 600
+
+
+def _stages_are_standing(stages) -> bool:
+    """Whether *stages* (definitions or stored stages) are not empty and all have threshold 0."""
+    return bool(stages) and all(stage.failure_threshold == 0 for stage in stages)
+
+
+def _validate_counting_needs(stages, counter_types: list[str], conditions) -> None:
+    """
+    Check that a policy counts what its stages and conditions need.
+
+    A policy whose stages all have threshold 0 counts nothing: such a stage holds only standing decisions and owns
+    every count. It needs no tracked event types, and a ``TOKEN_TYPE`` condition, which only scopes a count, would
+    silently never apply on it. Every other policy counts and needs at least one tracked event type: a stage above
+    0 would otherwise never be reached, and the lock or block it holds would never happen.
+
+    Checked on the effective values, so an update that changes only one of them is judged against the stored rest.
+
+    :raises ParameterError: if a counting policy tracks no event type, or a standing policy has a ``TOKEN_TYPE``
+        condition
+    """
+    if not _stages_are_standing(stages):
+        if not counter_types:
+            raise ParameterError("'counter_types_to_track' must not be empty: a stage with a failure threshold above "
+                                 "0 is reached only by counting the tracked event types.")
+        return
+    if any(condition.condition_type == ConditionType.TOKEN_TYPE for condition in conditions or ()):
+        raise ParameterError("A policy whose stages all have a failure threshold of 0 counts nothing, so a "
+                             f"{ConditionType.TOKEN_TYPE} condition, which selects what is counted, would never "
+                             f"apply. Use {ConditionType.USER_TOKEN_TYPE} or add a stage that counts.")
 
 
 # The ``action_value`` keys each action type accepts, as the engine reads them.
@@ -950,6 +1003,26 @@ def _validate_no_action_value(action_type: str, action_value) -> None:
         raise ParameterError(f"Action '{action_type}' takes no action_value; got {action_value!r}.")
 
 
+def _validate_token_restriction_action_value(action_type: str, action_value) -> None:
+    """
+    Validate the ``action_value`` of a ``RESTRICT_TOKEN_TYPES`` action: ``{"mode": "allow"|"exclude",
+    "token_types": [...]}`` with a non-empty list of registered token types and no duplicates.
+    """
+    if not isinstance(action_value, dict) or set(action_value) != {"mode", "token_types"}:
+        raise ParameterError(f"Action '{action_type}' requires an action_value with 'mode' and 'token_types'.")
+    if action_value["mode"] not in TOKEN_RESTRICTION_MODES:
+        raise ParameterError(f"The mode of '{action_type}' must be one of {', '.join(TOKEN_RESTRICTION_MODES)}.")
+    token_types = action_value["token_types"]
+    if (not isinstance(token_types, list) or not token_types
+            or not all(isinstance(token_type, str) for token_type in token_types)):
+        raise ParameterError(f"The token_types of '{action_type}' must be a non-empty list of token types.")
+    if len(set(token_types)) != len(token_types):
+        raise ParameterError(f"The token_types of '{action_type}' must not contain duplicates.")
+    unknown = set(token_types) - set(get_token_types())
+    if unknown:
+        raise ParameterError(f"Unknown token type(s): {', '.join(sorted(unknown))}.")
+
+
 # What each action type's ``action_value`` must look like, keyed by action type. Kept **total** over
 # :class:`~privacyidea.lib.conditional_access.engine.ConditionalAccessAction` (asserted in the tests, like
 # ``_ACTIONS_BY_TARGET``): a new action type has to declare what it accepts rather than inheriting
@@ -963,6 +1036,7 @@ _ACTION_VALUE_VALIDATORS = {
     str(ConditionalAccessAction.PERMANENT_LOCK_USER): _validate_no_action_value,
     str(ConditionalAccessAction.PERMANENT_BLOCK_IP): _validate_no_action_value,
     str(ConditionalAccessAction.DENY): _validate_no_action_value,
+    str(ConditionalAccessAction.RESTRICT_TOKEN_TYPES): _validate_token_restriction_action_value,
 }
 
 
@@ -979,6 +1053,8 @@ def _validate_threshold_for_actions(threshold: int, actions: list[StageActionDef
     states a standing verdict, and re-triggers by default, so at threshold 0 it
     applies to every request the policy covers. That is the lockdown idiom: refuse
     everything the policy covers, whatever the subject has done.
+    ``RESTRICT_TOKEN_TYPES`` is a standing verdict too: at threshold 0 it limits the token types of every request
+    the policy covers.
 
     Scope such a policy with conditions - a ``USER_ROLE NOT_IN [admin-internal]``
     carve-out is the break-glass pattern - because a ``DENY`` writes no state, so no
@@ -1320,11 +1396,11 @@ def _unique_conflict_as_400():
 @log_with(log)
 def create_conditional_access_policy(
     name: str,
-    time_window_seconds: int,
-    counter_types_to_track: list[str],
-    stages: list[dict],
-    target: str,
-    priority: int,
+    time_window_seconds: int | None = None,
+    counter_types_to_track: list[str] | None = None,
+    stages: list[dict] | None = None,
+    target: str | None = None,
+    priority: int | None = None,
     enabled: bool = True,
     dry_run: bool = False,
     reset_on_success: bool | None = None,
@@ -1348,17 +1424,22 @@ def create_conditional_access_policy(
     :return: the id of the new policy
     """
     name = _validate_name(name)
-    time_window_seconds = _validate_positive_int(time_window_seconds, "time_window_seconds")
     priority = _validate_priority(priority)
     conditional_access_target = _validate_target(target)
     count_mode = _validate_count_mode(count_mode, conditional_access_target)
     reset_on_success = _validate_reset_on_success(reset_on_success, conditional_access_target)
-    counter_types = _validate_counter_types(counter_types_to_track)
     stage_defs = _validate_stages(stages)
     _validate_target_actions(stage_defs, conditional_access_target)
+    # A policy that counts nothing may leave out what it would count with (see _validate_counting_needs).
+    standing = _stages_are_standing(stage_defs)
+    counter_types = _validate_counter_types(counter_types_to_track, allow_empty=standing)
+    if standing and time_window_seconds is None:
+        time_window_seconds = DEFAULT_TIME_WINDOW_SECONDS
+    time_window_seconds = _validate_positive_int(time_window_seconds, "time_window_seconds")
     # Checked with `is None`, not `or []`: only an omitted conditions parameter means "applies to everyone";
     # any other falsy value is a 400, not silently "no conditions" - which would widen the policy to every request.
     condition_defs = _validate_conditions([] if conditions is None else conditions)
+    _validate_counting_needs(stage_defs, counter_types, condition_defs)
 
     policy = ConditionalAccessPolicy(
         name=name,
@@ -1445,12 +1526,20 @@ def update_conditional_access_policy(
     if priority is not None:
         priority = _validate_priority(priority, exclude_id=policy.id)
     conditional_access_target = _validate_target(target) if target is not None else None
-    if counter_types_to_track is not None:
-        counter_types_to_track = _validate_counter_types(counter_types_to_track)
     if stages is not None:
         stages = _validate_stages(stages)
+    if counter_types_to_track is not None:
+        counter_types_to_track = _validate_counter_types(counter_types_to_track, allow_empty=True)
     if conditions is not None:
         conditions = _validate_conditions(conditions)
+    # What the policy counts must still fit its stages and conditions once this update is applied, so a change to
+    # any of them is judged against the stored rest: raising a threshold on a policy that tracks nothing, or
+    # clearing the tracked types of one that counts, is refused here.
+    if stages is not None or counter_types_to_track is not None or conditions is not None:
+        _validate_counting_needs(stages if stages is not None else policy.stages,
+                                 (counter_types_to_track if counter_types_to_track is not None
+                                  else policy.counter_types_to_track),
+                                 conditions if conditions is not None else policy.conditions)
     # target and stages must stay mutually compatible.
     if conditional_access_target is not None or stages is not None:
         effective_target = (conditional_access_target if conditional_access_target is not None

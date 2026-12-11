@@ -27,6 +27,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { MockContentService, MockDialogService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import {
+  actionValueError,
   ConditionalAccessPolicyService,
   ConditionalAccessPolicy,
   ConditionalAccessStageAction
@@ -218,11 +219,13 @@ describe("ConditionalAccessPolicyService", () => {
         count_modes: ["PER_ATTEMPT", "PER_REQUEST"],
         repeatable_actions: ["EMAIL_ADMIN"],
         exclusive_action_groups: [["LOCK_USER", "PERMANENT_LOCK_USER"]],
-        reporting_actions: ["DENY", "LOCK_USER", "PERMANENT_LOCK_USER"]
+        reporting_actions: ["DENY", "LOCK_USER", "PERMANENT_LOCK_USER"],
+        token_types: ["hotp", "passkey"]
       },
       source_ip: {
         actions: ["BLOCK_IP", "DENY"],
-        count_modes: ["DISTINCT_USERS", "PER_ATTEMPT", "PER_REQUEST"]
+        count_modes: ["DISTINCT_USERS", "PER_ATTEMPT", "PER_REQUEST"],
+        token_types: ["hotp", "passkey"]
       }
     };
     const expectedActionsByTarget = {
@@ -292,6 +295,7 @@ describe("ConditionalAccessPolicyService", () => {
       expect(service.actionsByTarget()).toEqual(expectedActionsByTarget);
       expect(service.countModesByTarget()).toEqual(expectedCountModesByTarget);
       expect(service.targets()).toEqual(["user", "source_ip"]);
+      expect(service.tokenTypes()).toEqual(["hotp", "passkey"]);
     });
 
     it("should load templates from the /template response", async () => {
@@ -699,5 +703,15 @@ describe("ConditionalAccessPolicyService", () => {
       expect(notificationServiceMock.success).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalled();
     });
+  });
+});
+
+describe("actionValueError for RESTRICT_TOKEN_TYPES", () => {
+  it.each([
+    [null, "Select at least one token type."],
+    [{ mode: "exclude", token_types: [] }, "Select at least one token type."],
+    [{ mode: "allow", token_types: ["hotp"] }, null]
+  ])("judges %j", (actionValue, expected) => {
+    expect(actionValueError({ action_type: "RESTRICT_TOKEN_TYPES", action_value: actionValue })).toBe(expected);
   });
 });

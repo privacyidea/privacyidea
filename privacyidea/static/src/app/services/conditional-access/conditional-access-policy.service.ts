@@ -68,7 +68,15 @@ export type ConditionalAccessActionType =
   | "BLOCK_IP"
   | "PERMANENT_BLOCK_IP"
   | "DENY"
+  | "RESTRICT_TOKEN_TYPES"
   | "WEBHOOK";
+
+// The action_value of a RESTRICT_TOKEN_TYPES action: "allow" keeps only tokens of the listed types in the
+// authentication, "exclude" leaves out tokens of the listed types.
+export interface TokenTypeRestriction {
+  mode: "allow" | "exclude";
+  token_types: string[];
+}
 
 // The identity a policy counts and acts on.
 export type ConditionalAccessTarget = "user" | "source_ip";
@@ -116,6 +124,8 @@ export interface TargetConstraints {
   repeatable_actions?: ConditionalAccessActionType[];
   exclusive_action_groups?: ConditionalAccessActionType[][];
   reporting_actions?: ConditionalAccessActionType[];
+  // The registered token types a RESTRICT_TOKEN_TYPES action can name.
+  token_types?: string[];
 }
 
 export interface ConditionalAccessStageAction {
@@ -130,7 +140,7 @@ export interface ConditionalAccessStageAction {
 // The actions that state a standing verdict instead of reacting to a failure count. They are the only ones a
 // stage may carry at threshold 0, where they then apply to every request the policy covers - mirroring
 // DECISION_ACTIONS and _validate_threshold_for_actions in lib/conditional_access/policy.py.
-export const STANDING_DECISION_ACTIONS: string[] = ["DENY"];
+export const STANDING_DECISION_ACTIONS: string[] = ["DENY", "RESTRICT_TOKEN_TYPES"];
 
 export interface ConditionalAccessPolicyStage {
   id?: number;
@@ -151,7 +161,7 @@ export interface ConditionalAccessPolicyStage {
 // rejected as a type error, so condition_type and operator stay plain strings below.
 // Their real job is keeping the WebUI's own copy tables complete: a Record keyed on these types
 // turns a missing or mistyped copy entry into a compile error instead of a silent gap.
-export type KnownConditionType = "USER_REALM" | "USER_ROLE" | "ENDPOINT";
+export type KnownConditionType = "USER_REALM" | "USER_ROLE" | "ENDPOINT" | "TOKEN_TYPE" | "USER_TOKEN_TYPE";
 export type KnownConditionOperator = "IN" | "NOT_IN";
 
 // One comparison a condition type permits, with the label the backend has already translated.
@@ -303,6 +313,15 @@ export function actionValueError(action: ConditionalAccessStageAction): string |
         ? null
         : $localize`:@@conditionalAccess.pickWebhookToFire:Pick the webhook to fire; without one this action never runs.`;
     }
+    case "RESTRICT_TOKEN_TYPES": {
+      // Mirrors _validate_token_restriction_action_value on the server.
+      const restriction =
+        value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+      const tokenTypes = restriction["token_types"];
+      return Array.isArray(tokenTypes) && tokenTypes.length > 0
+        ? null
+        : $localize`:@@conditionalAccess.selectAtLeastOneTokenType:Select at least one token type.`;
+    }
     default:
       // The PERMANENT_* restrictions and the DENY decision never read a value, and the backend rejects
       // one rather than ignoring it: a duration on a permanent lock reads as an expiry that never comes.
@@ -342,6 +361,7 @@ export interface ConditionalAccessPolicyServiceInterface {
   readonly defaultErrorMessagesResource: HttpResourceRef<PiResponse<DefaultErrorMessage[]> | undefined>;
   readonly defaultErrorMessages: Signal<DefaultErrorMessage[]>;
   readonly targets: Signal<ConditionalAccessTarget[]>;
+  readonly tokenTypes: Signal<string[]>;
   readonly templatesResource: HttpResourceRef<PiResponse<ConditionalAccessPolicyTemplate[]> | undefined>;
   readonly templates: Signal<ConditionalAccessPolicyTemplate[]>;
   readonly conditionTypesResource: HttpResourceRef<PiResponse<Record<string, ConditionTypeMeta>> | undefined>;
@@ -547,6 +567,11 @@ export class ConditionalAccessPolicyService implements ConditionalAccessPolicySe
   readonly targets: Signal<ConditionalAccessTarget[]> = computed(
     () => Object.keys(this.targetConstraints()) as ConditionalAccessTarget[]
   );
+
+  // The registered token types, the same for every target.
+  readonly tokenTypes: Signal<string[]> = computed(() => [
+    ...new Set(Object.values(this.targetConstraints()).flatMap((entry) => entry.token_types ?? []))
+  ]);
 
   readonly templatesResource = httpResource<PiResponse<ConditionalAccessPolicyTemplate[]>>(() => {
     if (

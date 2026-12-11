@@ -96,7 +96,8 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                           AUTH_EVENT_TYPE_KEY, build_reason_detail,
                                                                           LOG_TRANSACTION_ID_KEY)
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
-from privacyidea.lib.conditional_access.request_context import continue_attempt, confirm_attempt
+from privacyidea.lib.conditional_access.request_context import (confirm_attempt, continue_attempt,
+                                                               filter_authentication_tokens)
 from privacyidea.lib.config import get_from_config, SYSCONF, ensure_no_config_object, get_privacyidea_node
 from privacyidea.lib.crypto import geturandom, init_hsm
 from privacyidea.lib.error import AuthError, Error, ResourceNotFoundError, PolicyError, ResolverError
@@ -481,7 +482,7 @@ def get_auth_token():
                                reasons=[AuthEventReason.WEBUI_PASSKEY_LOGIN_DISABLED])
             raise AuthError(_("Authentication with passkey disabled."), id=Error.AUTHENTICATE_ILLEGAL_METHOD)
         token = get_fido2_token_by_credential_id(credential_id)
-        if not token:
+        if not token or not filter_authentication_tokens([token]):
             log_authentication(AuthEventType.NO_TOKEN, request, user=user, transaction_id=transaction_id)
             raise AuthError(_("Authentication failure. The passkey is not registered."),
                             id=Error.AUTHENTICATE_WRONG_CREDENTIALS)
@@ -605,7 +606,7 @@ def get_auth_token():
             # Passkey login bypasses check_token_list, so the reset_all_user_tokens
             # policy is applied explicitly here (mirrors the /validate FIDO2 path).
             if reset_all_user_tokens_active(g, user):
-                reset_token_failcounters(get_tokens(user=user))
+                reset_token_failcounters(filter_authentication_tokens(get_tokens(user=user)))
         else:
             reason = AuthEventReason.CHALLENGE_WRONG_RESPONSE
             log_authentication(AuthEventType.CHALLENGE_ANSWERED_FAIL, request, user=token.user,

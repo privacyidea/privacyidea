@@ -206,7 +206,7 @@
             *matCellDef="let policy"
             class="col-width-m"
             mat-cell>
-            {{ policy.time_window_seconds }}
+            {{ countsEvents(policy) ? policy.time_window_seconds : "—" }}
           </td>
         </ng-container>
 
@@ -222,7 +222,7 @@
             *matCellDef="let policy"
             class="col-width-xl"
             mat-cell>
-            {{ policy.counter_types_to_track.join(", ") }}
+            {{ countsEvents(policy) ? policy.counter_types_to_track.join(", ") : "—" }}
           </td>
         </ng-container>
 

@@ -24,7 +24,9 @@ about each of them that carries an error message, see
 
 For the second question the policies are evaluated by ascending **priority** - a
 lower number takes precedence, as elsewhere in privacyIDEA - and the first policy
-that denies wins. If none denies, the request proceeds normally. A subject is
+that denies wins. If none denies, authentication proceeds with only the tokens
+permitted by **all** matching :ref:`token type filters <conditional_access_token_filter>`.
+These filters concern the current request, not the subject's history. A subject is
 exempted from a policy by giving that policy a condition, see
 :ref:`conditional_access_policies_exceptions`.
 

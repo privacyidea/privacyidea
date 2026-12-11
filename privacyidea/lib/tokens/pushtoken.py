@@ -60,6 +60,7 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            AUTH_EVENT_TYPE_KEY,
                                                                            SUPPRESS_TERMINAL_EVENT_KEY,
                                                                            LOG_TRANSACTION_ID_KEY)
+from privacyidea.lib.conditional_access.request_context import filter_authentication_tokens
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.crypto import (geturandom, generate_keypair, generate_keypair_ecc, ecc_key_pair_to_b64url_str,
                                     safe_compare)
@@ -1182,6 +1183,8 @@ class PushTokenClass(TokenClass):
         presence_answer = get_optional(request_data, "presence_answer")
 
         token = get_one_token(serial=serial, tokentype="push")
+        if not filter_authentication_tokens([token]):
+            return False, {PUSH_AUTH_EVENT: AuthEventType.NO_TOKEN}
         public_key = _load_public_key(token.get_tokeninfo(PUBLIC_KEY_SMARTPHONE))
         challenges = get_challenges(serial=serial)
         result = False

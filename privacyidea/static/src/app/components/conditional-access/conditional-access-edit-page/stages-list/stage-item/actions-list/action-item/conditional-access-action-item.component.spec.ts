@@ -139,7 +139,15 @@ describe("ConditionalAccessActionItemComponent", () => {
   });
 
   it("should describe every action type", () => {
-    for (const type of ["LOCK_USER", "PERMANENT_LOCK_USER", "BLOCK_IP", "DENY", "EMAIL_USER", "WEBHOOK"] as const) {
+    for (const type of [
+      "LOCK_USER",
+      "PERMANENT_LOCK_USER",
+      "BLOCK_IP",
+      "DENY",
+      "RESTRICT_TOKEN_TYPES",
+      "EMAIL_USER",
+      "WEBHOOK"
+    ] as const) {
       setAction({ action_type: type, action_value: null });
       expect(component.actionDescription().length).toBeGreaterThan(0);
     }
@@ -154,6 +162,46 @@ describe("ConditionalAccessActionItemComponent", () => {
     expect(component.valueMode()).toBe("webhook");
     setAction({ action_type: "DENY", action_value: null });
     expect(component.valueMode()).toBe("none");
+    setAction({ action_type: "RESTRICT_TOKEN_TYPES", action_value: { mode: "allow", token_types: ["hotp"] } });
+    expect(component.valueMode()).toBe("token_types");
+  });
+
+  describe("token type restriction", () => {
+    beforeEach(() => {
+      const policyServiceMock = TestBed.inject(
+        ConditionalAccessPolicyService
+      ) as unknown as MockConditionalAccessPolicyService;
+      policyServiceMock.tokenTypes.set(["hotp", "passkey", "totp"]);
+    });
+
+    it("starts a new restriction with every token type allowed", () => {
+      setAction({ action_type: "DENY", action_value: null });
+      component.onActionTypeChange("RESTRICT_TOKEN_TYPES");
+      expect(stored().action_value).toEqual({ mode: "allow", token_types: ["hotp", "passkey", "totp"] });
+      expect(component.actionValueError()).toBeNull();
+    });
+
+    it("selects none for exclude and every type again for allow", () => {
+      setAction({ action_type: "RESTRICT_TOKEN_TYPES", action_value: { mode: "allow", token_types: ["hotp"] } });
+      component.onRestrictionModeChange("exclude");
+      expect(stored().action_value).toEqual({ mode: "exclude", token_types: [] });
+      expect(component.actionValueError()).toBe("Select at least one token type.");
+      component.onRestrictionTokenTypesChange(["totp"]);
+      expect(stored().action_value).toEqual({ mode: "exclude", token_types: ["totp"] });
+      expect(component.actionValueError()).toBeNull();
+      component.onRestrictionModeChange("allow");
+      expect(stored().action_value).toEqual({ mode: "allow", token_types: ["hotp", "passkey", "totp"] });
+    });
+
+    it("keeps a stored type that is no longer registered selectable", () => {
+      setAction({ action_type: "RESTRICT_TOKEN_TYPES", action_value: { mode: "exclude", token_types: ["legacy"] } });
+      expect(component.tokenTypeOptions()).toEqual(["hotp", "passkey", "totp", "legacy"]);
+    });
+
+    it("re-triggers by default like DENY", () => {
+      setAction({ action_type: "RESTRICT_TOKEN_TYPES", action_value: { mode: "allow", token_types: ["hotp"] } });
+      expect(component.retriggerChecked()).toBe(true);
+    });
   });
 
   describe("target compatibility", () => {
