@@ -536,6 +536,7 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
 
     def test_01e_list_devices_username_filter(self):
         set_realm("xcuserfilter", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "xcuserfilter")
         client, _key = create_client("user filtered client", "privacyidea-cp")
         self._device(client.id, "cornelius")
         cornelius_other_realm = self._device(client.id, "cornelius", realm="xcuserfilter").device_id
@@ -550,6 +551,7 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
         # The login is only looked up in one realm
         res = self._list_client_devices_response(client.id, username="cornelius")
         self.assertEqual(400, res.status_code, res.json)
+        self.assertIn("A 'realm' is required when filtering by 'username'", res.json["result"]["error"]["message"])
 
     def test_01f_list_devices_ip_address_and_user_agent_filter(self):
         client, _key = create_client("ip filtered client", "privacyidea-cp")
@@ -578,11 +580,15 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
     def test_01h_list_devices_refuses_an_unknown_sort_order(self):
         client, _key = create_client("unsortable client", "privacyidea-cp")
         # Also when the user does not resolve and no device is read
-        for params in [{"sortby": "user"}, {"sortdir": "up"},
-                       {"sortby": "user", "username": "nobody-has-this-login", "realm": self.realm1}]:
+        for params, message in [
+                ({"sortby": "user"}, "Remembered devices cannot be sorted by 'user'"),
+                ({"sortdir": "up"}, "The sort direction must be 'asc' or 'desc', not 'up'"),
+                ({"sortby": "user", "username": "nobody-has-this-login", "realm": self.realm1},
+                 "Remembered devices cannot be sorted by 'user'")]:
             with self.subTest(params=params):
                 res = self._list_client_devices_response(client.id, **params)
                 self.assertEqual(400, res.status_code, res.json)
+                self.assertIn(message, res.json["result"]["error"]["message"])
 
     def test_02_revoke_device(self):
         client, _key = create_client("revoke client", "privacyidea-cp")
@@ -927,6 +933,7 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
 
     def test_20a_username_filter_respects_admin_realm_scope(self):
         set_realm("xcuserscope", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "xcuserscope")
         client, _ = create_client("scoped user filter client", "privacyidea-cp")
         in_scope = self._device(client.id, "cornelius", realm="xcuserscope").device_id
         self._device(client.id, "cornelius", realm=self.realm1)

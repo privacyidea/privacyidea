@@ -546,6 +546,7 @@ class RememberedDeviceLibTestCase(MyTestCase):
 
     def test_find_user_identity(self):
         set_realm("identityrealm", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "identityrealm")
         other_realm_id = User(login="cornelius", realm="identityrealm").realm_id
         uid = User(login="cornelius", realm=self.realm1).uid
 
