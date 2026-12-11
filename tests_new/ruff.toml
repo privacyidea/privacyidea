@@ -1,0 +1,6 @@
+# The rules of pyproject.toml plus the test rules of #6368 for the new suite
+extend = "../pyproject.toml"
+
+[lint]
+# PT: pytest style, including PT009 (unittest assertions) and PT027 (assertRaises). B011: assert False.
+extend-select = ["PT", "B011"]

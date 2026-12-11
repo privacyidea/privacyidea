@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: (C) 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: CC0-1.0
 #
-# Runs the full unit test suite against PostgreSQL for the oldest and newest
+# Runs the old unit test suite in tests/ against PostgreSQL for the oldest and newest
 # supported Python versions — enough to catch PostgreSQL dialect issues without
 # duplicating the full MariaDB matrix. Migration tests are excluded — they have
 # their own dedicated workflow (migration-tests.yml).

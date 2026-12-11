@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: (C) 2014 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: CC0-1.0
 #
-# Runs the full unit test suite against MariaDB.
+# Runs the old unit test suite in tests/ against MariaDB. The new suite in
+# tests_new/ (#6368) has its own workflow, unit-tests-new.yml.
 # On pull requests: only the oldest and newest supported Python versions are
 # tested to keep feedback fast. The middle versions run nightly as a dependency
 # health check — they are unlikely to catch Python-version bugs that min+max
