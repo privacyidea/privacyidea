@@ -90,10 +90,13 @@ def release_ca_connection() -> None:
     dataclasses and the outcomes it stages are transient (see
     :func:`~privacyidea.lib.conditional_access.outcome_log.outcome_for_stage`). A caller holding an instance it
     still means to read must not use this.
+
+    A failed close is logged and not raised (see :func:`_close_and_log_failure`): the pre-check calls this in a
+    ``finally`` block, and an exception would replace its decision, a refusal included.
     """
     session = get_request_local_store().get(_SESSION_KEY)
     if session is not None:
-        session.close()
+        _close_and_log_failure(session, "Releasing the connection of the conditional-access session")
 
 
 def close_ca_session(*_args) -> None:
@@ -105,10 +108,31 @@ def close_ca_session(*_args) -> None:
     fresh one. Registered both as a request finalizer and as an app-context teardown handler (see
     :func:`init_ca_session`), so it does run twice per request -- hence taking, and ignoring, the teardown
     handler's exception argument.
+
+    A failed close is logged and not raised (see :func:`_close_and_log_failure`), so the steps of the request teardown
+    that come after it, the audit entry among them, always run.
     """
     session = get_request_local_store().pop(_SESSION_KEY, None)
     if session is not None:
+        _close_and_log_failure(session, "Closing the conditional-access session")
+
+
+def _close_and_log_failure(session: Session, action: str) -> None:
+    """
+    Close *session*, and log a failure instead of raising it.
+
+    The close rolls back an open read transaction, and the rollback raises if the database dropped the connection.
+    SQLAlchemy has then already given the connection back to the pool, and the session opens a new one on its next
+    use. The callers close the session when the reads or writes that needed it are complete, so a failed close
+    changes nothing about their result.
+
+    :param session: The conditional-access session
+    :param action: What the caller does, for the log message
+    """
+    try:
         session.close()
+    except Exception as error:
+        log.warning(f"{action} failed: {error!r}")
 
 
 @dataclass

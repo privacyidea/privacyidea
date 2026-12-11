@@ -6,6 +6,8 @@ A request never waits for a connection of a pool while it holds a connection of 
 The conditional-access session and the metric session read and write beside ``db.session``. If a request took two
 connections of one pool at once, a server with as many threads as connections would run the pool empty: every thread
 holds one connection and waits for a second one. These tests count the connections that a request holds per pool.
+The conditional-access session is closed early to give its connection back, and a failed close must not change the
+request.
 """
 import threading
 from collections import Counter
@@ -16,6 +18,8 @@ from unittest import mock
 from flask import Response, request
 from sqlalchemy import event, func, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from privacyidea.api.lib.utils import log_authentication
 from privacyidea.config import TestingConfig
@@ -30,6 +34,7 @@ from privacyidea.lib.realm import set_default_realm
 from privacyidea.lib.token import get_tokens, init_token, remove_token
 from privacyidea.lib.user import User
 from privacyidea.models import AuthenticationLog, db
+from privacyidea.models.audit import Audit
 from privacyidea.models.db import get_secondary_engine
 from .base import MyApiTestCase
 
@@ -90,6 +95,31 @@ class _UserTokenMixin:
         db.session.commit()
         return db.session.scalar(select(func.count()).select_from(AuthenticationLog))
 
+    def _lock_on_wrong_pin(self) -> Response:
+        self.lock_policy_id = create_conditional_access_policy(
+            name="lock_on_wrong_pin", time_window_seconds=3600,
+            counter_types_to_track=[str(AuthEventType.PIN_FAIL)],
+            stages=[{"failure_threshold": 1, "error_message": None,
+                     "actions": [{"action_type": str(ConditionalAccessAction.LOCK_USER), "action_value": 600}]}],
+            target=ConditionalAccessTarget.USER, priority=1)
+        return self._validate_check("wrongpin755224")
+
+    def _refused_by_lock(self) -> Response:
+        # The next OTP value is valid, so only the lock can refuse it.
+        response = self._validate_check("pin287082")
+        self.assertFalse(response.json["result"]["value"], response.json)
+        return response
+
+    def _remove_lock_policy_and_token(self) -> None:
+        if getattr(self, "lock_policy_id", None):
+            delete_conditional_access_policy(self.lock_policy_id)
+        unlock_user_by_username(self.username, self.realm1)
+        remove_token(self.serial)
+
+    @staticmethod
+    def _resolver_timing_samples() -> int:
+        return sum(entry["count"] for entry in get_metrics(name="resolver_op_duration_seconds"))
+
 
 class RequestConnectionsTestCase(_UserTokenMixin, MyApiTestCase):
     """
@@ -125,20 +155,6 @@ class RequestConnectionsTestCase(_UserTokenMixin, MyApiTestCase):
                                transaction_id="12345678901234567890", immediate=True)
             self.assertTrue(get_tokens(user=user))
             return Response(status=200)
-
-    def _lock_on_wrong_pin(self) -> Response:
-        self.lock_policy_id = create_conditional_access_policy(
-            name="lock_on_wrong_pin", time_window_seconds=3600,
-            counter_types_to_track=[str(AuthEventType.PIN_FAIL)],
-            stages=[{"failure_threshold": 1, "error_message": None,
-                     "actions": [{"action_type": str(ConditionalAccessAction.LOCK_USER), "action_value": 600}]}],
-            target=ConditionalAccessTarget.USER, priority=1)
-        return self._validate_check("wrongpin755224")
-
-    def _refused_by_lock(self) -> Response:
-        response = self._validate_check("pin287082")
-        self.assertFalse(response.json["result"]["value"], response.json)
-        return response
 
     def _fallback_from_admin_to_user(self) -> Response:
         # A local admin with the name of a user: the wrong admin password makes /auth check the user, and the
@@ -180,10 +196,7 @@ class RequestConnectionsTestCase(_UserTokenMixin, MyApiTestCase):
                     self.assertEqual(1, peaks["request"], peaks)
                     self.assertLessEqual(peaks["secondary"], 1, peaks)
         finally:
-            if getattr(self, "lock_policy_id", None):
-                delete_conditional_access_policy(self.lock_policy_id)
-            unlock_user_by_username(self.username, self.realm1)
-            remove_token(self.serial)
+            self._remove_lock_policy_and_token()
 
     def test_02_a_successful_authentication_uses_the_secondary_pool(self):
         # Makes sure that the count above sees the conditional-access session and the metric session at all.
@@ -238,6 +251,58 @@ class OneConnectionPerPoolTestCase(_UserTokenMixin, MyApiTestCase):
         self.assertGreater(self._resolver_timing_samples(), samples_before)
         remove_token(self.serial)
 
-    @staticmethod
-    def _resolver_timing_samples() -> int:
-        return sum(entry["count"] for entry in get_metrics(name="resolver_op_duration_seconds"))
+
+class _SessionOnADroppedConnection(Session):
+    """
+    A session whose close fails as it does when the database dropped the connection during an open read transaction:
+    the rollback in ``Session.close()`` raises, after SQLAlchemy gave the connection back to the pool.
+    """
+
+    def close(self) -> None:
+        super().close()
+        raise OperationalError("ROLLBACK", {}, Exception("(2013, 'Lost connection to MySQL server during query')"))
+
+
+class FailedCloseTestCase(_UserTokenMixin, MyApiTestCase):
+    """
+    A failed close of the conditional-access session changes nothing about the request. The pre-check closes it in a
+    ``finally`` block after its decision, and the teardown closes it before the audit entry and the finalizers. Each
+    close raises if the database dropped the connection.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self._set_up_user_and_token()
+
+    def _audit_rows(self) -> int:
+        db.session.commit()
+        return db.session.scalar(select(func.count()).select_from(Audit))
+
+    def test_01_every_close_of_the_conditional_access_session_fails(self):
+        requests: dict[str, tuple[Callable[[], Response], bool]] = {
+            "/validate/check, success": (lambda: self._validate_check("pin755224"), True),
+            "/validate/check, wrong OTP value": (lambda: self._validate_check("pin000000"), False),
+            "/validate/check, a stage locks the user": (self._lock_on_wrong_pin, False),
+            "/validate/check, refused by the lock": (self._refused_by_lock, False),
+        }
+        samples_before = self._resolver_timing_samples()
+        try:
+            for name, (send, authenticated) in requests.items():
+                with self.subTest(name):
+                    audit_rows_before = self._audit_rows()
+                    log_rows_before = self._authentication_log_rows()
+                    with (mock.patch("privacyidea.lib.conditional_access.session.Session",
+                                     _SessionOnADroppedConnection),
+                          self.assertLogs("privacyidea.lib.conditional_access.session", level="WARNING") as logs):
+                        response = send()
+                    self.assertEqual(200, response.status_code, response.get_data(as_text=True))
+                    self.assertEqual(authenticated, response.json["result"]["value"], response.json)
+                    for action in ("Releasing the connection of the conditional-access session",
+                                   "Closing the conditional-access session"):
+                        self.assertTrue(any(f"{action} failed" in line for line in logs.output), logs.output)
+                    self.assertEqual(audit_rows_before + 1, self._audit_rows())
+                    self.assertEqual(log_rows_before + 1, self._authentication_log_rows())
+            # The finalizers of the requests write the resolver timings.
+            self.assertGreater(self._resolver_timing_samples(), samples_before)
+        finally:
+            self._remove_lock_policy_and_token()

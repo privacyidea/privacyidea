@@ -195,7 +195,8 @@ def identify_api_client():
 def teardown_request(exc):
     _finalize_conditional_access()
     # Closed before the finalizers run, because the metric flush among them takes a connection of the same
-    # secondary pool: a request never waits for a connection of a pool while it holds one of the same pool.
+    # secondary pool: a request never waits for a connection of a pool while it holds one of the same pool. A failed
+    # close is logged and not raised, so the audit entry and the finalizers below always run.
     close_ca_session()
     try:
         if g.audit_object.has_data:
