@@ -21,10 +21,16 @@ import { Component, computed, DOCUMENT, effect, inject, OnDestroy, OnInit, Rende
 import { MatProgressBar } from "@angular/material/progress-bar";
 import { RouterOutlet } from "@angular/router";
 import { DebugNoticeComponent } from "@components/layout/debug-notice/debug-notice.component";
-import { NavigationSelfServiceComponent } from "@components/layout/navigation-self-service/navigation-self-service.component";
-import { NavigationSelfServiceWizardComponent } from "@components/layout/navigation-self-service/navigation-self-service.wizard.component";
+import {
+  NavigationSelfServiceComponent
+} from "@components/layout/navigation-self-service/navigation-self-service.component";
+import {
+  NavigationSelfServiceWizardComponent
+} from "@components/layout/navigation-self-service/navigation-self-service.wizard.component";
 import { NavigationComponent } from "@components/layout/navigation/navigation.component";
-import { SubscriptionExpiredNoticeComponent } from "@components/layout/subscription-expired-notice/subscription-expired-notice.component";
+import {
+  SubscriptionExpiredNoticeComponent
+} from "@components/layout/subscription-expired-notice/subscription-expired-notice.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { LoadingGroup, LoadingService, LoadingServiceInterface } from "@services/loading/loading-service";

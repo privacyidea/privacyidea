@@ -18,9 +18,13 @@
  **/
 import { Component, computed, inject, signal } from "@angular/core";
 import { EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
-import { MessageConfirmationDialogComponent } from "@components/shared/dialog/message-confirmation-dialog/message-confirmation-dialog.component";
+import {
+  MessageConfirmationDialogComponent
+} from "@components/shared/dialog/message-confirmation-dialog/message-confirmation-dialog.component";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
-import { TokenEnrollmentDataComponent } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
+import {
+  TokenEnrollmentDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { map, Observable, of } from "rxjs";
 

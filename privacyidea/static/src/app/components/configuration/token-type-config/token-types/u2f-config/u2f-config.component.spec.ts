@@ -18,7 +18,9 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { U2fConfigComponent } from "@components/configuration/token-type-config/token-types/u2f-config/u2f-config.component";
+import {
+  U2fConfigComponent
+} from "@components/configuration/token-type-config/token-types/u2f-config/u2f-config.component";
 import { U2F_APP_ID } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";

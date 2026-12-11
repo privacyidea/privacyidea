@@ -21,8 +21,14 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { ContainerTemplateCopyDialogComponent } from "@components/container/container-templates/dialogs/container-template-copy-dialog/container-template-copy-dialog.component";
-import { ContainerTemplateDeleteDialogComponent } from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
+import {
+  ContainerTemplateCopyDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-copy-dialog/container-template-copy-dialog.component";
+import {
+  ContainerTemplateDeleteDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
 import { TableAction } from "@components/shared/table-actions/table-actions.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerTemplate } from "@services/container/container.service";

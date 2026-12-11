@@ -28,7 +28,9 @@ import { TableSortHeaderComponent } from "@components/dashboard/widgets/table-so
 import { TableSort } from "@components/dashboard/widgets/table-sort/table-sort";
 import { WidgetRangeSetting } from "@components/dashboard/widgets/widget-range-setting";
 import { WidgetStateComponent } from "@components/dashboard/widgets/widget-state/widget-state.component";
-import { WidgetHeaderPickerComponent } from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
+import {
+  WidgetHeaderPickerComponent
+} from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
 import { DashboardWidget, WidgetSize } from "@models/dashboard";
 import { DashboardDataRef, DashboardDataStore } from "@services/dashboard/dashboard-data-store.service";
 import {

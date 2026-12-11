@@ -30,9 +30,15 @@ import {
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatTabsModule } from "@angular/material/tabs";
 import { By } from "@angular/platform-browser";
-import { PolicyActionDrafts } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/policy-action-drafts";
-import { EditActionTabComponent } from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/edit-action-tab.component";
-import { PolicyActionSearchComponent } from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
+import {
+  PolicyActionDrafts
+} from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/policy-action-drafts";
+import {
+  EditActionTabComponent
+} from "@components/policies/policy-edit-page/policy-panels/edit-action-tab/edit-action-tab.component";
+import {
+  PolicyActionSearchComponent
+} from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
 import { DialogService } from "@services/dialog/dialog.service";
 import { PolicyDetail, PolicyService } from "@services/policies/policies.service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";

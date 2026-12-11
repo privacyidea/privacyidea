@@ -27,7 +27,9 @@ import {
   TOTP_KEYS,
   TokenTypeConfigForm
 } from "@components/configuration/token-type-config/token-type-config.form";
-import { PanelIncompleteComponent } from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
+import {
+  PanelIncompleteComponent
+} from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
 import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { TOTP_HASHLIB, TOTP_TIME_SHIFT, TOTP_TIME_STEP, TOTP_TIME_WINDOW } from "@constants/token.constants";
 import { ERR } from "@utils/form-rules.utils";

@@ -26,10 +26,14 @@ import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/for
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatOption } from "@angular/material/select";
-import { ContainerCreateDialogData } from "@components/container/container-create-dialog/container-create-dialog.component";
+import {
+  ContainerCreateDialogData
+} from "@components/container/container-create-dialog/container-create-dialog.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
+import {
+  EnrollTokenTypeSwitchComponent
+} from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { EnrollmentPinComponent } from "@components/shared/enrollment-pin/enrollment-pin.component";
 import {
   CUSTOM_DATE_FORMATS,
@@ -45,7 +49,9 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 import { CUSTOM_TOOLTIP_OPTIONS, ENROLL_FORM_FIELD_OPTIONS } from "./token-enrollment.constants";
-import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
+import {
+  TokenEnrollmentTypeSelectorComponent
+} from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 
 @Component({
   selector: "app-token-enrollment-self-service",

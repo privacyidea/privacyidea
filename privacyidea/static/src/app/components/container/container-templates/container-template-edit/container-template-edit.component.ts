@@ -36,7 +36,9 @@ import {
 import { ContainerTemplate } from "@services/container/container.service";
 import { ERR, identifierName, requiredNonEmptyArray } from "@utils/form-rules.utils";
 import { hasError } from "@utils/form-state.utils";
-import { ContainerTemplateEditBodyComponent } from "./container-template-edit-body/container-template-edit-body.component";
+import {
+  ContainerTemplateEditBodyComponent
+} from "./container-template-edit-body/container-template-edit-body.component";
 
 @Component({
   selector: "app-container-template-edit",

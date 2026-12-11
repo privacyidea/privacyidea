@@ -23,11 +23,15 @@ import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { CustomAttributeDraft } from "@components/user/user-custom-attributes/custom-attribute-draft";
-import { UserCustomAttributesComponent } from "@components/user/user-custom-attributes/user-custom-attributes.component";
+import {
+  UserCustomAttributesComponent
+} from "@components/user/user-custom-attributes/user-custom-attributes.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { UserDetailsEditComponent } from "@components/user/user-details-edit/user-details-edit.component";

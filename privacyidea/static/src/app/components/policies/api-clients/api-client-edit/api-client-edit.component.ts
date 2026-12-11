@@ -27,11 +27,19 @@ import { MatSelectModule } from "@angular/material/select";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PARAMS, ROUTE_PATHS } from "@app/route_paths";
-import { ApiClientIssuedKeyBannerComponent } from "@components/policies/api-clients/api-client-issued-key-banner/api-client-issued-key-banner.component";
-import { ApiClientRememberedDevicesComponent } from "@components/policies/api-clients/api-client-remembered-devices/api-client-remembered-devices.component";
+import {
+  ApiClientIssuedKeyBannerComponent
+} from "@components/policies/api-clients/api-client-issued-key-banner/api-client-issued-key-banner.component";
+import {
+  ApiClientRememberedDevicesComponent
+} from "@components/policies/api-clients/api-client-remembered-devices/api-client-remembered-devices.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import {
   ApiClient,
   ApiClientService,

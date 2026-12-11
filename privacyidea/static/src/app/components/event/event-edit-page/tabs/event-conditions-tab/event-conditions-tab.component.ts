@@ -31,7 +31,10 @@ import {
 import { form, FormField } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
 import { MatExpansionModule } from "@angular/material/expansion";
-import { EventConditionListComponent } from "@components/event/event-edit-page/tabs/event-conditions-tab/event-condition-list/event-condition-list.component";
+import {
+  EventConditionListComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/event/event-edit-page/tabs/event-conditions-tab/event-condition-list/event-condition-list.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ToggleGroupComponent } from "@components/shared/toggle-group/toggle-group.component";
 import { EventService } from "@services/event/event.service";

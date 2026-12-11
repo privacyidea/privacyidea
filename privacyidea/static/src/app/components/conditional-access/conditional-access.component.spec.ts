@@ -40,7 +40,9 @@ import {
   MockTableUtilsService
 } from "@testing/mock-services";
 import { Subject } from "rxjs";
-import { ConditionalAccessToggleAction } from "./conditional-access-toggle-dialog/conditional-access-toggle-dialog.component";
+import {
+  ConditionalAccessToggleAction
+} from "./conditional-access-toggle-dialog/conditional-access-toggle-dialog.component";
 import { ConditionalAccessComponent } from "./conditional-access.component";
 import { setRights, toolbarAction, toolbarButtonBySelector } from "@testing/toolbar-actions";
 import { axe } from "@testing/axe";

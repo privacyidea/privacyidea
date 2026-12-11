@@ -18,7 +18,9 @@
  **/
 import { getDebugNode, provideZonelessChangeDetection } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { WidgetHeaderPickerComponent } from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
+import {
+  WidgetHeaderPickerComponent
+} from "@components/dashboard/widgets/header-picker/widget-header-picker.component";
 import { provideRouter } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { DashboardWidget, WidgetInstance } from "@models/dashboard";

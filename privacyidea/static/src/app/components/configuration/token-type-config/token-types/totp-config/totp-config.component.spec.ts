@@ -20,7 +20,9 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
-import { TotpConfigComponent } from "@components/configuration/token-type-config/token-types/totp-config/totp-config.component";
+import {
+  TotpConfigComponent
+} from "@components/configuration/token-type-config/token-types/totp-config/totp-config.component";
 import { TOTP_HASHLIB, TOTP_TIME_SHIFT, TOTP_TIME_STEP, TOTP_TIME_WINDOW } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";

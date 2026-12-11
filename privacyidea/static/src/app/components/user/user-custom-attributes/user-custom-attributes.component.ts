@@ -23,7 +23,9 @@ import { MatIcon } from "@angular/material/icon";
 import { MatFormField, MatInput } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { CustomAttributeDraft } from "./custom-attribute-draft";
 
 @Component({

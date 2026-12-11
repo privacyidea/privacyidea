@@ -34,10 +34,19 @@ import {
   MockUserService
 } from "@testing/mock-services";
 import { of } from "rxjs";
-import { TokenCompleteEnrollmentPushComponent } from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
-import { TokenCompleteEnrollmentTwoStepComponent } from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
-import { TokenEnrollmentDialogComponent } from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
-import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
+import {
+  TokenCompleteEnrollmentPushComponent
+} from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
+import {
+  TokenCompleteEnrollmentTwoStepComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
+import {
+  TokenEnrollmentDialogComponent
+} from "@components/token/token-enrollment/token-enrollment-dialog/token-enrollment-dialog.component";
+import {
+  TokenEnrollmentSuccessComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.component";
 import { TokenRolloverComponent } from "./token-rollover.component";
 import { UserService } from "@services/user/user.service";
 import { SystemService } from "@services/system/system.service";

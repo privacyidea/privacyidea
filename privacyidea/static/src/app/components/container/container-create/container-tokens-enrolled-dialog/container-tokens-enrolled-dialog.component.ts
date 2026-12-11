@@ -23,9 +23,15 @@ import { MatProgressBar } from "@angular/material/progress-bar";
 import { EnrollmentResponse, EnrollmentResponseDetail } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
-import { TokenEnrollmentDataComponent } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
-import { TokensNotCreatedCalloutComponent } from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
-import { MessageConfirmationDialogComponent } from "@components/shared/dialog/message-confirmation-dialog/message-confirmation-dialog.component";
+import {
+  TokenEnrollmentDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
+import {
+  TokensNotCreatedCalloutComponent
+} from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
+import {
+  MessageConfirmationDialogComponent
+} from "@components/shared/dialog/message-confirmation-dialog/message-confirmation-dialog.component";
 import { DialogAction } from "@models/dialog";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { ContainerTokenNotCreated } from "@services/container/container.service";

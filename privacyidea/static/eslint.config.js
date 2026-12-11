@@ -48,8 +48,7 @@ module.exports = defineConfig([
           code: 120,
           ignoreUrls: true,
           ignoreTemplateLiterals: true,
-          ignoreRegExpLiterals: true,
-          ignorePattern: "^import\\s.+\\sfrom\\s.+;$"
+          ignoreRegExpLiterals: true
         }
       ]
     }

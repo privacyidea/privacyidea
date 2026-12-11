@@ -48,10 +48,15 @@ import {
   MatTableModule
 } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
-import { ContainerDetailsTokenActionsComponent } from "@components/container/container-details/container-details-token-actions/container-details-token-actions.component";
+import {
+  ContainerDetailsTokenActionsComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-details/container-details-token-actions/container-details-token-actions.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
-import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import {
+  SimpleConfirmationDialogComponent
+} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { TableState } from "@core/models/table_state/table-state";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";

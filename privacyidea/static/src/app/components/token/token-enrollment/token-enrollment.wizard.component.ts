@@ -29,7 +29,9 @@ import { MatFormField, MatHint, MatInput, MatLabel } from "@angular/material/inp
 import { MatTooltip } from "@angular/material/tooltip";
 import { DomSanitizer } from "@angular/platform-browser";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
+import {
+  EnrollTokenTypeSwitchComponent
+} from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";
@@ -42,7 +44,9 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 import { tokenTypes } from "@utils/token.utils";
 import { map } from "rxjs";
-import { TokenEnrollmentSuccessWizardComponent } from "./token-enrollment-success/token-enrollment-success.wizard.component";
+import {
+  TokenEnrollmentSuccessWizardComponent
+} from "./token-enrollment-success/token-enrollment-success.wizard.component";
 import { TokenEnrollmentComponent } from "./token-enrollment.component";
 import { ENROLL_FORM_FIELD_OPTIONS } from "./token-enrollment.constants";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";

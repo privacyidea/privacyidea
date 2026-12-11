@@ -19,7 +19,9 @@
 import { provideZonelessChangeDetection } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { TokenTypesWidgetComponent } from "@components/dashboard/widgets/token-types-widget/token-types-widget.component";
+import {
+  TokenTypesWidgetComponent
+} from "@components/dashboard/widgets/token-types-widget/token-types-widget.component";
 import { TokensWidgetComponent } from "@components/dashboard/widgets/tokens-widget/tokens-widget.component";
 import { WidgetFrameComponent } from "@components/dashboard/widget-frame/widget-frame.component";
 import { WidgetInstance } from "@models/dashboard";

@@ -35,7 +35,10 @@ import {
   ContainerRegistrationModel
   // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
-import { ContainerTemplateEditBodyComponent } from "@components/container/container-templates/container-template-edit/container-template-edit-body/container-template-edit-body.component";
+import {
+  ContainerTemplateEditBodyComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/container-template-edit/container-template-edit-body/container-template-edit-body.component";
 import { AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerServiceInterface, ContainerTemplate } from "@services/container/container.service";
 import { TokenServiceInterface } from "@services/token/token.service";

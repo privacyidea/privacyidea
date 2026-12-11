@@ -23,8 +23,13 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute, provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { NavigationSelfServiceButtonComponent } from "@components/layout/navigation-self-service/navigation-self-service-button/navigation-self-service-button.component";
-import { NavigationSelfServiceComponent } from "@components/layout/navigation-self-service/navigation-self-service.component";
+import {
+  NavigationSelfServiceButtonComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/layout/navigation-self-service/navigation-self-service-button/navigation-self-service-button.component";
+import {
+  NavigationSelfServiceComponent
+} from "@components/layout/navigation-self-service/navigation-self-service.component";
 import { AuditService } from "@services/audit/audit.service";
 import { AuthenticationLogService } from "@services/authentication-log/authentication-log.service";
 import { AuthService } from "@services/auth/auth.service";

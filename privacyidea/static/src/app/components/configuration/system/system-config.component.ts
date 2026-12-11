@@ -38,7 +38,9 @@ import { SystemService, SystemServiceInterface } from "@services/system/system.s
 import { ERR, WHOLE_NUMBER_PATTERN } from "@utils/form-rules.utils";
 import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
-import { SystemDocumentationDialogComponent } from "./system-documentation-dialog/system-documentation-dialog.component";
+import {
+  SystemDocumentationDialogComponent
+} from "./system-documentation-dialog/system-documentation-dialog.component";
 
 /** The settings this page edits. An unset setting is `false` or `""`. */
 export interface SystemConfigModel {

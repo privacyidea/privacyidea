@@ -17,18 +17,34 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Injectable } from "@angular/core";
-import { AdministrationWidgetComponent } from "@components/dashboard/widgets/administration-widget/administration-widget.component";
+import {
+  AdministrationWidgetComponent
+} from "@components/dashboard/widgets/administration-widget/administration-widget.component";
 import { AppearanceWidgetComponent } from "@components/dashboard/widgets/appearance-widget/appearance-widget.component";
-import { AuthenticationActivityWidgetComponent } from "@components/dashboard/widgets/authentication-activity-widget/authentication-activity-widget.component";
-import { CertificateHealthWidgetComponent } from "@components/dashboard/widgets/certificate-health-widget/certificate-health-widget.component";
-import { ConditionalAccessWidgetComponent } from "@components/dashboard/widgets/conditional-access-widget/conditional-access-widget.component";
+import {
+  AuthenticationActivityWidgetComponent
+} from "@components/dashboard/widgets/authentication-activity-widget/authentication-activity-widget.component";
+import {
+  CertificateHealthWidgetComponent
+} from "@components/dashboard/widgets/certificate-health-widget/certificate-health-widget.component";
+import {
+  ConditionalAccessWidgetComponent
+} from "@components/dashboard/widgets/conditional-access-widget/conditional-access-widget.component";
 import { EventsWidgetComponent } from "@components/dashboard/widgets/events-widget/events-widget.component";
 import { NewsWidgetComponent } from "@components/dashboard/widgets/news-widget/news-widget.component";
-import { NotificationDeliveryWidgetComponent } from "@components/dashboard/widgets/notification-delivery-widget/notification-delivery-widget.component";
+import {
+  NotificationDeliveryWidgetComponent
+} from "@components/dashboard/widgets/notification-delivery-widget/notification-delivery-widget.component";
 import { PoliciesWidgetComponent } from "@components/dashboard/widgets/policies-widget/policies-widget.component";
-import { ResolverTimingWidgetComponent } from "@components/dashboard/widgets/resolver-timing-widget/resolver-timing-widget.component";
-import { SubscriptionsWidgetComponent } from "@components/dashboard/widgets/subscriptions-widget/subscriptions-widget.component";
-import { TokenTypesWidgetComponent } from "@components/dashboard/widgets/token-types-widget/token-types-widget.component";
+import {
+  ResolverTimingWidgetComponent
+} from "@components/dashboard/widgets/resolver-timing-widget/resolver-timing-widget.component";
+import {
+  SubscriptionsWidgetComponent
+} from "@components/dashboard/widgets/subscriptions-widget/subscriptions-widget.component";
+import {
+  TokenTypesWidgetComponent
+} from "@components/dashboard/widgets/token-types-widget/token-types-widget.component";
 import { TokensWidgetComponent } from "@components/dashboard/widgets/tokens-widget/tokens-widget.component";
 import { WidgetComponentType } from "@models/dashboard";
 

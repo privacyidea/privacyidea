@@ -39,8 +39,12 @@ import { MatInputModule } from "@angular/material/input";
 import { MatListModule } from "@angular/material/list";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PARAMS, ROUTE_PATHS } from "@app/route_paths";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
-import { ContainerTemplateEditComponent } from "@components/container/container-templates/container-template-edit/container-template-edit.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  ContainerTemplateEditComponent
+} from "@components/container/container-templates/container-template-edit/container-template-edit.component";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import {
   ContainerTemplateService,
@@ -48,7 +52,10 @@ import {
 } from "@services/container-template/container-template.service";
 import { ContainerTemplate } from "@services/container/container.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
-import { ContainerTemplateDeleteDialogComponent } from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
+import {
+  ContainerTemplateDeleteDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";

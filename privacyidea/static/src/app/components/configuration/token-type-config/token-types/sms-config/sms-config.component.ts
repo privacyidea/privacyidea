@@ -29,7 +29,9 @@ import {
   SMS_KEYS,
   TokenTypeConfigForm
 } from "@components/configuration/token-type-config/token-type-config.form";
-import { PanelIncompleteComponent } from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
+import {
+  PanelIncompleteComponent
+} from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
 import { ClearButtonComponent } from "@components/shared/clear-button/clear-button.component";
 import { SMS_GATEWAY, SMS_PROVIDER_TIMEOUT } from "@constants/token.constants";
 import { ERR } from "@utils/form-rules.utils";

@@ -22,7 +22,9 @@ import { PAGE_NAMES } from "@core/route-titles";
 import { DashboardLayoutService } from "@services/dashboard/dashboard-layout.service";
 import { LayoutComponent } from "./components/layout/layout.component";
 import { LoginComponent } from "./components/login/login.component";
-import { PasswordRecoveryRequestComponent } from "./components/password-recovery/request/password-recovery-request.component";
+import {
+  PasswordRecoveryRequestComponent
+} from "./components/password-recovery/request/password-recovery-request.component";
 import { PasswordRecoveryResetComponent } from "./components/password-recovery/reset/password-recovery-reset.component";
 import { adminMatch, AuthGuard, loginGuard, selfServiceMatch } from "./guards/auth.guard";
 import { ApiClientService } from "@services/api-client/api-client.service";

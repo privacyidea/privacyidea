@@ -17,10 +17,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Component, computed, inject, input, signal } from "@angular/core";
-import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
+import {
+  DetailFieldRowComponent
+} from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { injectEditableField } from "@components/shared/details-shared/field-editing/editable-field";
-import { DetailsListDisplayComponent } from "@components/shared/details-shared/value-cells/details-list-display/details-list-display.component";
-import { DetailsMultiSelectCellComponent } from "@components/shared/details-shared/value-cells/details-multi-select-cell/details-multi-select-cell.component";
+import {
+  DetailsListDisplayComponent
+} from "@components/shared/details-shared/value-cells/details-list-display/details-list-display.component";
+import {
+  DetailsMultiSelectCellComponent
+} from "@components/shared/details-shared/value-cells/details-multi-select-cell/details-multi-select-cell.component";
 import { EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface } from "@services/container/container.service";

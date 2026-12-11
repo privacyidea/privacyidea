@@ -21,7 +21,9 @@ import { Component, inject, input, output } from "@angular/core";
 import { PolicyDetail, PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
 import { EditAdditionalConditionsComponent } from "./edit-additional-conditions/edit-additional-conditions.component";
 import { EditAdminConditionsComponent } from "./edit-admin-conditions/edit-admin-conditions.component";
-import { EditEnvironmentConditionsComponent } from "./edit-environment-conditions/edit-environment-conditions.component";
+import {
+  EditEnvironmentConditionsComponent
+} from "./edit-environment-conditions/edit-environment-conditions.component";
 import { EditUserConditionsComponent } from "./edit-user-conditions/edit-user-conditions.component";
 
 @Component({

@@ -21,13 +21,25 @@ import { detailsTitle, newTitle, PAGE_NAMES } from "@core/route-titles";
 
 import { pendingChangesGuard } from "@app/guards/pending-changes.guard";
 import { AuditSelfServiceComponent } from "./components/logs/audit/audit.self-service.component";
-import { AssignTokenSelfServiceComponent } from "./components/token/assign-token-self-service/assign-token-self-service.component";
-import { ContainerCreateSelfServiceComponent } from "./components/container/container-create/container-create.self-service.component";
-import { ContainerCreateWizardComponent } from "./components/container/container-create/container-create.wizard.component";
+import {
+  AssignTokenSelfServiceComponent
+} from "./components/token/assign-token-self-service/assign-token-self-service.component";
+import {
+  ContainerCreateSelfServiceComponent
+} from "./components/container/container-create/container-create.self-service.component";
+import {
+  ContainerCreateWizardComponent
+} from "./components/container/container-create/container-create.wizard.component";
 import { ContainerDetailsComponent } from "./components/container/container-details/container-details.component";
-import { ContainerTableSelfServiceComponent } from "./components/container/container-table/container-table.self-service.component";
-import { TokenDetailsSelfServiceComponent } from "./components/token/token-details/token-details.self-service.component";
-import { TokenEnrollmentSelfServiceComponent } from "./components/token/token-enrollment/token-enrollment.self-service.component";
+import {
+  ContainerTableSelfServiceComponent
+} from "./components/container/container-table/container-table.self-service.component";
+import {
+  TokenDetailsSelfServiceComponent
+} from "./components/token/token-details/token-details.self-service.component";
+import {
+  TokenEnrollmentSelfServiceComponent
+} from "./components/token/token-enrollment/token-enrollment.self-service.component";
 import { TokenEnrollmentWizardComponent } from "./components/token/token-enrollment/token-enrollment.wizard.component";
 import { TokenTableSelfServiceComponent } from "./components/token/token-table/token-table.self-service.component";
 import { UserDetailsSelfServiceComponent } from "./components/user/user-details/user-details.self-service.component";

@@ -18,7 +18,9 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { YubikeyConfigComponent } from "@components/configuration/token-type-config/token-types/yubikey-config/yubikey-config.component";
+import {
+  YubikeyConfigComponent
+} from "@components/configuration/token-type-config/token-types/yubikey-config/yubikey-config.component";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { axe } from "@testing/axe";
 

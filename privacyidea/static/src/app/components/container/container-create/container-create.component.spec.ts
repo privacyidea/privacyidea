@@ -28,9 +28,18 @@ import { PiResponse } from "@app/app.component";
 import { TokenEnrollmentPayload } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { getTokenApiPayloadMapper } from "@app/mappers/token-api-payload/token-api-payload-mapper-registry";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { ContainerRegistrationConfigComponent } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
-import { ContainerRegistrationCompletedDialogComponent } from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.component";
-import { ContainerRegistrationCompletedDialogWizardComponent } from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.wizard.component";
+import {
+  ContainerRegistrationConfigComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-registration/container-registration-config/container-registration-config.component";
+import {
+  ContainerRegistrationCompletedDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.component";
+import {
+  ContainerRegistrationCompletedDialogWizardComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.wizard.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerTemplateService } from "@services/container-template/container-template.service";
 import {
@@ -63,10 +72,14 @@ import {
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { ContainerCreateComponent } from "./container-create.component";
-import { ContainerTokensEnrolledDialogData } from "./container-tokens-enrolled-dialog/container-tokens-enrolled-dialog.component";
+import {
+  ContainerTokensEnrolledDialogData
+} from "./container-tokens-enrolled-dialog/container-tokens-enrolled-dialog.component";
 import { ContainerCreateSelfServiceComponent } from "./container-create.self-service.component";
 import { ContainerCreateWizardComponent } from "./container-create.wizard.component";
-import { ContainerCreatedDialogWizardComponent } from "./container-created-dialog/container-created-dialog.wizard.component";
+import {
+  ContainerCreatedDialogWizardComponent
+} from "./container-created-dialog/container-created-dialog.wizard.component";
 
 interface ComponentPrivates {
   buildEnrollmentParameters: (

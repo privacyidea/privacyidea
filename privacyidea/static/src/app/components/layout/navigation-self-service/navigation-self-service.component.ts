@@ -22,8 +22,13 @@ import { MatRippleModule } from "@angular/material/core";
 import { MatIconModule } from "@angular/material/icon";
 import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { NavigationSelfServiceButtonComponent } from "@components/layout/navigation-self-service/navigation-self-service-button/navigation-self-service-button.component";
-import { UserUtilsPanelSelfServiceComponent } from "@components/layout/user-utils-panel/user-utils-panel.self-service.component";
+import {
+  NavigationSelfServiceButtonComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/layout/navigation-self-service/navigation-self-service-button/navigation-self-service-button.component";
+import {
+  UserUtilsPanelSelfServiceComponent
+} from "@components/layout/user-utils-panel/user-utils-panel.self-service.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 

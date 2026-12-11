@@ -17,8 +17,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Component } from "@angular/core";
-import { UserUtilsPanelSelfServiceComponent } from "@components/layout/user-utils-panel/user-utils-panel.self-service.component";
-import { NavigationSelfServiceButtonComponent } from "./navigation-self-service-button/navigation-self-service-button.component";
+import {
+  UserUtilsPanelSelfServiceComponent
+} from "@components/layout/user-utils-panel/user-utils-panel.self-service.component";
+import {
+  NavigationSelfServiceButtonComponent
+} from "./navigation-self-service-button/navigation-self-service-button.component";
 import { NavigationSelfServiceComponent } from "./navigation-self-service.component";
 
 @Component({

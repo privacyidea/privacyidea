@@ -21,7 +21,9 @@ import { MatTooltip } from "@angular/material/tooltip";
 import { RouterLink } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
-import { TokenTypesWidgetIconComponent } from "@components/dashboard/widgets/token-types-widget/token-types-widget-icon.component";
+import {
+  TokenTypesWidgetIconComponent
+} from "@components/dashboard/widgets/token-types-widget/token-types-widget-icon.component";
 import { WidgetStateComponent } from "@components/dashboard/widgets/widget-state/widget-state.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { DashboardWidget, WidgetSize } from "@models/dashboard";

@@ -38,7 +38,9 @@ import { MockPendingChangesService } from "@testing/mock-services/mock-pending-c
 import { MockSystemService } from "@testing/mock-services/mock-system-service";
 import { of, throwError } from "rxjs";
 import { SystemConfigComponent } from "./system-config.component";
-import { SystemDocumentationDialogComponent } from "./system-documentation-dialog/system-documentation-dialog.component";
+import {
+  SystemDocumentationDialogComponent
+} from "./system-documentation-dialog/system-documentation-dialog.component";
 import { axe } from "@testing/axe";
 
 describe("SystemConfigComponent", () => {

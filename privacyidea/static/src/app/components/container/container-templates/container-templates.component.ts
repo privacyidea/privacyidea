@@ -45,7 +45,9 @@ import { RowSelector } from "@services/table-utils/row-selector";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { ContainerTemplatesFilterComponent } from "./container-templates-filter/container-templates-filter.component";
-import { ContainerTemplatesTableActionsComponent } from "./container-templates-table-actions/container-templates-table-actions.component";
+import {
+  ContainerTemplatesTableActionsComponent
+} from "./container-templates-table-actions/container-templates-table-actions.component";
 import { ViewTemplateTokensComponent } from "./view-template-tokens/view-template-tokens.component";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";

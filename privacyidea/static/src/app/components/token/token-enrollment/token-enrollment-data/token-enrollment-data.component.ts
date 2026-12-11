@@ -26,13 +26,23 @@ import {
   TokenEnrollmentData
 } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { ApplspecEnrollmentData } from "@app/mappers/token-api-payload/applspec-token-api-payload.mapper";
-import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
-import { EnrollmentSecretComponent } from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
+import {
+  CertificateDataComponent
+} from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
+import {
+  EnrollmentSecretComponent
+} from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
 import { OtpKeyComponent } from "@components/token/token-enrollment/token-enrollment-data/otp-key/otp-key.component";
-import { OtpValuesComponent } from "@components/token/token-enrollment/token-enrollment-data/otp-values/otp-values.component";
-import { QrCodeTextComponent } from "@components/token/token-enrollment/token-enrollment-data/qr-code-text/qr-code-text.component";
+import {
+  OtpValuesComponent
+} from "@components/token/token-enrollment/token-enrollment-data/otp-values/otp-values.component";
+import {
+  QrCodeTextComponent
+} from "@components/token/token-enrollment/token-enrollment-data/qr-code-text/qr-code-text.component";
 import { SavedValues } from "@components/token/token-enrollment/token-enrollment-data/saved-values";
-import { TiqrEnrollUrlComponent } from "@components/token/token-enrollment/token-enrollment-data/tiqr-enroll-url/tiqr-enroll-url.component";
+import {
+  TiqrEnrollUrlComponent
+} from "@components/token/token-enrollment/token-enrollment-data/tiqr-enroll-url/tiqr-enroll-url.component";
 import {
   NO_QR_CODE_TOKEN_TYPES,
   NO_REGENERATE_TOKEN_TYPES,

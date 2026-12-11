@@ -18,7 +18,9 @@
  **/
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { QuestionnaireConfigComponent } from "@components/configuration/token-type-config/token-types/questionnaire-config/questionnaire-config.component";
+import {
+  QuestionnaireConfigComponent
+} from "@components/configuration/token-type-config/token-types/questionnaire-config/questionnaire-config.component";
 import { QUESTION_NUMBER_OF_ANSWERS } from "@constants/token.constants";
 import { createTokenTypeConfigForm } from "@testing/token-type-config-form";
 import { touchAll } from "@utils/form-state.utils";

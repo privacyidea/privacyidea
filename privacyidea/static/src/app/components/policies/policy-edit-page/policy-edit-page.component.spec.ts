@@ -26,8 +26,12 @@ import { By } from "@angular/platform-browser";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { PolicyEditPageComponent } from "@components/policies/policy-edit-page/policy-edit-page.component";
-import { PolicyActionSearchComponent } from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
-import { PolicyTab } from "@components/policies/policy-edit-page/policy-panels/policy-panel-edit/policy-panel-edit.component";
+import {
+  PolicyActionSearchComponent
+} from "@components/policies/policy-edit-page/policy-action-search/policy-action-search.component";
+import {
+  PolicyTab
+} from "@components/policies/policy-edit-page/policy-panels/policy-panel-edit/policy-panel-edit.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { AuthService } from "@services/auth/auth.service";

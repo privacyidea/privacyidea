@@ -30,7 +30,9 @@ import { MockDialogService, MockPendingChangesService } from "@testing/mock-serv
 import { MockContainerTemplateService } from "@testing/mock-services/mock-container-template-service";
 import { ERR } from "@utils/form-rules.utils";
 import { hasError } from "@utils/form-state.utils";
-import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import {
+  SaveAndExitDialogComponent
+} from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { ContainerTemplateCopyDialogComponent } from "./container-template-copy-dialog.component";
 import { axe } from "@testing/axe";
 

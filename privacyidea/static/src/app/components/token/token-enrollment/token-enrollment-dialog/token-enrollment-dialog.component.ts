@@ -36,7 +36,9 @@ import {
   EnrollmentStep,
   EnrollmentStepHost
 } from "@components/token/token-enrollment/enrollment-step";
-import { EnrollmentCustomizationFrameComponent } from "@components/token/token-enrollment/enrollment-customization-frame/enrollment-customization-frame.component";
+import {
+  EnrollmentCustomizationFrameComponent
+} from "@components/token/token-enrollment/enrollment-customization-frame/enrollment-customization-frame.component";
 import { leaveIncompleteEnrollment } from "@components/token/token-enrollment/leave-incomplete-enrollment";
 import {
   EnrolledTextLink,

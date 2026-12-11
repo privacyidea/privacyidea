@@ -21,8 +21,14 @@ import { Component, computed, inject, input } from "@angular/core";
 import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContainerTemplateCopyDialogComponent } from "@components/container/container-templates/dialogs/container-template-copy-dialog/container-template-copy-dialog.component";
-import { ContainerTemplateDeleteDialogComponent } from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
+import {
+  ContainerTemplateCopyDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-copy-dialog/container-template-copy-dialog.component";
+import {
+  ContainerTemplateDeleteDialogComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/container/container-templates/dialogs/container-template-delete-dialog/container-template-delete-dialog.component";
 import {
   ContainerTemplateService,
   ContainerTemplateServiceInterface

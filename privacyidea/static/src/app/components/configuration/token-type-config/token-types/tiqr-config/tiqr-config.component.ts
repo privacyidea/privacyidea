@@ -26,7 +26,9 @@ import {
   TIQR_KEYS,
   TokenTypeConfigForm
 } from "@components/configuration/token-type-config/token-type-config.form";
-import { PanelIncompleteComponent } from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
+import {
+  PanelIncompleteComponent
+} from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
 import {
   TIQR_AUTH_SERVER,
   TIQR_INFO_URL,

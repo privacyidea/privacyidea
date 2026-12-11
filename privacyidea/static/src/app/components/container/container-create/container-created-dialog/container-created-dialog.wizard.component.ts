@@ -21,7 +21,9 @@ import { HttpClient } from "@angular/common/http";
 import { Component, computed, inject, SecurityContext } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
-import { TokensNotCreatedCalloutComponent } from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
+import {
+  TokensNotCreatedCalloutComponent
+} from "@components/container/container-create/tokens-not-created-callout/tokens-not-created-callout.component";
 import { DialogAction } from "@models/dialog";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";

@@ -21,11 +21,22 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollmentFirstStep, EnrollmentFlowOptions } from "@components/token/token-enrollment/enrollment-flow";
-import { TokenCompleteEnrollmentFido2Component } from "@components/token/token-enrollment/token-complete-enrollment-fido2/token-complete-enrollment-fido2.component";
-import { TokenCompleteEnrollmentPushComponent } from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
-import { TokenCompleteEnrollmentTwoStepComponent } from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
-import { TokenEnrollmentSuccessWizardComponent } from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.wizard.component";
-import { TokenVerifyEnrollmentComponent } from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
+import {
+  TokenCompleteEnrollmentFido2Component
+} from "@components/token/token-enrollment/token-complete-enrollment-fido2/token-complete-enrollment-fido2.component";
+import {
+  TokenCompleteEnrollmentPushComponent
+} from "@components/token/token-enrollment/token-complete-enrollment-push/token-complete-enrollment-push.component";
+import {
+  TokenCompleteEnrollmentTwoStepComponent
+  // eslint-disable-next-line @stylistic/max-len
+} from "@components/token/token-enrollment/token-complete-enrollment-two-step/token-complete-enrollment-two-step.component";
+import {
+  TokenEnrollmentSuccessWizardComponent
+} from "@components/token/token-enrollment/token-enrollment-success/token-enrollment-success.wizard.component";
+import {
+  TokenVerifyEnrollmentComponent
+} from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
 import { environment } from "@env/environment";
 import { AuthData, AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";

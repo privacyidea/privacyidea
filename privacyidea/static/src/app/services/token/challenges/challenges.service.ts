@@ -26,7 +26,10 @@ import { Observable } from "rxjs";
 import { Sort } from "@angular/material/sort";
 import { PiResponse } from "@app/app.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
-import { FilterableTableService, FilterableTableServiceInterface } from "@services/table-utils/filterable-table-service";
+import {
+  FilterableTableService,
+  FilterableTableServiceInterface
+} from "@services/table-utils/filterable-table-service";
 import { filterParamsEqual } from "@utils/filter.utils";
 
 const apiFilterKeys = ["serial", "transaction_id"];
