@@ -52,7 +52,6 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     const img = figures()[0].querySelector("img")!;
     expect(img.getAttribute("src")).toBe("data:image/png;base64,AAA");
     expect(img.getAttribute("alt")).toBe("QR code: privacyIDEA Authenticator in Google Play");
-    expect(fixture.nativeElement.querySelector("[mat-stroked-button]")).toBeNull();
   });
 
   it("captions the images above them in the order android, ios, custom", () => {

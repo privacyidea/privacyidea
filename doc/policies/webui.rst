@@ -529,7 +529,7 @@ show_android_privacyidea_authenticator
 
 type: ``bool``
 
-If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
+If this policy is activated, the enrollment of HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the Google Play Store where they can
 directly install the privacyIDEA Authenticator App for Android devices.
 
@@ -540,7 +540,7 @@ show_ios_privacyidea_authenticator
 
 type: ``bool``
 
-If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
+If this policy is activated, the enrollment of HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the Apple App Store where they
 can directly install the privacyIDEA Authenticator App for iOS devices.
 
@@ -551,7 +551,7 @@ show_custom_authenticator
 
 type: ``string``
 
-If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
+If this policy is activated, the enrollment of HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the given URL.
 
 An organization running privacyIDEA can create its own URL, which could be used
