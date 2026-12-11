@@ -17,7 +17,7 @@ from privacyidea.lib.resolver import save_resolver
 from privacyidea.lib.user import User
 from privacyidea.lib.usersetting import SUBJECT_LOCAL_ADMIN, SUBJECT_USER
 from privacyidea.models import UserSetting, db
-from ..base import _reset_database
+from ..base import _reset_database, dispose_engines
 
 
 @pytest.fixture(scope="function")
@@ -29,7 +29,7 @@ def app():
     with app.app_context():
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
 
 
 @pytest.fixture(scope="function")

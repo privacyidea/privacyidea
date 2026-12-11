@@ -94,6 +94,20 @@ database restart is handed to a request and fails it with *MySQL server has gone
 away*. The ping is skipped for SQLite, where connections cannot go stale, and it can
 be switched off with ``SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": False}``.
 
+privacyIDEA opens two connection pools to the database, and both use these options.
+The first pool serves the request. The second pool serves the authentication log, the
+conditional access state and the metrics, which privacyIDEA writes in transactions of
+their own. A request holds at most one connection of each pool.
+
+By default, a pool keeps 5 connections (``pool_size``) and opens up to 10 more
+(``max_overflow``). If ``pool_size`` plus ``max_overflow`` is at least the number of
+threads of one privacyIDEA process, a request never waits for a connection. An example
+is ``threads=15`` in the ``WSGIDaemonProcess`` line of Apache. One process can then
+open up to two times the sum of ``pool_size`` and ``max_overflow`` connections, that is
+30 connections with the default values. Make sure that the
+``max_connections`` setting of the database server allows this number for all
+privacyIDEA processes on all nodes.
+
 The engine options can also be set through the environment, since values of
 ``PRIVACYIDEA_*`` variables are parsed as JSON and ``__`` addresses a key inside a
 dictionary::

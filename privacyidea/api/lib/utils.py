@@ -986,33 +986,45 @@ def hardening_action_active(g, request, action) -> bool:
     handlers cannot themselves fail with a 500.
     """
     try:
-        # Ensure g.policy_object and g.client_ip/user_agent are available even
-        # when before_request failed early (e.g. an AuthError before the policy
-        # object was created).
-        if not hasattr(g, "policy_object"):
-            from privacyidea.lib.policy import PolicyClass
-            g.policy_object = PolicyClass()
+        _complete_policy_context(g, request)
         # Skip the policy evaluation entirely when no hardening policy is
         # configured. This keeps high-volume endpoints fast while the feature is
         # disabled instead of running a full policy match on every request.
         if not g.policy_object.list_policies(scope=SCOPE.HARDENING, active=True):
             return False
         # Match.action_only matches the client IP and user agent implicitly.
-        if not hasattr(g, "client_ip") or not g.client_ip:
-            from privacyidea.lib.config import get_from_config, SYSCONF
-            from privacyidea.lib.utils import get_client_ip_info
-            try:
-                override_client = get_from_config(SYSCONF.OVERRIDECLIENT)
-            except Exception:
-                override_client = None
-            g.client_ip_info = get_client_ip_info(request, override_client)
-            g.client_ip = g.client_ip_info.ip
-        if not g.get("user_agent"):
-            ua_name, _ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
-            g.user_agent = ua_name
         return Match.action_only(g, scope=SCOPE.HARDENING, action=action).any(write_to_audit_log=False)
     except Exception:
         return False
+
+
+def _complete_policy_context(g, request) -> None:
+    """
+    Set the values that policy matching reads from ``g`` and that the request does not have yet: the policy object,
+    the client IP, the serial and the user agent.
+
+    ``before_request`` sets them, but an error that it raises before it sets them leaves them out, for example a
+    failed database read. The error handlers and the response hooks match policies for such a request as well. The
+    client IP comes from the request, with the override configuration if the configuration can be read. The serial
+    is None.
+
+    :param g: the flask ``g`` object
+    :param request: the current request
+    """
+    if not hasattr(g, "policy_object"):
+        g.policy_object = PolicyClass()
+    if not hasattr(g, "client_ip") or not g.client_ip:
+        try:
+            override_client = get_from_config(SYSCONF.OVERRIDECLIENT)
+        except Exception:
+            override_client = None
+        g.client_ip_info = get_client_ip_info(request, override_client)
+        g.client_ip = g.client_ip_info.ip
+    if not hasattr(g, "serial"):
+        g.serial = None
+    if not g.get("user_agent"):
+        ua_name, _ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+        g.user_agent = ua_name
 
 
 def _is_authentication_endpoint(request) -> bool:
@@ -1081,6 +1093,8 @@ def hide_specific_error_message(request, response):
     original, specific message is expected to have been written to the audit log
     already, so the administrator still sees the real reason.
 
+    If the policy check fails, for example because the database is not available, the response is masked as well.
+
     :param request: the request object
     :param response: the response object
     :return: the (in-place modified) response
@@ -1097,8 +1111,18 @@ def hide_specific_error_message(request, response):
         return response
 
     user_object = request.User if hasattr(request, "User") else None
-    hide = Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE,
-                      user_object=user_object).any()
+    try:
+        # The error response of a request whose before_request failed early passes this hook as well.
+        _complete_policy_context(g, request)
+        hide = Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE,
+                          user_object=user_object).any(write_to_audit_log=g.get("audit_object") is not None)
+    except Exception as error:
+        # A response hook must not raise: Flask then skips the remaining hooks, the response signature among them.
+        # Without an answer from the policy check, the response is masked, so that a failed check never shows a
+        # message that the policy hides.
+        log.warning(f"Could not check the policy action {PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE!r} "
+                    f"for this response, so the response is masked: {error!r}")
+        hide = True
     if not hide:
         return response
 
