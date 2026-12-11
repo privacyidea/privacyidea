@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="smsGatewayService.smsGatewayResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@smsGateway.filterByNameProvider"
               matInput
               placeholder="Filter by name or provider" />
@@ -112,10 +110,7 @@
             mat-cell>
             <app-copyable [copyText]="gateway.name">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditGateway(gateway)"
-                (keydown.enter)="onEditGateway(gateway)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS, gateway.name]"
                 class="flex ali-center">
                 {{ gateway.name }}
               </a>

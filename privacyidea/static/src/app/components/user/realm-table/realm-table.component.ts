@@ -61,7 +61,7 @@ import {
 } from "@angular/material/table";
 import { MatTooltip } from "@angular/material/tooltip";
 import { MatMenu, MatMenuModule } from "@angular/material/menu";
-import { Router } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
@@ -128,6 +128,7 @@ const columnKeysMap = [
   selector: "app-realm-table",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     SortByLabelPipe,
@@ -168,6 +169,7 @@ const columnKeysMap = [
   styleUrl: "./realm-table.component.scss"
 })
 export class RealmTableComponent implements OnDestroy, OnInit {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   // Services
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -178,7 +180,6 @@ export class RealmTableComponent implements OnDestroy, OnInit {
   protected readonly systemService: SystemServiceInterface = inject(SystemService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   private readonly _notificationService: NotificationServiceInterface = inject(NotificationService);
-  private readonly router = inject(Router);
   private readonly pendingChangesService = inject(PendingChangesService);
   // Table Config
   protected readonly columnKeysMap = columnKeysMap;
@@ -631,10 +632,6 @@ export class RealmTableComponent implements OnDestroy, OnInit {
           );
         }
       });
-  }
-
-  onClickResolver(resolverName: string): void {
-    this.router.navigate([ROUTE_PATHS.USERS_RESOLVERS_DETAILS, resolverName]);
   }
 
   ngOnDestroy(): void {

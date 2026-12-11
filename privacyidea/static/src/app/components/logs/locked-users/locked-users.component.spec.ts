@@ -43,6 +43,7 @@ import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { of } from "rxjs";
 import { provideHttpClient } from "@angular/common/http";
 import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { LockedUserEntry } from "@services/conditional-access-state/conditional-access-state.service";
 import { grantRights, toolbarAction, toolbarActions, toolbarButton } from "@testing/toolbar-actions";
@@ -189,6 +190,17 @@ describe("LockedUsersComponent", () => {
     // Simulate an in-flight reload: the resource temporarily has no value.
     casService.setLockedUsersResourceUndefined();
     expect(component.dataSource().data).toEqual([mockEntry]);
+  });
+
+  it("links a user's login name to the user's details page, but not a local admin's", () => {
+    casService.setLockedUsers([mockEntry, adminEntry]);
+    grantRights(["userlist"]);
+    fixture.detectChanges();
+
+    const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"));
+    const link = links.find((anchor) => anchor.textContent?.trim() === "alice");
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.USERS_DETAILS + "/alice?realm=myrealm");
+    expect(links.some((anchor) => anchor.textContent?.trim() === "superadmin")).toBe(false);
   });
 
   it("displayLogin returns the username, or the uid as fallback", () => {

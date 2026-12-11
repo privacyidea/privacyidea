@@ -38,6 +38,11 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
+import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
+import { Challenge, Challenges } from "@services/token/challenges/challenges.service";
+import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { grantRights } from "@testing/toolbar-actions";
 
 describe("ChallengesTableComponent", () => {
   let component: ChallengesTableComponent;
@@ -46,6 +51,7 @@ describe("ChallengesTableComponent", () => {
     await TestBed.configureTestingModule({
       imports: [ChallengesTableComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useClass: MockAuthService },
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -71,6 +77,27 @@ describe("ChallengesTableComponent", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+  });
+
+  it("links a token challenge's serial to the token and a container challenge's to the container", () => {
+    const challenge = (serial: string, data: unknown) => ({ serial, data }) as unknown as Challenge;
+    const challengesService = TestBed.inject(ChallengesService) as unknown as MockChallengesService;
+    challengesService.challengesResource.set(
+      MockPiResponse.fromValue<Challenges>({
+        challenges: [challenge("HOTP1", ""), challenge("CONT1", { type: "container" })],
+        count: 2,
+        current: 1
+      })
+    );
+    grantRights(["getchallenges"]);
+    fixture.detectChanges();
+
+    const href = (serial: string) =>
+      Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"))
+        .find((anchor) => anchor.textContent?.trim() === serial)
+        ?.getAttribute("href");
+    expect(href("HOTP1")).toBe(ROUTE_PATHS.TOKENS_DETAILS + "HOTP1");
+    expect(href("CONT1")).toBe(ROUTE_PATHS.CONTAINERS_DETAILS + "CONT1");
   });
 
   describe("inline cell filter", () => {

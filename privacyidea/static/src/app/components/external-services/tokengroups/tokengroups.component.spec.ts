@@ -116,11 +116,13 @@ describe("TokengroupsComponent", () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_NEW);
   });
 
-  it("should navigate to edit page when editing a group", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const group = tokengroupServiceMock.tokengroups()[0];
-    component.onEditTokengroup(group);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS, group.groupname]);
+  it("links each group name to its details page", () => {
+    setRights(fixture, ["tokengroup_list"]);
+    const item = tokengroupServiceMock.tokengroups()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.groupname
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS + item.groupname);
   });
 
   it("should delete group after confirmation", () => {

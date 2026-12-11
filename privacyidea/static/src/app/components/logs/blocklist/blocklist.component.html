@@ -33,8 +33,6 @@
               [appRefocusAfterReload]="casService.blocklistResource.isLoading()"
               (input)="handleFilterInput($event)"
               [value]="filterText()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@blocklist.ipState"
               matInput
               placeholder="IP, state, ..." />

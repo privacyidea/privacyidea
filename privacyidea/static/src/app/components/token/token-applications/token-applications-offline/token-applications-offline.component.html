@@ -41,8 +41,6 @@
               [appRefocusAfterReload]="machineService.tokenApplicationResource.isLoading()"
               (input)="machineService.handleFilterInput($event)"
               [value]="machineService.filterDraft().filterString"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@token.exampleQuerySerial"
               id="offline-filter-input"
               matInput
@@ -116,11 +114,7 @@
                   @if (element.serial) {
                     <app-copyable [copyText]="element.serial">
                       <a
-                        (click)="contentService.tokenSelected(element.serial)"
-                        (keydown.enter)="contentService.tokenSelected(element.serial)"
-                        (keydown.space)="$event.preventDefault(); contentService.tokenSelected(element.serial)"
-                        role="button"
-                        tabindex="0">
+                        [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]">
                         {{ element[column.key] }}
                       </a>
                       <app-filter-value-button

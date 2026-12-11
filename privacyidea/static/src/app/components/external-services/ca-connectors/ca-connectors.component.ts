@@ -22,7 +22,7 @@ import { TableAction, TableActionsComponent } from "@components/shared/table-act
 import { Component, computed, ElementRef, inject, signal, ViewChild, viewChild, WritableSignal } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import {
@@ -53,6 +53,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-ca-connectors",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -76,6 +77,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   styleUrl: "./ca-connectors.component.scss"
 })
 export class CaConnectorsComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly caConnectorService: CaConnectorServiceInterface = inject(CaConnectorService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
@@ -146,12 +148,8 @@ export class CaConnectorsComponent {
     }
   ]);
 
-  openEditDialog(connector?: CaConnector): void {
-    if (connector) {
-      this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS, connector.connectorname]);
-    } else {
-      this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW);
-    }
+  openEditDialog(): void {
+    this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW);
   }
 
   deleteSelected(): void {

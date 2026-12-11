@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="tokengroupService.tokengroupResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.filterByNameDescription"
               matInput
               placeholder="Filter by name or description" />
@@ -129,10 +127,7 @@
             mat-cell>
             <app-copyable [copyText]="group.groupname">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditTokengroup(group)"
-                (keydown.enter)="onEditTokengroup(group)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS, group.groupname]"
                 class="flex ali-center">
                 {{ group.groupname }}
               </a>

@@ -40,7 +40,6 @@ import { TableStateComponent } from "@components/shared/table-state/table-state.
 import { TableState } from "@core/models/table_state/table-state";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import {
@@ -56,6 +55,8 @@ import { RefocusAfterReloadDirective } from "@components/shared/directives/refoc
 import { ChallengesTableActionsComponent } from "./challenges-table-actions/challenges-table-actions.component";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 // width: the col-width-* tier (see --column-width-* in styles.scss) each column's cell is fixed
 // to, so the columns line up on the same scale other tables use and the table-state placeholder
@@ -72,6 +73,7 @@ const columnKeysMap = [
   selector: "app-challenges-table",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsTriggerComponent,
     ScrollFocusableDirective,
     FilterByLabelPipe,
@@ -104,7 +106,6 @@ export class ChallengesTableComponent {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly challengesService: ChallengesServiceInterface = inject(ChallengesService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
@@ -195,11 +196,10 @@ export class ChallengesTableComponent {
     this.filterInput?.nativeElement.focus();
   }
 
-  serialClicked(element: { data: { type: string }; serial: string }): void {
-    if (element.data && element.data.type === "container") {
-      this.contentService.navigateContainerDetails(element.serial);
-    } else {
-      this.contentService.tokenSelected(element.serial);
-    }
+  /** The details page a challenge's serial links to: the container's for a container challenge, else the token's. */
+  serialLink(element: { data: { type: string }; serial: string }): string[] {
+    const detailsPath =
+      element.data && element.data.type === "container" ? ROUTE_PATHS.CONTAINERS_DETAILS : ROUTE_PATHS.TOKENS_DETAILS;
+    return [detailsPath, element.serial];
   }
 }

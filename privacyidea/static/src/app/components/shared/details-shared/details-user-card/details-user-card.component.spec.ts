@@ -31,6 +31,7 @@ import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatOption } from "@angular/material/core";
 import { By } from "@angular/platform-browser";
 import { DetailsUserCardComponent } from "./details-user-card.component";
+import { provideRouter } from "@angular/router";
 
 function row(key: string, value: string): EditableElement {
   return { keyMap: { key, label: key } as EditableElement["keyMap"], value, isEditing: signal(false) };
@@ -74,6 +75,7 @@ describe("DetailsUserCardComponent", () => {
     await TestBed.configureTestingModule({
       imports: [DetailsUserCardComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: TableUtilsService, useClass: MockTableUtilsService },
@@ -97,7 +99,9 @@ describe("DetailsUserCardComponent", () => {
       render({ userData: assignedUser });
 
       expect(fixture.nativeElement.querySelectorAll("tr[mat-row]")).toHaveLength(3);
-      expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("alice");
+      const link: HTMLAnchorElement = fixture.nativeElement.querySelector("a[href]");
+      expect(link.textContent?.trim()).toBe("alice");
+      expect(link.getAttribute("href")).toMatch(/\/users\/details\/alice\?realm=/);
     });
 
     it("shows its actions in the card header, not in the user row", () => {
@@ -111,7 +115,7 @@ describe("DetailsUserCardComponent", () => {
     it("finds the user row by the given key", () => {
       render({ userData: [row("user_name", "bob")], userKey: "user_name", unassignAllowed: true });
 
-      expect(fixture.nativeElement.querySelector("a[role='button']")?.textContent?.trim()).toBe("bob");
+      expect(fixture.nativeElement.querySelector("a[href]")?.textContent?.trim()).toBe("bob");
       expect(icons()).toEqual(["person_remove"]);
     });
 
@@ -145,8 +149,8 @@ describe("DetailsUserCardComponent", () => {
       expect(fixture.nativeElement.querySelectorAll("tr[mat-row]")).toHaveLength(4);
       expect(button("Assign User")).toBeNull();
       expect(icons()).toEqual(["person_remove"]);
-      // An empty name gets no link, which would be a focusable button without a name.
-      expect(fixture.nativeElement.querySelector("a[role='button']")).toBeNull();
+      // An empty name gets no link, which would be a focusable link without a name.
+      expect(fixture.nativeElement.querySelector("a[href]")).toBeNull();
     });
 
     it("shows the empty state when only a history row such as the last assignment has a value", () => {

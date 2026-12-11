@@ -36,8 +36,6 @@
               [appRefocusAfterReload]="apiClientService.apiClientResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.filterByNameType"
               matInput
               placeholder="Filter by name or type" />
@@ -120,10 +118,7 @@
           mat-cell>
           <app-copyable [copyText]="client.display_name">
             <a
-              role="button"
-              tabindex="0"
-              (click)="onEditApiClient(client)"
-              (keydown.enter)="onEditApiClient(client)"
+              [routerLink]="[ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS, client.id]"
               class="flex ali-center">
               {{ client.display_name }}
             </a>

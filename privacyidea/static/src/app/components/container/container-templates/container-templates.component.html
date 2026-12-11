@@ -149,11 +149,7 @@
               @switch (column.key) {
                 @case ("name") {
                   <a
-                    role="button"
-                    tabindex="0"
-                    (click)="$event.stopPropagation(); onClickTemplateName(template)"
-                    (keydown.enter)="$event.stopPropagation(); onClickTemplateName(template)"
-                    (keydown.space)="$event.preventDefault(); $event.stopPropagation(); onClickTemplateName(template)"
+                    [routerLink]="[ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS, template.name]"
                     class="text-link-button cursor-pointer"
                     [attr.aria-label]="editTemplateLabel(template.name)">
                     {{ template.name }}

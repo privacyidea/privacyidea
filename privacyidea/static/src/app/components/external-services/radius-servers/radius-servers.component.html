@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="radiusService.radiusServerResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.filterByNameType"
               matInput
               placeholder="Filter by name or type" />
@@ -112,10 +110,7 @@
             mat-cell>
             <app-copyable [copyText]="server.identifier">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditServer(server)"
-                (keydown.enter)="onEditServer(server)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS, server.identifier]"
                 class="flex ali-center">
                 {{ server.identifier }}
               </a>

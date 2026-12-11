@@ -148,11 +148,13 @@ describe("SmtpServersComponent", () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_NEW);
   });
 
-  it("should navigate to edit page when editing a server", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const server = smtpServiceMock.smtpServers()[0];
-    component.onEditServer(server);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS, server.identifier]);
+  it("links each server identifier to its details page", () => {
+    setRights(fixture, ["smtpserver_read"]);
+    const item = smtpServiceMock.smtpServers()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.identifier
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS + item.identifier);
   });
 
   it("should delete server after confirmation", async () => {

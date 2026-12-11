@@ -34,7 +34,7 @@ import { RefocusAfterReloadDirective } from "@components/shared/directives/refoc
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 
 import { MatFormField, MatInput, MatLabel } from "@angular/material/input";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
@@ -49,6 +49,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
   selector: "app-smtp",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -143,10 +144,6 @@ export class SmtpServersComponent {
 
   onCreateNewServer(): void {
     this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_NEW);
-  }
-
-  onEditServer(server: SmtpServer): void {
-    this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS, server.identifier]);
   }
 
   deleteSelected(): void {

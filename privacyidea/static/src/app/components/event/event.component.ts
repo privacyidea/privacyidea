@@ -40,7 +40,7 @@ import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { Sort } from "@angular/material/sort";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltip } from "@angular/material/tooltip";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
@@ -63,6 +63,7 @@ import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 @Component({
   selector: "app-event",
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     SortByLabelPipe,
@@ -91,6 +92,7 @@ import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
   styleUrl: "./event.component.scss"
 })
 export class EventComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService = inject(AuthService);
   protected readonly eventService = inject(EventService);
   protected readonly notificationService = inject(NotificationService);
@@ -223,10 +225,6 @@ export class EventComponent {
   // A clicked event names one event, so it is matched in full rather than anywhere in a handler.
   filterByEvent(event: string): void {
     this.onFilterInput(exactMatch(event));
-  }
-
-  onEditEventHandler(eventHandler: EventHandler) {
-    this.router.navigate([ROUTE_PATHS.EVENTS_DETAILS, eventHandler.id]);
   }
 
   onCreateNewEventHandler() {

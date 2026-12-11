@@ -35,8 +35,6 @@
                 [appRefocusAfterReload]="machineService.machinesResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@machine.filterByHostname"
                 matInput
                 placeholder="Filter by hostname, IP or resolver" />
@@ -76,12 +74,9 @@
             mat-cell>
             <app-copyable [copyText]="machine.hostname.join(', ')">
               <a
-                (click)="openDetailsDialog(machine)"
-                (keydown.enter)="openDetailsDialog(machine)"
-                (keydown.space)="$event.preventDefault(); openDetailsDialog(machine)"
-                class="flex ali-center clickable"
-                role="button"
-                tabindex="0">
+                [queryParams]="{ resolver: machine.resolver_name }"
+                [routerLink]="[ROUTE_PATHS.CONFIGURATION_MACHINES_DETAILS, machine.id]"
+                class="flex ali-center clickable">
                 {{ machine.hostname.join(", ") }}
               </a>
             </app-copyable>

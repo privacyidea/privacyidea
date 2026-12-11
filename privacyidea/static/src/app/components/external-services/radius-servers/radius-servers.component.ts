@@ -23,7 +23,7 @@ import { NgClass } from "@angular/common";
 import { Component, computed, ElementRef, inject, signal, ViewChild, viewChild, WritableSignal } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import {
@@ -54,6 +54,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-radius-servers",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -78,6 +79,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   styleUrl: "./radius-servers.component.scss"
 })
 export class RadiusServersComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly radiusService: RadiusServerServiceInterface = inject(RadiusServerService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
@@ -160,10 +162,6 @@ export class RadiusServersComponent {
 
   onCreateNewServer(): void {
     this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_NEW);
-  }
-
-  onEditServer(server: RadiusServer): void {
-    this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS, server.identifier]);
   }
 
   deleteSelected(): void {

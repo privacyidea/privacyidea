@@ -30,7 +30,7 @@ import { MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { MatMenuModule } from "@angular/material/menu";
 
-import { Router, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
 import { MultiSelectFilterComponent } from "@components/shared/multi-select-filter/multi-select-filter.component";
@@ -94,7 +94,6 @@ export class PoliciesTableComponent {
   readonly dialogService: DialogServiceInterface = inject(DialogService);
   readonly authService: AuthServiceInterface = inject(AuthService);
   readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
-  private readonly router = inject(Router);
   private readonly contentService: ContentServiceInterface = inject(ContentService);
 
   readonly filterComponent = viewChild<PolicyFilterComponent>("filterComponent");
@@ -275,11 +274,6 @@ export class PoliciesTableComponent {
   togglePolicyActive(policy: PolicyDetail): void {
     if (!policy.name) return;
     this.policyService.togglePolicyActive(policy);
-  }
-
-  async editPolicy(policy: PolicyDetail): Promise<void> {
-    if (!policy.name) return;
-    this.router.navigate([ROUTE_PATHS.POLICIES_DETAILS, policy.name]);
   }
 }
 
