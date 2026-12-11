@@ -109,6 +109,11 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
     this.tokenService.tokenSelection.selectedRows().some((token) => token.username && token.username !== "")
   );
 
+  constructor() {
+    super();
+    this.userService.useUserListWhile(signal(true));
+  }
+
   onRealmChange(): void {
     this.userService.selectedUserRealm.set(this.model().realm);
     this.selectedUser.set(null);

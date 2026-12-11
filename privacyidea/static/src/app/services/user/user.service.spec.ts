@@ -28,7 +28,13 @@ import { Realms, RealmService } from "@services/realm/realm.service";
 import { TokenDetails, Tokens, TokenService } from "@services/token/token.service";
 import { EditUserData, UserAttributePolicy, UserData, UserService } from "./user.service";
 
-import { Component, signal } from "@angular/core";
+import {
+  Component,
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  runInInjectionContext,
+  signal
+} from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -572,11 +578,12 @@ describe("UserService", () => {
       httpMock.match(() => true).forEach((r) => r.flush({ result: {} }));
     });
 
-    it("does not hold back the user list on a route whose table does not take presets over", () => {
+    it("does not hold back the user list a picker requests on a route without the user table", () => {
       authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["userlist"] });
       realmService.realmOptions.set(["realm1"]);
       userService.presetFilter.set(new FilterValue().addEntry("has_tokens", "False"));
       contentServiceMock.onTokenDetails = signal(true);
+      TestBed.runInInjectionContext(() => userService.useUserListWhile(signal(true)));
       TestBed.tick();
 
       const requests = httpMock.match((r) => r.url === environment.proxyUrl + "/user/");
@@ -826,6 +833,51 @@ describe("UserService", () => {
       await Promise.resolve();
 
       expect(userService.user().username).toBe("bob");
+    });
+  });
+
+  describe("usersResource on request", () => {
+    let picker: EnvironmentInjector;
+
+    beforeEach(() => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["userlist"] });
+      realmService.realmOptions.set(["realm1"]);
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_DETAILS + "SERIAL1");
+      picker = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    });
+
+    const listRequests = () => httpMock.match((r) => r.url === environment.proxyUrl + "/user/");
+
+    it("sends no request on token details while no picker needs the users", () => {
+      TestBed.tick();
+
+      expect(listRequests()).toEqual([]);
+    });
+
+    it("loads the users while the picker needs them and stops once it is destroyed", () => {
+      const needed = signal(false);
+      runInInjectionContext(picker, () => userService.useUserListWhile(needed));
+      TestBed.tick();
+      expect(listRequests()).toEqual([]);
+
+      needed.set(true);
+      TestBed.tick();
+      const requests = listRequests();
+      expect(requests.map((r) => r.request.params.get("realm"))).toEqual(["realm1"]);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue([buildUser("alice")])));
+
+      picker.destroy();
+      userService.selectedUserRealm.set("realm2");
+      TestBed.tick();
+      expect(listRequests()).toEqual([]);
+    });
+
+    it("sends no request for a picker without the userlist right", () => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["assign"] });
+      runInInjectionContext(picker, () => userService.useUserListWhile(signal(true)));
+      TestBed.tick();
+
+      expect(listRequests()).toEqual([]);
     });
   });
 

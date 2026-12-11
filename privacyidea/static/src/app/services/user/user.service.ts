@@ -17,7 +17,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import { computed, effect, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from "@angular/core";
+import {
+  assertInInjectionContext,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  linkedSignal,
+  Signal,
+  signal,
+  WritableSignal
+} from "@angular/core";
 import { Sort } from "@angular/material/sort";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface, DetailsUser } from "@services/content/content.service";
@@ -144,6 +155,8 @@ export interface UserServiceInterface extends FilterableTableServiceInterface {
   fetchUserCount(realm?: string): Observable<PiResponse<UserCount, UserListResponseDetail | undefined>>;
 
   displayUser(user: UserData | string): string;
+
+  useUserListWhile(needed: Signal<boolean>): void;
 }
 
 @Injectable()
@@ -159,11 +172,6 @@ export class UserService extends FilterableTableService implements UserServiceIn
 
   constructor() {
     super();
-    effect(() => {
-      // Ensure the users are loaded for the autocomplete on allowed routes.
-      this.selectionFilteredUsernames();
-    });
-
     effect(() => {
       this.notificationService.handleResourceError(this.userResource.error(), "user details");
     });
@@ -469,6 +477,28 @@ export class UserService extends FilterableTableService implements UserServiceIn
     }
   });
 
+  // Per user picker on screen: whether it currently needs the user list.
+  private readonly pickerNeedsUserList = signal<ReadonlySet<Signal<boolean>>>(new Set());
+  private readonly anyPickerNeedsUserList = computed(() => [...this.pickerNeedsUserList()].some((needs) => needs()));
+
+  /**
+   * Loads the users of the selected realm while `needed` is true, until the calling component is destroyed. A user
+   * picker calls it from its injection context, so the list is only requested once the picker is on screen.
+   *
+   * @param needed Whether the picker currently needs the user list.
+   */
+  useUserListWhile(needed: Signal<boolean>): void {
+    assertInInjectionContext(this.useUserListWhile);
+    this.pickerNeedsUserList.update((requests) => new Set(requests).add(needed));
+    inject(DestroyRef).onDestroy(() =>
+      this.pickerNeedsUserList.update((requests) => {
+        const remaining = new Set(requests);
+        remaining.delete(needed);
+        return remaining;
+      })
+    );
+  }
+
   usersResource = httpResource<PiResponse<UserData[], UserListResponseDetail | undefined>>(() => {
     const selectedUserRealm = this.selectedUserRealm();
     // Do not load users if the action is not allowed.
@@ -479,25 +509,11 @@ export class UserService extends FilterableTableService implements UserServiceIn
     if (!selectedUserRealm) {
       return undefined;
     }
-    // Only load users on routes with a user list or selection.
-    const onAllowedRoute =
-      this.contentService.onTokenDetails() ||
-      this.contentService.onContainersDetails() ||
-      this.contentService.onTokens() ||
-      this.contentService.onUsers() ||
-      this.contentService.onContainersCreate() ||
-      this.contentService.onTokensEnrollment();
-
-    if (!onAllowedRoute) {
-      return undefined;
-    }
+    // The user table lists the users; anywhere else only a user picker on screen needs them.
     // A filter handed over by another view is applied by the user table once it exists; loading
     // before that would fetch the whole unfiltered list just to throw it away.
-    if (this.contentService.onUsers() && this.presetFilter()) {
-      return undefined;
-    }
-    // On the tokens route we require at least one selected token before loading users.
-    if (this.contentService.onTokens() && !this.tokenService.tokenSelection.hasSelection()) {
+    const forUserTable = this.contentService.onUsers() && !this.presetFilter();
+    if (!forUserTable && !this.anyPickerNeedsUserList()) {
       return undefined;
     }
 
