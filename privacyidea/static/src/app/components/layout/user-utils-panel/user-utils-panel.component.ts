@@ -215,10 +215,7 @@ export class UserUtilsPanelComponent {
       this.apiClientService.apiClientResource.reload();
       this.apiClientService.reloadRememberedDevices();
       return;
-    } else if (
-      this.contentService.routePath() === ROUTE_PATHS.POLICIES_NEW ||
-      this.contentService.routePath().startsWith(ROUTE_PATHS.POLICIES_DETAILS)
-    ) {
+    } else if (this.contentService.onPolicyEdit()) {
       this.realmService.realmResource.reload();
       return;
     }

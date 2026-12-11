@@ -576,8 +576,6 @@ export class AuthenticationLog {
   });
 
   constructor() {
-    // Load known clients for the source-IP options (no-op without the `clienttype` right; the resource gates on it).
-    this.clientsService.requestClientsForAutocomplete();
     // Keep the time filter in sync with edits made directly to the start_time/end_time entries in the main filter
     // text (the slider/date picker write the same signals via applyTimeRange).
     effect(() => this.syncTimeFilterFromText());

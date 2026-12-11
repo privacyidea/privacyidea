@@ -58,6 +58,7 @@ export interface ContentServiceInterface {
   onTokens: Signal<boolean>;
   onUsers: Signal<boolean>;
   onPolicies: Signal<boolean>;
+  onPolicyEdit: Signal<boolean>;
   onConditionalAccess: Signal<boolean>;
   onTokenDetails: Signal<boolean>;
   onUserDetails: Signal<boolean>;
@@ -177,6 +178,9 @@ export class ContentService implements ContentServiceInterface {
   onTokens = computed(() => this.matchesPath(ROUTE_PATHS.TOKENS));
   onUsers = computed(() => this.matchesPath(ROUTE_PATHS.USERS));
   onPolicies = computed(() => this.routeUrl().startsWith(ROUTE_PATHS.POLICIES));
+  onPolicyEdit = computed(
+    () => this.routePath() === ROUTE_PATHS.POLICIES_NEW || this.routePath().startsWith(ROUTE_PATHS.POLICIES_DETAILS)
+  );
   onConditionalAccess = computed(() => this.routeUrl().startsWith(ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS));
   onTokenDetails = computed(() => this.routeUrl().startsWith(ROUTE_PATHS.TOKENS_DETAILS));
   onUserDetails = computed(() => this.routeUrl().startsWith(ROUTE_PATHS.USERS_DETAILS + "/"));

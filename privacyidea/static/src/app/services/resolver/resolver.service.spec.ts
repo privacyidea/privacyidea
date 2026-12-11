@@ -174,6 +174,19 @@ describe("ResolverService", () => {
     httpMock.expectOne(resolverService.resolverBaseUrl).flush(MockPiResponse.fromValue<Resolvers>({}));
   });
 
+  it("should not request the resolvers resource once loadRequested is false again outside the users routes", () => {
+    contentService.routeUrl.set(ROUTE_PATHS.TOKENS);
+    resolverService.loadRequested.set(true);
+    TestBed.tick();
+    httpMock.expectOne(resolverService.resolverBaseUrl).flush(MockPiResponse.fromValue<Resolvers>({}));
+
+    resolverService.loadRequested.set(false);
+    contentService.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
+    TestBed.tick();
+
+    httpMock.expectNone(resolverService.resolverBaseUrl);
+  });
+
   it("should not request on loadRequested without the resolverread right", () => {
     contentService.routeUrl.set(ROUTE_PATHS.TOKENS);
     (authService.actionAllowed as jest.Mock).mockReturnValue(false);

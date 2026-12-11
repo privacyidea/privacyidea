@@ -13,7 +13,8 @@ Version 3.14.2
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
   * WebUI: Realms, policies, event handlers, periodic tasks, resolvers, machines, external services and other
     configuration lists show changes made in another tab or by another administrator after moving to another page. The
-    "Refresh Resources" button also reloads the realms on the policy create and edit pages (#6471)
+    "Refresh Resources" button also reloads the realms on the policy create and edit pages. Clients and resolvers are
+    only loaded on the pages that use them (#6471)
 
 Version 3.14.1
 

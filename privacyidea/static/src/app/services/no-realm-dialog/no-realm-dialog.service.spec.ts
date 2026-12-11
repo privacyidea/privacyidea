@@ -70,7 +70,7 @@ describe("NoRealmDialogService", () => {
     expect(dialogMock.openDialog).toHaveBeenCalledTimes(1);
     expect(dialogMock.openDialog).toHaveBeenCalledWith(expect.objectContaining({ data: { noResolver } }));
     expect(matDialogOpen).not.toHaveBeenCalled();
-    if (noResolver) expect(resolverMock.loadRequested()).toBe(true);
+    expect(resolverMock.loadRequested()).toBe(false);
   });
 
   it("waits for the resolver list before opening", () => {
@@ -80,6 +80,28 @@ describe("NoRealmDialogService", () => {
     resolverMock.resolversResource.isLoading.set(false);
     TestBed.tick();
     expect(dialogMock.openDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets the resolver list request after a logout before the dialog was decided", () => {
+    resolverMock.resolversResource.isLoading.set(true);
+    start();
+    expect(resolverMock.loadRequested()).toBe(true);
+
+    authMock.isAuthenticated.set(false);
+    TestBed.tick();
+
+    expect(resolverMock.loadRequested()).toBe(false);
+  });
+
+  it("resets the resolver list request when the dialog is no longer needed while the list loads", () => {
+    resolverMock.resolversResource.isLoading.set(true);
+    start();
+    expect(resolverMock.loadRequested()).toBe(true);
+
+    realmMock.noRealm.set(false);
+    TestBed.tick();
+
+    expect(resolverMock.loadRequested()).toBe(false);
   });
 
   it("opens only once per session and again after a new login", () => {
@@ -102,6 +124,18 @@ describe("NoRealmDialogService", () => {
     dialogMock.afterAllClosed.next();
     expect(dialogMock.openDialog).toHaveBeenCalledTimes(1);
     expect(dialogMock.openDialog).toHaveBeenCalledWith(expect.objectContaining({ data: { noResolver: true } }));
+  });
+
+  it("passes the variant decided when the resolver list arrived to a dialog that waited for another one", () => {
+    resolverMock.setResolverOptions(["reso1"]);
+    dialogMock.isAnyDialogOpen.mockReturnValue(true);
+    start();
+
+    resolverMock.setResolverOptions([]);
+    dialogMock.isAnyDialogOpen.mockReturnValue(false);
+    dialogMock.afterAllClosed.next();
+
+    expect(dialogMock.openDialog).toHaveBeenCalledWith(expect.objectContaining({ data: { noResolver: false } }));
   });
 
   it("does not open after a logout while it waited for another dialog", () => {

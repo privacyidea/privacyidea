@@ -219,7 +219,6 @@ export class EditEnvironmentConditionsComponent implements OnInit {
   ngOnInit() {
     this.validTimeSignal.set(this.policy().time || "");
     this.clientSignal.set(this.policy().client?.join(", ") || "");
-    this.clientsService.requestClientsForAutocomplete();
   }
 
   private currentClientSegment(value: string): { before: string; raw: string } {
