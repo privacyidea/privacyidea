@@ -23,7 +23,7 @@ import { MatInput } from "@angular/material/input";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { PasswdResolverData } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 
 interface PasswdFormModel {
   fileName: string;
@@ -59,6 +59,7 @@ export class PasswdResolverComponent {
   }
 
   isValid = () => this.passwdForm().valid();
+  readonly touchAll = () => touchAll(this.passwdForm);
   isDirty = () => this.passwdForm().dirty();
   getValue = () => this.model();
 

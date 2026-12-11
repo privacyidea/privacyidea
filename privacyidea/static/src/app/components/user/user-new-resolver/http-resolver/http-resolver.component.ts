@@ -45,7 +45,7 @@ import {
   ResolverService
 } from "@services/resolver/resolver.service";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { HttpConfigComponent, HttpConfigModel } from "./http-config/http-config.component";
@@ -346,6 +346,7 @@ export class HttpResolverComponent {
   }
 
   isValid = () => this.httpForm().valid();
+  readonly touchAll = () => touchAll(this.httpForm);
   isDirty = () => this.httpForm().dirty();
   /**
    * The value posted to the server, by mode: a basic resolver consists of one request, so an empty object removes

@@ -148,13 +148,9 @@ export class EnrollCertificateComponent extends EnrollTokenBase<CertificateEnrol
     const intention = this.intention();
     const needsPem = intention !== "generate";
 
-    if (needsPem && !this.pemForm().valid()) {
-      this.pemForm().markAsTouched();
-      return null;
-    }
-
     const needsCaConnector = intention !== "uploadCert";
-    if (needsCaConnector && !this.caConnectorForm().valid()) {
+    if ((needsPem && !this.pemForm().valid()) || (needsCaConnector && !this.caConnectorForm().valid())) {
+      this.pemForm().markAsTouched();
       this.caConnectorForm().markAsTouched();
       return null;
     }

@@ -439,15 +439,24 @@ describe("EditAdditionalConditionsComponent", () => {
       await flush();
     });
 
-    it("should disable the save button while a required field is empty", () => {
-      expect(saveButton().disabled).toBe(true);
-    });
-
     it("should enable the save button once every required field is filled", async () => {
       fillRequiredFields();
       await flush();
 
       expect(saveButton().disabled).toBe(false);
+    });
+
+    it("keeps Add Condition enabled with empty required fields and focuses the section select on click", async () => {
+      const spy = jest.spyOn(component.policyEdit, "emit");
+      expect(saveButton().disabled).toBe(false);
+
+      saveButton().click();
+      await flush();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(errorTexts()).toContain("Section is required.");
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector(".mat-form-field-invalid mat-select"));
+      expect(document.activeElement?.closest("mat-form-field")?.textContent).toContain("Section");
     });
 
     it("should write the picked options of the selects to the model", async () => {
