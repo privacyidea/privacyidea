@@ -33,6 +33,7 @@ export type UserSettingKey =
   | "theme"
   | "locale"
   | "show_loading_urls"
+  | "hide_session_timer"
   | "depth"
   | "light_source"
   | "corner_radius"

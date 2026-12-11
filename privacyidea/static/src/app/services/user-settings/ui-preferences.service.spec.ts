@@ -18,6 +18,7 @@
  **/
 import { LOCALE_ID, provideZonelessChangeDetection } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { HIDE_SESSION_TIMER_COOKIE_NAME } from "@core/constants";
 import { LOCALE_COOKIE_NAME } from "@core/locale";
 import { AppearanceService } from "@services/appearance/appearance.service";
 import { AuthService } from "@services/auth/auth.service";
@@ -72,6 +73,7 @@ describe("UiPreferencesService", () => {
 
   beforeEach(() => {
     document.cookie = `${LOCALE_COOKIE_NAME}=; path=/; max-age=0`;
+    document.cookie = `${HIDE_SESSION_TIMER_COOKIE_NAME}=; path=/; max-age=0`;
     sessionStorage.clear();
     window.history.replaceState({}, "", "/app/v2/tokens");
   });
@@ -139,6 +141,61 @@ describe("UiPreferencesService", () => {
     jest.spyOn(userSettingsService, "setSetting").mockReturnValue(throwError(() => new Error("network error")));
 
     service.setShowLoadingUrls(true).subscribe(() => done());
+  });
+
+  describe("session countdown", () => {
+    it("shows the countdown by default", () => {
+      create("en");
+
+      expect(service.hideSessionTimer()).toBe(false);
+    });
+
+    it("stores the choice on the server and in the cookie", () => {
+      create("en");
+
+      service.setHideSessionTimer(true);
+
+      expect(service.hideSessionTimer()).toBe(true);
+      expect(userSettingsService.settings()?.hide_session_timer).toBe(true);
+      expect(document.cookie).toContain(`${HIDE_SESSION_TIMER_COOKIE_NAME}=1`);
+    });
+
+    it("keeps the choice from the cookie without stored settings, as for a self-service user", () => {
+      document.cookie = `${HIDE_SESSION_TIMER_COOKIE_NAME}=1; path=/`;
+
+      create("en");
+
+      expect(service.hideSessionTimer()).toBe(true);
+    });
+
+    it("applies the stored choice and caches it in the cookie", () => {
+      create("en");
+      userSettingsService.settings.set({ hide_session_timer: true });
+
+      service.sync();
+
+      expect(service.hideSessionTimer()).toBe(true);
+      expect(document.cookie).toContain(`${HIDE_SESSION_TIMER_COOKIE_NAME}=1`);
+    });
+
+    it("leaves the cookie choice alone when none is stored", () => {
+      document.cookie = `${HIDE_SESSION_TIMER_COOKIE_NAME}=1; path=/`;
+      create("en");
+      userSettingsService.settings.set({});
+
+      service.sync();
+
+      expect(service.hideSessionTimer()).toBe(true);
+    });
+
+    it("keeps the choice in the browser when the write fails", () => {
+      create("en");
+      jest.spyOn(userSettingsService, "setSetting").mockReturnValue(throwError(() => new Error("network error")));
+
+      service.setHideSessionTimer(true);
+
+      expect(service.hideSessionTimer()).toBe(true);
+    });
   });
 
   it("should apply the stored appearance levels", () => {

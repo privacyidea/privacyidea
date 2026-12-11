@@ -1,3 +1,12 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  // The slot keeps the countdown's width while only the icon shows, so the toolbar row keeps its width and stays
+  // aligned with the row below it (see .version-text in navigation.component.scss). The icon sits at the start,
+  // so its gap to the button before it is the same as between the other icon buttons.
+  min-width: calc(5.5rem + 12px);
+}
+
 .session-timer {
   font-size: 14px;
   white-space: nowrap;
@@ -10,4 +19,20 @@
   min-width: 5.5rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  // A button that looks like the plain countdown, with the usual hover and focus feedback. content-box keeps
+  // the padding outside the min-width, as for the plain text it replaces, so the toolbar row keeps its width.
+  box-sizing: content-box;
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
 }
