@@ -10,6 +10,7 @@ The conditional-access session is closed early to give its connection back, and 
 request.
 """
 import threading
+import unittest
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -35,8 +36,13 @@ from privacyidea.lib.token import get_tokens, init_token, remove_token
 from privacyidea.lib.user import User
 from privacyidea.models import AuthenticationLog, db
 from privacyidea.models.audit import Audit
-from privacyidea.models.db import get_secondary_engine
+from privacyidea.models.db import get_secondary_engine, is_in_memory_sqlite
 from .base import MyApiTestCase
+
+#: An in-memory SQLite database exists only on the connection that created it. Both sessions then share one
+#: engine, a pool takes no size options, and the audit module writes to an in-memory database of its own.
+IN_MEMORY_DATABASE = is_in_memory_sqlite(TestingConfig.SQLALCHEMY_DATABASE_URI)
+SKIP_REASON = "The test needs a database that more than one connection can reach."
 
 
 @contextmanager
@@ -121,6 +127,7 @@ class _UserTokenMixin:
         return sum(entry["count"] for entry in get_metrics(name="resolver_op_duration_seconds"))
 
 
+@unittest.skipIf(IN_MEMORY_DATABASE, SKIP_REASON)
 class RequestConnectionsTestCase(_UserTokenMixin, MyApiTestCase):
     """
     Each request holds at most one connection of each pool. The table has a request for each way in which a request
@@ -130,8 +137,6 @@ class RequestConnectionsTestCase(_UserTokenMixin, MyApiTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        if get_secondary_engine() is db.engine:
-            self.skipTest("An in-memory SQLite database has a single connection for both sessions.")
         self._set_up_user_and_token()
 
     def _get(self, path: str) -> Response:
@@ -215,6 +220,7 @@ class _OneConnectionPerPoolConfig(TestingConfig):
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_size": 1, "max_overflow": 0, "pool_timeout": 2}
 
 
+@unittest.skipIf(IN_MEMORY_DATABASE, SKIP_REASON)
 class OneConnectionPerPoolTestCase(_UserTokenMixin, MyApiTestCase):
     """
     A pool with one connection serves the requests. Before the secondary engine, the conditional-access
@@ -229,8 +235,6 @@ class OneConnectionPerPoolTestCase(_UserTokenMixin, MyApiTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        if get_secondary_engine() is db.engine:
-            self.skipTest("An in-memory SQLite database has a single connection for both sessions.")
         self._set_up_user_and_token()
 
     def test_01_authentication_with_one_connection_per_pool(self):
@@ -263,6 +267,7 @@ class _SessionOnADroppedConnection(Session):
         raise OperationalError("ROLLBACK", {}, Exception("(2013, 'Lost connection to MySQL server during query')"))
 
 
+@unittest.skipIf(IN_MEMORY_DATABASE, SKIP_REASON)
 class FailedCloseTestCase(_UserTokenMixin, MyApiTestCase):
     """
     A failed close of the conditional-access session changes nothing about the request. The pre-check closes it in a

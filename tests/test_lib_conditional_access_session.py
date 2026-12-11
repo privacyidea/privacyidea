@@ -29,7 +29,7 @@ from privacyidea.lib.conditional_access.session import (_SESSION_KEY, close_ca_s
                                                         guarded_write, release_ca_connection)
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.models import db
-from privacyidea.models.db import get_secondary_engine
+from privacyidea.models.db import get_secondary_engine, is_in_memory_sqlite
 from privacyidea.models.authentication_log import AuthenticationLog
 from .base import MyTestCase
 
@@ -60,7 +60,7 @@ class ConditionalAccessSessionTestCase(MyTestCase):
         engine = get_ca_session().get_bind()
         self.assertIs(get_secondary_engine(), engine)
         self.assertEqual(db.engine.url, engine.url)
-        if db.engine.url.database not in (None, "", ":memory:"):
+        if not is_in_memory_sqlite(db.engine.url):
             self.assertIsNot(db.engine, engine)
             self.assertIsNot(db.engine.pool, engine.pool)
 

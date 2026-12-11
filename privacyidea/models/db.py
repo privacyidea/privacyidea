@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import Column, Integer, Sequence, event, inspect, select, text, types as sqltypes
 from sqlalchemy.dialects.oracle.base import OracleDialect
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.engine import Connection, Engine, URL, make_url
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.schema import CreateSequence, DropSequence
 
@@ -46,12 +46,29 @@ def get_secondary_engine() -> Engine:
     connects to the same database with the same options, but it has a connection pool of its own.
 
     An in-memory SQLite database exists only on the connection that created it, and a second engine would open an
-    empty database. For such a database ``create_app`` configures no secondary engine, and this returns
-    ``db.engine``.
+    empty database. For such a database (see :func:`is_in_memory_sqlite`) ``create_app`` configures no secondary
+    engine, and this returns ``db.engine``.
 
     :return: the secondary engine of the current app
     """
     return db.engines.get(SECONDARY_BIND_KEY, db.engine)
+
+
+def is_in_memory_sqlite(database_uri: str | URL) -> bool:
+    """
+    Check whether the URI names an in-memory SQLite database, which exists only on the connection that created it.
+
+    Besides ``sqlite://`` and ``sqlite:///:memory:``, this covers the URI form with ``mode=memory``, for example
+    ``sqlite:///file:name?mode=memory&uri=true``. With ``cache=shared``, the connections of one process share such a
+    database, but one engine serves it as well.
+
+    :param database_uri: the value of ``SQLALCHEMY_DATABASE_URI``, or the URL of an engine
+    :return: True for an in-memory SQLite database
+    """
+    url = make_url(database_uri)
+    if url.get_backend_name() != "sqlite":
+        return False
+    return url.database in (None, "", ":memory:") or url.query.get("mode") == "memory"
 
 
 # Add fractions to the MySQL DataTime column type
