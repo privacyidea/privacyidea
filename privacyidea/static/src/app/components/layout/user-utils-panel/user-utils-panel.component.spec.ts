@@ -263,6 +263,16 @@ describe("UserUtilsPanelComponent", () => {
       expect(caService.policiesResource.reload).toHaveBeenCalled();
     });
 
+    it.each([
+      { name: "new policy page", url: "/policies/new" },
+      { name: "policy details page", url: "/policies/details/live-check-policy" }
+    ])("refreshes the realms on the $name", ({ url }) => {
+      const realmService = TestBed.inject(RealmService) as unknown as MockRealmService;
+      content.routeUrl.set(url);
+      component.refreshPage();
+      expect(realmService.realmResource.reload).toHaveBeenCalled();
+    });
+
     it("refreshes dashboard route", () => {
       content.routeUrl.set(ROUTE_PATHS.DASHBOARD);
       const dataStore = TestBed.inject(DashboardDataStore);
