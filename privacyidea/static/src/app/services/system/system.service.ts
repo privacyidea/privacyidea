@@ -26,6 +26,7 @@ import { Observable } from "rxjs";
 
 import { environment } from "@env/environment";
 import { CaConnectors } from "@services/ca-connector/ca-connector.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 
 export interface NodeInfo {
   name: string;
@@ -211,6 +212,10 @@ export class SystemService implements SystemServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.systemConfigResource, this.radiusServerResource, this.caConnectorResource);
+  }
 
   caConnectors: WritableSignal<CaConnectors> = linkedSignal({
     source: () => ({

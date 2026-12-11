@@ -27,6 +27,7 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { withBooleanKeys } from "@utils/parse-boolean-value";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom, Observable, of, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 
@@ -354,6 +355,7 @@ export class EventService implements EventServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.allEventsResource);
     effect(() => {
       this.notificationService.handleResourceError(this.allEventsResource.error(), "event handlers");
     });

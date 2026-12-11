@@ -25,6 +25,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContainerService, ContainerServiceInterface, ContainerTemplate } from "@services/container/container.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, lastValueFrom, throwError } from "rxjs";
 
 export interface TemplateTokenType {
@@ -76,6 +77,7 @@ export class ContainerTemplateService implements ContainerTemplateServiceInterfa
   // --- Resources ---
 
   constructor() {
+    reloadOnNavigation(this.templatesResource);
     effect(() => {
       this.notificationService.handleResourceError(this.templatesResource.error(), "container templates");
     });

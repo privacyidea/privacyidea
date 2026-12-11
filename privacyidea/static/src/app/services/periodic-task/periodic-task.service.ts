@@ -26,6 +26,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, forkJoin, lastValueFrom, Observable, of, throwError } from "rxjs";
 
 export interface PeriodicTask {
@@ -146,6 +147,7 @@ export class PeriodicTaskService implements PeriodicTaskServiceInterface {
   moduleOptions = signal<Record<string, Record<string, PeriodicTaskOption>>>({});
 
   constructor() {
+    reloadOnNavigation(this.periodicTasksResource);
     effect(() => {
       this.notificationService.handleResourceError(this.periodicTasksResource.error(), "periodic tasks");
     });

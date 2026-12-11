@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 
 export interface ClientData {
   hostname?: string | null;
@@ -64,6 +65,7 @@ export class ClientsService implements ClientsServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.clientsResource);
     effect(() => {
       this.notificationService.handleResourceError(this.clientsResource.error(), "clients");
     });
