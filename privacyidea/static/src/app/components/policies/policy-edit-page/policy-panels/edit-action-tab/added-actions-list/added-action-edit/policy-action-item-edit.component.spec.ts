@@ -389,7 +389,7 @@ describe("PolicyActionItemEditComponent", () => {
       expect(control("input").value).toBe("7");
     });
 
-    it("keeps the model and reports a parse error while the number input holds text the browser cannot parse", async () => {
+    it("keeps the model and reports a parse error while the number input holds unparsable text", async () => {
       setType("int", "5");
       const spy = jest.spyOn(component.updateAction, "emit");
       const element = control("input") as HTMLInputElement;

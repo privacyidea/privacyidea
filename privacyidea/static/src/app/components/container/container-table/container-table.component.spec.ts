@@ -219,14 +219,14 @@ describe("ContainerTableComponent (Jest)", () => {
       fixture.detectChanges();
     });
 
-    it("shows neither the template nor the differences column and no template toolbar filter before a comparison", () => {
+    it("shows no template or differences column and no template toolbar filter before a comparison", () => {
       expect(fixture.nativeElement.querySelector("th.mat-column-template")).toBeNull();
       expect(fixture.nativeElement.querySelector("th.mat-column-differences")).toBeNull();
       expect(component.toolbarFilterKeys).not.toContain("template");
       expect(component.toolbarFilterKeys).toContain("assigned");
     });
 
-    it("shows the template column with the template names and a header filter button while the comparison is visible", () => {
+    it("shows the template column with the template names and a header filter button during a comparison", () => {
       component.comparisonVisible.set(true);
       fixture.detectChanges();
       const header = fixture.nativeElement.querySelector("th.mat-column-template");

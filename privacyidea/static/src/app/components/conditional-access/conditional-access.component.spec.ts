@@ -338,7 +338,7 @@ describe("ConditionalAccessComponent", () => {
       expect(component.policySelection().length).toBe(0);
     });
 
-    it("should ask once, up front, before disabling dry-run for a batch, and skip that ask when nothing leaves dry-run", async () => {
+    it("should ask once before disabling dry-run for a batch, and not ask when nothing leaves dry-run", async () => {
       const dryRunOff: ConditionalAccessPolicy = { ...samplePolicy, id: 1, dry_run: false };
       component.policySelection.set([dryRunOff]);
       component.toggleDryRunSelected();

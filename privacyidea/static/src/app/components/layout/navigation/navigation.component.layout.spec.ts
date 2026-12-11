@@ -127,7 +127,7 @@ describe("navigation toolbar layout (pinned SCSS values)", () => {
     expect(marginRight(nodeShown)).toBe(272);
   });
 
-  it("keeps .profile-hidden's selector specificity above the $breakpoint-compact rule's, so it still wins once both apply", () => {
+  it("keeps .profile-hidden's specificity above the $breakpoint-compact rule's, so it wins when both apply", () => {
     // .version-text.profile-hidden (two classes) must outrank plain .version-text from the
     // media query above on specificity alone - source order can't be relied on here since the
     // class-based rule is written before the media query in this file.

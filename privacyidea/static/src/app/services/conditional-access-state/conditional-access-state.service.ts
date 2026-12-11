@@ -430,9 +430,10 @@ export class ConditionalAccessStateService implements ConditionalAccessStateServ
 
   removeBlocklistEntry(entry: BlocklistEntry): Observable<boolean> {
     return this.http
-      .delete<
-        PiResponse<boolean>
-      >(this.conditionalAccessBaseUrl + "blocklist/" + encodeURIComponent(entry.identifier), { headers: this.authService.getHeaders() })
+      .delete<PiResponse<boolean>>(
+        this.conditionalAccessBaseUrl + "blocklist/" + encodeURIComponent(entry.identifier),
+        { headers: this.authService.getHeaders() }
+      )
       .pipe(
         map((response) => response.result?.value ?? false),
         catchError((error) => {

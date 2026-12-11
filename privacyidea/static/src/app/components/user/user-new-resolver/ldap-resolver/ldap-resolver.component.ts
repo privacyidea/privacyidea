@@ -93,7 +93,8 @@ export class LdapResolverComponent {
       loginName: "uid",
       searchFilter: "(uid=*)(objectClass=inetOrgPerson)",
       userInfo:
-        '{ "phone" : "telephoneNumber", "mobile" : "mobile", "email" : "mail", "surname" : "sn", "givenname" : "givenName" }',
+        '{ "phone" : "telephoneNumber", "mobile" : "mobile", "email" : "mail", ' +
+        '"surname" : "sn", "givenname" : "givenName" }',
       uidType: "entryUUID"
     },
     {
@@ -101,7 +102,8 @@ export class LdapResolverComponent {
       loginName: "sAMAccountName",
       searchFilter: "(sAMAccountName=*)(objectCategory=person)",
       userInfo:
-        '{ "phone" : "telephoneNumber", "mobile" : "mobile", "email" : "mail", "surname" : "sn", "givenname" : "givenName" }',
+        '{ "phone" : "telephoneNumber", "mobile" : "mobile", "email" : "mail", ' +
+        '"surname" : "sn", "givenname" : "givenName" }',
       uidType: "objectGUID",
       groupSearch: {
         searchFilter:

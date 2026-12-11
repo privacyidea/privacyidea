@@ -231,7 +231,11 @@ describe("TokenDetailsComponent", () => {
     component.saveUser();
     fixture.detectChanges();
 
-    expect(tokenSvc.assignUser).toHaveBeenCalledWith({ tokenSerial: "Mock serial", username: "alice", realm: "realmA" });
+    expect(tokenSvc.assignUser).toHaveBeenCalledWith({
+      tokenSerial: "Mock serial",
+      username: "alice",
+      realm: "realmA"
+    });
     expect(reloadSpy).toHaveBeenCalled();
     // Until the reloaded details arrive, the form stays open, so the card does not show "No user assigned".
     expect(component.isEditingUser()).toBe(true);
@@ -391,7 +395,8 @@ describe("TokenDetailsComponent", () => {
       .mockImplementation((action) => action === "enable" || action === "disable");
     const activationButton = (): HTMLButtonElement | undefined =>
       Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
-        (button) => button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
+        (button) =>
+          button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
       );
 
     // The mocked rights are no signal, so each step changes the state signal to re-render the header.
@@ -925,7 +930,10 @@ describe("TokenDetailsComponent", () => {
     const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
     component.isEditingUser.set(true);
 
-    component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as TokenDetailsComponent["infoChild"];
+    component.infoChild = {
+      canSave: signal(true),
+      saveInfo: jest.fn()
+    } as unknown as TokenDetailsComponent["infoChild"];
     component.isEditingInfo.set(true);
 
     await expect(component.saveAllInlineEdits()).resolves.toBe(true);

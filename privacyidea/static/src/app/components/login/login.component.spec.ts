@@ -774,7 +774,8 @@ describe("LoginComponent", () => {
     });
 
     it("should stop polling and log in on successful poll", async () => {
-      jest.spyOn(validateService, "pollTransaction").mockReturnValueOnce(of(false)).mockReturnValueOnce(of(true)); // Succeed on second poll
+      // Succeed on second poll
+      jest.spyOn(validateService, "pollTransaction").mockReturnValueOnce(of(false)).mockReturnValueOnce(of(true));
       const successResponse = MockPiResponse.fromValue<AuthData, AuthDetail>({ token: "push-token" } as AuthData);
       authService.authenticate.mockReturnValue(of(successResponse));
       const internals = component as unknown as { transactionId: string; startPushPolling: () => void };

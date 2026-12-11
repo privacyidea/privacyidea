@@ -1111,7 +1111,9 @@ describe("TokenService", () => {
 
       setTimeout(() => {
         expect(notificationService.success).toHaveBeenCalledWith(
-          "Successfully deleted 1 token.\nThe following tokens failed to delete: TOKEN1\nYou are not authorized to delete the following tokens: TOKEN2"
+          "Successfully deleted 1 token.\n" +
+            "The following tokens failed to delete: TOKEN1\n" +
+            "You are not authorized to delete the following tokens: TOKEN2"
         );
         done();
       }, 0);

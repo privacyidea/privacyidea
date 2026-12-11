@@ -176,7 +176,9 @@ describe("UserCustomAttributesComponent", () => {
     expect(fixture.nativeElement.querySelector(".new-attribute-row")).not.toBeNull();
     expect(addButton()).toBeUndefined();
 
-    (fixture.nativeElement.querySelector(".new-attribute-row button[aria-label='Cancel']") as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector(".new-attribute-row button[aria-label='Cancel']") as HTMLButtonElement
+    ).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector(".new-attribute-row")).toBeNull();
     expect(addButton()).toBeDefined();

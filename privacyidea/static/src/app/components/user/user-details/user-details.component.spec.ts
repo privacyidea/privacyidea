@@ -207,7 +207,7 @@ describe("UserDetailsComponent", () => {
     expect(component.attributeDraft.canAddAttribute()).toBe(true);
   });
 
-  it("adding a custom attribute calls setUserAttribute and reloads userAttributesResource, then clears inputs", async () => {
+  it("adding a custom attribute calls setUserAttribute, reloads userAttributesResource and clears inputs", async () => {
     userServiceMock.attributeSetMap.set({
       department: ["sales", "finance"],
       customKey: ["2", "1"]

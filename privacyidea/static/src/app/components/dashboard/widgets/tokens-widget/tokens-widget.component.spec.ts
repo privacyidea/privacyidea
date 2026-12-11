@@ -373,7 +373,11 @@ describe("TokensWidgetComponent", () => {
     });
 
     it.each([
-      { name: "offers to create the first realm when the admin may, linking to the realm table", rights: ["tokenlist", "userlist", "resolverwrite"], offered: true },
+      {
+        name: "offers to create the first realm when the admin may, linking to the realm table",
+        rights: ["tokenlist", "userlist", "resolverwrite"],
+        offered: true
+      },
       { name: "does not offer realm creation without the resolverwrite right", rights: null, offered: false }
     ])("$name", ({ rights, offered }) => {
       TestBed.inject(DashboardDataStore).invalidate();

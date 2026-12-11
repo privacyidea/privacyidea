@@ -417,7 +417,7 @@ describe("ContainerCreateComponent", () => {
     });
 
     it.each([[undefined], [{}]])(
-      "shows one error toast with every type and error and opens the container details when every token failed (tokens is %j)",
+      "shows one error toast with every type and error and opens the container details when all failed (tokens is %j)",
       (tokens) => {
         containerServiceMock.selectedContainerType.set({ containerType: "generic", description: "", token_types: [] });
         respondWith({ tokens: tokens as never, tokens_not_created: notCreated });
@@ -451,7 +451,7 @@ describe("ContainerCreateComponent", () => {
       expect(data().allTokensFailed).toBe(true);
     });
 
-    it("lists the tokens not created only in the tokens enrolled dialog, without a toast, when some tokens were created", () => {
+    it("lists the failed tokens only in the tokens enrolled dialog, without a toast, when some were created", () => {
       containerServiceMock.selectedContainerType.set({ containerType: "generic", description: "", token_types: [] });
       respondWith({ tokens: createdTokens as never, tokens_not_created: notCreated });
 
@@ -469,7 +469,7 @@ describe("ContainerCreateComponent", () => {
       ["some tokens were created", createdTokens],
       ["every token failed", undefined]
     ])(
-      "registers the container and lists the tokens not created only in the container created dialog, without a toast, on the QR path (%s)",
+      "registers the container and lists the failed tokens only in the created dialog, no toast, on the QR path (%s)",
       (_case, tokens) => {
         containerServiceMock.selectedContainerType.set({
           containerType: "smartphone",
@@ -663,7 +663,7 @@ describe("ContainerCreateComponent", () => {
     expect(registerSpy).not.toHaveBeenCalled();
   });
 
-  it("smartphone with registration wizard policy but without register right does not open registration completed dialog", () => {
+  it("smartphone with registration wizard policy but no register right skips the registration completed dialog", () => {
     TestBed.createComponent(ContainerCreateWizardComponent).destroy();
     TestBed.createComponent(ContainerCreateSelfServiceComponent).destroy();
     authService.authData.set({
@@ -984,7 +984,7 @@ describe("ContainerCreateComponent", () => {
       wizardComponent = wizardFixture.componentInstance;
     });
 
-    it("resets the description and the passphrase entries but keeps the user store flag when the type changes", async () => {
+    it("resets the description and passphrase entries but keeps the user store flag on a type change", async () => {
       containerServiceMock.selectedContainerType.set({ containerType: "generic", description: "", token_types: [] });
       wizardFixture.detectChanges();
       wizardComponent.model.set({
@@ -1087,7 +1087,7 @@ describe("ContainerCreateComponent", () => {
       expect(serialAtDialogOpen).toBe("W-SERIAL");
     });
 
-    it("passes the tokens not created and the all-failed flag to the wizard registration dialog without a toast", () => {
+    it("passes the failed tokens and the all-failed flag to the wizard registration dialog without a toast", () => {
       const notCreated = [
         { type: "hotp", error: "Policy hotp_blocked forbids it", serial: "OATH0009" },
         { type: "totp", error: "Maximum number of tokens reached" }

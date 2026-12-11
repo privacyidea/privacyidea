@@ -26,6 +26,7 @@ import {
   ContainerRegistrationModel,
   emptyRegistration,
   registrationRules
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
 import { ContainerService, ContainerTemplate } from "@services/container/container.service";
 import { TokenService } from "@services/token/token.service";

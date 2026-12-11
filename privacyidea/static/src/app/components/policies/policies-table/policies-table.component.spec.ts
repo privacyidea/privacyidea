@@ -128,7 +128,7 @@ describe("PoliciesTableComponent", () => {
     expect(freshFixture.debugElement.query(By.css("mat-progress-spinner"))).toBeTruthy();
   });
 
-  it("keeps showing the already-loaded rows while a reload is in flight, instead of blanking to the loading panel", () => {
+  it("keeps showing the loaded rows while a reload is in flight instead of blanking to the loading panel", () => {
     // Angular's httpResource clears hasValue() the instant a reload starts (a filter/page/sort
     // change), well before the new response arrives - this must not be mistaken for "never loaded"
     // and tear the table (and the currently-focused filter input) down from under the user.

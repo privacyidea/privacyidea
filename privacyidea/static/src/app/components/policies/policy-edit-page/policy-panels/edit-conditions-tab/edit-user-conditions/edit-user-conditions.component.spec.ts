@@ -145,7 +145,8 @@ describe("EditUserConditionsComponent", () => {
       expect(checkbox().getAttribute("aria-describedby")).toContain("check-all-resolvers-description");
       expect(description().classList).toContain("checkbox-hint");
       expect(description().textContent!.trim()).toBe(
-        "Also match users who are contained in one of the selected resolvers, but were found in another resolver of the realm."
+        "Also match users who are contained in one of the selected resolvers, " +
+          "but were found in another resolver of the realm."
       );
     });
 

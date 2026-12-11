@@ -113,7 +113,10 @@ export class EnrollDaypasswordComponent extends EnrollTokenBase<DaypasswordEnrol
   otpKeyForm = form(this.otpKey, (f) => {
     required(f);
     minLength(f, 16);
-    disabled(f, () => this.disabled() || this.generateOnServer() || this.authService.checkForceServerGenerateOTPKey("daypassword"));
+    disabled(
+      f,
+      () => this.disabled() || this.generateOnServer() || this.authService.checkForceServerGenerateOTPKey("daypassword")
+    );
   });
 
   otpLengthForm = form(this.otpLength, (f) => {

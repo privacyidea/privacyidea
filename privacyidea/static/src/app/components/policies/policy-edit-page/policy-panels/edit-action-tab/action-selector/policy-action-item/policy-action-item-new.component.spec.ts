@@ -146,7 +146,11 @@ describe("PolicyActionItemComponent", () => {
   it("resets the entered value when another action takes the row", () => {
     component.updateSelectedActionValue("entered");
 
-    fixture.componentRef.setInput("selectableAction", { ...defaultAction, actionName: "otherAction", label: "otherAction" });
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      actionName: "otherAction",
+      label: "otherAction"
+    });
     fixture.detectChanges();
 
     expect(component.currentAction().value).toBe("defaultVal");
@@ -315,7 +319,7 @@ describe("PolicyActionItemComponent", () => {
       expect(component.valueForm().valid()).toBe(false);
     });
 
-    it("keeps the model and blocks the add button while the number input holds text the browser cannot parse", async () => {
+    it("keeps the model and blocks the add button while the number input holds unparsable text", async () => {
       setType("int", "5");
       const element = control("input") as HTMLInputElement;
       Object.defineProperty(element, "validity", { value: { badInput: true }, configurable: true });

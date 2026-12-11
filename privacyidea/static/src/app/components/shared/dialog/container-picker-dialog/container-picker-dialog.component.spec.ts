@@ -144,7 +144,11 @@ describe("ContainerPickerDialogComponent", () => {
   });
 
   it.each<{ name: string; allowed: boolean; checkboxShown: boolean }>([
-    { name: "offers to assign a container that has no owner yet, checked by default", allowed: true, checkboxShown: true },
+    {
+      name: "offers to assign a container that has no owner yet, checked by default",
+      allowed: true,
+      checkboxShown: true
+    },
     { name: "hides the assignment when the admin may not assign container users", allowed: false, checkboxShown: false }
   ])("$name", async ({ allowed, checkboxShown }) => {
     await setup();
@@ -188,8 +192,18 @@ describe("ContainerPickerDialogComponent", () => {
   });
 
   it.each<{ name: string; typed: string; serials: string[]; expected: string[] }>([
-    { name: "drops the suggestion that only repeats what is already in the field", typed: "SMPH00004476", serials: ["SMPH00004476"], expected: [] },
-    { name: "keeps the suggestions while more than one container matches", typed: "SMPH0", serials: ["SMPH00004476", "SMPH00015931"], expected: ["SMPH00004476", "SMPH00015931"] }
+    {
+      name: "drops the suggestion that only repeats what is already in the field",
+      typed: "SMPH00004476",
+      serials: ["SMPH00004476"],
+      expected: []
+    },
+    {
+      name: "keeps the suggestions while more than one container matches",
+      typed: "SMPH0",
+      serials: ["SMPH00004476", "SMPH00015931"],
+      expected: ["SMPH00004476", "SMPH00015931"]
+    }
   ])("$name", async ({ typed, serials, expected }) => {
     await setup();
 

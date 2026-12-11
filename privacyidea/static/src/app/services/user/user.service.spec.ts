@@ -391,7 +391,7 @@ describe("UserService", () => {
       ]);
     });
 
-    it("internalAttributes and internalAttributesList derive from internalAttributesResource value, formatting dict values", () => {
+    it("internalAttributes and internalAttributesList format dict values from internalAttributesResource", () => {
       const attrs = {
         description: "some note",
         last_used_token: { "privacyIDEA-WebUI": "spass", "privacyIDEA-Keycloak": "totp" }

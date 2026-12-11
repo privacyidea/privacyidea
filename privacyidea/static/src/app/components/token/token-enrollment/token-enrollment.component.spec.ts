@@ -411,7 +411,7 @@ describe("TokenEnrollmentComponent", () => {
         expect(component.enrollmentFlow.stepComponent()).toBe(TokenEnrollmentSuccessComponent);
       });
 
-      it("shows the first step of the token type in the enrollment dialog and resets once it deleted the token", async () => {
+      it("shows the token type's first step in the enrollment dialog and resets after deleting the token", async () => {
         tokenService.selectedTokenType.set({ key: "push", name: "Push", info: "", text: "" });
         const firstStep = jest.fn().mockReturnValue({ kind: "push" });
         installStrategy(component, {

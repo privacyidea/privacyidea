@@ -106,7 +106,12 @@ describe("MachineService (with mock classes)", () => {
 
     await expect(
       lastValueFrom(
-        machineService.postAssignMachineToToken({ serial: "serial", application: "offline", machineid: 0, resolver: "" })
+        machineService.postAssignMachineToToken({
+          serial: "serial",
+          application: "offline",
+          machineid: 0,
+          resolver: ""
+        })
       )
     ).rejects.toBe(httpError);
     expect(notificationService.error).toHaveBeenCalledTimes(1);
