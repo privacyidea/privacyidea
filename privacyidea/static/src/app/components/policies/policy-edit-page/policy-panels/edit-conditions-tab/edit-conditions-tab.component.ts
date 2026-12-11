@@ -18,6 +18,8 @@
  **/
 
 import { Component, inject, input, output } from "@angular/core";
+import { MatIcon } from "@angular/material/icon";
+import { DocumentationService, DocumentationServiceInterface } from "@services/documentation/documentation.service";
 import { PolicyDetail, PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
 import { EditAdditionalConditionsComponent } from "./edit-additional-conditions/edit-additional-conditions.component";
 import { EditAdminConditionsComponent } from "./edit-admin-conditions/edit-admin-conditions.component";
@@ -31,7 +33,8 @@ import { EditUserConditionsComponent } from "./edit-user-conditions/edit-user-co
     EditAdminConditionsComponent,
     EditUserConditionsComponent,
     EditEnvironmentConditionsComponent,
-    EditAdditionalConditionsComponent
+    EditAdditionalConditionsComponent,
+    MatIcon
   ],
   templateUrl: "./edit-conditions-tab.component.html",
   styleUrl: "./edit-conditions-tab.component.scss"
@@ -39,8 +42,15 @@ import { EditUserConditionsComponent } from "./edit-user-conditions/edit-user-co
 export class EditConditionsTabComponent {
   readonly policyService: PolicyServiceInterface = inject(PolicyService);
 
+  private readonly documentationService: DocumentationServiceInterface = inject(DocumentationService);
+
   readonly policy = input.required<PolicyDetail>();
   readonly policyEdit = output<Partial<PolicyDetail>>();
+
+  /** Not awaited: the promise of openDocumentationPage never settles, the page opens in a new tab on its own. */
+  openConditionChecksDocumentation(): void {
+    void this.documentationService.openDocumentationPage("policies/condition_checks.html");
+  }
 
   onPolicyEdit($event: Partial<PolicyDetail>): void {
     this.policyEdit.emit($event);

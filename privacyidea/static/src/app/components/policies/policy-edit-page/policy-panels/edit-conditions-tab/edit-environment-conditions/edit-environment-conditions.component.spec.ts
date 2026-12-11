@@ -19,8 +19,10 @@
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { EditEnvironmentConditionsComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
 import { ClientsDict, ClientsService } from "@services/clients/clients.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
@@ -409,6 +411,45 @@ describe("EditEnvironmentConditionsComponent", () => {
       component.clientSignal.set(component.buildClientSelection("10.0.0.1"));
       expect(component.clientSearchTerm()).toBe("");
       expect(component.filteredKnownClients()).toHaveLength(3);
+    });
+  });
+
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains nodes, time, client, user agent and custom user agent", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("The node that handles the request"),
+        expect.stringContaining("The local time of the privacyIDEA server"),
+        expect.stringContaining("The IP address that sends the request to privacyIDEA"),
+        expect.stringContaining("The name at the start of the User-Agent header"),
+        expect.stringContaining("Enter only the name")
+      ]);
+    });
+
+    it("does not open the user agent select when its hint is clicked", () => {
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+      const hint = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        ".user-agent-select app-info-hint button"
+      )!;
+      hint.click();
+      fixture.detectChanges();
+      expect(select.panelOpen).toBe(false);
+    });
+
+    it("does not open the client suggestions or focus the client input when its hint is clicked", async () => {
+      const triggerElement = fixture.debugElement.query(By.directive(MatAutocompleteTrigger));
+      const trigger = triggerElement.injector.get(MatAutocompleteTrigger);
+      const input = triggerElement.nativeElement as HTMLInputElement;
+      const hint = input.closest("mat-form-field")!.querySelector<HTMLElement>("app-info-hint button")!;
+
+      hint.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(trigger.panelOpen).toBe(false);
+      expect(document.activeElement).not.toBe(input);
     });
   });
 });

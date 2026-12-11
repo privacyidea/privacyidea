@@ -28,21 +28,22 @@
     class="margin-bottom-16"
     fieldClass="input-width-xl"
     label="privacyIDEA Nodes"
+    infoText="The node that handles the request. An empty field applies the policy on every node. Enter exact node names, without wildcards or exclusions. privacyIDEA checks the node for each request, but not for the menus and buttons of the WebUI."
+    i18n-infoText="@@policy.conditionInfo.nodes"
     [items]="availablePinodesList()"
     [selectedItems]="selectedPinodes()"
     (selectionChange)="updateSelectedPinodes($event)">
   </app-multi-select-only>
 
   <div class="flex-row-stretch">
-    <mat-form-field
-      class="input-width-l margin-bottom-16">
+    <mat-form-field class="input-width-l margin-bottom-16">
       <mat-label i18n="@@policy.validTime">Valid Time</mat-label>
       <input
         matInput
         [formField]="validTimeField"
         i18n-placeholder="@@policy.monFri918Sat"
         placeholder="Mon-Fri: 9-18, Sat: 10-15" />
-      @if (hasError(validTimeField, 'invalidValidTime')) {
+      @if (hasError(validTimeField, "invalidValidTime")) {
         <mat-error i18n="@@policy.pleaseEnterValidTime">Enter a valid time format.</mat-error>
       }
       @if (validTimeSignal() !== "") {
@@ -50,10 +51,15 @@
           matSuffix
           (clearButtonClick)="clearValidTimeControl()"></app-clear-button>
       }
+      <app-info-hint
+        matSuffix
+        fieldLabel="Valid Time"
+        i18n-fieldLabel="@@policy.validTime"
+        text="The local time of the privacyIDEA server. Both ends of a range count: 8-18 includes 18:00, so 0-23 ends at 23:00. For a whole day, use 0:00-23:59. In the scope webui, session settings do not change after the login."
+        i18n-text="@@policy.conditionInfo.validTime" />
     </mat-form-field>
 
-    <mat-form-field
-      class="input-width-l margin-bottom-16">
+    <mat-form-field class="input-width-l margin-bottom-16">
       <mat-label i18n="@@common.client">Client</mat-label>
       <input
         matInput
@@ -87,7 +93,7 @@
           </mat-option>
         }
       </mat-autocomplete>
-      @if (hasError(clientField, 'invalidClient')) {
+      @if (hasError(clientField, "invalidClient")) {
         <mat-error i18n="@@policy.pleaseEnterValid">Enter a valid client format.</mat-error>
       }
       @if (clientSignal() !== "") {
@@ -95,6 +101,12 @@
           matSuffix
           (clearButtonClick)="clearClientControl()"></app-clear-button>
       }
+      <app-info-hint
+        matSuffix
+        fieldLabel="Client"
+        i18n-fieldLabel="@@common.client"
+        text="The IP address that sends the request to privacyIDEA. Behind a reverse proxy or a RADIUS server, this is the proxy or the server, not the user's device. For the original client, configure Override Authorization Clients. Only exclusions match no client: use 0.0.0.0/0, ::/0, !10.2.0.1."
+        i18n-text="@@policy.conditionInfo.client" />
     </mat-form-field>
   </div>
 
@@ -124,6 +136,12 @@
         >
       }
     </mat-select>
+    <app-info-hint
+      matSuffix
+      fieldLabel="User Agent"
+      i18n-fieldLabel="@@common.userAgent"
+      text="The name at the start of the User-Agent header: PAM.module/1.0 has the name PAM. Case does not matter. With a plugin, this is the plugin, not the browser. A request without a user agent matches only policies without one."
+      i18n-text="@@policy.conditionInfo.userAgent" />
   </mat-form-field>
 
   <app-chip-list-input
@@ -132,6 +150,8 @@
     i18n-label="@@policy.addCustomUser"
     gridLabel="User agents"
     i18n-gridLabel="@@policy.userAgentsGrid"
+    infoText="Enter only the name, like privacyidea-cp, without a version. The field has no exclusions: -PAM is the name -PAM."
+    i18n-infoText="@@policy.conditionInfo.customUserAgent"
     [values]="selectedUserAgents()"
     [chipLabel]="getUserAgentDisplay"
     (valuesChange)="emitEdits({ user_agents: $event })">

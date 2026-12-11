@@ -90,27 +90,36 @@
   @if (showAddConditionForm()) {
     <div class="new-condition-form">
       <div class="form-row">
-        <mat-form-field
-          class="margin-bottom-16">
+        <mat-form-field class="margin-bottom-16">
           <mat-label i18n="@@policy.section">Section</mat-label>
           <mat-select [formField]="conditionForm.section">
             @for (option of SECTION_OPTIONS; track option.key) {
               <mat-option [value]="option.key">{{ option.label }}</mat-option>
             }
           </mat-select>
+          <app-info-hint
+            matSuffix
+            fieldLabel="Section"
+            i18n-fieldLabel="@@policy.section"
+            [text]="sectionInfo()" />
           @if (hasError(conditionForm.section, ERR.required)) {
             <mat-error i18n="@@policy.conditionSectionRequired">Section is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
 
-        <mat-form-field
-          class="margin-bottom-16">
+        <mat-form-field class="margin-bottom-16">
           <mat-label i18n="@@policy.ifDataMissing">If Data Missing</mat-label>
           <mat-select [formField]="conditionForm.handleMissingData">
             @for (opt of HANDLE_MISSING_DATA_OPTIONS; track opt.key) {
               <mat-option [value]="opt.key">{{ opt.label }}</mat-option>
             }
           </mat-select>
+          <app-info-hint
+            matSuffix
+            fieldLabel="If Data Missing"
+            i18n-fieldLabel="@@policy.ifDataMissing"
+            text="What happens if the request has no data for the condition. Raise error stops the request with a policy error where the section is checked. For a policy that gives a right, select Condition is false. For one that restricts, select Condition is true."
+            i18n-text="@@policy.conditionInfo.ifDataMissing" />
           @if (hasError(conditionForm.handleMissingData, ERR.required)) {
             <mat-error i18n="@@policy.conditionMissingDataRequired"
               >If Data Missing is <strong>required</strong>.</mat-error
@@ -119,8 +128,7 @@
         </mat-form-field>
       </div>
       <div class="form-row">
-        <mat-form-field
-          class="margin-bottom-16">
+        <mat-form-field class="margin-bottom-16">
           <mat-label i18n="@@common.key">Key</mat-label>
           <input
             type="text"
@@ -132,30 +140,48 @@
               <mat-option [value]="key">{{ key }}</mat-option>
             }
           </mat-autocomplete>
+          <app-info-hint
+            matSuffix
+            fieldLabel="Key"
+            i18n-fieldLabel="@@common.key"
+            text="The name of the value in the selected section, for example failcount for a token."
+            i18n-text="@@policy.conditionInfo.key" />
           @if (hasError(conditionForm.key, ERR.required)) {
             <mat-error i18n="@@policy.conditionKeyRequired">Key is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
 
-        <mat-form-field
-          class="margin-bottom-16">
+        <mat-form-field class="margin-bottom-16">
           <mat-label i18n="@@policy.comparator">Comparator</mat-label>
           <mat-select [formField]="conditionForm.comparator">
             @for (opt of COMPARATOR_OPTIONS; track opt.key) {
               <mat-option [value]="opt.key">{{ opt.label }}</mat-option>
             }
           </mat-select>
+          <app-info-hint
+            matSuffix
+            fieldLabel="Comparator"
+            i18n-fieldLabel="@@policy.comparator"
+            [text]="comparatorInfo()" />
           @if (hasError(conditionForm.comparator, ERR.required)) {
             <mat-error i18n="@@policy.conditionComparatorRequired">Comparator is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
 
-        <mat-form-field
-          class="margin-bottom-16">
+        <mat-form-field class="margin-bottom-16">
           <mat-label i18n="@@common.value">Value</mat-label>
           <input
             matInput
             [formField]="conditionForm.value" />
+          <app-info-hint
+            matSuffix
+            text="The text that the comparator compares with. It must not be empty."
+            i18n-text="@@policy.conditionInfo.value"
+            fieldLabel="Value"
+            i18n-fieldLabel="@@common.value" />
+          @if (hasError(conditionForm.value, ERR.required)) {
+            <mat-error i18n="@@policy.conditionValueRequired">Value is <strong>required</strong>.</mat-error>
+          }
         </mat-form-field>
       </div>
 

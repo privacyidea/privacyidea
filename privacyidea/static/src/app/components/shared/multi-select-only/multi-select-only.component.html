@@ -28,7 +28,7 @@
 
   <mat-select
     [aria-label]="label() ? '' : ariaLabel()"
-    [value]="selectedItems()"
+    [value]="selectValue()"
     [multiple]="true"
     [disabled]="isDisabled()"
     (selectionChange)="onSelectionChange($event)"
@@ -37,21 +37,24 @@
       {{ triggerValue() }}
     </mat-select-trigger>
 
-    <div class="select-header-actions">
-      <button
-        mat-button
-        tabindex="-1"
-        class="toggle-all-button"
-        [class.key-focused]="keyFocus() === 'selectAll'"
-        (click)="$event.stopPropagation(); toggleAll()">
-        <span class="button-content">
-          <mat-icon class="action-icon">
-            {{ isAllSelected() ? "deselect" : "select_all" }}
-          </mat-icon>
-          {{ isAllSelected() ? toggleLabels.deselect : toggleLabels.select }}
+    @if (uniqueItems().length) {
+      <mat-option
+        #selectAllOption
+        class="select-all-option"
+        [value]="selectAllValue">
+        <span class="select-all-layout">
+          <mat-pseudo-checkbox
+            aria-hidden="true"
+            [state]="selectAllState()" />
+          <span i18n="@@common.selectAll">Select all</span>
+          <span
+            class="visually-hidden"
+            i18n="@@common.selectedOfTotal"
+            >{{ selectedCount() }} of {{ uniqueItems().length }} selected</span
+          >
         </span>
-      </button>
-    </div>
+      </mat-option>
+    }
 
     @for (item of uniqueItems(); track item) {
       <mat-option
@@ -59,17 +62,22 @@
         [class.only-key-focused]="keyFocus() === 'only'">
         <div class="option-row-layout">
           <span class="item-text">{{ itemLabel()(item) }}</span>
-          <button
-            mat-stroked-button
-            tabindex="-1"
+          <span
             class="only-button"
+            aria-hidden="true"
             (click)="selectOnly($event, item)">
             <span i18n="@@common.only">Only</span>
-          </button>
+          </span>
         </div>
       </mat-option>
     }
   </mat-select>
+  @if (infoText(); as text) {
+    <app-info-hint
+      matSuffix
+      [fieldLabel]="label() || ariaLabel()"
+      [text]="text" />
+  }
   @if (errorText(); as text) {
     <mat-hint
       class="error-hint"

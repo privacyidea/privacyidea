@@ -31,6 +31,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import {
   AdditionalCondition,
@@ -43,6 +44,12 @@ import {
   SECTION_OPTIONS,
   SectionOptionKey
 } from "@services/policies/policies.service";
+import {
+  COMPARATOR_INFO,
+  GENERAL_COMPARATOR_INFO,
+  GENERAL_SECTION_INFO,
+  SECTION_INFO
+} from "../policy-condition-info-texts";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
 import { hasError } from "@utils/form-state.utils";
 
@@ -80,7 +87,8 @@ const emptyCondition = (): ConditionModel => ({
     MatIconButton,
     MatSlideToggleModule,
     MatDividerModule,
-    MatAutocompleteModule
+    MatAutocompleteModule,
+    InfoHintComponent
   ],
   templateUrl: "./edit-additional-conditions.component.html",
   styleUrls: ["./edit-additional-conditions.component.scss"]
@@ -145,6 +153,7 @@ export class EditAdditionalConditionsComponent {
     required(f.comparator);
     required(f.handleMissingData);
     requiredNonBlank(f.key);
+    required(f.value);
   });
 
   readonly availableKeys = computed<string[]>(() => {
@@ -155,6 +164,18 @@ export class EditAdditionalConditionsComponent {
       return this.CONTAINER_KEYS.filter((key) => key.includes(currentKey));
     }
     return [];
+  });
+
+  /** What the selected section reads, or the general text while none or an unknown one is selected. */
+  readonly sectionInfo = computed(() => {
+    const section = this.condition().section;
+    return (section && SECTION_INFO[section]) || GENERAL_SECTION_INFO;
+  });
+
+  /** What the selected comparator does, or the general text while none or an unknown one is selected. */
+  readonly comparatorInfo = computed(() => {
+    const comparator = this.condition().comparator;
+    return (comparator && COMPARATOR_INFO[comparator]) || GENERAL_COMPARATOR_INFO;
   });
 
   readonly additionalConditions = computed<AdditionalCondition[]>(() => this.policy().conditions || []);
