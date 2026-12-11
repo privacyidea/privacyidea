@@ -258,11 +258,8 @@ export class MachineService extends FilterableTableService implements MachineSer
     if (!this.authService.actionAllowed("machinelist")) {
       return undefined;
     }
-    // Load machines on the token applications and machines routes, elsewhere only for a machine picker on screen.
-    const needed =
-      this.contentService.onTokensApplications() ||
-      this.contentService.onConfigurationMachines() ||
-      this.pickerNeedsMachines.anyNeeded();
+    // Load machines on the machines routes, elsewhere only for a machine picker on screen.
+    const needed = this.contentService.onConfigurationMachines() || this.pickerNeedsMachines.anyNeeded();
 
     if (!needed) {
       return undefined;
