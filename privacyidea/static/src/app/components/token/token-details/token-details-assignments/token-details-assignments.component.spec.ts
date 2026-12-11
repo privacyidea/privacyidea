@@ -124,6 +124,23 @@ describe("TokenDetailsAssignmentsComponent", () => {
     ]);
   });
 
+  it.each([
+    [["tokengroups", "tokengroup_list"], true],
+    [["tokengroups"], false],
+    [["tokengroup_list"], false]
+  ])("with the rights %j offers editing the token groups: %s", (rights, editable) => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights
+    });
+    fixture.detectChanges();
+
+    const tokengroupRow = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("app-detail-field-row")
+    ).find((row) => row.querySelector(".detail-field-label")?.textContent?.trim() === "Token Groups");
+    expect(!!tokengroupRow?.querySelector("app-edit-buttons")).toBe(editable);
+  });
+
   it("computes tokengroupSelectOptions from tokengroupOptions, disabling the current user realm", () => {
     internals.tokengroupOptions.set(["group1", "group2"]);
     fixture.componentRef.setInput("userRealm", "group2");
