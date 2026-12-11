@@ -17,3 +17,16 @@
   justify-content: center;
   color: var(--copy-icon-color, var(--mat-sys-surface-container-high));
 }
+
+// The live region is read by assistive technology but takes no room: a 1px box, clipped, off the layout.
+.copy-status {
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

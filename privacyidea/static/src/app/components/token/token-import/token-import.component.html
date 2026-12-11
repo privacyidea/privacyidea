@@ -171,6 +171,8 @@
         <span class="file-name">{{ fileName() }}</span>
         <button
           (click)="clearFileSelection()"
+          aria-label="Clear selected file"
+          i18n-aria-label="@@token.clearSelectedFile"
           mat-icon-button
           type="button">
           <mat-icon>add_circle</mat-icon>
