@@ -56,6 +56,7 @@ import { BlocklistBlockDialogComponent } from "./blocklist-block-dialog/blocklis
 import { from } from "rxjs";
 import { concatMap, reduce } from "rxjs/operators";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
+import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 
 @Component({
   selector: "app-blocklist",
@@ -88,6 +89,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 })
 export class BlocklistComponent {
   protected readonly casService: ConditionalAccessStateServiceInterface = inject(ConditionalAccessStateService);
+  protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly authenticationLogService: AuthenticationLogServiceInterface = inject(AuthenticationLogService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);

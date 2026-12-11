@@ -256,15 +256,13 @@ describe("PoliciesTableComponent", () => {
     });
   });
 
-  it("reports the sort of a column as aria-sort", () => {
-    expect(component.ariaSort("priority")).toBe("ascending");
-    expect(component.ariaSort("name")).toBe("none");
+  it("binds the aria-sort of the table utils on the sortable header cells", () => {
+    const tableUtils = TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService;
 
-    component.sort.set({ active: "name", direction: "desc" });
-    expect(component.ariaSort("name")).toBe("descending");
-
-    component.sort.set({ active: "name", direction: "" });
-    expect(component.ariaSort("name")).toBe("none");
+    expect(tableUtils.ariaSort).toHaveBeenCalledWith("priority", component.sort());
+    const sorted: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll("th[aria-sort]"));
+    expect(sorted.length).toBeGreaterThan(0);
+    expect(sorted.every((th) => th.getAttribute("aria-sort") === "none")).toBe(true);
   });
 
   it("should sort data by priority ascending", () => {

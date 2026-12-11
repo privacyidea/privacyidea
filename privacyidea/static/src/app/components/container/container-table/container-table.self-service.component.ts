@@ -41,6 +41,7 @@ import { ContainerService, ContainerServiceInterface } from "@services/container
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -50,6 +51,7 @@ import { ScrollFocusableDirective } from "@components/shared/directives/scroll-f
   selector: "app-container-table-self-service",
   standalone: true,
   imports: [
+    FocusAfterRowRemovalDirective,
     RouterLink,
     ScrollFocusableDirective,
     SortByLabelPipe,
@@ -95,6 +97,9 @@ export class ContainerTableSelfServiceComponent extends ContainerTableComponent 
   navigateToCreate(): void {
     this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS_CREATE);
   }
+
+  // Columns of row actions: they hold buttons, not values, so there is nothing to sort by.
+  protected readonly actionColumnKeys: readonly string[] = ["delete"];
 
   readonly columnKeysMapSelfService = computed(() => {
     const columnKeys = [

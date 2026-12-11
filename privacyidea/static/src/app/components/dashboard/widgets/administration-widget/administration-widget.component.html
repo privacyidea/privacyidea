@@ -22,28 +22,28 @@
     <table class="admin-table">
       <thead>
         <tr>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('date')">
             <app-table-sort-header
               key="date"
               [sortState]="sort"
               label="Date"
               i18n-label="@@dashboard.date" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('administrator')">
             <app-table-sort-header
               key="administrator"
               [sortState]="sort"
               label="Administrator"
               i18n-label="@@common.administrator" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('action')">
             <app-table-sort-header
               key="action"
               [sortState]="sort"
               label="Action"
               i18n-label="@@common.action" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('action_detail')">
             <app-table-sort-header
               key="action_detail"
               [sortState]="sort"

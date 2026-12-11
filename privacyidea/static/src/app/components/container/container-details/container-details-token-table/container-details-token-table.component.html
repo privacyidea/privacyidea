@@ -71,10 +71,13 @@
           aria-label="Token of Container Data Table"
           class="container-details-token-table"
           i18n-aria-label="@@container.tokenContainer"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByTokenSerial"
           mat-table>
           @for (column of columnsKeyMap; track column) {
             <ng-container [matColumnDef]="column.key">
               <th
+                [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="'col-width-' + columnWidths[column.key]"
                 mat-header-cell>

@@ -65,6 +65,8 @@
         [dataSource]="dataSource"
         aria-label="Containers for Selected User"
         class="user-details-container-table"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         i18n-aria-label="@@user.containersSelected"
         mat-table>
         <ng-container matColumnDef="select">
@@ -97,6 +99,7 @@
         @for (column of columnsKeyMap; track column) {
           <ng-container [matColumnDef]="column.key">
             <th
+              [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
               *matHeaderCellDef
               [ngClass]="columnWidthClass(column.key)"
               mat-header-cell>

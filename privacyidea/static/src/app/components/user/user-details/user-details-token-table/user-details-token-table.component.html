@@ -86,6 +86,8 @@
           [dataSource]="dataSource"
           aria-label="Token Table of the User"
           class="user-details-token-table"
+          appFocusAfterRowRemoval
+          [trackBy]="trackBySerial"
           i18n-aria-label="@@user.tokenTableUser"
           mat-table>
           <ng-container matColumnDef="select">
@@ -117,6 +119,7 @@
           @for (column of columnsKeyMap; track column) {
             <ng-container [matColumnDef]="column.key">
               <th
+                [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="columnWidthClass(column.key)"
                 mat-header-cell>

@@ -66,6 +66,7 @@
           @for (column of columnKeysMap; track column) {
             <ng-container [matColumnDef]="column.key">
               <th
+                [attr.aria-sort]="unsortableColumnKeys.includes(column.key) ? null : tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="column.width ? 'col-width-' + column.width : ''"
                 mat-header-cell>
@@ -74,7 +75,7 @@
                   class="flex ali-center">
                   {{ column.label }}
                   <div class="flex">
-                    @if (!["actions", "resolvers"].includes(column.key)) {
+                    @if (!unsortableColumnKeys.includes(column.key)) {
                       <button
                         [attr.aria-label]="column.label | sortByLabel"
                         (click)="tableUtilsService.onSortButtonClick(column.key, sort)"

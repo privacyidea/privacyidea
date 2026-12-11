@@ -131,7 +131,7 @@ describe("ContainerTableSelfServiceComponent", () => {
     showContainer({
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
     } as unknown as Partial<ContainerDetailData>);
-    fixture.nativeElement.querySelector("tr[mat-row]").click();
+    fixture.nativeElement.querySelector("tr[mat-row] button.expand-button").click();
     fixture.detectChanges();
 
     const hrefOf = (text: string) =>
@@ -140,6 +140,52 @@ describe("ContainerTableSelfServiceComponent", () => {
         ?.getAttribute("href");
     expect(hrefOf("C-1")).toBe("/containers/details/C-1");
     expect(hrefOf("T-1")).toBe("/tokens/details/T-1");
+  });
+
+  describe("row expansion", () => {
+    const expandButton = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector("tr[mat-row] button.expand-button");
+
+    beforeEach(() => {
+      containerService.containerBelongsToUser.mockReturnValue(true);
+      showContainer({
+        tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
+      } as unknown as Partial<ContainerDetailData>);
+    });
+
+    it("names the button after the container and reports the collapsed state", () => {
+      expect(expandButton().getAttribute("aria-label")).toBe("Show tokens of C-1");
+      expect(expandButton().getAttribute("aria-expanded")).toBe("false");
+      expect(expandButton().getAttribute("aria-controls")).toBe("container-tokens-C-1");
+      expect(fixture.nativeElement.querySelector("#container-tokens-C-1")).toBeTruthy();
+    });
+
+    it("expands and collapses with the button", () => {
+      expandButton().click();
+      fixture.detectChanges();
+      expect(expandButton().getAttribute("aria-expanded")).toBe("true");
+      expect(expandButton().getAttribute("aria-label")).toBe("Hide tokens of C-1");
+      expect(fixture.nativeElement.querySelector(".expanded-detail")).toBeTruthy();
+
+      expandButton().click();
+      fixture.detectChanges();
+      expect(expandButton().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("does not expand when the row itself is clicked", () => {
+      fixture.nativeElement.querySelector("tr[mat-row]").click();
+      fixture.detectChanges();
+      expect(expandButton().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("keeps the row expanded when the container is reloaded", () => {
+      expandButton().click();
+      fixture.detectChanges();
+      showContainer({
+        tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
+      } as unknown as Partial<ContainerDetailData>);
+      expect(expandButton().getAttribute("aria-expanded")).toBe("true");
+    });
   });
 
   it("passes the axe accessibility checks with an expanded container row", async () => {
@@ -151,7 +197,7 @@ describe("ContainerTableSelfServiceComponent", () => {
       states: ["active"],
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
     } as unknown as Partial<ContainerDetailData>);
-    fixture.nativeElement.querySelector("tr[mat-row]").click();
+    fixture.nativeElement.querySelector("tr[mat-row] button.expand-button").click();
     fixture.detectChanges();
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
@@ -217,6 +263,18 @@ describe("ContainerTableSelfServiceComponent", () => {
       expect(component.columnKeysSelfService()).toEqual(["serial", "type", "states", "description"]);
       expect(fixture.nativeElement.querySelector("td")).not.toBeNull();
       expect(deleteButton()).toBeNull();
+    });
+
+    it("has no sort button, as there is nothing to sort by", () => {
+      showContainer({});
+      grant(["container_list", "container_delete"]);
+
+      const headers = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("th"));
+      const header = (text: string) => headers.find((th) => th.textContent?.trim().startsWith(text))!;
+
+      expect(header("Serial").querySelector(".sort-button")).not.toBeNull();
+      expect(header("Delete").querySelector(".sort-button")).toBeNull();
+      expect(header("Delete").hasAttribute("aria-sort")).toBe(false);
     });
   });
 

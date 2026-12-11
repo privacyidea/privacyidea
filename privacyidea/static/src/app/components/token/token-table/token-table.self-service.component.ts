@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { NgClass } from "@angular/common";
 import { Component, computed, inject } from "@angular/core";
 import { MatButton, MatIconButton } from "@angular/material/button";
@@ -48,6 +49,7 @@ import { TokenActiveToggleComponent } from "@components/token/token-active-toggl
   selector: "app-token-table-self-service",
   standalone: true,
   imports: [
+    FocusAfterRowRemovalDirective,
     TokenActiveToggleComponent,
     ScrollFocusableDirective,
     TooltipAriaLabelDirective,
@@ -83,6 +85,10 @@ export class TokenTableSelfServiceComponent extends TokenTableComponent {
     filterActive: () => !this.activeFilter().isEmpty,
     resetFilter: () => this.tokenService.clearFilter()
   });
+
+  // Columns of row actions: they hold buttons, not values, so there is nothing to sort by.
+  protected readonly actionColumnKeys: readonly string[] = ["revoke", "delete"];
+
   columnKeysMapSelfService = computed(() => {
     const columnKeys = [
       { key: "serial", label: $localize`:@@common.serial:Serial`, width: "m" },

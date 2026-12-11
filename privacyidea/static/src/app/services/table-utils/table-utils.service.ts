@@ -37,6 +37,11 @@ export interface FilterPair {
   value: string;
 }
 
+export type AriaSort = "ascending" | "descending" | "none";
+
+/** `trackBy` for tables whose rows are keyed by serial: a reload keeps the row, and the focused control in it. */
+export const trackBySerial = (_index: number, row: { serial?: string }): string | undefined => row.serial;
+
 export type TableRow = Record<string, unknown>;
 export type TableCellValue = string | number | boolean | null | undefined;
 
@@ -130,6 +135,8 @@ export interface TableUtilsServiceInterface {
   getColumnKeys<const C extends readonly ColumnDef[]>(cols: C): KeysOfColumns<C>;
 
   getSortIcon(columnKey: string, sort: Sort): string;
+
+  ariaSort(columnKey: string, sort: Sort): AriaSort;
 
   onSortButtonClick(key: string, sort: WritableSignal<Sort>, fallback?: Sort): void;
 
@@ -384,6 +391,14 @@ export class TableUtilsService implements TableUtilsServiceInterface {
       return "unfold_more";
     }
     return sort.direction === "asc" ? "keyboard_arrow_upward" : "keyboard_arrow_downward";
+  }
+
+  /** The `aria-sort` value of a sortable column header. */
+  ariaSort(columnKey: string, sort: Sort): AriaSort {
+    if (sort.active !== columnKey || !sort.direction) {
+      return "none";
+    }
+    return sort.direction === "asc" ? "ascending" : "descending";
   }
 
   onSortButtonClick(

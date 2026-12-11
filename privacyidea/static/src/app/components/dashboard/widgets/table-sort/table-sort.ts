@@ -20,11 +20,14 @@ import { Signal, signal } from "@angular/core";
 
 export type SortDirection = "asc" | "desc";
 export type SortValue = string | number | boolean | null | undefined;
+export type AriaSortValue = "ascending" | "descending" | "none";
 
 export interface TableSortState {
   readonly active: Signal<string | null>;
   readonly direction: Signal<SortDirection>;
   toggle(key: string): void;
+  /** The aria-sort value for the header cell of the column with this key. */
+  ariaSort(key: string): AriaSortValue;
 }
 
 export class TableSort<T, K extends string> implements TableSortState {
@@ -45,6 +48,13 @@ export class TableSort<T, K extends string> implements TableSortState {
     }
     this.active.set(null);
     this.direction.set("asc");
+  }
+
+  ariaSort(key: string): AriaSortValue {
+    if (this.active() !== key) {
+      return "none";
+    }
+    return this.direction() === "asc" ? "ascending" : "descending";
   }
 
   apply(rows: T[]): T[] {

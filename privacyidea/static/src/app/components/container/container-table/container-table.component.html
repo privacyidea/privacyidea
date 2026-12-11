@@ -96,6 +96,8 @@
         aria-label="Container Data Table"
         class="container-table"
         i18n-aria-label="@@container.containerData"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         mat-table
         multiTemplateDataRows>
         @for (column of displayedColumns(); track column.key) {
@@ -115,6 +117,7 @@
               </th>
             } @else {
               <th
+                [attr.aria-sort]="unsortableColumnKeys.includes(column.key) ? null : tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="'col-width-' + column.width"
                 mat-header-cell>
@@ -212,6 +215,16 @@
                   }
                   @case ("serial") {
                     @if (element.serial) {
+                      <button
+                        (click)="toggleExpanded(element)"
+                        [attr.aria-controls]="detailId(element.serial)"
+                        [attr.aria-expanded]="isExpanded(element)"
+                        [attr.aria-label]="expandLabel(element)"
+                        class="expand-button"
+                        mat-icon-button
+                        type="button">
+                        <mat-icon>{{ isExpanded(element) ? "expand_less" : "expand_more" }}</mat-icon>
+                      </button>
                       <app-copyable [copyText]="element.serial">
                         <a
                           [appTruncationTooltip]="element.serial"
@@ -311,8 +324,9 @@
           <td
             *matCellDef="let element"
             [attr.colspan]="displayedColumnKeys().length"
+            [id]="detailId(element.serial)"
             mat-cell>
-            @if (expandedElement === element) {
+            @if (isExpanded(element)) {
               <div
                 animate.enter="detail-expand-enter"
                 animate.leave="detail-expand-leave"
@@ -347,7 +361,6 @@
           mat-header-row></tr>
 
         <tr
-          (click)="expandedElement = expandedElement === row ? null : row"
           *matRowDef="let row; columns: displayedColumnKeys()"
           class="example-element-row"
           mat-row></tr>

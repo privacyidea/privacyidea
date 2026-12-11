@@ -224,6 +224,25 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.tableState.status()).toBe("ready");
   });
 
+  it("gives every synthetic missing row its own row key and real tokens their serial", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["container_list"]
+    });
+    containerServiceMock.templateComparison.set({
+      [containerServiceMock.containerSerial()]: {
+        tokens: { equal: false, missing: ["hotp", "totp", "hotp"], additional: [] }
+      }
+    } as never);
+    fixture.detectChanges();
+
+    const rows = component.dataSource().data;
+    const keys = rows.map((row) => component["trackByTokenSerial"](0, row));
+    expect(rows.filter((row) => row.status === "missing").length).toBe(3);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain("Mock serial");
+  });
+
   it("shows its title and the token actions in the card header, the actions only with rows", () => {
     (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
       ...MockAuthService.MOCK_AUTH_DATA,

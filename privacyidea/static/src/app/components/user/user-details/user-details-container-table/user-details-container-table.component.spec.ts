@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
@@ -23,6 +24,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { PiResponse } from "@app/app.component";
 import { AuthService } from "@services/auth/auth.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { ContainerDetailData, ContainerDetails, ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
@@ -94,6 +96,15 @@ describe("UserDetailsContainerTableComponent", () => {
       state: component.tableState,
       right: "container_list"
     });
+  });
+
+  it("announces the new state of a container after its state was toggled", () => {
+    const announcer = TestBed.inject(StateAnnouncerService);
+    const announce = jest.spyOn(announcer, "containerActiveChanged").mockImplementation();
+    component.handleStateClick({ serial: "CONT1", states: ["active"] } as ContainerDetailData);
+    expect(announce).toHaveBeenCalledWith("CONT1", false);
+    component.handleStateClick({ serial: "CONT2", states: [] } as unknown as ContainerDetailData);
+    expect(announce).toHaveBeenCalledWith("CONT2", true);
   });
 
   it("should create", () => {
@@ -243,6 +254,36 @@ describe("UserDetailsContainerTableComponent", () => {
     expect(containerServiceMock.toggleActive).toHaveBeenCalledWith("C-1", ["active"]);
     expect(containerServiceMock.toggleActive).toHaveBeenCalledWith("C-2", ["disabled"]);
     expect(containerServiceMock.userContainersResource.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("toggleActiveSelected announces the bulk result", () => {
+    const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "containersActiveToggled").mockImplementation();
+    showContainers(
+      { serial: "C-1", states: ["active"] } as unknown as ContainerDetailData,
+      { serial: "C-2", states: ["disabled"] } as unknown as ContainerDetailData
+    );
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith(2);
+  });
+
+  it("toggleActiveSelected announces a single container in the singular", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showContainers({ serial: "C-1", states: ["active"] } as unknown as ContainerDetailData);
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith("The active state of 1 container was toggled.", "polite");
+  });
+
+  it("keys its rows by serial and keeps the focus in the table when a row goes", () => {
+    showContainers({ serial: "C-1", states: ["active"] } as unknown as ContainerDetailData);
+    const table = fixture.nativeElement.querySelector("table") as HTMLElement;
+    expect(table.getAttribute("tabindex")).toBe("-1");
+    expect(component["trackBySerial"](0, { serial: "C-1" })).toBe("C-1");
   });
 
   it("passes the axe accessibility checks", async () => {

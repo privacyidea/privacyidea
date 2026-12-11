@@ -257,15 +257,13 @@ describe("ContainerTemplatesComponent", () => {
     });
   });
 
-  it("reports the sort of a column as aria-sort", () => {
-    expect(component.ariaSort("name")).toBe("none");
+  it("binds the aria-sort of the table utils on the sortable header cells", () => {
+    const tableUtils = TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService;
 
-    component.activeSort.set({ active: "name", direction: "asc" });
-    expect(component.ariaSort("name")).toBe("ascending");
-    expect(component.ariaSort("default")).toBe("none");
-
-    component.activeSort.set({ active: "name", direction: "desc" });
-    expect(component.ariaSort("name")).toBe("descending");
+    expect(tableUtils.ariaSort).toHaveBeenCalledWith("name", component.activeSort());
+    const sorted: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll("th[aria-sort]"));
+    expect(sorted.length).toBeGreaterThan(0);
+    expect(sorted.every((th) => th.getAttribute("aria-sort") === "none")).toBe(true);
   });
 
   it("should sort data by name ascending", () => {
