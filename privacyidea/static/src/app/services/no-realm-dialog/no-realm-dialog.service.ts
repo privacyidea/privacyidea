@@ -42,11 +42,13 @@ export class NoRealmDialogService {
     effect(() => {
       if (!this.auth.isAuthenticated()) {
         this.handled = false;
+        this.resolverService.loadRequested.set(false);
         this.pendingOpen?.unsubscribe();
         this.pendingOpen = undefined;
         return;
       }
       if (this.handled || !this.mayOpen()) {
+        this.resolverService.loadRequested.set(false);
         return;
       }
       // The resolver list decides which variant is shown, so wait for it to avoid a flicker.
@@ -55,7 +57,10 @@ export class NoRealmDialogService {
         return;
       }
       this.handled = true;
-      this.openWhenFree();
+      // Decided now: once the flag is reset, the resolver list goes idle outside the users and policy pages.
+      const noResolver = this.resolverService.resolverOptions().length === 0;
+      this.resolverService.loadRequested.set(false);
+      this.openWhenFree(noResolver);
     });
   }
 
@@ -69,20 +74,20 @@ export class NoRealmDialogService {
   }
 
   /** A dialog already open (e.g. the welcome dialog) is not stacked on: this one follows once it is closed. */
-  private openWhenFree(): void {
+  private openWhenFree(noResolver: boolean): void {
     if (this.dialogService.isAnyDialogOpen()) {
       this.pendingOpen = this.dialogService.afterAllClosed.pipe(take(1)).subscribe(() => {
         this.pendingOpen = undefined;
         // The session may have ended or changed while the other dialog was open.
         if (this.mayOpen()) {
-          this.openWhenFree();
+          this.openWhenFree(noResolver);
         }
       });
       return;
     }
     this.dialogService.openDialog({
       component: NoRealmDialogComponent,
-      data: { noResolver: this.resolverService.resolverOptions().length === 0 },
+      data: { noResolver },
       configOverride: { autoFocus: false }
     });
   }

@@ -219,6 +219,11 @@ export class UserUtilsPanelComponent {
       this.apiClientService.apiClientResource.reload();
       this.apiClientService.reloadRememberedDevices();
       return;
+    } else if (this.contentService.onPolicyEdit()) {
+      this.realmService.realmResource.reload();
+      this.resolverService.resolversResource.reload();
+      this.clientsService.clientsResource.reload();
+      return;
     }
 
     switch (this.contentService.routePath()) {

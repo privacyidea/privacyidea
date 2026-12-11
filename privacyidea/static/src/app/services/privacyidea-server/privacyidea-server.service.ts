@@ -24,6 +24,7 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 export interface PrivacyideaServer {
@@ -97,6 +98,7 @@ export class PrivacyideaServerService implements PrivacyideaServerServiceInterfa
   });
 
   constructor() {
+    reloadOnNavigation(this.remoteServerResource);
     effect(() => {
       this.notificationService.handleResourceError(this.remoteServerResource.error(), "privacyIDEA servers");
     });

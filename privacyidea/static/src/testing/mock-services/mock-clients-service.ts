@@ -22,7 +22,6 @@ import { MockHttpResourceRef, MockPiResponse } from "@testing/mock-services/mock
 
 export class MockClientsService implements ClientsServiceInterface {
   clientsResource = new MockHttpResourceRef<PiResponse<ClientsDict> | undefined>(undefined);
-  requestClientsForAutocomplete = jest.fn();
 
   setClients(dict: ClientsDict): void {
     this.clientsResource.set(MockPiResponse.fromValue<ClientsDict>(dict));

@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom, Observable } from "rxjs";
 
 export interface SmtpServer {
@@ -102,6 +103,7 @@ export class SmtpService implements SmtpServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.smtpServerResource);
     effect(() => {
       this.notificationService.handleResourceError(this.smtpServerResource.error(), "SMTP servers");
     });

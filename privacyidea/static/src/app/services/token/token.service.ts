@@ -53,6 +53,7 @@ import { loadedRows, RowSelector } from "@services/table-utils/row-selector";
 import { FilterCaseNote } from "@utils/filter-hint.utils";
 import { filterParamsEqual, splitExactMatch, toBooleanParam, withDefaultRealm } from "@utils/filter.utils";
 import { formatList, pluralize } from "@utils/i18n.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { StringUtils } from "@utils/string.utils";
 import { tokenTypeDisplayLabel, tokenTypes } from "@utils/token.utils";
 import { TokenRolloutState } from "@utils/value-label.utils";
@@ -607,6 +608,7 @@ export class TokenService extends FilterableTableService implements TokenService
 
   constructor() {
     super();
+    reloadOnNavigation(this.tokenTypesResource);
     effect(() => {
       if (this.tokenResource.error()) {
         const tokensResourceError = this.tokenResource.error() as HttpErrorResponse;

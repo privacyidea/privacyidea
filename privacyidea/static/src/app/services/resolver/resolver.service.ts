@@ -25,6 +25,7 @@ import { AuthService } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { isTrue } from "@utils/parse-boolean-value";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, Observable, throwError } from "rxjs";
 
 export type ResolverType =
@@ -332,6 +333,7 @@ export class ResolverService implements ResolverServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.resolversResource);
     effect(() => {
       this.notificationService.handleResourceError(this.resolversResource.error(), "resolvers");
     });
