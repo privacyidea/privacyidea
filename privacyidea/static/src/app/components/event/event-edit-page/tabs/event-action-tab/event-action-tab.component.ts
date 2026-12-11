@@ -39,7 +39,12 @@ import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/for
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
-import { ActionOptionDetails, CONFIG_ADMIN_ERROR_CODE, EventService } from "@services/event/event.service";
+import {
+  ActionOptionDetails,
+  CONFIG_ADMIN_ERROR_CODE,
+  EventService,
+  withBooleanOptions
+} from "@services/event/event.service";
 import { ERR } from "@utils/form-rules.utils";
 import { hasError } from "@utils/form-state.utils";
 import { valueDisplayLabel } from "@utils/value-label.utils";
@@ -167,7 +172,7 @@ export class EventActionTabComponent {
     // Rebuild option defaults when action or options input changes
     effect(() => {
       const optionDefinitions = this.actionOptions();
-      const incoming = this.options();
+      const incoming = withBooleanOptions(this.options(), optionDefinitions);
       const rebuilt: EventActionOptionValues = {};
       for (const name of Object.keys(optionDefinitions)) {
         const definition = optionDefinitions[name] as ActionOptionDetails & {

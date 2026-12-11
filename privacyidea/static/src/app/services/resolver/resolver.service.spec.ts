@@ -277,6 +277,37 @@ describe("ResolverService", () => {
     expect(resolverService.editableResolvers()).toEqual(["ldap1", "ldap2", "ldap3"]);
   });
 
+  it("editableResolvers should count a resolver editable when either spelling of the key reads as true", async () => {
+    const mockResolvers = {
+      mixed1: { data: { Editable: "False", EDITABLE: "True" }, type: "ldapresolver" },
+      mixed2: { data: { Editable: "0", EDITABLE: "1" }, type: "ldapresolver" },
+      off: { data: { Editable: "False", EDITABLE: "0" }, type: "ldapresolver" }
+    };
+    TestBed.tick();
+    const req = httpMock.expectOne(resolverService.resolverBaseUrl);
+    req.flush(MockPiResponse.fromValue(mockResolvers));
+    await lastValueFrom(of({}));
+
+    TestBed.tick();
+    expect(resolverService.editableResolvers()).toEqual(["mixed1", "mixed2"]);
+  });
+
+  it("editableResolvers should not count a value the server does not read as true and should not throw", async () => {
+    const mockResolvers = {
+      odd1: { data: { Editable: "yes" }, type: "ldapresolver" },
+      odd2: { data: { EDITABLE: "tRuE" }, type: "ldapresolver" },
+      ok: { data: { Editable: "TRUE" }, type: "ldapresolver" }
+    };
+    TestBed.tick();
+    const req = httpMock.expectOne(resolverService.resolverBaseUrl);
+    req.flush(MockPiResponse.fromValue(mockResolvers));
+    await lastValueFrom(of({}));
+
+    TestBed.tick();
+    expect(() => resolverService.editableResolvers()).not.toThrow();
+    expect(resolverService.editableResolvers()).toEqual(["ok"]);
+  });
+
   it("should not request a single resolver without resolverread", () => {
     (authService.actionAllowed as jest.Mock).mockImplementation((action: string) => action !== "resolverread");
     resolverService.selectedResolverName.set("ldap/1");

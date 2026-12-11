@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { isTrue } from "@utils/parse-boolean-value";
 import { Component, computed, effect, inject, OnDestroy, signal, untracked } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { disabled, form, FormField, required } from "@angular/forms/signals";
@@ -221,8 +222,8 @@ export class NewCaConnectorComponent implements OnDestroy {
       CRL_Overlap_Period: asString(connectorData["CRL_Overlap_Period"]),
       hostname: asString(connectorData["hostname"]),
       port: asString(connectorData["port"]),
-      http_proxy: Boolean(connectorData["http_proxy"]),
-      use_ssl: Boolean(connectorData["use_ssl"]),
+      http_proxy: isTrue(connectorData["http_proxy"]),
+      use_ssl: isTrue(connectorData["use_ssl"]),
       ssl_ca_cert: asString(connectorData["ssl_ca_cert"]),
       ssl_client_cert: asString(connectorData["ssl_client_cert"]),
       ssl_client_key: asString(connectorData["ssl_client_key"]),
