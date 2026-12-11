@@ -44,7 +44,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 interface CaConnectorFormModel {
   connectorname: string;
@@ -121,6 +121,7 @@ export class NewCaConnectorComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   isEditMode = signal(false);
@@ -239,6 +240,7 @@ export class NewCaConnectorComponent implements OnDestroy {
 
   loadAvailableCas(): void {
     if (!this.canLoadAvailableCas()) {
+      this.revealInvalid(this.caConnectorForm.hostname, this.caConnectorForm.port);
       return;
     }
     const model = this.caConnectorModel();
@@ -268,6 +270,7 @@ export class NewCaConnectorComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.caConnectorForm().valid()) {
+      this.revealInvalid(this.caConnectorForm);
       return false;
     }
     const model = this.caConnectorModel();

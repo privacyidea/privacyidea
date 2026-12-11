@@ -1,5 +1,10 @@
 Version 3.14.2
 
+  Enhancements:
+  * WebUI: Required fields show a red asterisk. The Save, Enroll and Create buttons and the buttons of dialogs stay
+    enabled while a form is incomplete. A click saves nothing, shows every missing field in red, moves the focus
+    to the first one and shows a warning that required fields are missing or entries are invalid (#6407)
+
   Fixes:
   * WebUI: A boolean option that the server stores as `False` or `0` shows as not set. This applies, for example, to
     `attach_qrcode` of an event handler, to the options of a periodic task, to "Use SSL" and "Use HTTP proxy" of a

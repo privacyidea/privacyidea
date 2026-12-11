@@ -56,7 +56,6 @@
         </button>
         <button
           (click)="save()"
-          [disabled]="!caConnectorForm().valid()"
           class="action-button-primary button-width-s"
           mat-stroked-button>
           <mat-icon>save</mat-icon>
@@ -409,7 +408,7 @@
 
           <button
             (click)="loadAvailableCas()"
-            [disabled]="!canLoadAvailableCas() || isLoadingCas()"
+            [disabled]="isLoadingCas()"
             class="action-button-secondary button-width-l margin-top-label-room margin-bottom-16"
             mat-stroked-button>
             <mat-icon>assured_workload</mat-icon>

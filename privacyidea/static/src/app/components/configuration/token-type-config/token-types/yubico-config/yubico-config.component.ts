@@ -45,6 +45,8 @@ export class YubicoConfigComponent {
   protected readonly hasError = hasError;
 
   config = input.required<TokenTypeConfigForm>();
-  protected readonly panel = panelCompleteness(this.config, () => YUBICO_KEYS);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(this.config, () => YUBICO_KEYS, this.refusedSaves);
   expanded = input<boolean>(false);
 }

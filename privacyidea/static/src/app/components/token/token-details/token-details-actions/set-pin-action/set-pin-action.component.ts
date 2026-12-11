@@ -31,7 +31,7 @@ import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.s
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { ERR, mustEqual } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-set-pin-action",
@@ -44,6 +44,7 @@ export class SetPinActionComponent {
   private readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
   readonly setPinValue = signal("");
@@ -55,7 +56,7 @@ export class SetPinActionComponent {
 
   setPin() {
     if (!this.repeatPinForm().valid()) {
-      this.repeatPinForm().markAsTouched();
+      this.revealInvalid(this.repeatPinForm);
       this.notificationService.warning($localize`:@@common.pinsDoNotMatch:PINs do not match.`);
       return;
     }

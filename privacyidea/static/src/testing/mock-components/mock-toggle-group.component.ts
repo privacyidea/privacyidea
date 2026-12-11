@@ -30,6 +30,8 @@ export class MockToggleGroupComponent<T> {
   readonly groupLabel = input.required<string>();
   readonly disabled = input<boolean>(false);
   readonly hideSelectionIndicator = input<boolean>(false);
+  readonly required = input<boolean>(false);
+  readonly invalid = input(false);
   readonly value = model<T | undefined>();
   focus = jest.fn();
 }

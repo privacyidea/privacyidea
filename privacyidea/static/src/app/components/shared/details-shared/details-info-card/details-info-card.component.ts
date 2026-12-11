@@ -46,7 +46,7 @@ import {
 } from "@components/shared/details-shared/field-editing/info-entry.rules";
 import { EditableElement, EditButtonsComponent } from "@components/shared/edit-buttons/edit-buttons.component";
 import { ERR } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 // The Information card of the token and container details. It shows and edits the info entries; the page saves and
 // deletes them. The server names the entries it maintains itself, which the card shows but does not offer to change.
@@ -98,6 +98,7 @@ export class DetailsInfoCardComponent {
   private readonly card = viewChild.required(DetailsCardComponent);
   private readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
   // The key and position of an entry being deleted. Its row takes the focus with it when the reloaded entries no
   // longer hold it.
   private readonly deletedEntry = signal<{ key: string; index: number } | undefined>(undefined);
@@ -131,7 +132,7 @@ export class DetailsInfoCardComponent {
   });
   // Whether the entries may be saved: the "add" row is empty or complete and names a new key.
   readonly canSave = computed(() => !this.isEditing() || this.newInfoForm().valid());
-  // The info element for the edit buttons, which disable Save while the "add" row is incomplete.
+  // The info element for the edit buttons. A save while the "add" row is incomplete reveals its missing fields.
   protected readonly editButtonsElement = computed<EditableElement>(() => ({
     keyMap: { key: "info" },
     isEditing: this.isEditing,
@@ -223,8 +224,7 @@ export class DetailsInfoCardComponent {
 
   saveInfo(): void {
     if (!this.canSave()) {
-      this.newInfoForm.key().markAsTouched();
-      this.newInfoForm.value().markAsTouched();
+      this.revealInvalid(this.newInfoForm);
       return;
     }
     const entries = { ...this.infoDraft() };

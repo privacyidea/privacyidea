@@ -19,21 +19,26 @@
 import { Component, computed, inject, signal, viewChild } from "@angular/core";
 import { form, FormField, readonly, required } from "@angular/forms/signals";
 import { MatHint } from "@angular/material/form-field";
-import { MatFormField, MatInput, MatLabel } from "@angular/material/input";
+import { MatError, MatFormField, MatInput, MatLabel } from "@angular/material/input";
 import { EnrollmentResponse, TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
 import { TokenEnrollmentDataComponent } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
 import { DialogAction } from "@models/dialog";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
+import { ERR } from "@utils/form-rules.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 // The second request of a two-step enrollment, with the part of the key that the authenticator app generated.
 @Component({
   selector: "app-token-complete-enrollment-two-step",
-  imports: [MatFormField, MatHint, MatInput, MatLabel, TokenEnrollmentDataComponent, FormField],
+  imports: [MatError, MatFormField, MatHint, MatInput, MatLabel, TokenEnrollmentDataComponent, FormField],
   templateUrl: "./token-complete-enrollment-two-step.component.html"
 })
 export class TokenCompleteEnrollmentTwoStepComponent extends EnrollmentStep {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly revealInvalid = injectRevealInvalid();
+  protected readonly ERR = ERR;
+  protected readonly hasError = hasError;
 
   readonly title = signal($localize`:@@token.completeToken:Complete Token Enrollment`).asReadonly();
   readonly headerState = "incomplete";
@@ -59,7 +64,6 @@ export class TokenCompleteEnrollmentTwoStepComponent extends EnrollmentStep {
     required(f);
     readonly(f, () => this.enrolling());
   });
-  invalidInputSignal = computed(() => !this.clientPartForm().valid());
   private readonly enrollmentData = viewChild(TokenEnrollmentDataComponent);
   // A completion crossing a regenerate request would combine the client part with a server part the app does not have.
   protected readonly regenerating = computed(() => this.enrollmentData()?.regenerating() ?? false);
@@ -69,7 +73,7 @@ export class TokenCompleteEnrollmentTwoStepComponent extends EnrollmentStep {
       label: $localize`:@@token.enroll:Enroll`,
       type: "confirm",
       value: "enroll",
-      disabled: this.invalidInputSignal() || this.enrolling() || this.regenerating()
+      disabled: this.enrolling() || this.regenerating()
     }
   ]);
 
@@ -85,6 +89,10 @@ export class TokenCompleteEnrollmentTwoStepComponent extends EnrollmentStep {
 
   enrollToken() {
     if (this.enrolling() || this.regenerating()) {
+      return;
+    }
+    if (!this.clientPartForm().valid()) {
+      this.revealInvalid(this.clientPartForm);
       return;
     }
     // A copy, so a failed request does not change the parameters that Regenerate QR Code sends.

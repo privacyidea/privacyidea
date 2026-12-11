@@ -135,7 +135,7 @@ describe("UserDetailsLockDialogComponent", () => {
     await typeDuration("5");
     expect(durationKinds()).toEqual([]);
     expect(component.lockForm().valid()).toBe(true);
-    expect(component.dialogActions()[0].disabled).toBe(false);
+    expect(component.dialogActions()[0].disabled).toBeFalsy();
   });
 
   it("writes the typed duration as a number to the model and marks it dirty", async () => {
@@ -148,10 +148,26 @@ describe("UserDetailsLockDialogComponent", () => {
     expect(component.lockForm.durationInput().dirty()).toBe(true);
   });
 
-  it("keeps the confirm action disabled for a timed lock without a duration", async () => {
+  it("does not close on confirm for a timed lock without a duration", async () => {
     await selectTimed();
 
-    expect(component.dialogActions()[0].disabled).toBe(true);
+    expect(component.lockForm().valid()).toBe(false);
+    component.onAction("confirm");
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+  });
+
+  it("keeps confirm enabled for a timed lock without duration and focuses the duration", async () => {
+    await selectTimed();
+    const confirm = fixture.debugElement.query(By.css(".pi-dialog-footer .action-button-primary"))
+      .nativeElement as HTMLButtonElement;
+
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    await flush();
+
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+    expect(errorTexts()).toEqual(["Duration is required."]);
+    expect(document.activeElement).toBe(durationInput());
   });
 
   it("renders the duration messages once the field is touched", async () => {
