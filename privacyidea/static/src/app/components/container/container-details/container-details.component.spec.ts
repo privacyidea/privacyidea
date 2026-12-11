@@ -210,7 +210,7 @@ describe("ContainerDetailsComponent", () => {
       fixture.detectChanges();
     };
     const card = (): HTMLElement => fixture.nativeElement.querySelector(".details-card--description");
-    const editButton = (): HTMLButtonElement | null => card().querySelector('button[aria-label="Edit"]');
+    const editButton = (): HTMLButtonElement | null => card().querySelector('button[aria-label="Edit Description"]');
 
     it("offers Edit only with the container_description right", () => {
       grantRights([]);
@@ -239,7 +239,7 @@ describe("ContainerDetailsComponent", () => {
       field.dispatchEvent(new Event("input"));
       fixture.detectChanges();
 
-      card().querySelector<HTMLButtonElement>('button[aria-label="Save"]')!.click();
+      card().querySelector<HTMLButtonElement>('button[aria-label="Save Description"]')!.click();
       await new Promise<void>((resolve) => setTimeout(resolve));
       fixture.detectChanges();
 

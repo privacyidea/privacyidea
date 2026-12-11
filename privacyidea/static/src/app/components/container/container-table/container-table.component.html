@@ -324,7 +324,9 @@
                         <a [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, token.serial]">
                           {{ token.serial }}
                         </a>
-                        <app-copy-button [copyText]="token.serial"></app-copy-button>
+                        <app-copy-button
+                          [copyText]="token.serial"
+                          [label]="token.serial" />
                         [{{ token.tokentype }}]
                       </div>
                     }

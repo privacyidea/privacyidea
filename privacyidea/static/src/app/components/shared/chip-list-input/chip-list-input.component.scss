@@ -13,3 +13,22 @@
     display: none;
   }
 }
+
+// The input sits in a row and cell so the grid owns only rows. Both are flex boxes that size the input like
+// Material's own chip input (grow from 150px plus its 8px margin), so the layout is that of a bare input in the chip grid.
+.chip-input-row {
+  display: flex;
+  flex: 1 0 158px;
+  min-width: 0;
+}
+
+.chip-input-cell {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

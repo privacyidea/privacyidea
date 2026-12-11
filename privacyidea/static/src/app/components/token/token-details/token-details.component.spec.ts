@@ -161,7 +161,7 @@ describe("TokenDetailsComponent", () => {
     jest.spyOn(component["authService"], "actionAllowed").mockReturnValue(true);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('.details-card--description button[aria-label="Edit"]').click();
+    fixture.nativeElement.querySelector('.details-card--description button[aria-label="Edit Description"]').click();
     fixture.detectChanges();
 
     const textarea = fixture.nativeElement.querySelector(".details-card--description textarea");

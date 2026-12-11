@@ -200,7 +200,9 @@
                     (click)="onDeleteEventHandler(element); $event.stopPropagation()"
                     i18n-matTooltip="@@event.deleteEventHandler"
                     mat-icon-button
-                    matTooltip="Delete Event Handler">
+                    matTooltip="Delete Event Handler"
+                    aria-label="Delete Event Handler"
+                    i18n-aria-label="@@event.deleteEventHandler">
                     <mat-icon>delete</mat-icon>
                   </button>
                 }

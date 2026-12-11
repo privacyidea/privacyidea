@@ -73,21 +73,21 @@ describe("DetailsInfoCardComponent", () => {
   });
 
   it("offers Edit in the collapsed card's header, not without the right or before the entries are loaded", () => {
-    expect(headerButton("Edit")).not.toBeNull();
+    expect(headerButton("Edit Information")).not.toBeNull();
 
     set("editable", false);
-    expect(headerButton("Edit")).toBeNull();
+    expect(headerButton("Edit Information")).toBeNull();
 
     set("editable", true);
     set("info", undefined);
-    expect(headerButton("Edit")).toBeNull();
+    expect(headerButton("Edit Information")).toBeNull();
   });
 
   it("offers Edit for an object without entries, so that a first one can be added", () => {
     set("info", {});
     expect(fixture.nativeElement.querySelectorAll("dt")).toHaveLength(0);
 
-    headerButton("Edit")!.click();
+    headerButton("Edit Information")!.click();
     fixture.detectChanges();
 
     expect(newKeyField()).not.toBeNull();
@@ -97,7 +97,7 @@ describe("DetailsInfoCardComponent", () => {
   it("opens a collapsed card when editing starts", () => {
     expect(component["card"]().expanded()).toBe(false);
 
-    headerButton("Edit")!.click();
+    headerButton("Edit Information")!.click();
     fixture.detectChanges();
 
     expect(component.isEditing()).toBe(true);
@@ -148,7 +148,7 @@ describe("DetailsInfoCardComponent", () => {
     describe("the add row when editing starts again", () => {
       const errors = (): number => fixture.nativeElement.querySelectorAll(".info-add-row mat-error").length;
       const reopen = (): void => {
-        headerButton("Edit")!.click();
+        headerButton("Edit Information")!.click();
         fixture.detectChanges();
       };
 
@@ -159,7 +159,7 @@ describe("DetailsInfoCardComponent", () => {
         fixture.detectChanges();
         expect(errors()).toBeGreaterThan(0);
 
-        headerButton("Cancel")!.click();
+        headerButton("Cancel editing Information")!.click();
         fixture.detectChanges();
         reopen();
 
@@ -171,7 +171,7 @@ describe("DetailsInfoCardComponent", () => {
       it("is empty and shows no errors after the page ended a successful save", () => {
         type(newKeyField(), "b");
         type(newValueField(), "3");
-        headerButton("Save")!.click();
+        headerButton("Save Information")!.click();
         expect(saved).toHaveBeenCalledWith({ b: "3" });
 
         component.isEditing.set(false);
@@ -198,7 +198,7 @@ describe("DetailsInfoCardComponent", () => {
       it("saves the changed settable entry", () => {
         type(valueOf("settable").querySelector("textarea")!, "t");
 
-        headerButton("Save")!.click();
+        headerButton("Save Information")!.click();
 
         expect(saved).toHaveBeenCalledWith({ settable: "t" });
       });
@@ -215,7 +215,7 @@ describe("DetailsInfoCardComponent", () => {
       type(newKeyField(), " b ");
       type(newValueField(), "3");
 
-      headerButton("Save")!.click();
+      headerButton("Save Information")!.click();
       fixture.detectChanges();
 
       expect(saved).toHaveBeenCalledWith({ a: "2", b: "3" });
@@ -227,7 +227,7 @@ describe("DetailsInfoCardComponent", () => {
       type(newKeyField(), "b");
       type(newValueField(), "3");
 
-      headerButton("Save")!.click();
+      headerButton("Save Information")!.click();
       fixture.detectChanges();
 
       expect(valueOf("a").querySelector("textarea")!.value).toBe("2");
@@ -246,7 +246,7 @@ describe("DetailsInfoCardComponent", () => {
 
         expect(valueOf("a").querySelector("textarea")!.value).toBe("typed");
         expect(fixture.nativeElement.querySelectorAll("dt")).toHaveLength(2);
-        headerButton("Save")!.click();
+        headerButton("Save Information")!.click();
         expect(saved).toHaveBeenCalledWith({ a: "typed" });
       });
 
@@ -279,7 +279,7 @@ describe("DetailsInfoCardComponent", () => {
       type(newKeyField(), "b");
 
       expect(component.canSave()).toBe(false);
-      expect(headerButton("Save")!.disabled).toBe(true);
+      expect(headerButton("Save Information")!.disabled).toBe(true);
 
       component.saveInfo();
       fixture.detectChanges();

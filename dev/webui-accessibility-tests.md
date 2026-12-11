@@ -1,4 +1,47 @@
-# WebUI accessibility checks in the component tests
+# WebUI accessibility
+
+## Rules for templates
+
+The WebUI aims at WCAG 2.2 Level A. These rules cover the mistakes that come up most often in the templates.
+
+**Name every control; a tooltip is not a name.** A button that shows only an icon (`mat-icon-button`,
+`mat-mini-fab`) needs an `aria-label`. `matTooltip` only describes the button (`aria-describedby`); a screen reader still
+announces it as "button" without a name. Give the button the tooltip text as its `aria-label`, with the same i18n id:
+
+```html
+<button
+  (click)="deleteToken(serial)"
+  aria-label="Delete Token"
+  i18n-aria-label="@@common.deleteToken"
+  mat-icon-button
+  matTooltip="Delete Token"
+  i18n-matTooltip="@@common.deleteToken">
+  <mat-icon>delete</mat-icon>
+</button>
+```
+
+If the tooltip is bound (`[matTooltip]="tooltip()"`), bind the label as well (`[attr.aria-label]="tooltip()"`). The
+ESLint rule `pi-a11y/icon-button-name` (`privacyidea/static/tools/eslint-rules/icon-button-name.js`) reports icon
+buttons without a name. Visually-hidden text in the button names it as well.
+
+**Don't override visible text.** A control with visible text is named by that text. An `aria-label` replaces it, so
+speech-input users who say what they see no longer hit the control (WCAG 2.5.3), and the label easily drifts from the
+text. Leave `aria-label` off buttons, links and table cells that have text. If the text alone is not enough, put the
+context into the name and keep the visible text at its start: `aria-label="Token OATH0001B2C3"`, not
+`aria-label="Link"`.
+
+**Translate every name.** A static `aria-label` needs `i18n-aria-label`. Angular cannot extract a bound expression, so
+a label that changes with the state comes from `$localize` in the component.
+
+**Use Material components, not hand-rolled ones.** `mat-button`, `mat-menu`, `mat-tab`, `matSort` with
+`mat-sort-header`, `mat-checkbox` and `mat-slide-toggle` bring their role, keyboard handling and state (`aria-sort`,
+`aria-expanded`, `aria-checked`). A `div` with a `(click)` has none of these. Navigate with `routerLink` or a
+`<button>`, never with `<a href="#">`.
+
+**Colour is not the only cue.** A state shown by colour (the active page, an error, a link in running text) needs a
+second cue: a bar, an icon, text or an underline.
+
+## Accessibility checks in the component tests
 
 The WebUI component tests (Jest) can run [axe-core](https://github.com/dequelabs/axe-core) on a rendered component. axe
 checks the names, roles and ARIA attributes of the elements against the WCAG 2.2 Level A and AA rules. A check fails the
@@ -7,7 +50,7 @@ test if it finds a violation.
 The checks run with `npm test` in `privacyidea/static`, like every other component test. They need no browser and no
 backend.
 
-## Adding a check
+### Adding a check
 
 ```ts
 import { axe } from "@testing/axe";
@@ -33,7 +76,7 @@ end of the document. To check an open dialog or menu, pass that container to `ax
 The helper is `src/testing/axe.ts`. It registers nothing globally; the `toHaveNoViolations` matcher is registered in
 `src/jest.setup.ts`.
 
-## How it works
+### How it works
 
 1. The test renders the component into the jsdom document, with mocked services and test data.
 2. `axe(element)` runs axe-core on that element and its children. For each element, axe determines what assistive
@@ -45,7 +88,7 @@ The helper is `src/testing/axe.ts`. It registers nothing globally; the `toHaveNo
 The helper runs the rules tagged as WCAG 2.0, 2.1 and 2.2, Level A and AA, about 60 on a component. axe does not run its
 experimental rules this way.
 
-## What it finds
+### What it finds
 
 Examples:
 
@@ -60,7 +103,7 @@ Examples:
 | `aria-hidden-focus` | a focusable element inside `aria-hidden="true"` |
 | `image-alt` | an image without `alt` |
 
-## What it does not find
+### What it does not find
 
 - **Behaviour.** axe does not press keys or move the focus. Whether Space triggers a toggle, whether the focus stays
   after a reload, or in which order Tab moves, needs a normal test assertion or a browser test.
@@ -79,7 +122,7 @@ Examples:
 These parts need a real browser. They are to be covered by Playwright tests on the real pages, which are not part of
 the WebUI tests yet. Until then, only a manual keyboard and screen-reader test covers them.
 
-## Pitfalls
+### Pitfalls
 
 - **Empty mocks.** If a mocked service returns no text, a component can look unnamed to axe, e.g. a state toggle whose
   text comes from a mocked `TableUtilsService`. Give the mock a realistic value in the test
@@ -91,7 +134,7 @@ the WebUI tests yet. Until then, only a manual keyboard and screen-reader test c
   `jest.useRealTimers()` (e.g. in `afterEach`). Otherwise the axe check in a later test of the same file hangs until the
   test timeout.
 
-## Known violations
+### Known violations
 
 If a component has a violation that is not fixed yet, turn off only that one rule for this check, and say why and which
 issue fixes it:

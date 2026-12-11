@@ -224,10 +224,10 @@
 
         <div class="flex-column">
           <input
-            class="hidden-input"
+            hidden
             type="text" />
           <input
-            class="hidden-input"
+            hidden
             type="password" />
           <div class="flex-row gap-16">
             <mat-form-field
@@ -308,7 +308,9 @@
             i18n-matTooltip="@@smtpServer.sendTestEmail"
             mat-icon-button
             matSuffix
-            matTooltip="Send Test Email">
+            matTooltip="Send Test Email"
+            aria-label="Send Test Email"
+            i18n-aria-label="@@smtpServer.sendTestEmail">
             <mat-icon>send</mat-icon>
           </button>
         </mat-form-field>

@@ -7,7 +7,7 @@
   justify-content: center;
 }
 
-$edit-grid-layout: 60px 1.2fr 2fr 1.2fr 2fr 1.2fr 60px;
+$edit-grid-layout: 60px 1.2fr 2fr 1.2fr 2fr 1.2fr 100px;
 
 .additional-condition-header {
   border-bottom: 1px solid var(--mat-sys-outline-variant);
@@ -29,7 +29,6 @@ $edit-grid-layout: 60px 1.2fr 2fr 1.2fr 2fr 1.2fr 60px;
   align-items: center;
   background-color: var(--mat-sys-surface-container-high);
   border-radius: var(--border-radius);
-  cursor: pointer;
   display: grid;
   gap: 12px;
   grid-template-columns: $edit-grid-layout;

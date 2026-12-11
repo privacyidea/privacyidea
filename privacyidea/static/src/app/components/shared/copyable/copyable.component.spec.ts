@@ -71,6 +71,25 @@ describe("CopyableComponent", () => {
     expect(children).toEqual(["app-copy-button"]);
   });
 
+  describe("copy button name", () => {
+    const copyName = (): string | null =>
+      fixture.nativeElement.querySelector("app-copy-button button").getAttribute("aria-label");
+
+    it("includes the copied value, which is shown next to it", () => {
+      expect(copyName()).toBe("Copy alice");
+    });
+
+    it("leaves a long or multi-line value out of the name", () => {
+      fixture.componentInstance.value.set("x".repeat(65));
+      fixture.detectChanges();
+      expect(copyName()).toBe("Copy");
+
+      fixture.componentInstance.value.set("line 1\nline 2");
+      fixture.detectChanges();
+      expect(copyName()).toBe("Copy");
+    });
+  });
+
   it("renders no copy button without text to copy", () => {
     fixture.componentInstance.value.set("");
     fixture.detectChanges();

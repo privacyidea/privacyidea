@@ -41,7 +41,7 @@ describe("DetailsDescriptionCardComponent", () => {
 
   // The save waits for the page's answer, so the field closes a task after the click.
   const saveByButton = async (): Promise<void> => {
-    clickButton("Save");
+    clickButton("Save Description");
     await new Promise<void>((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   };
@@ -86,16 +86,16 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("shows its edit buttons in the card header, and none without the right", () => {
-    expect(button("Edit")!.closest(".details-card-actions")).not.toBeNull();
+    expect(button("Edit Description")!.closest(".details-card-actions")).not.toBeNull();
 
     fixture.componentRef.setInput("editable", false);
     fixture.detectChanges();
 
-    expect(button("Edit")).toBeNull();
+    expect(button("Edit Description")).toBeNull();
   });
 
   it("opens a textarea with 3 rows, a placeholder and the focus, starting from the description", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(textarea()!.getAttribute("rows")).toBe("3");
@@ -106,13 +106,13 @@ describe("DetailsDescriptionCardComponent", () => {
 
   it("starts from an empty text when there is no description", () => {
     fixture.componentRef.setInput("description", undefined);
-    clickButton("Edit");
+    clickButton("Edit Description");
 
     expect(textarea()!.value).toBe("");
   });
 
   it("shows the keys and the number of typed characters", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("abcd");
 
     expect(fixture.nativeElement.textContent).toContain("Ctrl+Enter saves, Escape cancels.");
@@ -120,7 +120,7 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("hands the typed text to the page's save and leaves edit mode once it succeeded", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new description");
 
     await saveByButton();
@@ -130,7 +130,7 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("shows the saved text until the reloaded description arrives, and then the reloaded one", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new description");
 
     await saveByButton();
@@ -145,7 +145,7 @@ describe("DetailsDescriptionCardComponent", () => {
 
   it("stays in edit mode with the typed text when the save failed", async () => {
     saved.mockResolvedValueOnce(false);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new description");
 
     await saveByButton();
@@ -158,7 +158,7 @@ describe("DetailsDescriptionCardComponent", () => {
     ["Ctrl+Enter", { ctrlKey: true }],
     ["Cmd+Enter", { metaKey: true }]
   ])("saves on %s", async (_, modifier) => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("new description");
 
     await press("Enter", modifier);
@@ -168,7 +168,7 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("cancels on Escape and keeps the shown description", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("typed");
 
     await press("Escape");
@@ -179,16 +179,16 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("starts from the description again after cancelling", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("typed");
-    clickButton("Cancel");
-    clickButton("Edit");
+    clickButton("Cancel editing Description");
+    clickButton("Edit Description");
 
     expect(textarea()!.value).toBe("some description");
   });
 
   it("accepts a text of exactly the limit", () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(limit));
 
     expect(component["field"].valid()).toBe(true);
@@ -196,13 +196,13 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("blocks a longer text: shows the error, disables Save and ignores Ctrl+Enter", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(limit + 1));
     textarea()!.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("mat-error").textContent).toContain(`${limit} characters`);
-    expect(button("Save")!.disabled).toBe(true);
+    expect(button("Save Description")!.disabled).toBe(true);
     expect(registry.anyInvalid()).toBe(true);
 
     await press("Enter", { ctrlKey: true });
@@ -214,7 +214,7 @@ describe("DetailsDescriptionCardComponent", () => {
 
   it("takes the limit from its input", () => {
     fixture.componentRef.setInput("maxLength", 1024);
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("x".repeat(500));
 
     expect(component["field"].valid()).toBe(true);
@@ -222,7 +222,7 @@ describe("DetailsDescriptionCardComponent", () => {
   });
 
   it("registers its edit handle so save all and cancel all reach it", async () => {
-    clickButton("Edit");
+    clickButton("Edit Description");
     type("via registry");
 
     expect(registry.anyEditing()).toBe(true);

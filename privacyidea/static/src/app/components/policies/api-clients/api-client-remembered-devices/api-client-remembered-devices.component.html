@@ -187,6 +187,8 @@
                 <button
                   (click)="revokeDevice(device)"
                   matTooltip="Revoke this device"
+                  aria-label="Revoke this device"
+                  i18n-aria-label="@@apiClient.revokeThisDevice"
                   i18n-matTooltip="@@apiClient.revokeThisDevice"
                   mat-icon-button>
                   <mat-icon>delete</mat-icon>
@@ -195,6 +197,7 @@
                   <button
                     (click)="revokeAllForUser(device)"
                     [matTooltip]="userDevicesTooltip()"
+                    [attr.aria-label]="userDevicesTooltip()"
                     mat-icon-button>
                     <span class="icon-badge">
                       <mat-icon>delete</mat-icon>

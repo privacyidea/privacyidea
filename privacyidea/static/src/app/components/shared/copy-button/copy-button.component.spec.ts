@@ -79,6 +79,37 @@ describe("CopyButtonComponent", () => {
     expect(component.copied()).toBe(false);
   });
 
+  describe("name", () => {
+    const name = (): string | null => fixture.nativeElement.querySelector("button").getAttribute("aria-label");
+    const setLabel = (label: string | null | undefined) => {
+      fixture.componentRef.setInput("label", label);
+      fixture.detectChanges();
+    };
+
+    it("is Copy without a label", () => {
+      setLabel(undefined);
+      expect(name()).toBe("Copy");
+    });
+
+    it("includes a short label", () => {
+      setLabel("OATH0001");
+      expect(name()).toBe("Copy OATH0001");
+    });
+
+    it("is Copy with a label of only spaces", () => {
+      setLabel("   ");
+      expect(name()).toBe("Copy");
+    });
+
+    it("leaves a long or multi-line label out", () => {
+      setLabel("x".repeat(65));
+      expect(name()).toBe("Copy");
+
+      setLabel("line 1\nline 2");
+      expect(name()).toBe("Copy");
+    });
+  });
+
   it("passes the axe accessibility checks", async () => {
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });

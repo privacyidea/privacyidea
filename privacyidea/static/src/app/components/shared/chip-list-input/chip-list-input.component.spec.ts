@@ -22,6 +22,7 @@ import { Component, provideZonelessChangeDetection, signal } from "@angular/core
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { MatChipGridHarness, MatChipInputHarness, MatChipRowHarness } from "@angular/material/chips/testing";
+import { axe } from "@testing/axe";
 import { ChipListInputComponent } from "./chip-list-input.component";
 
 @Component({
@@ -245,5 +246,25 @@ describe("ChipListInputComponent", () => {
   it("renders the projected extras below the field", () => {
     const extras = root().querySelector(".chip-list-extras .extra-button");
     expect(extras!.textContent!.trim()).toBe("Clear");
+  });
+
+  it("passes the axe accessibility checks with chips", async () => {
+    await render();
+    expect(await axe(root())).toHaveNoViolations();
+  });
+
+  it("passes the axe accessibility checks without chips but with typed text", async () => {
+    host.values.set([]);
+    await render();
+    await input.setValue("typed");
+    await render();
+    expect(root().querySelector("mat-chip-grid")!.getAttribute("role")).toBe("grid");
+    expect(await axe(root())).toHaveNoViolations();
+  });
+
+  it("passes the axe accessibility checks without chips", async () => {
+    host.values.set([]);
+    await render();
+    expect(await axe(root())).toHaveNoViolations();
   });
 });

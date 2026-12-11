@@ -32,6 +32,7 @@
     @if (editable()) {
       <app-edit-buttons
         [element]="field.editButtonsElement"
+        [label]="label()"
         [toggleEdit]="field.toggle"
         [saveEdit]="field.commit"
         [cancelEdit]="field.cancel"

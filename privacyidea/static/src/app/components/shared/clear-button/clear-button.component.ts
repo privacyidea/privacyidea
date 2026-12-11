@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, input, output } from "@angular/core";
+import { Component, computed, input, output } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -31,6 +31,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 export class ClearButtonComponent {
   toolTipText = input<string>();
   disabled = input<boolean>(false);
+  accessibleName = computed(() => this.toolTipText() || $localize`:@@common.clearInput:Clear Input`);
   clearButtonClick = output<MouseEvent>();
 
   clearInput(event: MouseEvent): void {
