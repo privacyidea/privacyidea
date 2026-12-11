@@ -58,6 +58,10 @@ describe("PasswordRecoveryRequestComponent", () => {
     expect(submit.hasAttribute("aria-label")).toBe(false);
   });
 
+  it("shows no required star on the username and email fields", () => {
+    expect(fixture.nativeElement.querySelectorAll(".mat-mdc-form-field-required-marker").length).toBe(0);
+  });
+
   it("disables the submit button until the username and the email are given", () => {
     expect(component.isSubmitDisabled()).toBe(true);
     component.username.set("alice");

@@ -24,18 +24,42 @@ import { FormField } from "@angular/forms/signals";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelect, MatSelectModule } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { HighlightPipe } from "@components/shared/pipes/highlight.pipe";
+import { NotificationService } from "@services/notification/notification.service";
 import { PolicyActionDetail, PolicyService } from "@services/policies/policies.service";
+import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
 import { MockToggleGroupComponent } from "@testing/mock-components/mock-toggle-group.component";
-import { MockPolicyService } from "@testing/mock-services";
+import { MockNotificationService, MockPolicyService } from "@testing/mock-services";
 import { INVALID_ACTION_VALUE } from "../../action-value.rule";
 import { PolicyActionItemComponent, SelectableAction } from "./policy-action-item-new.component";
 import { axe } from "@testing/axe";
+
+/**
+ * The value control has no aria-label of its own: the visible "Value" label names it and the action label
+ * describes it.
+ */
+function expectNamedByValueLabelAndDescribedBy(control: HTMLElement, actionText: string): void {
+  expect(control.hasAttribute("aria-label")).toBe(false);
+
+  const textOf = (id: string): string => document.getElementById(id)?.textContent ?? "";
+  if (control.tagName === "MAT-SELECT") {
+    const labelledBy = (control.getAttribute("aria-labelledby") ?? "").split(" ").filter(Boolean);
+    expect(labelledBy.some((id) => textOf(id).includes("Value"))).toBe(true);
+  } else {
+    const labels = (control as HTMLInputElement | HTMLTextAreaElement).labels;
+    expect(labels?.[0]?.textContent).toContain("Value");
+  }
+
+  const describedBy = (control.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+  expect(describedBy.some((id) => textOf(id).includes(actionText))).toBe(true);
+}
 
 describe("PolicyActionItemComponent", () => {
   let component: PolicyActionItemComponent;
   let fixture: ComponentFixture<PolicyActionItemComponent>;
   let policyServiceMock: MockPolicyService;
+  let notificationService: MockNotificationService;
 
   const mockActionDetail: PolicyActionDetail = {
     type: "str",
@@ -53,16 +77,28 @@ describe("PolicyActionItemComponent", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PolicyActionItemComponent, MatSelectModule],
-      providers: [{ provide: PolicyService, useClass: MockPolicyService }]
+      providers: [
+        { provide: PolicyService, useClass: MockPolicyService },
+        { provide: NotificationService, useClass: MockNotificationService }
+      ]
     })
       .overrideComponent(PolicyActionItemComponent, {
         set: {
-          imports: [FormField, MockToggleGroupComponent, MatSelectModule, MatInputModule, HighlightPipe]
+          imports: [
+            FormField,
+            MockToggleGroupComponent,
+            MultiSelectOnlyComponent,
+            MatSelectModule,
+            MatInputModule,
+            HighlightPipe,
+            ErrorStateDirective
+          ]
         }
       })
       .compileComponents();
 
     policyServiceMock = TestBed.inject(PolicyService) as unknown as MockPolicyService;
+    notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
 
     fixture = TestBed.createComponent(PolicyActionItemComponent);
     component = fixture.componentInstance;
@@ -152,14 +188,186 @@ describe("PolicyActionItemComponent", () => {
     expect(component.currentAction().value).toBe("defaultVal");
   });
 
-  it("names the value input and the add button after the action", () => {
+  it("names the add button after the action and the value input after its Value label", () => {
     fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "A string" } });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector(".detail-value input[matInput]").getAttribute("aria-label")).toBe(
-      "testAction"
-    );
+    expectNamedByValueLabelAndDescribedBy(fixture.nativeElement.querySelector(".detail-value input[matInput]"), "testAction");
     expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Add testAction");
+  });
+
+  it("marks the value input of a str action as required for screen readers", () => {
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "A string" } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".detail-value input[matInput]").getAttribute("aria-required")).toBe(
+      "true"
+    );
+
+    fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "bool", desc: "A toggle" } });
+    fixture.detectChanges();
+
+    expect(component.valueForm().required()).toBe(false);
+  });
+
+  describe("required star", () => {
+    const star = (): Element | null => fixture.nativeElement.querySelector(".detail-text .required-marker");
+    const show = (detail: PolicyActionDetail) => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail });
+      fixture.detectChanges();
+    };
+
+    it("shows no required star for a bool action and for an empty list of values", () => {
+      show({ type: "bool", desc: "A toggle" });
+      expect(star()).toBeNull();
+
+      show({ type: "str", desc: "none", value: [] });
+      expect(star()).toBeNull();
+    });
+  });
+
+  describe("required marker on the value field", () => {
+    const field = (): HTMLElement | null => fixture.nativeElement.querySelector(".detail-value mat-form-field");
+    const labelOf = (): string => field()?.querySelector("mat-label")?.textContent?.replace("*", "").trim() ?? "";
+    const nativeStar = (): Element | null => field()?.querySelector(".mat-mdc-form-field-required-marker") ?? null;
+
+    it("puts no required marker next to the action name", () => {
+      for (const detail of [
+        { type: "str", desc: "A string" },
+        { type: "int", desc: "A number" },
+        { type: "str", desc: "many", value: ["1", "2", "3"] },
+        { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] },
+        { type: "str", desc: "switch", value: ["0", "1"] }
+      ] as PolicyActionDetail[]) {
+        fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: detail });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector(".detail-text .required-marker")).toBeNull();
+      }
+    });
+
+    it("labels the value of a typed action Value with the required marker and describes it by the action name", () => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "A string" } as PolicyActionDetail });
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("input")!, "testAction");
+    });
+
+    it("labels the value of a number action Value with the required marker and describes it by the action name", () => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "int", desc: "A number" } as PolicyActionDetail });
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("input")!, "testAction");
+    });
+
+    it("labels the select of an action with three or more options Value with the required marker", () => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "many", value: ["1", "2", "3"] } as PolicyActionDetail });
+        fixture.detectChanges();
+
+      expect(labelOf()).toBe("Value");
+      expect(nativeStar()).not.toBeNull();
+      expectNamedByValueLabelAndDescribedBy(field()!.querySelector("mat-select")!, "testAction");
+    });
+
+    it("labels the multi select Value with the required marker and describes it by the action name", () => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] } as PolicyActionDetail });
+        fixture.detectChanges();
+
+      const multi = fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-form-field");
+      expect(multi.querySelector("mat-label")?.textContent?.replace("*", "").trim()).toBe("Value");
+      expect(multi.querySelector(".mat-mdc-form-field-required-marker")).not.toBeNull();
+      expectNamedByValueLabelAndDescribedBy(multi.querySelector("mat-select"), "testAction");
+    });
+
+    it("shows a Value label with the required marker directly before the toggle group", () => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail: { type: "str", desc: "switch", value: ["0", "1"] } as PolicyActionDetail });
+        fixture.detectChanges();
+
+      const marker = fixture.nativeElement.querySelector(".detail-value app-toggle-group")?.previousElementSibling;
+      expect(marker?.classList.contains("required-marker")).toBe(true);
+      expect(marker?.getAttribute("aria-hidden")).toBe("true");
+      expect(marker?.previousElementSibling?.textContent?.trim()).toBe("Value");
+    });
+  });
+
+  describe("accessible name of the value control", () => {
+    const show = (detail: PolicyActionDetail) => {
+      fixture.componentRef.setInput("selectableAction", { ...defaultAction, detail });
+      fixture.detectChanges();
+    };
+
+    it("takes the name of a string input from the Value label and describes it by the action name", () => {
+      show({ type: "str", desc: "A string" });
+      expectNamedByValueLabelAndDescribedBy(fixture.nativeElement.querySelector(".detail-value input"), "testAction");
+    });
+
+    it("takes the name of a number input from the Value label and describes it by the action name", () => {
+      show({ type: "int", desc: "A number" });
+      expectNamedByValueLabelAndDescribedBy(fixture.nativeElement.querySelector(".detail-value input"), "testAction");
+    });
+
+    it("takes the name of a text area from the Value label and describes it by the action name", () => {
+      show({ type: "text", desc: "A text" });
+      expectNamedByValueLabelAndDescribedBy(
+        fixture.nativeElement.querySelector(".detail-value textarea"),
+        "testAction"
+      );
+    });
+
+    it("takes the name of a select with three or more values from the Value label and describes it by the action name", () => {
+      show({ type: "str", desc: "many", value: ["1", "2", "3"] });
+      expectNamedByValueLabelAndDescribedBy(fixture.nativeElement.querySelector(".detail-value mat-select"), "testAction");
+    });
+
+    it("takes the name of a multi select from the Value label and describes it by the action name", () => {
+      show({ type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] });
+      expectNamedByValueLabelAndDescribedBy(
+        fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select"),
+        "testAction"
+      );
+    });
+
+    it("gives every action row its own id for the action label", () => {
+      const first = fixture.nativeElement.querySelector(".detail-label") as HTMLElement;
+      const other = TestBed.createComponent(PolicyActionItemComponent);
+      other.componentRef.setInput("selectableAction", defaultAction);
+      other.componentRef.setInput("actionValue", "x");
+      other.detectChanges();
+      const second = other.nativeElement.querySelector(".detail-label") as HTMLElement;
+
+      expect(first.id).not.toBe("");
+      expect(second.id).not.toBe("");
+      expect(first.id).not.toBe(second.id);
+    });
+  });
+
+  it("tells screen readers that a choice from the options is required", () => {
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "many", value: ["1", "2", "3"] }
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector(".detail-value mat-select").getAttribute("aria-required")).toBe("true");
+
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "switch", value: ["0", "1"] }
+    });
+    fixture.detectChanges();
+    const toggleGroup = fixture.debugElement.query(By.directive(MockToggleGroupComponent));
+    expect(toggleGroup.componentInstance.required()).toBe(true);
+
+    fixture.componentRef.setInput("selectableAction", {
+      ...defaultAction,
+      detail: { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] }
+    });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select").getAttribute("aria-required")
+    ).toBe("true");
   });
 
   it("should emit actionAdd with explicit value when addAction is called with a value", () => {
@@ -284,12 +492,13 @@ describe("PolicyActionItemComponent", () => {
       ["int", "input", "7"],
       ["text", "textarea", "x"]
     ] as const)(
-      "enables the add button once the %s control holds a valid value",
+      "keeps the add button enabled and turns the value valid once the %s control holds a valid value",
       async (actionType, selector, text) => {
         setType(actionType);
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(addButton().disabled).toBe(true);
+        expect(component.valueForm().valid()).toBe(false);
+        expect(addButton().disabled).toBe(false);
 
         await type(control(selector), text);
 
@@ -298,13 +507,44 @@ describe("PolicyActionItemComponent", () => {
       }
     );
 
-    it("keeps an emptied number empty and the add button disabled instead of turning it into 0", async () => {
+    it("keeps an emptied number empty and invalid instead of turning it into 0", async () => {
       setType("int", "5");
       await type(control("input"), "");
 
       expect(component.currentAction().value).toBe("");
       expect(component.valueForm().valid()).toBe(false);
-      expect(addButton().disabled).toBe(true);
+      expect(addButton().disabled).toBe(false);
+    });
+
+    it("keeps Add enabled for an empty required value, adds nothing and focuses the value input", async () => {
+      setType("str");
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const spy = jest.spyOn(component.actionAdd, "emit");
+      expect(addButton().disabled).toBe(false);
+
+      addButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(control("input").closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(control("input"));
+    });
+
+    it("shows no warning when Add is clicked with an empty required value", async () => {
+      setType("str");
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      addButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(control("input").closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+      expect(notificationService.warning).not.toHaveBeenCalled();
     });
 
     it("rejects a non-integer number", async () => {
@@ -329,7 +569,8 @@ describe("PolicyActionItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toContain("parse");
-      expect(addButton().disabled).toBe(true);
+      expect(component.valueForm().valid()).toBe(false);
+      expect(addButton().disabled).toBe(false);
     });
 
     it("reports a blank string as invalid with the invalidValue kind", async () => {
@@ -346,7 +587,7 @@ describe("PolicyActionItemComponent", () => {
 
     it("does not add on Enter while the value is blank", () => {
       setType("str");
-      const spy = jest.spyOn(component, "addAction");
+      const spy = jest.spyOn(component.actionAdd, "emit");
 
       control("input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
@@ -395,13 +636,19 @@ describe("PolicyActionItemComponent", () => {
       expect(spy).not.toHaveBeenCalled();
     });
 
-    it.each(["str", "int", "text"] as const)("disables the add button while the %s value is invalid", (actionType) => {
-      policyServiceMock.actionValueIsValid.mockReturnValue(false);
-      setType(actionType, "x");
+    it.each(["str", "int", "text"] as const)(
+      "keeps the add button enabled but adds nothing while the %s value is invalid",
+      (actionType) => {
+        policyServiceMock.actionValueIsValid.mockReturnValue(false);
+        setType(actionType, "x");
+        const spy = jest.spyOn(component.actionAdd, "emit");
 
-      const button = fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement;
-      expect(button.disabled).toBe(true);
-    });
+        const button = fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement;
+        expect(button.disabled).toBe(false);
+        button.click();
+        expect(spy).not.toHaveBeenCalled();
+      }
+    );
 
     it.each([
       ["str", "input"],
@@ -525,7 +772,7 @@ describe("PolicyActionItemComponent", () => {
     });
   });
 
-  it("should not call addAction on Enter key if input is invalid", () => {
+  it("should not add the action on Enter key if input is invalid", () => {
     policyServiceMock.actionValueIsValid.mockReturnValue(false);
     fixture.componentRef.setInput("selectableAction", {
       ...defaultAction,
@@ -533,7 +780,7 @@ describe("PolicyActionItemComponent", () => {
     });
     fixture.detectChanges();
 
-    const spy = jest.spyOn(component, "addAction");
+    const spy = jest.spyOn(component.actionAdd, "emit");
     const input = fixture.debugElement.query(By.css("input"));
 
     input.triggerEventHandler("keydown.enter", {});
@@ -660,6 +907,41 @@ describe("PolicyActionItemComponent", () => {
 
     const select = fixture.debugElement.query(By.css("mat-select"));
     expect(select).toBeTruthy();
+  });
+
+  describe("incomplete add row", () => {
+    it("focuses the toggle group and marks it invalid when adding without a value", () => {
+      fixture.componentRef.setInput("selectableAction", {
+        ...defaultAction,
+        detail: { type: "str", desc: "switch", value: ["0", "1"] }
+      });
+      fixture.componentRef.setInput("actionValue", "");
+      fixture.detectChanges();
+      const toggleGroup = fixture.debugElement.query(By.directive(MockToggleGroupComponent));
+      expect(toggleGroup.componentInstance.invalid()).toBe(false);
+
+      fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(toggleGroup.componentInstance.focus).toHaveBeenCalled();
+      expect(toggleGroup.componentInstance.invalid()).toBe(true);
+    });
+
+    it("marks the multi select invalid when adding with an empty selection", () => {
+      fixture.componentRef.setInput("selectableAction", {
+        ...defaultAction,
+        detail: { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] }
+      });
+      fixture.componentRef.setInput("actionValue", "");
+      fixture.detectChanges();
+      const multiSelect = fixture.debugElement.query(By.directive(MultiSelectOnlyComponent));
+      expect(multiSelect.componentInstance.invalid()).toBe(false);
+
+      fixture.debugElement.query(By.css("button[mat-icon-button]")).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(multiSelect.componentInstance.invalid()).toBe(true);
+    });
   });
 
   describe("selectedItems", () => {

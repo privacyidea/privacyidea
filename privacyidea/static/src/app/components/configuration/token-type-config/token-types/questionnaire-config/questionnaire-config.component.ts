@@ -55,7 +55,13 @@ export class QuestionnaireConfigComponent {
   config = input.required<TokenTypeConfigForm>();
   questionKeys = input.required<string[]>();
   expanded = input<boolean>(false);
-  protected readonly panel = panelCompleteness(this.config, () => [QUESTION_NUMBER_OF_ANSWERS, ...this.questionKeys()]);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(
+    this.config,
+    () => [QUESTION_NUMBER_OF_ANSWERS, ...this.questionKeys()],
+    this.refusedSaves
+  );
 
   addQuestionRequest = output<void>();
   deleteRequest = output<string>();

@@ -65,6 +65,61 @@ describe("MultiSelectOnlyComponent", () => {
     });
   });
 
+  describe("required", () => {
+    it("tells screen readers the selection is required when required is set", () => {
+      const select = (): HTMLElement => fixture.nativeElement.querySelector("mat-select");
+      expect(select().getAttribute("aria-required")).toBe("false");
+
+      fixture.componentRef.setInput("required", true);
+      fixture.detectChanges();
+
+      expect(select().getAttribute("aria-required")).toBe("true");
+    });
+  });
+
+  describe("description", () => {
+    it("adds a given describedby id to the aria-describedby of the select", () => {
+      fixture.componentRef.setInput("ariaDescribedby", "policy-action-label-7");
+      fixture.detectChanges();
+
+      const describedBy = fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? "";
+      expect(describedBy.split(" ")).toContain("policy-action-label-7");
+    });
+
+    it("keeps the hint in the aria-describedby of the select next to a given describedby id", () => {
+      fixture.componentRef.setInput("hint", "Only some items");
+      fixture.componentRef.setInput("ariaDescribedby", "policy-action-label-7");
+      fixture.detectChanges();
+
+      const hint: HTMLElement = fixture.nativeElement.querySelector("mat-hint");
+      const describedBy = (fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? "").split(" ");
+      expect(describedBy).toContain("policy-action-label-7");
+      expect(describedBy).toContain(hint.id);
+    });
+  });
+
+
+  describe("invalid", () => {
+    const field = (): HTMLElement => fixture.nativeElement.querySelector("mat-form-field");
+    const select = (): HTMLElement => fixture.nativeElement.querySelector("mat-select");
+
+    it("shows the field in the error state and tells screen readers when invalid is set", () => {
+      fixture.componentRef.setInput("invalid", true);
+      fixture.detectChanges();
+
+      expect(field().classList).toContain("mat-form-field-invalid");
+      expect(select().getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("shows no error state when invalid is not set", () => {
+      fixture.componentRef.setInput("invalid", false);
+      fixture.detectChanges();
+
+      expect(field().classList).not.toContain("mat-form-field-invalid");
+      expect(select().getAttribute("aria-invalid")).not.toBe("true");
+    });
+  });
+
   describe("Computed Signals & State", () => {
     it("should remove duplicates from items", () => {
       fixture.componentRef.setInput("items", ["A", "B", "A", "C", "B"]);

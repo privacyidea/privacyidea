@@ -427,20 +427,22 @@ describe("EventEditPageComponent — edit mode", () => {
       expect(component.getSaveParameters().abort_on_error).toBe(true);
     });
 
-    it("should enable the save button only if the event handler can be saved", () => {
+    it("should keep the save button enabled while the event handler cannot be saved", () => {
       const save = () => fixture.nativeElement.querySelector("button.action-button-primary") as HTMLButtonElement;
-      expect(save().disabled).toBe(false);
+      expect(component.canSave()).toBe(true);
       type("");
-      expect(save().disabled).toBe(true);
+      expect(component.canSave()).toBe(false);
+      expect(save().disabled).toBe(false);
     });
 
-    it("should disable the save button while only the options of the action are invalid", () => {
+    it("should block saving, with the save button enabled, while only the options of the action are invalid", () => {
       const save = () => fixture.nativeElement.querySelector("button.action-button-primary") as HTMLButtonElement;
-      expect(save().disabled).toBe(false);
+      expect(component.canSave()).toBe(true);
       component.validOptions.set(false);
       fixture.detectChanges();
       expect(component.editForm().valid()).toBe(true);
-      expect(save().disabled).toBe(true);
+      expect(component.canSave()).toBe(false);
+      expect(save().disabled).toBe(false);
     });
   });
 
@@ -765,6 +767,47 @@ describe("EventEditPageComponent — create new mode", () => {
     expect(kinds(component.editForm.handlermodule())).toEqual(["required"]);
     expect(component.canSave()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain("Selecting a handler module is required.");
+  });
+
+  describe("a click on Save of an invalid event handler", () => {
+    const saveButton = () => fixture.nativeElement.querySelector("button.action-button-primary") as HTMLButtonElement;
+    const flush = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const errorTexts = (): string =>
+      Array.from(fixture.nativeElement.querySelectorAll("mat-error"))
+        .map((el) => (el as HTMLElement).textContent)
+        .join("|");
+
+    it("keeps Save enabled on a fresh event and focuses the name field on click", async () => {
+      expect(saveButton().disabled).toBe(false);
+
+      saveButton().click();
+      await flush();
+
+      expect(mockEventService.saveEventHandler).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[type="text"]'));
+    });
+
+    it("shows the missing action error when Save is clicked without an action", async () => {
+      component.editForm.name().controlValue.set("TestHandler");
+      component.editForm.position().controlValue.set("pre");
+      component.setNewEvents(["eventA"]);
+      // The conditions tab is open, so the action select is not rendered until the page switches back.
+      (fixture.nativeElement.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
+      await flush();
+      expect(errorTexts()).not.toContain("Selecting an action is required.");
+
+      saveButton().click();
+      await flush();
+
+      expect(mockEventService.saveEventHandler).not.toHaveBeenCalled();
+      expect(errorTexts()).toContain("Selecting an action is required.");
+      const openTab = fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]');
+      expect(openTab?.textContent).toContain("ACTION");
+    });
   });
 
   describe("abort on error", () => {

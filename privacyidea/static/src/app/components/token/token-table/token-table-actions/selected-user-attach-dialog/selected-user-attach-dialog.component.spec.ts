@@ -192,14 +192,36 @@ describe("SelectedUserAssignDialogComponent", () => {
   });
 
   describe("primary action", () => {
-    it("is disabled until realm, user and matching pins are valid", () => {
-      expect(component.actions()[0].disabled).toBe(true);
+    it("stays enabled, and the form is valid only with realm, user and matching pins", () => {
+      expect(component.actions()[0].disabled).toBeFalsy();
+      expect(component.form().valid()).toBe(false);
       fillValid();
-      expect(component.actions()[0].disabled).toBe(false);
+      expect(component.form().valid()).toBe(true);
       component.model.update((m) => ({ ...m, pinRepeat: "b" }));
-      expect(component.actions()[0].disabled).toBe(true);
+      expect(component.actions()[0].disabled).toBeFalsy();
+      expect(component.form().valid()).toBe(false);
       component.model.update((m) => ({ ...m, pinRepeat: m.pin, realm: "" }));
-      expect(component.actions()[0].disabled).toBe(true);
+      expect(component.actions()[0].disabled).toBeFalsy();
+      expect(component.form().valid()).toBe(false);
+    });
+  });
+
+  describe("confirm button", () => {
+    it("keeps confirm enabled without a user and focuses the realm on click", async () => {
+      component.model.update((m) => ({ ...m, realm: "" }));
+      fixture.detectChanges();
+      const confirm = fixture.debugElement.query(By.css(".pi-dialog-footer .action-button-primary"))
+        .nativeElement as HTMLButtonElement;
+
+      expect(confirm.disabled).toBe(false);
+      confirm.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.dialogRef.close).not.toHaveBeenCalled();
+      expect(component.form.realm().touched()).toBe(true);
+      expect(document.activeElement).toBe(fixture.debugElement.query(By.directive(MatSelect)).nativeElement);
     });
   });
 

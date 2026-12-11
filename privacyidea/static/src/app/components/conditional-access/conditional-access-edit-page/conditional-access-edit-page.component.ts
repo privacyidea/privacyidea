@@ -63,7 +63,7 @@ import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.s
 import { normalizeDateTimeString } from "@utils/date-format.utils";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, markRequired, requiredNonBlank, requiredNonEmptyArray } from "@utils/form-rules.utils";
-import { hasError, touchAll } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { ConditionalAccessConditionsComponent } from "./conditions/conditional-access-conditions.component";
 import { ConditionalAccessStagesListComponent } from "./stages-list/conditional-access-stages-list.component";
 import {
@@ -121,6 +121,7 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private editPolicyId: string | null = null;
@@ -279,6 +280,9 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
   // The name of the policy while its save request runs. A new policy keeps no id once saved, and the reloaded list
   // already holds it, so the name being saved is not reported as a clash with the policy itself.
   protected readonly savingName = signal<string | null>(null);
+  // Set by the first click on Save. The list of what blocks saving stays hidden until then, so a fresh page opens
+  // without an error box, and it is not reset, so it reads as the error summary of every later invalid change.
+  protected readonly saveAttempted = signal(false);
   // Names are unique across policies and the backend rejects a second one, so this surfaces the policy that
   // already carries the name. The comparison ignores case and surrounding spaces because the backend strips the
   // name and MySQL and MariaDB ignore case, so the clash is caught where the backend would treat both names as one.
@@ -431,9 +435,6 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
         this.isNewPolicy.set(true);
         this.editPolicyId = null;
         this.loadPolicy(EMPTY_CONDITIONAL_ACCESS_POLICY);
-        // A brand-new policy starts with empty required fields (name, priority, tracked event types); touching the
-        // form shows each "required" hint from the start instead of only after the field has been left.
-        void touchAll(this.policyForm);
         this.applyCopyDraft(history.state?.[COPY_DRAFT_STATE_KEY]);
       }
     });
@@ -613,6 +614,7 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
     if (this.savingName() !== null) {
       return Promise.resolve(false);
     }
+    this.saveAttempted.set(true);
     // The pending-changes dialog enables its save button on the state from when it opened, so a collision that
     // the policy list revealed since then is caught here.
     if (this.nameConflict()) {
@@ -621,9 +623,10 @@ export class ConditionalAccessEditPageComponent implements OnDestroy {
       );
       return Promise.resolve(false);
     }
-    // The keyboard and pending-changes paths reach here without the disabled Save button in between.
+    // Save stays clickable on an invalid form, and the pending-changes dialog reaches here as well. Either way every
+    // field shows its error.
     if (!this.policyForm().valid()) {
-      void touchAll(this.policyForm);
+      this.revealInvalid(this.policyForm);
       return Promise.resolve(false);
     }
     this.savingName.set(this.editPolicy().name);

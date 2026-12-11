@@ -207,10 +207,17 @@ describe("MachineResolverDetailsComponent", () => {
       expect(saveButton.disabled).toBe(false);
     });
 
-    it("keeps the save button disabled while the tab is invalid", async () => {
+    it("keeps Save enabled while the tab is invalid and focuses the first invalid field on click", async () => {
       await typeName("res1");
       const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush();
+      await fixture.whenStable();
+
+      expect(machineResolverServiceMock.postMachineResolver).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputByPlaceholder("/etc/hosts"));
     });
 
     it("feeds the typed filename of the tab into the data to save", async () => {
@@ -249,17 +256,17 @@ describe("MachineResolverDetailsComponent", () => {
       );
     });
 
-    it("disables the save button when the type is switched from a valid hosts tab to an empty ldap tab", async () => {
+    it("keeps the save button enabled when the type is switched from a valid hosts tab to an empty ldap tab", async () => {
       await fillValidHostsResolver();
       const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
       expect(saveButton.disabled).toBe(false);
       component.onMachineResolverTypeChange("ldap");
       await flush();
       expect(component.canSaveMachineResolver()).toBe(false);
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
       component.onMachineResolverTypeChange("hosts");
       await flush();
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
       await typeFilename("/etc/hosts");
       expect(saveButton.disabled).toBe(false);
     });

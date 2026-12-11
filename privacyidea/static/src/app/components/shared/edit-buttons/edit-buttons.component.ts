@@ -24,7 +24,10 @@ export interface EditableElement<V = unknown> {
   keyMap: { key: string };
   isEditing: WritableSignal<boolean>;
   value: V;
-  /** False while the edited value must not be saved; the save button is disabled then. Absent means saveable. */
+  /**
+   * False while the edited value must not be saved; a save then reveals the invalid fields instead. Absent means
+   * saveable.
+   */
   valid?: Signal<boolean>;
 }
 

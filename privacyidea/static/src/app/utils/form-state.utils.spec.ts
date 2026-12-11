@@ -16,10 +16,70 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { signal } from "@angular/core";
-import { TestBed } from "@angular/core/testing";
-import { FieldTree, form, required } from "@angular/forms/signals";
-import { blurErrorStateMatcher, clearField, hasError, touchAll } from "./form-state.utils";
+import { Component, signal } from "@angular/core";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { FieldTree, FormField, form, pattern, required } from "@angular/forms/signals";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatInputModule } from "@angular/material/input";
+import { NotificationService } from "@services/notification/notification.service";
+import { MockNotificationService } from "@testing/mock-services";
+import {
+  blurErrorStateMatcher,
+  clearField,
+  focusFirstInvalid,
+  hasError,
+  injectRevealInvalid,
+  touchAll
+} from "./form-state.utils";
+
+@Component({
+  selector: "app-reveal-host",
+  imports: [FormField, MatFormFieldModule, MatInputModule],
+  template: `
+    <input
+      id="skipped"
+      aria-invalid="true"
+      disabled />
+    <mat-form-field>
+      <input
+        id="first"
+        matInput
+        [formField]="form.first" />
+    </mat-form-field>
+    <mat-form-field>
+      <input
+        id="second"
+        matInput
+        [formField]="form.second" />
+    </mat-form-field>
+    <mat-form-field>
+      <input
+        id="third"
+        matInput
+        [formField]="form.third" />
+    </mat-form-field>
+  `
+})
+class RevealHostComponent {
+  readonly model = signal({ first: "", second: "", third: "" });
+  readonly form = form(this.model, (f) => {
+    required(f.first);
+    required(f.second);
+    required(f.third);
+  });
+  /** An empty required field next to a filled field that violates a pattern. */
+  readonly mixedForm = form(signal({ empty: "", bad: "abc" }), (f) => {
+    required(f.empty);
+    pattern(f.bad, /^\d+$/);
+  });
+  /** Only a filled field that violates a pattern, no required error. */
+  readonly invalidOnlyForm = form(signal({ bad: "abc" }), (f) => {
+    pattern(f.bad, /^\d+$/);
+  });
+  readonly reveal = injectRevealInvalid();
+  readonly revealSilent = injectRevealInvalid({ warning: false });
+  readonly revealCustom = injectRevealInvalid({ warning: "Custom warning." });
+}
 
 describe("form-state.utils", () => {
   interface Model {
@@ -175,6 +235,213 @@ describe("form-state.utils", () => {
       expect(matcher.isErrorState(control(false, true), null)).toBe(false);
       expect(matcher.isErrorState(control(true, false), null)).toBe(false);
       expect(matcher.isErrorState(null, null)).toBe(false);
+    });
+  });
+
+  describe("reveal helpers", () => {
+    let fixture: ComponentFixture<RevealHostComponent>;
+    let host: RevealHostComponent;
+    let notification: MockNotificationService;
+    const input = (id: string): HTMLInputElement => fixture.nativeElement.querySelector(`#${id}`);
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [RevealHostComponent],
+        providers: [{ provide: NotificationService, useClass: MockNotificationService }]
+      }).compileComponents();
+      notification = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+      fixture = TestBed.createComponent(RevealHostComponent);
+      host = fixture.componentInstance;
+      await render();
+    });
+
+    describe("focusFirstInvalid", () => {
+      it("focusFirstInvalid focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
+        host.model.set({ first: "ok", second: "", third: "" });
+        await touchAll(host.form);
+        await render();
+
+        expect(focusFirstInvalid(fixture.nativeElement)).toBe(true);
+        expect(document.activeElement).toBe(input("second"));
+      });
+
+      it("returns false and focuses nothing when no control is invalid", async () => {
+        host.model.set({ first: "a", second: "b", third: "c" });
+        await touchAll(host.form);
+        await render();
+        input("third").blur();
+
+        expect(focusFirstInvalid(fixture.nativeElement)).toBe(false);
+        expect(document.activeElement).not.toBe(input("first"));
+      });
+
+      it("skips an invalid control inside an inert ancestor and focuses the next focusable invalid control", () => {
+        const root = document.createElement("div");
+        root.innerHTML =
+          '<div inert><div class="mat-form-field-invalid"><input id="live-check-inert" /></div></div>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-visible" /></div>';
+        document.body.appendChild(root);
+
+        try {
+          expect(focusFirstInvalid(root)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-visible");
+        } finally {
+          root.remove();
+        }
+      });
+
+      it("does not skip a control in a closed expansion panel, whose content is inert only until the panel opens", () => {
+        const panel = document.createElement("div");
+        panel.className = "mat-expansion-panel";
+        panel.innerHTML =
+          '<div class="mat-expansion-panel-content-wrapper" inert>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-panel" /></div></div>' +
+          '<div class="mat-form-field-invalid"><input id="live-check-later" /></div>';
+        document.body.appendChild(panel);
+
+        try {
+          expect(focusFirstInvalid(panel)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-panel");
+        } finally {
+          panel.remove();
+        }
+      });
+
+      it("focuses the tabbable button of an invalid button toggle group", () => {
+        const root = document.createElement("div");
+        root.innerHTML =
+          '<mat-button-toggle-group aria-invalid="true" role="group">' +
+          '<button class="mat-button-toggle-button" tabindex="-1" id="live-check-t1">x</button>' +
+          '<button class="mat-button-toggle-button" tabindex="0" id="live-check-t2">y</button>' +
+          "</mat-button-toggle-group>";
+        document.body.appendChild(root);
+
+        try {
+          expect(focusFirstInvalid(root)).toBe(true);
+          expect(document.activeElement?.id).toBe("live-check-t2");
+        } finally {
+          root.remove();
+        }
+      });
+
+      it("focuses a field in an expansion panel that is still opening once the panel has opened", () => {
+        const panel = document.createElement("div");
+        panel.className = "mat-expansion-panel";
+        panel.innerHTML =
+          '<div class="mat-expansion-panel-content"><div class="mat-form-field-invalid"><input /></div></div>';
+        document.body.appendChild(panel);
+        const field = panel.querySelector("input")!;
+        // A browser ignores focus() while the panel content is still inert or hidden at the start of its transition.
+        let opening = true;
+        const realFocus = field.focus.bind(field);
+        field.focus = (options?: FocusOptions) => (opening ? undefined : realFocus(options));
+
+        try {
+          expect(focusFirstInvalid(panel)).toBe(true);
+          expect(document.activeElement).not.toBe(field);
+
+          opening = false;
+          const content = panel.querySelector(".mat-expansion-panel-content")!;
+          content.dispatchEvent(new Event("transitionend", { bubbles: true }));
+
+          expect(document.activeElement).toBe(field);
+        } finally {
+          panel.remove();
+        }
+      });
+    });
+
+    describe("injectRevealInvalid", () => {
+      it("injectRevealInvalid touches every target and then focuses the first invalid field", async () => {
+        const callback = jest.fn();
+        expect(host.form.first().touched()).toBe(false);
+        expect(host.form.second().touched()).toBe(false);
+
+        host.reveal(host.form, callback, null, undefined);
+        await render();
+
+        expect(host.form.first().touched()).toBe(true);
+        expect(host.form.second().touched()).toBe(true);
+        expect(host.form.third().touched()).toBe(true);
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(input("first"));
+      });
+
+      it("names the required fields in the warning when a required field is empty", () => {
+        host.reveal(host.form);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      });
+
+      it("names both when an empty required field comes with a filled invalid one", () => {
+        host.reveal(host.mixedForm);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("asks to correct the entries when only a filled field is invalid", () => {
+        host.reveal(host.invalidOnlyForm);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+      });
+
+      it("shows the combined warning when the only target is a callback", () => {
+        host.reveal(jest.fn());
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("shows the combined warning when there are no targets", () => {
+        host.reveal();
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("shows the combined warning when a form with only an invalid value comes with a callback", () => {
+        host.reveal(host.invalidOnlyForm, jest.fn());
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
+      });
+
+      it("names the required fields when a form with a required error comes with a callback", () => {
+        host.reveal(host.form, jest.fn());
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      });
+
+      it("shows no warning when the warning is turned off", () => {
+        host.revealSilent(host.form);
+
+        expect(host.form.first().touched()).toBe(true);
+        expect(notification.warning).not.toHaveBeenCalled();
+      });
+
+      it("shows a custom warning text instead of the common one", () => {
+        host.revealCustom(host.form);
+
+        expect(notification.warning).toHaveBeenCalledTimes(1);
+        expect(notification.warning).toHaveBeenCalledWith("Custom warning.");
+      });
     });
   });
 });

@@ -40,7 +40,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ResolverData, ResolverService, ResolverType } from "@services/resolver/resolver.service";
 import { ERR, identifierName, RESOLVER_RESERVED_NAMES } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { finalize } from "rxjs";
 import { EntraidResolverComponent } from "./entraid-resolver/entraid-resolver.component";
 import { HttpResolverComponent } from "./http-resolver/http-resolver.component";
@@ -102,6 +102,8 @@ export class UserNewResolverComponent implements OnDestroy {
   private readonly _route = inject(ActivatedRoute);
   private readonly _dialogService: DialogServiceInterface = inject(DialogService);
   private readonly _pendingChangesService = inject(PendingChangesService);
+  private readonly _revealInvalid = injectRevealInvalid();
+  private readonly _revealInvalidSilent = injectRevealInvalid({ warning: false });
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   private _editInitialized = false;
@@ -251,10 +253,21 @@ export class UserNewResolverComponent implements OnDestroy {
     }
   }
 
+  // Touches the name and the fields of the active resolver type, so each shows its error, and focuses the first one.
+  // The silent reveal is for a branch that shows its own warning.
+  private _revealInvalidFields(reveal = this._revealInvalid): void {
+    reveal(this.resolverNameForm, () => void this._activeResolver()?.touchAll());
+  }
+
   async onSave(): Promise<boolean> {
     const name = this.resolverNameModel().resolverName.trim();
     if (!name) {
+      this._revealInvalidFields(this._revealInvalidSilent);
       this._notificationService.warning($localize`:@@resolver.pleaseEnterResolver:Please enter a resolver name.`);
+      return false;
+    }
+    if (!this.resolverNameForm.resolverName().valid()) {
+      this._revealInvalidFields();
       return false;
     }
     if (!this.resolverType()) {
@@ -262,7 +275,7 @@ export class UserNewResolverComponent implements OnDestroy {
       return false;
     }
     if (this.isAdditionalFieldsInvalid) {
-      this._notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
+      this._revealInvalidFields();
       return false;
     }
 
@@ -352,7 +365,7 @@ export class UserNewResolverComponent implements OnDestroy {
     }
 
     if (this.isAdditionalFieldsInvalid) {
-      this._notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
+      this._revealInvalid(() => void this._activeResolver()?.touchAll());
       return;
     }
 

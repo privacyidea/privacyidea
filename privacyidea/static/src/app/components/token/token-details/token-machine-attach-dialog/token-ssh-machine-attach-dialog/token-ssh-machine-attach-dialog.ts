@@ -34,6 +34,7 @@ import { MatInputModule } from "@angular/material/input";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface SshMachineAssignDialogData {
   tokenSerial: string;
@@ -167,6 +168,8 @@ export class TokenSshMachineAssignDialogComponent extends AbstractDialogComponen
     required(f);
   });
 
+  private readonly revealInvalid = injectRevealInvalid();
+
   isFormValid = computed(
     () => this.selectedMachineForm().valid() && this.selectedServiceIdForm().valid() && this.selectedUserForm().valid()
   );
@@ -180,9 +183,7 @@ export class TokenSshMachineAssignDialogComponent extends AbstractDialogComponen
 
   onAssign() {
     if (!this.isFormValid()) {
-      this.selectedMachineForm().markAsTouched();
-      this.selectedServiceIdForm().markAsTouched();
-      this.selectedUserForm().markAsTouched();
+      this.revealInvalid(this.selectedMachineForm, this.selectedServiceIdForm, this.selectedUserForm);
       return;
     }
     const machine = this.selectedMachineValue();
