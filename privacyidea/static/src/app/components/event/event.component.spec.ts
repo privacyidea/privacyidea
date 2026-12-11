@@ -747,7 +747,8 @@ describe("EventComponent", () => {
       expect(mockEventService.updateOrdering).not.toHaveBeenCalled();
       expect(input.value).toBe("1");
       expect(notificationService.warning).toHaveBeenCalledWith(
-        "The ordering has to be a whole number between 0 and 2147483647."
+        "The ordering has to be a whole number between 0 and 2147483647.",
+        { persistent: false }
       );
     });
 

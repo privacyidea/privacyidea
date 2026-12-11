@@ -21,6 +21,7 @@ import { ElementRef, inject, Injectable, LOCALE_ID } from "@angular/core";
 import { pluralize } from "@utils/i18n.utils";
 import { MatSnackBar, MatSnackBarRef } from "@angular/material/snack-bar";
 import { Subscription, timer } from "rxjs";
+import { NotificationSnackbarComponent } from "@components/shared/notification-snackbar/notification-snackbar.component";
 
 export type NotificationSeverity = "success" | "warning" | "error" | "info";
 
@@ -28,6 +29,16 @@ interface QueuedNotification {
   severity: NotificationSeverity;
   message: string;
   duration?: number;
+  persistent: boolean;
+}
+
+export interface NotificationOptions {
+  duration?: number;
+  /**
+   * Errors and warnings stay until the user closes them. `false` makes one time out like the other
+   * severities, for a message that must not outlive its cause. It is still announced assertively.
+   */
+  persistent?: boolean;
 }
 
 export interface NotificationServiceInterface {
@@ -35,13 +46,22 @@ export interface NotificationServiceInterface {
   timerSub: Subscription;
   startTime: number;
 
-  success(message: string, options?: { duration?: number }): void;
+  success(message: string, options?: NotificationOptions): void;
 
-  error(message: string, options?: { duration?: number }): void;
+  error(message: string, options?: NotificationOptions): void;
 
-  warning(message: string, options?: { duration?: number }): void;
+  warning(message: string, options?: NotificationOptions): void;
 
-  info(message: string, options?: { duration?: number }): void;
+  info(message: string, options?: NotificationOptions): void;
+
+  /** Closes the notification on screen, including a persistent one, and drops the ones still waiting. */
+  clear(): void;
+
+  /**
+   * Removes one message from the notifications still waiting and from a notification on screen that stays until
+   * closed. The other messages of that notification stay on screen; it closes when none is left.
+   */
+  dismiss(message: string): void;
 
   handleResourceError(error: Error | undefined, subject: string): void;
 }
@@ -57,25 +77,61 @@ export class NotificationService implements NotificationServiceInterface {
   private _totalDuration = 5000;
   private _queue: QueuedNotification[] = [];
   private _flushTimer: ReturnType<typeof setTimeout> | undefined;
+  // The notification on screen while it has no timer: errors and warnings stay until the user closes them.
+  private _persistent:
+    { ref: MatSnackBarRef<NotificationSnackbarComponent>; entries: QueuedNotification[] } | undefined;
+  // The notification on screen, whether it has a timer or not.
+  private activeRef: MatSnackBarRef<NotificationSnackbarComponent> | undefined;
+  // What currently holds the countdown of a timed notification (the pointer, the keyboard focus).
+  private readonly _holds = new Set<"hover" | "focus">();
 
   remainingTime: number = this._totalDuration;
   timerSub = new Subscription();
   startTime = 0;
 
-  success(message: string, options?: { duration?: number }): void {
-    this._enqueue("success", message, options?.duration);
+  success(message: string, options?: NotificationOptions): void {
+    this._enqueue("success", message, options);
   }
 
-  error(message: string, options?: { duration?: number }): void {
-    this._enqueue("error", message, options?.duration);
+  error(message: string, options?: NotificationOptions): void {
+    this._enqueue("error", message, options);
   }
 
-  warning(message: string, options?: { duration?: number }): void {
-    this._enqueue("warning", message, options?.duration);
+  warning(message: string, options?: NotificationOptions): void {
+    this._enqueue("warning", message, options);
   }
 
-  info(message: string, options?: { duration?: number }): void {
-    this._enqueue("info", message, options?.duration);
+  info(message: string, options?: NotificationOptions): void {
+    this._enqueue("info", message, options);
+  }
+
+  clear(): void {
+    if (this._flushTimer !== undefined) {
+      clearTimeout(this._flushTimer);
+      this._flushTimer = undefined;
+    }
+    this._queue = [];
+    this._clearTimer();
+    this._holds.clear();
+    const ref = this.activeRef;
+    this._persistent = undefined;
+    this.activeRef = undefined;
+    ref?.dismiss();
+  }
+
+  dismiss(message: string): void {
+    this._queue = this._queue.filter((m) => m.message !== message);
+    const shown = this._persistent;
+    if (!shown?.entries.some((m) => m.message === message)) return;
+    // Like any other change to the snackbar, this drops the timed messages merged into it.
+    const rest = shown.entries.filter((m) => m.persistent && m.message !== message);
+    if (rest.length > 0) {
+      this._show(rest);
+      return;
+    }
+    this._persistent = undefined;
+    this.activeRef = undefined;
+    shown.ref.dismiss();
   }
 
   handleResourceError(error: Error | undefined, subject: string): void {
@@ -86,8 +142,9 @@ export class NotificationService implements NotificationServiceInterface {
     }
   }
 
-  private _enqueue(severity: NotificationSeverity, message: string, duration?: number): void {
-    this._queue.push({ severity, message, duration });
+  private _enqueue(severity: NotificationSeverity, message: string, options?: NotificationOptions): void {
+    const persistent = (severity === "error" || severity === "warning") && options?.persistent !== false;
+    this._queue.push({ severity, message, duration: options?.duration, persistent });
     if (this._flushTimer !== undefined) {
       clearTimeout(this._flushTimer);
     }
@@ -101,16 +158,33 @@ export class NotificationService implements NotificationServiceInterface {
     const queue = this._queue;
     this._queue = [];
 
-    if (queue.length === 1) {
-      const m = queue[0];
-      this._open(m.message, `${m.severity}-snackbar`, m.duration);
+    // A persistent message that is still on screen and that nobody closed yet is kept, so a later notification never
+    // replaces it. A timed message merged into that snackbar is not kept, so it does not outlive its cause.
+    const shown = this._persistent?.entries ?? [];
+    const open = shown.filter((m) => m.persistent);
+    const isOpen = (m: QueuedNotification) => open.some((o) => o.severity === m.severity && o.message === m.message);
+    // The same message reported more than once within the batch is listed once.
+    const added: QueuedNotification[] = [];
+    for (const m of queue) {
+      if (!isOpen(m) && !added.some((a) => a.severity === m.severity && a.message === m.message)) added.push(m);
+    }
+    // Every queued message is already on screen: reopening the same text would animate and announce it again.
+    if (added.length === 0) return;
+    this._show([...open, ...added]);
+  }
+
+  /** Opens one snackbar that lists the given messages, grouped by severity when there is more than one. */
+  private _show(entries: QueuedNotification[]): void {
+    if (entries.length === 1) {
+      const m = entries[0];
+      this._open(m.message, m.severity, [m], m.duration);
       return;
     }
 
     const order: NotificationSeverity[] = ["error", "warning", "success", "info"];
     const groups = new Map<NotificationSeverity, string[]>();
     for (const sev of order) groups.set(sev, []);
-    for (const m of queue) groups.get(m.severity)!.push(m.message);
+    for (const m of entries) groups.get(m.severity)!.push(m.message);
 
     const highest = order.find((s) => groups.get(s)!.length > 0)!;
 
@@ -122,10 +196,10 @@ export class NotificationService implements NotificationServiceInterface {
       for (const msg of msgs) sections.push(`• ${msg}`);
     }
 
-    const baseDuration = Math.max(...queue.map((m) => m.duration ?? this._totalDuration));
-    const totalDuration = Math.min(baseDuration + (queue.length - 1) * 500, this._maxBatchedDuration);
+    const baseDuration = Math.max(...entries.map((m) => m.duration ?? this._totalDuration));
+    const totalDuration = Math.min(baseDuration + (entries.length - 1) * 500, this._maxBatchedDuration);
 
-    this._open(sections.join("\n"), `${highest}-snackbar`, totalDuration);
+    this._open(sections.join("\n"), highest, entries, totalDuration);
   }
 
   private _headerFor(severity: NotificationSeverity, count: number): string {
@@ -161,24 +235,58 @@ export class NotificationService implements NotificationServiceInterface {
     });
   }
 
-  private _open(message: string, panelClass: string, duration?: number): void {
-    const totalDuration = duration ?? this._totalDuration;
-    const snackBarRef = this.snackBar.open(message, $localize`:@@common.close:Close`, {
+  private _open(
+    message: string,
+    severity: NotificationSeverity,
+    entries: QueuedNotification[],
+    duration?: number
+  ): void {
+    // Stays until closed while any of its messages is persistent.
+    const persistent = entries.some((m) => m.persistent);
+    // The snackbar announces its content through a live region: assertive for what needs the user's attention.
+    const snackBarRef = this.snackBar.openFromComponent(NotificationSnackbarComponent, {
+      data: { message },
       horizontalPosition: "center",
       verticalPosition: "bottom",
       duration: undefined,
-      panelClass: [panelClass]
+      politeness: severity === "error" || severity === "warning" ? "assertive" : "polite",
+      panelClass: [`${severity}-snackbar`]
     });
 
-    this.remainingTime = totalDuration;
-    this.startTime = Date.now();
-    this._startTimer(snackBarRef);
+    this._clearTimer();
+    this._holds.clear();
+    this._persistent = persistent ? { ref: snackBarRef, entries } : undefined;
+    this.activeRef = snackBarRef;
+    // The close action drops the persistent entries at once: a flush that runs while the exit animation is still
+    // playing must not reuse them and reopen the message the user just closed.
+    snackBarRef.onAction().subscribe(() => {
+      if (this._persistent?.ref === snackBarRef) {
+        this._persistent = undefined;
+      }
+    });
+    snackBarRef.afterDismissed().subscribe(() => {
+      if (this.activeRef === snackBarRef) {
+        this.activeRef = undefined;
+      }
+      if (this._persistent?.ref === snackBarRef) {
+        this._persistent = undefined;
+      }
+    });
+
+    if (!persistent) {
+      this.remainingTime = duration ?? this._totalDuration;
+      this.startTime = Date.now();
+      this._startTimer(snackBarRef);
+    }
 
     snackBarRef.afterOpened().subscribe(() => {
       const snackBarElement = (snackBarRef.containerInstance as unknown as { _elementRef: ElementRef<HTMLElement> })
         ._elementRef.nativeElement;
-      snackBarElement.addEventListener("mouseenter", () => this._onMouseEnter());
-      snackBarElement.addEventListener("mouseleave", () => this._onMouseLeave(snackBarRef));
+      if (persistent) return;
+      snackBarElement.addEventListener("mouseenter", () => this._hold("hover", snackBarRef));
+      snackBarElement.addEventListener("mouseleave", () => this._release("hover", snackBarRef));
+      snackBarElement.addEventListener("focusin", () => this._hold("focus", snackBarRef));
+      snackBarElement.addEventListener("focusout", () => this._release("focus", snackBarRef));
     });
   }
 
@@ -195,14 +303,21 @@ export class NotificationService implements NotificationServiceInterface {
     }
   }
 
-  private _onMouseEnter(): void {
-    this._clearTimer();
-    const elapsed = Date.now() - this.startTime;
-    this.remainingTime = Math.max(this.remainingTime - elapsed, 0);
+  // A snackbar that was replaced or closed no longer owns the countdown, so its late events are ignored.
+  private _hold<T>(source: "hover" | "focus", snackBarRef: MatSnackBarRef<T>): void {
+    if (snackBarRef !== this.activeRef) return;
+    if (this._holds.size === 0) {
+      this._clearTimer();
+      const elapsed = Date.now() - this.startTime;
+      this.remainingTime = Math.max(this.remainingTime - elapsed, 0);
+    }
+    this._holds.add(source);
   }
 
-  private _onMouseLeave<T>(snackBarRef: MatSnackBarRef<T>): void {
-    if (this.remainingTime > 0) {
+  private _release<T>(source: "hover" | "focus", snackBarRef: MatSnackBarRef<T>): void {
+    if (snackBarRef !== this.activeRef) return;
+    this._holds.delete(source);
+    if (this._holds.size === 0 && this.remainingTime > 0) {
       this.startTime = Date.now();
       this._startTimer(snackBarRef);
     }

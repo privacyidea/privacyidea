@@ -479,7 +479,9 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
       expect(await component.savePolicy()).toBe(false);
 
       expect(policyServiceMock.savePolicy).not.toHaveBeenCalled();
-      expect(notificationServiceMock.error).toHaveBeenCalledWith("A policy with this name already exists.");
+      expect(notificationServiceMock.error).toHaveBeenCalledWith("A policy with this name already exists.", {
+        persistent: false
+      });
     });
 
     it("should not report the name of a new policy as taken once the list holds it while the save runs", async () => {

@@ -458,10 +458,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
       outline: 1px solid var(--green-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.error-snackbar {
@@ -476,10 +472,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
     .mdc-snackbar__surface {
       outline: 1px solid var(--red-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 
@@ -496,10 +488,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
       outline: 1px solid var(--yellow-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.info-snackbar {
@@ -514,10 +502,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
     .mdc-snackbar__surface {
       outline: 1px solid var(--blue-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 }

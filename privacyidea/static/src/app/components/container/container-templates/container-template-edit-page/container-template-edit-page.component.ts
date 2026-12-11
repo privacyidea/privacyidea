@@ -178,7 +178,8 @@ export class ContainerTemplateEditPageComponent {
     const tokens = editComponent?.collectTokens();
     if (tokens === null || tokens === undefined) {
       this.notificationService.warning(
-        $localize`:@@container.thereInvalidToken:There are invalid token configurations.`
+        $localize`:@@container.thereInvalidToken:There are invalid token configurations.`,
+        { persistent: false }
       );
       editComponent?.scrollToFirstInvalid();
       return false;

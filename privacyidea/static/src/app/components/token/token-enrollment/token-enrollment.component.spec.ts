@@ -221,7 +221,23 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
-      expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.");
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.", {
+        persistent: false
+      });
+    });
+
+    it("snacks with a warning that times out when the selected type has no enrollment action", async () => {
+      tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
+      userService.selectedUser.set(null);
+      installStrategy(component, undefined);
+      jest.spyOn(component, "isFormInvalid").mockReturnValue(false);
+
+      expect(await component.enrollToken()).toBe(false);
+
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith(
+        "Enrollment action is not available for the selected token type.",
+        { persistent: false }
+      );
     });
 
     it("snacks when user is required but missing", async () => {
@@ -236,7 +252,8 @@ describe("TokenEnrollmentComponent", () => {
       await component.enrollToken();
 
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
@@ -250,7 +267,8 @@ describe("TokenEnrollmentComponent", () => {
       await component.enrollToken();
 
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
@@ -647,7 +665,8 @@ describe("TokenEnrollmentComponent", () => {
         await expect(component.enrollToken()).resolves.toBe(false);
 
         expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
         expect(tokenService.enrollToken).not.toHaveBeenCalled();
       });
@@ -1431,7 +1450,8 @@ describe("TokenEnrollmentComponent", () => {
 
       expect(errors().join(" ")).toContain("User Realm is required");
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 

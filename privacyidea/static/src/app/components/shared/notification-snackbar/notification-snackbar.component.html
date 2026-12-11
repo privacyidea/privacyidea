@@ -1,0 +1,11 @@
+<div class="notification-message" matSnackBarLabel>{{ data.message }}</div>
+<div class="notification-actions" matSnackBarActions>
+  <button
+    class="notification-close"
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="closeLabel"
+    (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>

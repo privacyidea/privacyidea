@@ -225,7 +225,9 @@ export class PolicyEditPageComponent implements OnDestroy {
     // The pending-changes dialog enables its save button on the state from when it opened, so a collision that
     // the policy list revealed since then is caught here.
     if (this.nameTaken()) {
-      this.notificationService.error($localize`:@@policy.nameAlreadyExists:A policy with this name already exists.`);
+      this.notificationService.error($localize`:@@policy.nameAlreadyExists:A policy with this name already exists.`, {
+        persistent: false
+      });
       return false;
     }
     this.savingName.set(this.editedPolicy().name);

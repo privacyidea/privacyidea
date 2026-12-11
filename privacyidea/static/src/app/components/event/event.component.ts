@@ -266,7 +266,8 @@ export class EventComponent {
     if (input.value.trim() === "" || !isValidOrdering(ordering)) {
       input.value = String(eventHandler.ordering);
       this.notificationService.warning(
-        $localize`:@@event.orderingHasToBeAWholeNumber:The ordering has to be a whole number between 0 and ${MAX_ORDERING}:MAXIMUM:.`
+        $localize`:@@event.orderingHasToBeAWholeNumber:The ordering has to be a whole number between 0 and ${MAX_ORDERING}:MAXIMUM:.`,
+        { persistent: false }
       );
       return;
     }

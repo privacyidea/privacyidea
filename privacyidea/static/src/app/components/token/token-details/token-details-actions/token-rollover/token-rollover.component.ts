@@ -105,7 +105,8 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
     const strategy = this.enrollSwitch()?.currentStrategy();
     if (!strategy) {
       this.notificationService.warning(
-        $localize`:@@token.rolloverAction:Rollover action is not available for the selected token type.`
+        $localize`:@@token.rolloverAction:Rollover action is not available for the selected token type.`,
+        { persistent: false }
       );
       return;
     }
@@ -120,7 +121,8 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
     const enrollmentArgs = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return;
     }

@@ -370,14 +370,17 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     }
     const currentTokenType = this.tokenService.selectedTokenType();
     if (!currentTokenType) {
-      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`);
+      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`, {
+        persistent: false
+      });
       return false;
     }
 
     if (this.isFormInvalid()) {
       this.touchFields();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }
@@ -385,7 +388,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const strategy: EnrollTokenBase | undefined = this.enrollSwitch()?.currentStrategy();
     if (!strategy) {
       this.notificationService.warning(
-        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`
+        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`,
+        { persistent: false }
       );
       return false;
     }
@@ -424,7 +428,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const enrollmentArgs: EnrollTokenArguments | null = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }

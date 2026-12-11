@@ -546,7 +546,9 @@ export class RealmTableComponent implements OnDestroy, OnInit {
     const nodeEntries = Object.entries(current).filter(([nodeId]) => nodeId !== NO_NODE_ID);
 
     if (!hasGlobalGroup && nodeEntries.length === 0) {
-      this._notificationService.warning($localize`:@@realm.noResolversConfigured:No resolvers configured.`);
+      this._notificationService.warning($localize`:@@realm.noResolversConfigured:No resolvers configured.`, {
+        persistent: false
+      });
       this.isSavingEditedRealm.set(false);
       return;
     }

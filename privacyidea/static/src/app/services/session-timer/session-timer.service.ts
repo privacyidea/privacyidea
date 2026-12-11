@@ -45,6 +45,8 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private logoutTimer: ReturnType<typeof setTimeout> | undefined;
   private intervalId: ReturnType<typeof setInterval> | undefined;
+  // The expiry warning on screen, until activity extends the session past the warning.
+  private expiryWarning: string | undefined;
   private startTime = signal(Date.now());
   private loginTime = signal(Date.now());
   private currentTime = signal(Date.now());
@@ -88,11 +90,14 @@ export class SessionTimerService implements SessionTimerServiceInterface {
     effect(() => {
       const remainingTime = this.remainingTime();
       if (remainingTime && remainingTime > EXPIRY_WARNING_MS && remainingTime < EXPIRY_WARNING_MS + 1_000) {
-        this.notificationService.warning(
-          untracked(() => this.activityExtendsSession())
-            ? $localize`:@@session.sessionWillExpireIn30StaySignedIn:Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.`
-            : $localize`:@@session.sessionWillExpireIn30:Session will expire in 30 seconds.`
-        );
+        this.expiryWarning = untracked(() => this.activityExtendsSession())
+          ? $localize`:@@session.sessionWillExpireIn30StaySignedIn:Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.`
+          : $localize`:@@session.sessionWillExpireIn30:Session will expire in 30 seconds.`;
+        this.notificationService.warning(this.expiryWarning);
+      } else if (this.expiryWarning !== undefined && remainingTime && remainingTime >= EXPIRY_WARNING_MS + 1_000) {
+        // Activity extended the session: the warning no longer holds, while other messages on screen stay.
+        this.notificationService.dismiss(this.expiryWarning);
+        this.expiryWarning = undefined;
       }
     });
   }
