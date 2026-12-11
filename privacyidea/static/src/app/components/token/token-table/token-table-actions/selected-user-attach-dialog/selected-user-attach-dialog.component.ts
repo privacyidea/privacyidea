@@ -30,7 +30,7 @@ import { DialogAction } from "@models/dialog";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
-import { UserData, UserService, UserServiceInterface } from "@services/user/user.service";
+import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
 import { blurErrorStateMatcher, clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
@@ -71,21 +71,20 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
   protected readonly ERR = ERR;
   private readonly revealInvalid = injectRevealInvalid();
 
-  // The user text is the autocomplete input. A user counts as chosen only through `selectedUser`, and only while the
-  // text still shows that user.
+  // The user text is the autocomplete input. The list only suggests users; a typed name counts as well, as the list
+  // stays empty for admins who may assign but not list users.
   readonly model = signal({
     realm: this.userService.selectedUserRealm(),
     userText: this.userService.selectionUsernameFilter(),
     pin: "",
     pinRepeat: ""
   });
-  selectedUser = signal<UserData | null>(null);
   readonly userFocused = signal(false);
   readonly userErrorMatcher = blurErrorStateMatcher(this.userFocused);
   readonly form = form(this.model, (f) => {
     required(f.realm);
     markRequired(f.userText);
-    validate(f.userText, (ctx) => (this.selectedUser()?.username === ctx.value() ? [] : [{ kind: ERR.required }]));
+    validate(f.userText, (ctx) => (ctx.value().trim() ? [] : [{ kind: ERR.required }]));
     // The PIN fields only exist when setting a PIN is allowed, so only then can they mismatch.
     applyWhen(
       f,
@@ -116,17 +115,12 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
 
   onRealmChange(): void {
     this.userService.selectedUserRealm.set(this.model().realm);
-    this.selectedUser.set(null);
     clearField(this.form.userText, "");
     this.userService.selectionFilter.set("");
   }
 
   onUserFilterInput(value: string): void {
     this.userService.selectionFilter.set(value);
-    // A user picked earlier no longer counts once the text names someone else.
-    if (value !== this.selectedUser()?.username) {
-      this.selectedUser.set(null);
-    }
   }
 
   clearUser(): void {
@@ -135,19 +129,16 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
   }
 
   onUserSelected(username: string): void {
-    const user = this.userService.selectionFilteredUsers().find((candidate) => candidate.username === username);
-    this.selectedUser.set(user ?? null);
     this.userService.selectionFilter.set(username);
   }
 
   onConfirm(): void {
-    const user = this.selectedUser();
-    if (!this.form().valid() || !user) {
+    if (!this.form().valid()) {
       this.revealInvalid(this.form);
       return;
     }
     this.dialogRef.close({
-      username: user.username,
+      username: this.model().userText.trim(),
       realm: this.model().realm,
       pin: this.model().pin || null
     });
