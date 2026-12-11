@@ -226,8 +226,10 @@ Each work area of #6368 is one sub-issue and follows these steps:
    or marked as doubtful and clarified.
 3. **Write or revise** the tests here. Do not copy old test code.
 4. **Compare:** branch coverage of the affected modules must not drop. Lines only the old tests covered are listed
-   and explained.
-5. **Delete** the old tests in the same PR.
+   and explained. CI uploads no coverage of this folder, so measure both suites locally with `--cov-branch`.
+5. **Keep** the old tests for now. They still run on every pull request. The nightly runs of both suites are the
+   comparison: a failure in only one suite points to a gap in the other suite or to a wrong test. #6368 decides later
+   when the old tests go.
 
 ## Checklist for a PR
 
