@@ -20,6 +20,7 @@ import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { of, throwError } from "rxjs";
 
 import { MatDialog } from "@angular/material/dialog";
@@ -188,21 +189,30 @@ describe("TokenDetailsComponent", () => {
     });
 
     it("shows an empty state instead of an empty token when the answer holds no token", () => {
+      const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
       tokenSvc.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
       fixture.detectChanges();
 
       expect(notFound()!.querySelector("p")!.textContent).toContain("does not exist");
-      expect(notFound()!.querySelector("h2")).toBeNull();
+      expect(notFound()!.querySelector("h2")!.textContent!.trim()).toBe("Token not found");
       expect(notFound()!.querySelector("mat-icon")!.textContent!.trim()).toBe("disabled_visible");
-      expect(notFound()!.textContent).toContain("This token does not exist or you are not allowed to see it.");
+      expect(notFound()!.textContent).toContain(
+        `The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
       expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+      expect(announce).toHaveBeenCalledWith(
+        `Token not found. The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`,
+        "polite"
+      );
     });
 
     it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
       detailResource().error.set(new HttpErrorResponse({ status }));
       fixture.detectChanges();
 
-      expect(notFound()!.textContent).toContain("This token does not exist or you are not allowed to see it.");
+      expect(notFound()!.textContent).toContain(
+        `The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
     });
 
     it("keeps the page when the request fails for another reason", () => {
@@ -241,9 +251,9 @@ describe("TokenDetailsComponent", () => {
         );
         fixture.detectChanges();
       };
-      const expectAnnouncedNotice = () => {
-        expect(notFound()!.querySelector(".details-not-found-text")!.textContent).toContain(
-          "This token does not exist or you are not allowed to see it."
+      const expectAnnouncedNotice = (routeSerial: string) => {
+        expect(notFound()!.querySelector(".details-not-found-hint")!.textContent).toContain(
+          `The token with the serial ${routeSerial} does not exist or you are not allowed to see it.`
         );
         expect(notFound()!.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
         expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
@@ -253,14 +263,14 @@ describe("TokenDetailsComponent", () => {
         showTokens("HOTP*", ["HOTP1", "HOTP2"]);
 
         expect(notFound()).not.toBeNull();
-        expectAnnouncedNotice();
+        expectAnnouncedNotice("HOTP*");
       });
 
       it("shows the empty state when a wildcard serial matches a single token", () => {
         showTokens("HOTP*", ["HOTP1"]);
 
         expect(notFound()).not.toBeNull();
-        expectAnnouncedNotice();
+        expectAnnouncedNotice("HOTP*");
       });
 
       it("shows the details when the serial differs from the token only in case", () => {

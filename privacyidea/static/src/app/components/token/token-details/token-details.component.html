@@ -30,11 +30,14 @@
       mode="indeterminate" />
   </div>
 } @else if (tokenNotFound()) {
-  <app-details-not-found
-    class="details-container"
-    i18n="@@token.details.notFound">
-    This token does not exist or you are not allowed to see it.
-  </app-details-not-found>
+  <div class="details-container details-container--not-found">
+    <app-details-not-found
+      heading="Token not found"
+      i18n="@@token.details.notFound"
+      i18n-heading="@@token.details.notFoundHeading">
+      The token with the serial {{ tokenSerial() }} does not exist or you are not allowed to see it.
+    </app-details-not-found>
+  </div>
 } @else {
 <div
   #scrollContainer

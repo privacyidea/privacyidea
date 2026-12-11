@@ -41,6 +41,7 @@ import {
   MockMachineService,
   MockNotificationService,
   MockPendingChangesService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
@@ -159,6 +160,20 @@ describe("TokenDetailsSelfServiceComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("mat-progress-spinner")).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+  });
+
+  it("shows the not-found notice naming the serial, without header and actions, when the answer holds no token", () => {
+    const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+    tokenService.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }) as never);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("app-details-not-found h2").textContent.trim()).toBe("Token not found");
+    expect(fixture.nativeElement.querySelector("app-details-not-found p").textContent).toContain(
+      `The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+    );
+    expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
     expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
   });
 

@@ -31,11 +31,14 @@
       mode="indeterminate" />
   </div>
 } @else if (containerNotFound()) {
-  <app-details-not-found
-    class="details-container"
-    i18n="@@container.details.notFound">
-    This container does not exist or you are not allowed to see it.
-  </app-details-not-found>
+  <div class="details-container details-container--not-found">
+    <app-details-not-found
+      heading="Container not found"
+      i18n="@@container.details.notFound"
+      i18n-heading="@@container.details.notFoundHeading">
+      The container with the serial {{ containerSerial() }} does not exist or you are not allowed to see it.
+    </app-details-not-found>
+  </div>
 } @else {
   <div
     #scrollContainer

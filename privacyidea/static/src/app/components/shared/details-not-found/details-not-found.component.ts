@@ -16,16 +16,17 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { AfterViewInit, Component, ElementRef, inject } from "@angular/core";
+import { AfterViewInit, Component, ElementRef, inject, input } from "@angular/core";
 import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { MatIcon } from "@angular/material/icon";
 
 /**
- * The notice a details page shows when its token or container does not exist or is not visible.
- * The sentence is projected by the caller so that it keeps its own i18n id. It is announced to screen readers
+ * The notice a details page shows when its token or container does not exist or is not visible, laid out like the
+ * empty state of a table: a short heading and the explaining sentence below it.
+ * The sentence is projected by the caller so that it keeps its own i18n id. Both are announced to screen readers
  * through the LiveAnnouncer (whose live region lives permanently in the DOM) once the notice is shown, because a
  * `role="status"` element inserted together with its text is not announced reliably.
- * Give the host the page's own box class (e.g. `details-container`) so it takes the width of the loaded page.
+ * Place it in the page's box; it fills the space there.
  */
 @Component({
   selector: "app-details-not-found",
@@ -34,11 +35,15 @@ import { MatIcon } from "@angular/material/icon";
   imports: [MatIcon]
 })
 export class DetailsNotFoundComponent implements AfterViewInit {
+  readonly heading = input.required<string>();
+
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly message = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngAfterViewInit(): void {
-    const text = this.message.nativeElement.querySelector(".details-not-found-text")?.textContent?.trim();
+    const hint = this.message.nativeElement.querySelector(".details-not-found-hint")?.textContent?.trim();
+    // The period makes screen readers pause between the heading and the sentence
+    const text = [this.heading().trim(), hint].filter(Boolean).join(". ");
     if (text) {
       void this.liveAnnouncer.announce(text, "polite");
     }

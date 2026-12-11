@@ -23,13 +23,13 @@ import { DetailsNotFoundComponent } from "./details-not-found.component";
 
 @Component({
   imports: [DetailsNotFoundComponent],
-  template: `<app-details-not-found>Nothing here.</app-details-not-found>`
+  template: `<app-details-not-found heading="Not found">Nothing here.</app-details-not-found>`
 })
 class HostComponent {}
 
 @Component({
   imports: [DetailsNotFoundComponent],
-  template: `<app-details-not-found>  </app-details-not-found>`
+  template: `<app-details-not-found heading="Not found">  </app-details-not-found>`
 })
 class EmptyHostComponent {}
 
@@ -47,26 +47,27 @@ describe("DetailsNotFoundComponent", () => {
     fixture.detectChanges();
   });
 
-  it("shows the projected sentence in a paragraph, not a heading", () => {
+  it("shows the heading and below it the projected sentence in a paragraph", () => {
     const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector("h2")!.textContent!.trim()).toBe("Not found");
     expect(el.querySelector("p")!.textContent!.trim()).toBe("Nothing here.");
-    expect(el.querySelector("h1, h2, h3")).toBeNull();
+    expect(el.querySelector("h2 + p")).not.toBeNull();
   });
 
   it("uses the disabled_visible icon", () => {
     expect(fixture.nativeElement.querySelector("mat-icon").textContent.trim()).toBe("disabled_visible");
   });
 
-  it("announces the sentence politely when it is shown, and holds no role=status of its own", () => {
+  it("announces the heading and the sentence politely when it is shown, and holds no role=status of its own", () => {
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith("Nothing here.", "polite");
+    expect(announce).toHaveBeenCalledWith("Not found. Nothing here.", "polite");
     expect(fixture.nativeElement.querySelector("[role=status]")).toBeNull();
   });
 
-  it("announces nothing when no sentence is projected", () => {
+  it("announces only the heading when no sentence is projected", () => {
     announce.mockClear();
     TestBed.createComponent(EmptyHostComponent).detectChanges();
 
-    expect(announce).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledWith("Not found", "polite");
   });
 });

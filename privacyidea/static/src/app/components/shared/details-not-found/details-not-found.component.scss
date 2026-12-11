@@ -1,6 +1,9 @@
-// A centered notice in the box of the loaded page (the host carries the page's box class).
+@use "styles-api" as styles;
+
+// A centered notice that fills the box of the details page.
 :host {
   display: flex;
+  flex: 1;
 }
 
 .details-not-found {
@@ -10,7 +13,6 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 15rem;
   padding: 32px 16px;
   text-align: center;
 }
@@ -19,16 +21,31 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: styles.$page-state-icon-frame-size;
+  height: styles.$page-state-icon-frame-size;
+  margin-bottom: 8px;
   border-radius: 50%;
   background-color: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
 
-.details-not-found-text {
+.details-not-found-icon {
+  font-size: styles.$page-state-icon-size;
+  width: styles.$page-state-icon-size;
+  height: styles.$page-state-icon-size;
+}
+
+// Icon, heading and hint look like the page-size empty states (table-state.component.scss)
+.details-not-found-heading {
   margin: 0;
-  font: var(--mat-sys-title-medium);
+  font: styles.$page-state-heading-font;
   font-weight: 500;
   color: var(--mat-sys-on-surface);
+}
+
+.details-not-found-hint {
+  margin: 0 0 8px;
+  max-width: 40rem;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }

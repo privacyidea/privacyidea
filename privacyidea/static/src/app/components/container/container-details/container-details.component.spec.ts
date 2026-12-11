@@ -21,6 +21,7 @@ import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
@@ -556,14 +557,23 @@ describe("ContainerDetailsComponent", () => {
 
     it("shows an empty state and does not redirect when the answer holds no container", async () => {
       const navigateSpy = jest.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+      const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
       containerService.containerDetailsResource.set(MockPiResponse.fromValue({ containers: [], count: 0 }));
       fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(notFound()!.querySelector("p")!.textContent).toContain("does not exist");
-      expect(notFound()!.querySelector("h2")).toBeNull();
+      expect(notFound()!.querySelector("h2")!.textContent!.trim()).toBe("Container not found");
       expect(notFound()!.querySelector("mat-icon")!.textContent!.trim()).toBe("disabled_visible");
-      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
+      expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+      expect(announce).toHaveBeenCalledWith(
+        "Container not found. " +
+          `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`,
+        "polite"
+      );
       expect(navigateSpy).not.toHaveBeenCalled();
     });
 
@@ -571,7 +581,9 @@ describe("ContainerDetailsComponent", () => {
       containerService.containerDetailsResource.set({ result: { status: true, value: {} } } as never);
       fixture.detectChanges();
 
-      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
     });
 
     it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
@@ -580,7 +592,9 @@ describe("ContainerDetailsComponent", () => {
       );
       fixture.detectChanges();
 
-      expect(notFound()!.textContent).toContain("This container does not exist or you are not allowed to see it.");
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
     });
 
     it("keeps the page when the request fails for another reason", () => {
@@ -623,26 +637,26 @@ describe("ContainerDetailsComponent", () => {
         );
         fixture.detectChanges();
       };
-      const expectAnnouncedNotice = () => {
-        expect(notFound()!.querySelector(".details-not-found-text")!.textContent).toContain(
-          "This container does not exist or you are not allowed to see it."
+      const expectAnnouncedNotice = (routeSerial: string) => {
+        expect(notFound()!.querySelector(".details-not-found-hint")!.textContent).toContain(
+          `The container with the serial ${routeSerial} does not exist or you are not allowed to see it.`
         );
         expect(notFound()!.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
-        expect(fixture.nativeElement.querySelector("app-details-header")).toBeNull();
+        expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
       };
 
       it("shows the empty state when a wildcard serial matches several containers", () => {
         showContainers("CONT*", ["CONT0001", "CONT0002"]);
 
         expect(notFound()).not.toBeNull();
-        expectAnnouncedNotice();
+        expectAnnouncedNotice("CONT*");
       });
 
       it("shows the empty state when a wildcard serial matches a single container", () => {
         showContainers("CONT*", ["CONT0001"]);
 
         expect(notFound()).not.toBeNull();
-        expectAnnouncedNotice();
+        expectAnnouncedNotice("CONT*");
       });
 
       it("shows the details when the serial differs from the container only in case", () => {
