@@ -109,9 +109,8 @@ export class ApiClientRememberedDevicesComponent {
   // page index resets to the first page on that change and on every filter or sort change.
   readonly filter = linkedSignal({ source: () => this.clientId(), computation: () => new FilterValue() });
   private readonly filterDebouncer = new Debouncer(this.filter);
-  readonly filterDraft = this.filterDebouncer.draft;
   // What the input holds, which runs ahead of the applied filter until a user or realm filter is applied with enter
-  readonly filterInputValue = linkedSignal({ source: () => this.filter().filterString, computation: (value) => value });
+  readonly filterDraft = this.filterDebouncer.draft;
   readonly sort = linkedSignal<string, Sort>({ source: () => this.clientId(), computation: () => DEFAULT_SORT });
 
   readonly realmOptions = computed(() => this.realmService.realmOptions());
@@ -171,9 +170,7 @@ export class ApiClientRememberedDevicesComponent {
     if (this.filterInvalid() || Object.keys(params).some((key) => !REVOKE_ALL_KEYS.has(key))) return undefined;
     return { realm: params["realm"], user: params["user"] };
   });
-  readonly showApplyHint = computed(
-    () => this.waitsForEnter(this.filterInputValue())
-  );
+  readonly showApplyHint = computed(() => this.waitsForEnter(this.filterDraft().filterString));
 
   private readonly list = new RememberedDevicesList({
     apiClientService: this.apiClientService,
@@ -242,12 +239,15 @@ export class ApiClientRememberedDevicesComponent {
   }
 
   // A user is looked up in the user store, and a half-typed realm does not exist, so a changed user or realm is applied
-  // with enter, not after every keystroke. Typing in the other keys still applies as usual.
+  // with enter, not after every keystroke. Typing in the other keys still applies as usual. A filter menu or button
+  // applies the held input together with its own change.
   onFilterInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    this.filterInputValue.set(value);
-    if (!this.waitsForEnter(value)) {
-      this.filterDebouncer.schedule(this.filter().copyWith({ value }));
+    const typed = this.filter().copyWith({ value });
+    if (this.waitsForEnter(value)) {
+      this.filterDebouncer.hold(typed);
+    } else {
+      this.filterDebouncer.schedule(typed);
     }
   }
 

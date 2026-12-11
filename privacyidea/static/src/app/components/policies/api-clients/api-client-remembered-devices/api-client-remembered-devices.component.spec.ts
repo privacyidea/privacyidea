@@ -640,6 +640,68 @@ describe("ApiClientRememberedDevicesComponent", () => {
       expect(component.realmFilter()).toBe("realm2");
     });
 
+    describe("input held for enter", () => {
+      let filterInput: HTMLInputElement;
+      const type = (value: string) => {
+        filterInput.value = value;
+        filterInput.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+      };
+
+      beforeEach(async () => {
+        await settle();
+        filterInput = (fixture.nativeElement as HTMLElement).querySelector("input[matInput]") as HTMLInputElement;
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => jest.useRealTimers());
+
+      it("should apply a typed user together with a realm picked from the menu", () => {
+        type("user: alice");
+        component.setRealm("realm1");
+        fixture.detectChanges();
+
+        expect(filterInput.value).toBe("user: alice realm: realm1");
+        expect(component.filter().filterString).toBe("user: alice realm: realm1");
+        expect(component.showApplyHint()).toBe(false);
+      });
+
+      it("should keep a typed user when a keyword button adds another key", () => {
+        type("user: alice");
+        component.onKeywordClick("ip_address");
+        fixture.detectChanges();
+
+        expect(filterInput.value).toBe("user: alice ip_address: ");
+      });
+
+      it("should offer to clear a typed user that is not applied yet", () => {
+        type("user: alice");
+
+        expect(component.filter().filterString).toBe("");
+        expect((fixture.nativeElement as HTMLElement).querySelector("app-clear-button")).not.toBeNull();
+      });
+
+      it("should keep the hint and the typed text when an earlier keystroke's delay runs out", () => {
+        type("ip_address: 10 realm:");
+        type("ip_address: 10 realm: r1");
+        jest.runOnlyPendingTimers();
+        fixture.detectChanges();
+
+        expect(component.filter().filterString).toBe("");
+        expect(filterInput.value).toBe("ip_address: 10 realm: r1");
+        expect(component.showApplyHint()).toBe(true);
+      });
+
+      it("should drop the typed text when the viewed client changes", () => {
+        type("user: alice");
+        fixture.componentRef.setInput("clientId", "other-client");
+        fixture.detectChanges();
+
+        expect(filterInput.value).toBe("");
+        expect(component.showApplyHint()).toBe(false);
+      });
+    });
+
     it("should show the empty state for a filter the backend rejects, like a realm that does not exist", async () => {
       apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(400));
       component.applyFilterInput(inputEvent("realm: nosuchrealm"));
