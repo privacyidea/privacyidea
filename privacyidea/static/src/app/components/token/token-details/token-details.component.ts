@@ -181,9 +181,9 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
   // The token does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
-  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because the
-  // backend matches serials that way. A transient failure (network, server error) is reported by the service and
-  // keeps the page.
+  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because,
+  // depending on the database, the backend may match serials without regard to case. A transient failure (network,
+  // server error) is reported by the service and keeps the page.
   protected readonly tokenNotFound = computed(() => {
     const error = this.tokenDetailResource.error();
     if (error) {
