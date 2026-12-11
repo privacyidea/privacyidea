@@ -266,11 +266,15 @@ describe("UserUtilsPanelComponent", () => {
     it.each([
       { name: "new policy page", url: "/policies/new" },
       { name: "policy details page", url: "/policies/details/live-check-policy" }
-    ])("refreshes the realms on the $name", ({ url }) => {
+    ])("refreshes the realms, resolvers and clients on the $name", ({ url }) => {
       const realmService = TestBed.inject(RealmService) as unknown as MockRealmService;
+      const resolverService = TestBed.inject(ResolverService) as unknown as MockResolverService;
+      const clientsService = TestBed.inject(ClientsService) as unknown as MockClientsService;
       content.routeUrl.set(url);
       component.refreshPage();
       expect(realmService.realmResource.reload).toHaveBeenCalled();
+      expect(resolverService.resolversResource.reload).toHaveBeenCalled();
+      expect(clientsService.clientsResource.reload).toHaveBeenCalled();
     });
 
     it("refreshes dashboard route", () => {

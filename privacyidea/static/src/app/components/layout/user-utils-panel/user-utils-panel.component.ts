@@ -217,6 +217,8 @@ export class UserUtilsPanelComponent {
       return;
     } else if (this.contentService.onPolicyEdit()) {
       this.realmService.realmResource.reload();
+      this.resolverService.resolversResource.reload();
+      this.clientsService.clientsResource.reload();
       return;
     }
 
