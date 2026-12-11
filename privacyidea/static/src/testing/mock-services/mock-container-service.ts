@@ -40,6 +40,7 @@ import { Debouncer } from "@utils/debounce.utils";
 export class MockContainerService implements ContainerServiceInterface {
   readonly maxDescriptionLength = 1024;
   containersForTokenType: Signal<string[]> = signal([]);
+  useContainersForTokenTypeWhile = jest.fn();
   compareWithTemplate: () => Promise<void> = jest.fn().mockResolvedValue(undefined);
   compareContainersWithTemplates = jest.fn().mockResolvedValue([] as ContainerTemplateComparisonRow[]);
   compatibleWithSelectedTokenType = signal<string | null>(null);

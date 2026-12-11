@@ -17,18 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import {
-  assertInInjectionContext,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  Injectable,
-  linkedSignal,
-  Signal,
-  signal,
-  WritableSignal
-} from "@angular/core";
+import { computed, effect, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from "@angular/core";
 import { Sort } from "@angular/material/sort";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface, DetailsUser } from "@services/content/content.service";
@@ -46,6 +35,7 @@ import {
   FilterableTableServiceInterface
 } from "@services/table-utils/filterable-table-service";
 import { buildFilterParams, filterParamsEqual, toBooleanParam } from "@utils/filter.utils";
+import { NeedRegistry } from "@utils/need-registry.utils";
 import { Observable, of } from "rxjs";
 import { catchError, map } from "rxjs/operators";
 
@@ -477,9 +467,8 @@ export class UserService extends FilterableTableService implements UserServiceIn
     }
   });
 
-  // Per user picker on screen: whether it currently needs the user list.
-  private readonly pickerNeedsUserList = signal<ReadonlySet<Signal<boolean>>>(new Set());
-  private readonly anyPickerNeedsUserList = computed(() => [...this.pickerNeedsUserList()].some((needs) => needs()));
+  // The user pickers on screen, each with whether it needs the user list right now.
+  private readonly pickerNeedsUserList = new NeedRegistry();
 
   /**
    * Loads the users of the selected realm while `needed` is true, until the calling component is destroyed. A user
@@ -488,15 +477,7 @@ export class UserService extends FilterableTableService implements UserServiceIn
    * @param needed Whether the picker currently needs the user list.
    */
   useUserListWhile(needed: Signal<boolean>): void {
-    assertInInjectionContext(this.useUserListWhile);
-    this.pickerNeedsUserList.update((requests) => new Set(requests).add(needed));
-    inject(DestroyRef).onDestroy(() =>
-      this.pickerNeedsUserList.update((requests) => {
-        const remaining = new Set(requests);
-        remaining.delete(needed);
-        return remaining;
-      })
-    );
+    this.pickerNeedsUserList.register(needed);
   }
 
   usersResource = httpResource<PiResponse<UserData[], UserListResponseDetail | undefined>>(() => {
@@ -513,7 +494,7 @@ export class UserService extends FilterableTableService implements UserServiceIn
     // A filter handed over by another view is applied by the user table once it exists; loading
     // before that would fetch the whole unfiltered list just to throw it away.
     const forUserTable = this.contentService.onUsers() && !this.presetFilter();
-    if (!forUserTable && !this.anyPickerNeedsUserList()) {
+    if (!forUserTable && !this.pickerNeedsUserList.anyNeeded()) {
       return undefined;
     }
 

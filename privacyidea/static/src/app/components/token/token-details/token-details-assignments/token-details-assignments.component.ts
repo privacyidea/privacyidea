@@ -165,6 +165,7 @@ export class TokenDetailsAssignmentsComponent {
   });
 
   constructor() {
+    this.containerService.useContainersForTokenTypeWhile(this.containerField.isEditing);
     effect(() => {
       const typed = this.containerInput();
       if (untracked(this.containerField.isEditing)) {
