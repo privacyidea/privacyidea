@@ -346,6 +346,134 @@ class MaterialButtonHostComponent {
   @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
 }
 
+// A toolbar whose links sit in their own item wrapper, between a leading block and a trailing block.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      #nav
+      appOverflowNav>
+      <div
+        class="leading-block"
+        id="leading">
+        Leading notes
+      </div>
+      <nav
+        class="sub-nav"
+        data-overflow-items
+        aria-label="Orchard">
+        <a
+          class="nav-button"
+          id="link-apple"
+          href="#apple">
+          <span>Apple</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-birch"
+          href="#birch">
+          <span>Birch</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-cedar"
+          href="#cedar">
+          <span>Cedar</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-damson"
+          href="#damson">
+          <span>Damson</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-elder"
+          href="#elder">
+          <span>Elder</span>
+        </a>
+      </nav>
+      <span class="spacer"></span>
+      <span
+        class="trailing-block"
+        id="trailing">
+        Build 7.3.1
+      </span>
+    </div>
+  `
+})
+class ItemWrapperHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
+// A row whose first item is disabled, for the keyboard entry into the menu.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <nav
+      #nav
+      appOverflowNav>
+      <button
+        class="nav-button"
+        id="btn-archive"
+        disabled>
+        <span>Archive</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn-browse">
+        <span>Browse</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn-compose">
+        <span>Compose</span>
+      </button>
+      <div class="spacer"></div>
+    </nav>
+  `
+})
+class DisabledFirstHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
+// A row with the current page among its links.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <nav
+      #nav
+      appOverflowNav>
+      <a
+        class="nav-button"
+        id="link-harbour"
+        href="#harbour">
+        <span>Harbour</span>
+      </a>
+      <a
+        class="nav-button sub-nav-active"
+        id="link-lighthouse"
+        href="#lighthouse"
+        aria-current="page">
+        <span>Lighthouse</span>
+      </a>
+      <a
+        class="nav-button"
+        id="link-pier"
+        href="#pier">
+        <span>Pier</span>
+      </a>
+      <div class="spacer"></div>
+    </nav>
+  `
+})
+class CurrentPageHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
 describe("OverflowNavDirective", () => {
   beforeAll(() => {
     patchGetComputedStyle();
@@ -902,6 +1030,240 @@ describe("OverflowNavDirective", () => {
       const { navEl, fixture } = await setup(FirstActiveOverflowChildHostComponent, 250, 60);
       const activeChild = navEl.querySelector("#btn1") as HTMLElement;
       expect(activeChild.classList.contains("sub-overflow-hidden")).toBe(false);
+      fixture.destroy();
+    });
+  });
+
+  describe("links inside an item wrapper", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ItemWrapperHostComponent]
+      }).compileComponents();
+    });
+
+    // 700 wide: 16 + leading 100 + 8 on the left, 16 + trailing 50 + 8 on the right and 40 extra leave 462 for the
+    // links. Five links of 100 need 532, so with the 80 wide More button three links stay and two fold away. If the
+    // wrapper itself (532 wide) counted as reserved width on the left, no link would stay.
+    async function setUpWrapper() {
+      const fixture = TestBed.createComponent(ItemWrapperHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const navEl = fixture.componentInstance.navRef.nativeElement;
+      setUpWidths(navEl, 700, 100);
+      mockElementWidth(navEl.querySelector("#leading") as HTMLElement, 100);
+      mockElementWidth(navEl.querySelector("#trailing") as HTMLElement, 50);
+      mockElementWidth(navEl.querySelector("nav.sub-nav") as HTMLElement, 532);
+      await waitForInit();
+      fixture.detectChanges();
+      return { fixture, navEl, wrapper: navEl.querySelector("nav.sub-nav") as HTMLElement };
+    }
+
+    it("folds the links that do not fit into the More menu and keeps the ones that fit", async () => {
+      const { fixture, navEl } = await setUpWrapper();
+      const hiddenIds = Array.from(navEl.querySelectorAll(".sub-overflow-hidden")).map((el) => el.id);
+      expect(hiddenIds).toEqual(["link-damson", "link-elder"]);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(moreBtn.classList.contains("overflow-more-hidden")).toBe(false);
+      fixture.destroy();
+    });
+
+    it("places the More button as the last child of the item wrapper", async () => {
+      const { fixture, navEl, wrapper } = await setUpWrapper();
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(moreBtn.parentElement).toBe(wrapper);
+      expect(wrapper.lastElementChild).toBe(moreBtn);
+      fixture.destroy();
+    });
+
+    it("copies only the folded links into the menu, nothing from outside the wrapper", async () => {
+      const { fixture } = await setUpWrapper();
+      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
+      const menuTexts = Array.from(dropdown.querySelectorAll(".overflow-menu-item")).map((el) =>
+        el.textContent?.trim()
+      );
+      expect(menuTexts).toEqual(["Damson", "Elder"]);
+      fixture.destroy();
+    });
+
+    it("leaves the blocks before and after the wrapper visible", async () => {
+      const { fixture, navEl } = await setUpWrapper();
+      for (const id of ["leading", "trailing"]) {
+        const el = navEl.querySelector(`#${id}`) as HTMLElement;
+        expect(el.classList.contains("sub-overflow-hidden")).toBe(false);
+        expect(el.style.display).not.toBe("none");
+      }
+      fixture.destroy();
+    });
+  });
+
+  describe("More menu semantics and keyboard", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [TestHostComponent, DisabledFirstHostComponent]
+      }).compileComponents();
+    });
+
+    const dropdown = () => document.querySelector(".overflow-dropdown") as HTMLElement;
+    const menuItems = () => Array.from(dropdown().querySelectorAll<HTMLElement>(".overflow-menu-item"));
+    const focusedText = () => document.activeElement?.querySelector("span")?.textContent?.trim();
+
+    function press(target: Element | null, key: string): KeyboardEvent {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      (target ?? document.body).dispatchEvent(event);
+      return event;
+    }
+
+    // 200 wide with four buttons of 100 and "Profile" after the spacer: all four fold into the menu
+    // (Home, Tokens, Users, Config).
+    async function openWithKey(key: string) {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      moreBtn.focus();
+      press(moreBtn, key);
+      return { fixture, navEl, moreBtn };
+    }
+
+    it("marks the More button as a collapsed menu button", async () => {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(moreBtn.getAttribute("aria-haspopup")).toBe("menu");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      fixture.destroy();
+    });
+
+    it("points aria-controls of the More button at the menu container", async () => {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(dropdown().id).toBeTruthy();
+      expect(moreBtn.getAttribute("aria-controls")).toBe(dropdown().id);
+      expect(document.getElementById(moreBtn.getAttribute("aria-controls") ?? "")).toBe(dropdown());
+      fixture.destroy();
+    });
+
+    it("gives the menu container the menu role and every copy the menuitem role", async () => {
+      const { fixture } = await setup(TestHostComponent, 200, 100);
+      expect(dropdown().getAttribute("role")).toBe("menu");
+      expect(menuItems().length).toBe(4);
+      menuItems().forEach((item) => expect(item.getAttribute("role")).toBe("menuitem"));
+      fixture.destroy();
+    });
+
+    it("keeps aria-expanded in step when a mouse click opens and a second click closes the menu", async () => {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      moreBtn.click();
+      expect(dropdown().style.display).toBe("block");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("true");
+      moreBtn.click();
+      expect(dropdown().style.display).toBe("none");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      fixture.destroy();
+    });
+
+    it("sets aria-expanded back to false when an outside click closes the menu", async () => {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      moreBtn.click();
+      document.dispatchEvent(new Event("click"));
+      expect(dropdown().style.display).toBe("none");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      fixture.destroy();
+    });
+
+    it("sets aria-expanded back to false when a recalculation closes the menu", async () => {
+      const { fixture, navEl } = await setup(TestHostComponent, 200, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      moreBtn.click();
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("true");
+      // Removing every foldable button makes the next recalculation close the menu. jest.setup mocks
+      // MutationObserver, so the directive's callback is called by hand with the removal.
+      const removed = ["#btn1", "#btn2", "#btn3", "#btn4"].map((sel) => navEl.querySelector(sel) as HTMLElement);
+      removed.forEach((el) => el.remove());
+      const observerCalls = (MutationObserver as unknown as jest.Mock).mock.calls;
+      const onMutation = observerCalls[observerCalls.length - 1][0] as MutationCallback;
+      const record = { type: "childList", addedNodes: [], removedNodes: removed } as unknown as MutationRecord;
+      onMutation([record], {} as MutationObserver);
+      expect(dropdown().style.display).toBe("none");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      fixture.destroy();
+    });
+
+    it.each(["Enter", " ", "ArrowDown"])("opens the menu with %p and focuses the first item", async (key) => {
+      const { fixture, moreBtn } = await openWithKey(key);
+      expect(dropdown().style.display).toBe("block");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(menuItems()[0]);
+      expect(focusedText()).toBe("Home");
+      fixture.destroy();
+    });
+
+    it("skips a disabled first item when opening by keyboard", async () => {
+      const { fixture, navEl } = await setup(DisabledFirstHostComponent, 100, 100);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      moreBtn.focus();
+      press(moreBtn, "Enter");
+      expect(focusedText()).toBe("Browse");
+      fixture.destroy();
+    });
+
+    it("moves focus with ArrowDown and ArrowUp and wraps at both ends", async () => {
+      const { fixture } = await openWithKey("Enter");
+      const items = menuItems();
+      press(document.activeElement, "ArrowDown");
+      expect(document.activeElement).toBe(items[1]);
+      press(document.activeElement, "ArrowUp");
+      expect(document.activeElement).toBe(items[0]);
+      press(document.activeElement, "ArrowUp");
+      expect(document.activeElement).toBe(items[3]);
+      press(document.activeElement, "ArrowDown");
+      expect(document.activeElement).toBe(items[0]);
+      fixture.destroy();
+    });
+
+    it("jumps to the last item with End and to the first with Home", async () => {
+      const { fixture } = await openWithKey("Enter");
+      const items = menuItems();
+      press(document.activeElement, "End");
+      expect(document.activeElement).toBe(items[3]);
+      press(document.activeElement, "Home");
+      expect(document.activeElement).toBe(items[0]);
+      fixture.destroy();
+    });
+
+    it("closes the menu with Escape and returns focus to the More button", async () => {
+      const { fixture, moreBtn } = await openWithKey("Enter");
+      press(document.activeElement, "ArrowDown");
+      press(document.activeElement, "Escape");
+      expect(dropdown().style.display).toBe("none");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(moreBtn);
+      fixture.destroy();
+    });
+
+    it("closes the menu with Tab", async () => {
+      const { fixture, moreBtn } = await openWithKey("Enter");
+      press(document.activeElement, "Tab");
+      expect(dropdown().style.display).toBe("none");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+      fixture.destroy();
+    });
+  });
+
+  describe("current page in the More menu", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [CurrentPageHostComponent]
+      }).compileComponents();
+    });
+
+    it("gives the copy of the current page link aria-current page and the other copies none", async () => {
+      const { fixture } = await setup(CurrentPageHostComponent, 100, 100);
+      const items = Array.from(document.querySelectorAll<HTMLElement>(".overflow-dropdown .overflow-menu-item"));
+      const byText = (text: string) => items.find((item) => item.textContent?.trim() === text);
+      expect(items.length).toBe(3);
+      expect(byText("Lighthouse")?.getAttribute("aria-current")).toBe("page");
+      expect(byText("Harbour")?.hasAttribute("aria-current")).toBe(false);
+      expect(byText("Pier")?.hasAttribute("aria-current")).toBe(false);
       fixture.destroy();
     });
   });
