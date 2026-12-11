@@ -186,7 +186,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly revealInvalid = injectRevealInvalid();
+  // The warning is raised at the call sites, so it can name the reason the enrollment is blocked.
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   timezoneOptions = TIMEZONE_OFFSETS;
@@ -379,6 +380,10 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
       this.touchFields();
       this.enrollSwitch()?.currentStrategy()?.markFieldsTouched({ type: currentTokenType.key });
       this.revealInvalid();
+      this.notificationService.warning(
+        this.enrollmentBlockedReason() ??
+          $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+      );
       return false;
     }
 
@@ -424,6 +429,9 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const enrollmentArgs: EnrollTokenArguments | null = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.revealInvalid();
+      this.notificationService.warning(
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+      );
       return false;
     }
 

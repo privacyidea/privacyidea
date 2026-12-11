@@ -170,6 +170,47 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(component.canSave()).toBe(true);
   });
 
+  describe("refused save warning", () => {
+    let notificationService: MockNotificationService;
+    beforeEach(() => {
+      notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+    });
+
+    it("names the missing resolver when check_all_resolvers has none", async () => {
+      component.addPolicyEdit({ name: "ValidName", resolver: [], check_all_resolvers: true });
+
+      expect(await component.onSave()).toBe(false);
+
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith(
+        'Select a resolver on the Conditions tab, or clear "Check all possible resolvers of a user".'
+      );
+    });
+
+    it("names the comma when an action value holds an unescaped comma", async () => {
+      component.addPolicyEdit({ name: "ValidName", action: { some_action: "a,b" } });
+
+      expect(await component.onSave()).toBe(false);
+
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith(
+        "Commas are not allowed in action values. Write a comma as \\,"
+      );
+    });
+
+    it("asks for required or invalid entries when a panel field is invalid", async () => {
+      component.addPolicyEdit({ name: "" });
+      mockPanel().fieldsValid.set(false);
+
+      expect(await component.onSave()).toBe(false);
+
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith(
+        "Please fill in all required fields or correct invalid entries."
+      );
+    });
+  });
+
   it("canSave returns false while check_all_resolvers is set without a resolver", () => {
     component.addPolicyEdit({ name: "ValidName", resolver: ["resolver1"], check_all_resolvers: true });
     expect(component.canSave()).toBe(true);

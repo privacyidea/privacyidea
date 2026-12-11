@@ -146,6 +146,34 @@ describe("NewSmtpServerComponent", () => {
       expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
     });
 
+    it("warns with the invalid-entries text when Save is refused for an invalid sender", async () => {
+      component.smtpModel.update((m) => ({ ...m, identifier: "test", server: "smtp.test.com", sender: "foo" }));
+
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+    });
+
+    it("warns once with the invalid-entries text when Test is refused for an invalid recipient", async () => {
+      component.smtpModel.update((m) => ({
+        ...m,
+        identifier: "test",
+        server: "smtp.test.com",
+        sender: "test@test.com"
+      }));
+      expect(component.smtpForm().valid()).toBe(true);
+      component.recipientModel.set({ recipient: "not-an-email" });
+
+      await component.test();
+
+      expect(smtpServiceMock.testSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+    });
+
     it("should call save when form is valid", async () => {
       component.smtpModel.update((m) => ({
         ...m,
@@ -275,8 +303,9 @@ describe("NewSmtpServerComponent", () => {
       ["smime", "S/MIME signing"],
       ["dont_send_on_error", "Don't send on signing error"]
     ] as const)("should mark the form dirty when the %s checkbox is toggled", (field, label) => {
-      const checkbox = Array.from(fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>)
-        .find((element) => element.textContent?.trim() === label);
+      const checkbox = Array.from(
+        fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>
+      ).find((element) => element.textContent?.trim() === label);
       const before = component.smtpModel()[field];
 
       checkbox!.querySelector("input")!.click();

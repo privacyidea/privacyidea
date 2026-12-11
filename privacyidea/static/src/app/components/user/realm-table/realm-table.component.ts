@@ -180,7 +180,9 @@ export class RealmTableComponent implements OnDestroy, OnInit {
   private readonly _notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly pendingChangesService = inject(PendingChangesService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({
+    warning: $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+  });
   // Table Config
   protected readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = this.columnKeysMap.map((column) => column.key);

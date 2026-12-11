@@ -85,7 +85,7 @@ export class PolicyEditPageComponent implements OnDestroy {
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   readonly mode = signal<"create" | "edit">("create");
 
@@ -219,6 +219,16 @@ export class PolicyEditPageComponent implements OnDestroy {
     this.onSave();
   }
 
+  /** Why a save is refused: a rule of the panel's fields, an action value with a comma, or a missing resolver. */
+  private refusalWarning(): string {
+    if (!this.panel()?.valid()) {
+      return $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`;
+    }
+    return this.checkAllResolversWithoutResolver()
+      ? $localize`:@@policy.saveNeedsResolverForCheckAllResolvers:Select a resolver on the Conditions tab, or clear "Check all possible resolvers of a user".`
+      : $localize`:@@policy.actionValueCommaEscape:Commas are not allowed in action values. Write a comma as \\,`;
+  }
+
   async onSave(): Promise<boolean> {
     // A second save while one is running is a no-op, not a collision with the policy that is being saved.
     if (this.savingName() !== null) {
@@ -231,6 +241,7 @@ export class PolicyEditPageComponent implements OnDestroy {
       return false;
     }
     if (!this.isValid()) {
+      this.notificationService.warning(this.refusalWarning());
       this.revealInvalid(() => this.panel()?.touchAll());
       return false;
     }

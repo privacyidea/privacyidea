@@ -86,7 +86,9 @@ export class ContainerTemplateCopyDialogComponent extends PendingChangesDialogCo
     }
   ]);
 
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({
+    warning: $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+  });
 
   // Set once the name has differed from the original, so that an error is shown from then on even when the
   // user types the original name back.

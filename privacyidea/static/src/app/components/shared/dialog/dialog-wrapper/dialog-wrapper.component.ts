@@ -62,6 +62,10 @@ export class DialogWrapperComponent<R = unknown> implements OnInit {
   }
 
   onCancelClick(): void {
+    // The disabled cancel button stays focusable so its tooltip can be read, so it still receives clicks.
+    if (this.cancelButtonDisabled()) {
+      return;
+    }
     if (this.handleCloseExternally()) {
       // Emit the close event and let the parent handle it
       this.wrapperClose.emit();

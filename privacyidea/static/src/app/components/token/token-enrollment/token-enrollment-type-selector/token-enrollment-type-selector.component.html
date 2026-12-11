@@ -49,19 +49,19 @@
       </mat-select>
     </mat-form-field>
     <div class="enroll-button-container margin-left-auto">
-      <!-- A disabled button fires no hover events, so the wrapper carries the tooltip. -->
-      <span
+      <!-- Enroll stays clickable when the enrollment is blocked: the click names the reason, the tooltip shows it beforehand.
+           While the request runs the button is aria-disabled but keeps focus. -->
+      <button
+        [disabled]="enrolling()"
+        disabledInteractive
         [matTooltip]="enrollBlockedReason() ?? ''"
-        [matTooltipDisabled]="!enrollBlockedReason()">
-        <button
-          [disabled]="enrollBlocked() || enrolling()"
-          class="action-button-primary button-width-m"
-          mat-stroked-button
-          type="submit">
-          <mat-icon>add_moderator</mat-icon>
-          <span i18n="@@common.enrollToken">Enroll Token</span>
-        </button>
-      </span>
+        [matTooltipDisabled]="!enrollBlockedReason()"
+        class="action-button-primary button-width-m"
+        mat-stroked-button
+        type="submit">
+        <mat-icon>add_moderator</mat-icon>
+        <span i18n="@@common.enrollToken">Enroll Token</span>
+      </button>
       <button
         (click)="reopenDialog.emit()"
         matTooltip="Reopen enrollment dialog"
