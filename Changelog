@@ -6,7 +6,9 @@ Version 3.14.2
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
   * WebUI: The second navigation row of each section is its own navigation landmark named after the section, for example
     "Token", and screen readers mark the current page in it. The "More" button of this row, of the table toolbars and
-    of the token details opens a menu that works with the arrow keys, Home, End and Escape (#6472)
+    of the token details opens a menu that works with the arrow keys, Home, End and Escape, and closes when the window
+    becomes wide enough for all entries. In the dashboard edit mode, the edit buttons no longer cover the links of this
+    row, and a widget moved with the arrow keys stays fully visible (#6472)
 
 Version 3.14.1
 
