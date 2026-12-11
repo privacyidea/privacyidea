@@ -18,6 +18,7 @@
  **/
 
 import { SchemaPath, validate } from "@angular/forms/signals";
+import { markRequired } from "@utils/form-rules.utils";
 import { PolicyActionDetail, PolicyServiceInterface } from "@services/policies/policies.service";
 
 /** Kind of the error reported for a value that `PolicyService.actionValueIsValid` rejects. */
@@ -38,5 +39,13 @@ export function actionValueRule<T extends string | number | boolean>(
     return actionDetail && policyService.actionValueIsValid(actionDetail, ctx.value())
       ? []
       : [{ kind: INVALID_ACTION_VALUE }];
+  });
+  // A bool action always holds a value and an empty list of options offers nothing to choose.
+  markRequired(path, () => {
+    const actionDetail = detail();
+    if (!actionDetail || actionDetail.type === "bool") {
+      return false;
+    }
+    return !(Array.isArray(actionDetail.value) && actionDetail.value.length === 0);
   });
 }

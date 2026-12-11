@@ -57,7 +57,6 @@
         </button>
         <button
           (click)="$event.stopPropagation(); saveEvent()"
-          [disabled]="!canSave()"
           class="action-button-primary button-width-s"
           mat-stroked-button>
           <mat-icon>save</mat-icon>
@@ -159,8 +158,11 @@
         [events]="editEvent().event"></app-event-selection>
     </div>
 
+    <!-- The tabs keep their content, so a refused save reaches the fields of a closed tab. -->
     <mat-tab-group
+      [(selectedIndex)]="selectedTabIndex"
       animationDuration="0ms"
+      preserveContent
       mat-align-tabs="start"
       mat-stretch-tabs="false">
       @for (tab of availableTabs; track tab) {
@@ -178,7 +180,8 @@
               @case ("conditions") {
                 <app-event-conditions-tab
                   (newConditions)="setNewConditions($event)"
-                  [conditions]="event().conditions"></app-event-conditions-tab>
+                  [conditions]="event().conditions"
+                  [revealEmpty]="revealEmptyConditions()"></app-event-conditions-tab>
               }
             }
           </div>

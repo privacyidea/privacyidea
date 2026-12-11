@@ -167,16 +167,35 @@ describe("ContainerTemplateEditPageComponent", () => {
     expect(unmounted.canSave()).toBe(false);
   });
 
-  it("enables the Save button once the template is valid", () => {
+  it("keeps the Save button enabled and tells apart a valid template from an invalid one", () => {
     const saveButton = (): HTMLButtonElement =>
       fixture.debugElement.queryAll(By.css("button")).find((b) => b.nativeElement.textContent.includes("Save"))!
         .nativeElement;
-    expect(saveButton().disabled).toBe(true);
+    expect(component.canSave()).toBe(false);
+    expect(saveButton().disabled).toBe(false);
 
     fillValid();
     fixture.detectChanges();
 
+    expect(component.canSave()).toBe(true);
     expect(saveButton().disabled).toBe(false);
+  });
+
+  it("keeps Save enabled on a template without a name and focuses the name on click", async () => {
+    const saveButton = (): HTMLButtonElement =>
+      fixture.debugElement.queryAll(By.css("button")).find((b) => b.nativeElement.textContent.includes("Save"))!
+        .nativeElement;
+    expect(component.template().name).toBe("");
+    expect(saveButton().disabled).toBe(false);
+
+    saveButton().click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(containerTemplateServiceMock.postTemplateEdits).not.toHaveBeenCalled();
+    const nameInput = fixture.nativeElement.querySelector("mat-form-field input") as HTMLInputElement;
+    expect(document.activeElement).toBe(nameInput);
   });
 
   it("should add a token to the template signal", () => {

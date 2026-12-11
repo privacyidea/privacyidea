@@ -68,10 +68,22 @@ describe("EditButtonsComponent", () => {
       expect(saveButton()?.disabled).toBe(false);
     });
 
-    it("follows the validity channel of the element", () => {
+    it("hands the click to saveEdit with the element while the validity channel is false", () => {
+      const saveEdit = jest.fn();
+      fixture.componentRef.setInput("saveEdit", saveEdit);
       const valid = signal(false);
       startEditing(valid);
-      expect(saveButton()?.disabled).toBe(true);
+
+      saveButton()!.click();
+
+      expect(saveEdit).toHaveBeenCalledTimes(1);
+      expect(saveEdit.mock.calls[0][0].valid()).toBe(false);
+    });
+
+    it("keeps Save enabled while the validity channel is false", () => {
+      const valid = signal(false);
+      startEditing(valid);
+      expect(saveButton()?.disabled).toBe(false);
 
       valid.set(true);
       fixture.detectChanges();

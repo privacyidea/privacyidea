@@ -48,6 +48,8 @@ import { ERR } from "@utils/form-rules.utils";
 import { actionValueRule } from "../../action-value.rule";
 import { PolicyActionDrafts } from "../../policy-action-drafts";
 
+let nextId = 0;
+
 @Component({
   selector: "app-policy-action-item-edit",
   standalone: true,
@@ -77,8 +79,10 @@ export class PolicyActionItemEditComponent<T extends string | number | boolean =
 
   readonly policyService: PolicyServiceInterface = inject(PolicyService);
 
-  /** Names the value controls after the action they belong to. */
+  /** Names the toggle group after the action it belongs to. */
   readonly valueLabel = computed(() => this.action().name);
+  // Describes the value controls with their action. Their name stays the visible label "Value".
+  protected readonly actionLabelId = `policy-added-action-label-${nextId++}`;
 
   private readonly drafts = inject(PolicyActionDrafts, { optional: true });
 

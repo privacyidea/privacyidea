@@ -102,6 +102,11 @@ $input-focus-outline: theme.$focus-outline;
   color: var(--mat-form-field-error-text-color, var(--mat-sys-error));
 }
 
+// An error that belongs to a whole list, not to one field: body-size text without the field indent.
+.list-error {
+  color: var(--mat-sys-error, #b3261e);
+}
+
 // Places the text directly below the label of the mat-checkbox above it: the label starts after the state layer of
 // the checkbox and the 4px padding of the label.
 .checkbox-hint.below-checkbox,

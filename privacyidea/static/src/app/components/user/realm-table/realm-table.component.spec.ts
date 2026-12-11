@@ -418,15 +418,21 @@ describe("RealmTableComponent", () => {
       expect(errorTexts()).toEqual([]);
     });
 
-    it("the Create button is disabled while the name is invalid and enabled once it is valid", () => {
+    it("keeps Create enabled with an empty realm name and focuses the name on click", async () => {
       const createButton = (): HTMLButtonElement =>
         fixture.nativeElement.querySelector(".new-realm-footer-row .action-button-primary") as HTMLButtonElement;
-      fixture.detectChanges();
-      expect(createButton().disabled).toBe(true);
-
-      component.newRealmName.set("realm");
+      const createSpy = jest.spyOn(realmService, "createRealm");
       fixture.detectChanges();
       expect(createButton().disabled).toBe(false);
+
+      createButton().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(errorTexts()).toEqual(["Name is required."]);
+      expect(document.activeElement).toBe(nameInput());
     });
 
     it("resetCreateForm clears touched and dirty state", () => {

@@ -72,6 +72,13 @@ describe("EnrollMotpComponent", () => {
     expect(component.otpKeyForm().disabled()).toBe(true);
   });
 
+  it("marks the repeated PIN as required", () => {
+    const repeatField = fixture.nativeElement.querySelectorAll(".enroll-group app-masked-input")[1] as HTMLElement;
+
+    expect(repeatField.querySelector(".mat-mdc-form-field-required-marker")).not.toBeNull();
+    expect(repeatField.querySelector("input")!.getAttribute("aria-required")).toBe("true");
+  });
+
   describe("motpPinForm validation", () => {
     it("should require motpPin", () => {
       expect(
@@ -198,6 +205,40 @@ describe("EnrollMotpComponent", () => {
       const result = component.buildEnrollmentArgs(basicOptions);
       expect(result).toBeNull();
       expect(component.otpKeyForm().touched()).toBe(true);
+    });
+
+    it("touches the key, the PIN and its repeat at once when the enrollment arguments cannot be built", () => {
+      component.motpPin.set("");
+      component.repeatMotpPin.set("xyzw");
+      component.generateOnServer.set(false);
+      component.otpKey.set("");
+
+      const result = component.buildEnrollmentArgs(basicOptions);
+
+      expect(result).toBeNull();
+      expect(component.motpPinForm().touched()).toBe(true);
+      expect(component.repeatMotpPinForm().touched()).toBe(true);
+      expect(component.otpKeyForm().touched()).toBe(true);
+    });
+
+    it("renders the key, the PIN and its repeat red when everything is empty", () => {
+      const formField = (selector: string) =>
+        (fixture.nativeElement.querySelector(selector) as HTMLElement).closest("mat-form-field")!;
+      (fixture.nativeElement.querySelector("mat-checkbox input[type='checkbox']") as HTMLInputElement).click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      const result = component.buildEnrollmentArgs(basicOptions);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(result).toBeNull();
+      const invalid = {
+        key: formField("input[placeholder='Enter OTP key']").classList.contains("mat-form-field-invalid"),
+        pin: formField("app-masked-input:not([placeholder]) input").classList.contains("mat-form-field-invalid"),
+        repeat: formField("input[placeholder='Repeat Password']").classList.contains("mat-form-field-invalid")
+      };
+      expect(invalid).toEqual({ key: true, pin: true, repeat: true });
     });
 
     it("should return data without otpKey when generateOnServer is true", () => {

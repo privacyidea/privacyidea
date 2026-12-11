@@ -28,7 +28,7 @@ import { EnrollmentPinComponent } from "@components/shared/enrollment-pin/enroll
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { ERR, mustEqual, requiredNonBlank } from "@utils/form-rules.utils";
-import { hasError, touchAll } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { ENROLL_FORM_FIELD_OPTIONS } from "@components/token/token-enrollment/token-enrollment.constants";
 
 @Component({
@@ -52,6 +52,7 @@ import { ENROLL_FORM_FIELD_OPTIONS } from "@components/token/token-enrollment/to
 export class AssignTokenSelfServiceComponent {
   private readonly tokenService: TokenServiceInterface = inject(TokenService);
   private readonly contentService: ContentServiceInterface = inject(ContentService);
+  private readonly revealInvalid = injectRevealInvalid();
   tokenSerial = this.tokenService.tokenSerial;
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
@@ -67,9 +68,9 @@ export class AssignTokenSelfServiceComponent {
   });
   readonly canAssign = computed(() => this.serialForm().valid() && this.repeatPinForm().valid());
 
-  async assignUserToToken() {
+  assignUserToToken() {
     if (!this.canAssign()) {
-      await Promise.all([touchAll(this.serialForm), touchAll(this.repeatPinForm)]);
+      this.revealInvalid(this.serialForm, this.repeatPinForm);
       return;
     }
     const serial = this.serialModel().serial;

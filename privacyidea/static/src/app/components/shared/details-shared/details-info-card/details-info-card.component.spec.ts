@@ -41,9 +41,8 @@ describe("DetailsInfoCardComponent", () => {
     field.dispatchEvent(new Event("input"));
     fixture.detectChanges();
   };
-  const newKeyField = (): HTMLInputElement => fixture.nativeElement.querySelector("input[placeholder='Add new key']");
-  const newValueField = (): HTMLTextAreaElement =>
-    fixture.nativeElement.querySelector("textarea[placeholder='Add new info']");
+  const newKeyField = (): HTMLInputElement => fixture.nativeElement.querySelector(".info-add-row input");
+  const newValueField = (): HTMLTextAreaElement => fixture.nativeElement.querySelector(".info-add-row textarea");
   const startEditing = (): void => {
     component.isEditing.set(true);
     fixture.detectChanges();
@@ -154,7 +153,7 @@ describe("DetailsInfoCardComponent", () => {
 
       it("is empty and shows no errors after Cancel", () => {
         type(newKeyField(), "b");
-        // Save is disabled while the row is incomplete; Ctrl+Enter tries anyway and shows what is missing.
+        // A save while the row is incomplete shows what is missing.
         newKeyField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }));
         fixture.detectChanges();
         expect(errors()).toBeGreaterThan(0);
@@ -275,17 +274,79 @@ describe("DetailsInfoCardComponent", () => {
       expect(saved).toHaveBeenCalledWith({});
     });
 
-    it("disables Save while the add row is incomplete and does not save then", () => {
+    it("keeps Save enabled while the add row is incomplete and does not save then", () => {
       type(newKeyField(), "b");
 
       expect(component.canSave()).toBe(false);
-      expect(headerButton("Save")!.disabled).toBe(true);
+      expect(headerButton("Save")!.disabled).toBe(false);
 
-      component.saveInfo();
+      headerButton("Save")!.click();
       fixture.detectChanges();
 
       expect(saved).not.toHaveBeenCalled();
-      expect(fixture.nativeElement.textContent).toContain("Value is required.");
+      expect(fixture.nativeElement.textContent).toContain("Info is required.");
+    });
+
+    it("focuses the missing key on Save while a value has no key", async () => {
+      // The card body is collapsed (inert) until it is expanded.
+      component["card"]().expanded.set(true);
+      fixture.detectChanges();
+      type(newValueField(), "x");
+
+      headerButton("Save")!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(newKeyField().closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+      expect(document.activeElement).toBe(newKeyField());
+    });
+
+    it("tells screen readers the key is required once a value is typed", () => {
+      expect(newKeyField().getAttribute("aria-required")).toBe("false");
+      expect(newValueField().getAttribute("aria-required")).toBe("false");
+
+      type(newValueField(), "x");
+      expect(newKeyField().getAttribute("aria-required")).toBe("true");
+      expect(newValueField().getAttribute("aria-required")).toBe("false");
+    });
+
+    it("tells screen readers the value is required once a key is typed", () => {
+      type(newKeyField(), "b");
+
+      expect(newValueField().getAttribute("aria-required")).toBe("true");
+      expect(newKeyField().getAttribute("aria-required")).toBe("false");
+    });
+
+    const starOf = (field: HTMLElement): Element | null | undefined =>
+      field.closest("mat-form-field")?.querySelector("label .mat-mdc-form-field-required-marker");
+    const addRowMarkers = (): number =>
+      fixture.nativeElement.querySelectorAll(".info-add-row .required-marker").length;
+
+    it("labels the add row fields Key and Info and shows no placeholder", () => {
+      const label = (field: HTMLElement) => field.closest("mat-form-field")?.querySelector("mat-label");
+
+      expect(label(newKeyField())?.textContent?.trim()).toBe("Key");
+      expect(label(newValueField())?.textContent?.trim()).toBe("Info");
+      expect(newKeyField().hasAttribute("placeholder")).toBe(false);
+      expect(newValueField().hasAttribute("placeholder")).toBe(false);
+    });
+
+    it("shows the star of the key in its label once a value is typed and no star beside the fields", () => {
+      expect(starOf(newKeyField())).toBeFalsy();
+
+      type(newValueField(), "x");
+      expect(starOf(newKeyField())).toBeTruthy();
+      expect(starOf(newValueField())).toBeFalsy();
+      expect(addRowMarkers()).toBe(0);
+    });
+
+    it("shows the star of the value in its label once a key is typed", () => {
+      type(newKeyField(), "b");
+
+      expect(starOf(newValueField())).toBeTruthy();
+      expect(starOf(newKeyField())).toBeFalsy();
+      expect(addRowMarkers()).toBe(0);
     });
 
     it("refuses a new key that already exists", () => {

@@ -58,7 +58,7 @@
       }
       <button
         (click)="onSave()"
-        [disabled]="!canSave()"
+        [disabled]="savingName() !== null || (mode() === 'edit' && !isPolicyEdited())"
         [attr.aria-describedby]="checkAllResolversWithoutResolver() ? 'save-blocked-reason' : null"
         class="action-button-primary button-width-s"
         mat-stroked-button>

@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { computed, linkedSignal, Signal } from "@angular/core";
+import { computed, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import {
   applyEach,
   applyWhenValue,
@@ -234,18 +234,20 @@ export const tokenTypeConfigSchema: SchemaFn<TokenTypeConfigModel> = (path) => {
 };
 
 /**
- * The state of one panel for its header: `incomplete` is true while one of the panel's entries is invalid, which is
- * the reason Save is disabled; `revealed` turns true with it and stays true, so the panel opens once and the user
- * can still collapse it.
+ * The state of one panel for its header: `incomplete` is true while one of the panel's entries is invalid.
+ * `revealed` turns true with it and stays true, so the panel opens once and the user can still collapse it. The panel
+ * sets `revealed` to false when the user closes it, and a rise of `refusedSaves` sets it to true again while the panel
+ * is incomplete, so a refused save reopens a closed incomplete panel.
  */
 export function panelCompleteness(
   config: () => TokenTypeConfigForm,
-  keys: () => readonly string[]
-): { incomplete: Signal<boolean>; revealed: Signal<boolean> } {
+  keys: () => readonly string[],
+  refusedSaves: () => number = () => 0
+): { incomplete: Signal<boolean>; revealed: WritableSignal<boolean> } {
   const incomplete = computed(() => keys().some((key) => config().values[key]?.().invalid() ?? false));
-  const revealed = linkedSignal<boolean, boolean>({
-    source: incomplete,
-    computation: (current, previous) => current || (previous?.value ?? false)
+  const revealed = linkedSignal<{ incomplete: boolean; refusedSaves: number }, boolean>({
+    source: () => ({ incomplete: incomplete(), refusedSaves: refusedSaves() }),
+    computation: (current, previous) => current.incomplete || (previous?.value ?? false)
   });
   return { incomplete, revealed };
 }
