@@ -18,7 +18,7 @@
 -->
 @if (customLogo()) {
   <img
-    alt=""
+    [alt]="customLogoAlt()"
     class="custom-logo"
     height="307"
     ngSrc="{{ customLogo() }}"

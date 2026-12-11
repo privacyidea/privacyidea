@@ -50,6 +50,23 @@ $button-low-contrast-variant: linear-gradient(
   border-radius: $button-border-radius;
 }
 
+// A button that reads as link text, for an action that opens a dialog rather than a page. It keeps a visible focus
+// ring (WCAG 2.4.7), as a link next to it does.
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--mat-sys-primary);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: $button-focus-outline;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
 %keyword-chip {
   background-color: var(--mat-sys-surface-container-low);
   border-radius: $button-border-radius;
