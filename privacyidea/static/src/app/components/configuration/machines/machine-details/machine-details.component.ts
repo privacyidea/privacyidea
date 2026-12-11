@@ -28,6 +28,7 @@ import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
 import { MatSelectModule } from "@angular/material/select";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 import { ActivatedRoute } from "@angular/router";
 import { ROUTE_PARAMS, ROUTE_PATHS } from "@app/route_paths";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
@@ -83,6 +84,7 @@ export class MachineDetailsComponent implements OnInit, OnDestroy {
   private readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
 
@@ -208,7 +210,11 @@ export class MachineDetailsComponent implements OnInit, OnDestroy {
 
   attachToken(): void {
     const machine = this.data();
-    if (!this.attachForm().valid() || !machine) {
+    if (!this.attachForm().valid()) {
+      this.revealInvalid(this.attachForm);
+      return;
+    }
+    if (!machine) {
       return;
     }
 

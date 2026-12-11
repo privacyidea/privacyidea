@@ -60,5 +60,7 @@ export class TiqrConfigComponent {
 
   config = input.required<TokenTypeConfigForm>();
   expanded = input<boolean>(false);
-  protected readonly panel = panelCompleteness(this.config, () => TIQR_KEYS);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(this.config, () => TIQR_KEYS, this.refusedSaves);
 }

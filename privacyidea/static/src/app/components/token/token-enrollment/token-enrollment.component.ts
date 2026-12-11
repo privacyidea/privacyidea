@@ -81,7 +81,7 @@ import { EnrollTokenArguments, TokenService, TokenServiceInterface } from "@serv
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid, touchAll } from "@utils/form-state.utils";
 import { lastValueFrom, Observable } from "rxjs";
 import {
   TokenEnrollmentTypeSelectorComponent
@@ -192,6 +192,7 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly revealInvalid = injectRevealInvalid();
 
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   timezoneOptions = TIMEZONE_OFFSETS;
@@ -382,9 +383,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
 
     if (this.isFormInvalid()) {
       this.touchFields();
-      this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
-      );
+      this.enrollSwitch()?.currentStrategy()?.markFieldsTouched({ type: currentTokenType.key });
+      this.revealInvalid();
       return false;
     }
 
@@ -429,9 +429,7 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
 
     const enrollmentArgs: EnrollTokenArguments | null = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
-      this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
-      );
+      this.revealInvalid();
       return false;
     }
 
@@ -492,8 +490,7 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     }
     const assignment = this.userAssignmentComponent();
     if (assignment) {
-      void touchAll(assignment.realmForm);
-      void touchAll(assignment.userFilterForm);
+      assignment.touchAll();
     }
   }
 

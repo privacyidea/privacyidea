@@ -97,6 +97,40 @@ describe("NewPrivacyideaServerComponent", () => {
     expect(component.privacyideaModel().identifier).toBe("");
   });
 
+  it("keeps Save enabled on a new server and focuses the first required field on click", async () => {
+    const button = saveButton(fixture);
+    expect(button.disabled).toBe(false);
+
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(privacyideaServerServiceMock.postPrivacyideaServer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('input[placeholder="myRemotePrivacyIDEAServer"]')
+    );
+  });
+
+  it("keeps Test enabled on an invalid server, sends no test request and focuses the first required field", async () => {
+    const testButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Send Test Request")
+    )!;
+    expect(testButton.disabled).toBe(false);
+
+    testButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(privacyideaServerServiceMock.testPrivacyideaServer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('input[placeholder="myRemotePrivacyIDEAServer"]')
+    );
+  });
+
   it("should initialize form for edit mode", () => {
     privacyideaServerServiceMock.remoteServerOptions = signal([
       { identifier: "test", id: "test", name: "test", url: "http://test", tls: true }
@@ -376,7 +410,7 @@ describe("NewPrivacyideaServerComponent bound controls", () => {
     expect(component.hasChanges).toBe(false);
   });
 
-  it("marks the form dirty when a clear button empties a field", async () => {
+  it("marks the form dirty when a clear button empties a field and keeps Save clickable", async () => {
     const clear = fixture.nativeElement
       .querySelector('input[placeholder="https://pi17.example.com/"]')
       .closest("app-clearable-input")
@@ -386,6 +420,6 @@ describe("NewPrivacyideaServerComponent bound controls", () => {
     expect(component.privacyideaModel().url).toBe("");
     expect(component.privacyideaForm.url().dirty()).toBe(true);
     expect(component.privacyideaForm().valid()).toBe(false);
-    expect(saveButton(fixture).disabled).toBe(true);
+    expect(saveButton(fixture).disabled).toBe(false);
   });
 });

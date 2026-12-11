@@ -42,13 +42,12 @@ import {
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { UserDetailsEditComponent } from "@components/user/user-details-edit/user-details-edit.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
-import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
 import { ResolverService } from "@services/resolver/resolver.service";
 import { EditUserData, UserService } from "@services/user/user.service";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
-import { hasError, touchAll } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-user-create",
@@ -74,9 +73,9 @@ export class UserCreateComponent implements OnInit, OnDestroy {
   protected readonly userService = inject(UserService);
   protected readonly resolverService = inject(ResolverService);
   protected readonly realmService = inject(RealmService);
-  protected readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
 
   realm = linkedSignal(() => this.userService.selectedUserRealm() || "");
@@ -129,8 +128,7 @@ export class UserCreateComponent implements OnInit, OnDestroy {
 
   async onSave(): Promise<boolean> {
     if (!this.canSave()) {
-      void touchAll(this.userForm);
-      this.notificationService.warning($localize`:@@common.pleaseFillAll:Please fill in all required fields.`);
+      this.revealInvalid(this.userForm);
       return false;
     }
     const { username, resolver } = this.userModel();

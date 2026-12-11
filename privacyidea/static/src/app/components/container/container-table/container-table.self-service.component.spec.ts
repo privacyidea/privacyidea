@@ -127,7 +127,6 @@ describe("ContainerTableSelfServiceComponent", () => {
   const stateToggle = (): HTMLElement | null => fixture.nativeElement.querySelector("td span[role=button]");
 
   it("links the container serial and its tokens to their details pages", () => {
-    containerService.containerBelongsToUser.mockReturnValue(true);
     showContainer({
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]
     } as unknown as Partial<ContainerDetailData>);
@@ -142,11 +141,25 @@ describe("ContainerTableSelfServiceComponent", () => {
     expect(hrefOf("T-1")).toBe("/tokens/details/T-1");
   });
 
+  it("shows a token the backend returns as serial only as plain text and a full token as link", () => {
+    showContainer({
+      tokens: [{ serial: "T-OWN", tokentype: "hotp", container_serial: "C-1" }, { serial: "T-FOREIGN" }]
+    } as unknown as Partial<ContainerDetailData>);
+    fixture.nativeElement.querySelector("tr[mat-row]").click();
+    fixture.detectChanges();
+
+    const anchorTexts = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("a")).map((a) =>
+      a.textContent?.trim()
+    );
+    expect(anchorTexts).toContain("T-OWN");
+    expect(anchorTexts).not.toContain("T-FOREIGN");
+    expect(fixture.nativeElement.textContent).toContain("T-FOREIGN");
+  });
+
   it("passes the axe accessibility checks with an expanded container row", async () => {
     (TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService).getDisplayTextForState.mockReturnValue(
       "Active"
     );
-    containerService.containerBelongsToUser.mockReturnValue(true);
     showContainer({
       states: ["active"],
       tokens: [{ serial: "T-1", tokentype: "hotp", container_serial: "C-1" }]

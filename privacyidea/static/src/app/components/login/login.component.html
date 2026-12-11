@@ -99,6 +99,7 @@
 
         @if (!showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login username label@@common.username">Username</mat-label>
             <input
@@ -113,6 +114,7 @@
 
         @if (!showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login password label@@common.password">Password</mat-label>
             <input
@@ -144,6 +146,7 @@
 
         @if (showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login OTP label@@login.oneTimePassword">One-Time-Password</mat-label>
             <input

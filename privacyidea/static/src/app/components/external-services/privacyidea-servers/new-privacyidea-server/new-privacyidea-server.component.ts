@@ -38,7 +38,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import {
   PrivacyideaServer,
   PrivacyideaServerService,
@@ -87,6 +87,7 @@ export class NewPrivacyideaServerComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   isEditMode = signal(false);
@@ -164,6 +165,7 @@ export class NewPrivacyideaServerComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.privacyideaForm().valid()) {
+      this.revealInvalid(this.privacyideaForm);
       return false;
     }
 
@@ -179,13 +181,15 @@ export class NewPrivacyideaServerComponent implements OnDestroy {
   }
 
   test(): void {
-    if (this.privacyideaForm().valid()) {
-      this.isTesting.set(true);
-      const params = this.privacyideaModel() as unknown as PrivacyideaServer;
-      this.privacyideaServerService.testPrivacyideaServer(params).then(() => {
-        this.isTesting.set(false);
-      });
+    if (!this.privacyideaForm().valid()) {
+      this.revealInvalid(this.privacyideaForm);
+      return;
     }
+    this.isTesting.set(true);
+    const params = this.privacyideaModel() as unknown as PrivacyideaServer;
+    this.privacyideaServerService.testPrivacyideaServer(params).then(() => {
+      this.isTesting.set(false);
+    });
   }
 
   async deleteServer(): Promise<void> {

@@ -98,7 +98,7 @@ import { RefocusAfterReloadDirective } from "@components/shared/directives/refoc
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 interface ResolverWithPriority {
   name: string;
@@ -184,6 +184,7 @@ export class RealmTableComponent implements OnDestroy, OnInit {
   private readonly _notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   // Table Config
   protected readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = this.columnKeysMap.map((column) => column.key);
@@ -427,7 +428,11 @@ export class RealmTableComponent implements OnDestroy, OnInit {
   }
 
   async onCreateRealm(): Promise<boolean> {
-    if (!this.canSubmitNewRealm()) return false;
+    if (this.isCreatingRealm()) return false;
+    if (!this.newRealmForm().valid()) {
+      this.revealInvalid(this.newRealmForm);
+      return false;
+    }
 
     this.isCreatingRealm.set(true);
     const realmName = this.newRealmName();

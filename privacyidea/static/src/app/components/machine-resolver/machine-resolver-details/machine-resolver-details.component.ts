@@ -55,7 +55,7 @@ import { NotificationService, NotificationServiceInterface } from "@services/not
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, identifierName, RESOLVER_RESERVED_NAMES } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { lastValueFrom } from "rxjs";
 
 interface ResolverNameModel {
@@ -91,6 +91,7 @@ export class MachineResolverDetailsComponent implements OnInit, OnDestroy {
   readonly dialogService: DialogServiceInterface = inject(DialogService);
   readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -233,7 +234,7 @@ export class MachineResolverDetailsComponent implements OnInit, OnDestroy {
 
   async saveMachineResolver(): Promise<boolean> {
     if (!this.canSaveMachineResolver()) {
-      await Promise.all([touchAll(this.nameForm), this.activeTab()?.touchAll()]);
+      this.revealInvalid(this.nameForm, () => void this.activeTab()?.touchAll());
       return false;
     }
     const current = this.machineResolverToSave();

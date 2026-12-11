@@ -35,7 +35,7 @@ import {
   selectedDurationSeconds
 } from "@utils/duration-unit.utils";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 // What the dialog hands back: a null duration means a block that does not expire.
 export interface BlocklistBlockDialogResult {
@@ -82,6 +82,7 @@ export class BlocklistBlockDialogComponent extends AbstractDialogComponent<void,
   readonly durationUnits = DURATION_UNITS;
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly POSITIVE_INTEGER_ERROR = POSITIVE_INTEGER_ERROR;
 
   readonly dialogActions = computed((): DialogAction<string>[] => [
@@ -89,13 +90,16 @@ export class BlocklistBlockDialogComponent extends AbstractDialogComponent<void,
       label: $localize`:@@blocklist.block:Block`,
       value: "confirm",
       type: "confirm",
-      disabled: !this.blockForm().valid(),
       primary: true
     }
   ]);
 
   onAction(actionValue: string): void {
-    if (actionValue !== "confirm" || !this.blockForm().valid()) {
+    if (actionValue !== "confirm") {
+      return;
+    }
+    if (!this.blockForm().valid()) {
+      this.revealInvalid(this.blockForm);
       return;
     }
     const model = this.blockModel();

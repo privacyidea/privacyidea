@@ -27,7 +27,7 @@ import { MatOption, MatSelect, MatSelectModule } from "@angular/material/select"
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { BindType, LdapPreset, LDAPResolverData, ResolverService } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
 
 interface LdapFormModel {
@@ -222,6 +222,7 @@ export class LdapResolverComponent {
   }
 
   isValid = () => this.ldapForm().valid();
+  readonly touchAll = () => touchAll(this.ldapForm);
   isDirty = () => this.ldapForm().dirty();
   getValue = () => this.model();
 

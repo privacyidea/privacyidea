@@ -36,7 +36,7 @@ import { PendingChangesService } from "@services/pending-changes/pending-changes
 import { SmtpService, SmtpServiceInterface } from "@services/smtp/smtp.service";
 import { SystemService, SystemServiceInterface } from "@services/system/system.service";
 import { ERR, WHOLE_NUMBER_PATTERN } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
 import {
   SystemDocumentationDialogComponent
@@ -123,6 +123,7 @@ export class SystemConfigComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly smtpService: SmtpServiceInterface = inject(SmtpService);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   @ViewChild("scrollContainer", { static: true }) scrollContainer!: ScrollToTopDirective;
 
   readonly model = signal<SystemConfigModel>({ ...EMPTY_SYSTEM_CONFIG });
@@ -183,7 +184,7 @@ export class SystemConfigComponent implements OnInit, OnDestroy {
 
   private _saveAndReturn(): Promise<boolean> {
     if (!this.canSave()) {
-      void touchAll(this.systemConfigForm);
+      this.revealInvalid(this.systemConfigForm);
       return Promise.resolve(false);
     }
     const body = this.saveBody();
@@ -233,8 +234,6 @@ export class SystemConfigComponent implements OnInit, OnDestroy {
     this.model.set(loaded as unknown as SystemConfigModel);
     this.savedModel.set({ ...this.model() });
     this.systemConfigForm().reset();
-    // A stored invalid setting disables Save, so its error is shown right away.
-    if (!this.canSave()) void touchAll(this.systemConfigForm);
   }
 
   private isModelKey(key: string): key is SystemConfigKey {

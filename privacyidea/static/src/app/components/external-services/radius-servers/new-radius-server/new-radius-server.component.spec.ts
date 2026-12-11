@@ -104,6 +104,22 @@ describe("NewRadiusServerComponent", () => {
     expect(component.radiusModel().identifier).toBe("");
   });
 
+  it("keeps Save enabled on a new server and focuses the first required field on click", async () => {
+    const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(radiusServiceMock.postRadiusServer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('input[placeholder="myRadiusServer"]')
+    );
+  });
+
   it("should initialize form for edit mode", () => {
     radiusServiceMock.radiusServers = signal([
       { identifier: "test", server: "1.2.3.4", port: 1812, timeout: 5, retries: 3, secret: "s" }

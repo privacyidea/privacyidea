@@ -306,6 +306,17 @@ describe("EnrollCertComponent", () => {
     });
   });
 
+  it("marks both the PEM and the CA connector as touched when both are empty", () => {
+    component.intention.set("uploadRequest");
+    component.pem.set("");
+    component.caConnector.set("");
+
+    component.markFieldsTouched(basicOptions);
+
+    expect(component.pemForm().touched()).toBe(true);
+    expect(component.caConnectorForm().touched()).toBe(true);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

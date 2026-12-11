@@ -37,7 +37,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import {
   RadiusServer,
   RadiusServerService,
@@ -98,6 +98,7 @@ export class NewRadiusServerComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   isEditMode = signal(false);
@@ -181,6 +182,7 @@ export class NewRadiusServerComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.radiusForm().valid()) {
+      this.revealInvalid(this.radiusForm);
       return false;
     }
     const model = this.radiusModel();

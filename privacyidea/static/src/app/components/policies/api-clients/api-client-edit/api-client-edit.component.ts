@@ -50,7 +50,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { IntegrationsService, IntegrationsServiceInterface } from "@services/integrations/integrations.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { ERR } from "@utils/form-rules.utils";
 
 interface ApiClientFormModel {
@@ -91,6 +91,7 @@ export class ApiClientEditComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   isEditMode = signal(false);
   editClientId = signal<string | null>(null);
@@ -177,6 +178,7 @@ export class ApiClientEditComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.apiClientForm().valid()) {
+      this.revealInvalid(this.apiClientForm);
       return false;
     }
     const { display_name, client_type, status } = this.apiClientModel();

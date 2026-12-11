@@ -28,6 +28,16 @@ class HostComponent {
   readonly field = injectEditableField(currentOptions);
 }
 
+@Component({
+  standalone: true,
+  template: `
+    <div class="mat-form-field-invalid"><input id="invalid-control" /></div>
+  `
+})
+class InvalidControlHostComponent {
+  readonly field = injectEditableField(currentOptions);
+}
+
 describe("injectEditableField", () => {
   let registry: DetailsEditRegistry;
 
@@ -163,6 +173,21 @@ describe("injectEditableField", () => {
       expect(onCommit).not.toHaveBeenCalled();
       expect(onInvalid).toHaveBeenCalledTimes(1);
       expect(field.isEditing()).toBe(true);
+    });
+
+    it("focuses the first invalid control after onInvalid when committing an invalid field", async () => {
+      const onInvalid = jest.fn();
+      currentOptions = { valid: signal(false), onInvalid, onCommit: async () => undefined };
+      const fixture = TestBed.createComponent(InvalidControlHostComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.field.toggle();
+
+      await fixture.componentInstance.field.commit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(onInvalid).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector("#invalid-control"));
     });
 
     it("refuses to commit an invalid value without an onInvalid hook", async () => {

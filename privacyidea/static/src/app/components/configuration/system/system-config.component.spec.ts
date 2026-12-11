@@ -633,27 +633,50 @@ describe("SystemConfigComponent", () => {
       expect(component.canSave()).toBe(false);
     });
 
-    it("shows the errors of a stored invalid setting and disables Save", async () => {
+    it("shows the error of a stored invalid setting only after a refused save", async () => {
       jest.spyOn(authService, "actionAllowed").mockReturnValue(true);
       await loadConfig({ DefaultSyncWindow: "5.0" });
 
-      expect(el().querySelector("mat-error")?.textContent).toContain("whole number");
+      expect(el().querySelector("mat-error")).toBeNull();
       expect(component.canSave()).toBe(false);
-      expect(el().querySelector<HTMLButtonElement>(".action-button-primary")!.disabled).toBe(true);
+      const saveButton = el().querySelector<HTMLButtonElement>(".action-button-primary")!;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush();
+
+      expect(el().querySelector("mat-error")?.textContent).toContain("whole number");
       expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
     });
 
-    it("disables Save while a typed value is invalid and enables it again once it is fixed", async () => {
+    it("blocks saving while a typed value is invalid and allows it again once it is fixed", async () => {
       jest.spyOn(authService, "actionAllowed").mockReturnValue(true);
       await flush();
       const saveButton = el().querySelector<HTMLButtonElement>(".action-button-primary")!;
       expect(saveButton.disabled).toBe(false);
 
       await type(textInput("1000"), "e");
-      expect(saveButton.disabled).toBe(true);
+      expect(component.canSave()).toBe(false);
+      expect(saveButton.disabled).toBe(false);
 
       await type(textInput("1000"), "7");
+      expect(component.canSave()).toBe(true);
       expect(saveButton.disabled).toBe(false);
+    });
+
+    it("keeps Save enabled with a non-numeric value and focuses that field on click", async () => {
+      jest.spyOn(authService, "actionAllowed").mockReturnValue(true);
+      await flush();
+      await type(textInput("1000"), "e");
+      const saveButton = el().querySelector<HTMLButtonElement>(".action-button-primary")!;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush();
+      await fixture.whenStable();
+
+      expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(textInput("1000"));
     });
 
     it("does not save while a setting is invalid and shows every error", async () => {

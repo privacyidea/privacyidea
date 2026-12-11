@@ -31,6 +31,7 @@ import {
 } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-conditions-tab.component";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PolicyDetail } from "@services/policies/policies.service";
+import { touchAll } from "@utils/form-state.utils";
 import { PolicyDescriptionEditComponent } from "./policy-description/policy-description-edit.component";
 import { PolicyNameEditComponent } from "./policy-name-edit/policy-name-edit.component";
 import { PolicyPriorityEditComponent } from "./policy-priority-edit/policy-priority-edit.component";
@@ -80,6 +81,7 @@ export class PolicyPanelEditComponent {
   private readonly actionTab = viewChild(EditActionTabComponent);
   private readonly nameEdit = viewChild(PolicyNameEditComponent);
   private readonly priorityEdit = viewChild(PolicyPriorityEditComponent);
+  private readonly scopeEdit = viewChild(PolicyScopeEditComponent);
   readonly searchAnchor = computed(() => this.actionTab()?.searchAnchor().nativeElement);
   readonly searchField = computed(() => this.actionTab()?.searchField());
 
@@ -128,6 +130,21 @@ export class PolicyPanelEditComponent {
   );
 
   readonly policyHasActions = computed(() => Object.keys(this.editedPolicy().action ?? {}).length > 0);
+
+  /**
+   * Shows the errors of the name, the scope and the priority. While the name is valid and an added action holds a
+   * value that does not suit it, the actions tab opens, where the rows of those actions show their errors.
+   */
+  public touchAll(): void {
+    const nameEdit = this.nameEdit();
+    const priorityEdit = this.priorityEdit();
+    if (nameEdit) void touchAll(nameEdit.nameField);
+    if (priorityEdit) void touchAll(priorityEdit.priorityField);
+    this.scopeEdit()?.touch();
+    if (this.actionDrafts.names().length > 0 && !!nameEdit?.valid()) {
+      this.setActiveTab("actions");
+    }
+  }
 
   public setActiveTab(tab: PolicyTab): void {
     this.activeTab.set(tab);

@@ -57,6 +57,8 @@ export class EventConditionsTabComponent {
   protected readonly eventService = inject(EventService);
   protected readonly Object = Object;
   conditions = input.required<Record<string, string>>();
+  /** Set after a refused save, so an empty value of a configured condition shows its error. */
+  revealEmpty = input<boolean>(false);
   newConditions = output<Record<string, string>>();
   selectedConditions = linkedSignal(() => this.conditions());
   conditionsToBeAdded = signal<Record<string, string>>({});

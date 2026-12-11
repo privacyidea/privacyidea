@@ -30,6 +30,15 @@
       i18n-aria-label="@@common.loading"
       mode="indeterminate" />
   </div>
+} @else if (containerNotFound()) {
+  <div class="details-container details-container--not-found">
+    <app-details-not-found
+      heading="Container not found"
+      i18n="@@container.details.notFound"
+      i18n-heading="@@container.details.notFoundHeading">
+      The container with the serial {{ containerSerial() }} does not exist or you are not allowed to see it.
+    </app-details-not-found>
+  </div>
 } @else {
   <div
     #scrollContainer

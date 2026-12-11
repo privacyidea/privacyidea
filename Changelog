@@ -1,5 +1,10 @@
 Version 3.14.2
 
+  Enhancements:
+  * WebUI: Required fields show a red asterisk. The Save, Enroll and Create buttons and the buttons of dialogs stay
+    enabled while a form is incomplete. A click saves nothing, shows every missing field in red, moves the focus
+    to the first one and shows a warning that required fields are missing or entries are invalid (#6407)
+
   Fixes:
   * WebUI: A boolean option that the server stores as `False` or `0` shows as not set. This applies, for example, to
     `attach_qrcode` of an event handler, to the options of a periodic task, to "Use SSL" and "Use HTTP proxy" of a
@@ -11,6 +16,10 @@ Version 3.14.2
   * With `otp_pin_random`, the verify request and the second step of a two-step enrollment keep the random PIN that the
     PIN handler sent. A second step without a PIN no longer fails on the PIN policies. For an existing token,
     `otp_pin_random`, `otp_pin_contents` and `pinhandling` match the token owner (#6230)
+  * WebUI: In the self-service, the token list and the token details link the containers of the user. They load the
+    containers once and no longer wait for the container list. The token and container details pages show a notice
+    if the token or container does not exist or the user may not see it, instead of an empty page or a redirect. A
+    serial with a wildcard in the URL also shows the notice instead of the first matching token or container (#6277)
 
 Version 3.14.1
 

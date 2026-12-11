@@ -104,9 +104,11 @@ import {
   SshMachineAssignDialogData,
   TokenSshMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-ssh-machine-attach-dialog/token-ssh-machine-attach-dialog";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 @Component({
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     MatIcon,
     NgClass,
@@ -188,6 +190,19 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
+  // The token does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because,
+  // depending on the database, the backend may match serials without regard to case. A transient failure (network,
+  // server error) is reported by the service and keeps the page.
+  protected readonly tokenNotFound = computed(() => {
+    const error = this.tokenDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    if (!this.tokenDetailResource.hasValue()) return false;
+    const tokens = this.tokenDetailResource.value()?.result?.value?.tokens ?? [];
+    return tokens.length !== 1 || tokens[0].serial?.toLowerCase() !== this.tokenSerial().toLowerCase();
+  });
   tokenDetails: WritableSignal<TokenDetails> = linkedSignal({
     source: () => (this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : undefined),
     computation: (tokenDetailResource) => {

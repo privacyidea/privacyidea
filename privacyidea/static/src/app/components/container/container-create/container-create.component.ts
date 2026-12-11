@@ -83,7 +83,7 @@ import { NotificationService, NotificationServiceInterface } from "@services/not
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { EnrollTokenArguments, TokenService, TokenServiceInterface, TokenTypeKey } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
-import { touchAll } from "@utils/form-state.utils";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 import { firstValueFrom } from "rxjs";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
@@ -207,7 +207,11 @@ export class ContainerCreateComponent implements OnInit, OnDestroy {
 
   private async _saveForPendingChanges(): Promise<boolean> {
     const containerType = this.containerService.selectedContainerType()?.containerType;
-    if (!containerType || !this.formValid()) return false;
+    if (!this.formValid()) {
+      this.revealInvalidFields();
+      return false;
+    }
+    if (!containerType) return false;
 
     const createData: ContainerCreateData = {
       type: containerType,
@@ -253,9 +257,15 @@ export class ContainerCreateComponent implements OnInit, OnDestroy {
     return t1?.name === t2?.name;
   };
 
+  private readonly revealInvalid = injectRevealInvalid();
+
+  private revealInvalidFields(): void {
+    this.revealInvalid(this.form, () => this.userAssignmentComponent?.touchAll());
+  }
+
   createContainer() {
     if (!this.formValid()) {
-      void touchAll(this.form);
+      this.revealInvalidFields();
       return;
     }
     this.registerResponse.set(null);

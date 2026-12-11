@@ -166,12 +166,25 @@ describe("MachineDetailsComponent", () => {
       expect(component.attachForm().valid()).toBe(false);
       expect(errorKinds(component.attachForm.serial)).toEqual(["required"]);
       expect(errorKinds(component.attachForm.application)).toEqual(["required"]);
-      expect(attachButton().disabled).toBe(true);
+      expect(attachButton().disabled).toBe(false);
+    });
+
+    it("keeps Attach enabled with empty fields and focuses the serial on click", async () => {
+      await flush();
+      expect(attachButton().disabled).toBe(false);
+
+      attachButton().click();
+      await flush();
+      await fixture.whenStable();
+
+      expect(machineServiceMock.postAssignMachineToToken).not.toHaveBeenCalled();
+      expect(component.attachForm.serial().touched()).toBe(true);
+      expect(document.activeElement).toBe(serialInput());
     });
 
     it("enables the button once serial and application are set", async () => {
       component.attachForm.serial().value.set("S2");
-      expect(attachButton().disabled).toBe(true);
+      expect(component.attachForm().valid()).toBe(false);
       component.attachForm.application().value.set("ssh");
       await flush();
       expect(component.attachForm().valid()).toBe(true);

@@ -61,6 +61,7 @@ import {
 import { PolicyActionSearchComponent } from "./policy-action-search/policy-action-search.component";
 import { PolicyPanelEditComponent, PolicyTab } from "./policy-panels/policy-panel-edit/policy-panel-edit.component";
 import { PolicyTemplatePickerComponent } from "./policy-template-picker/policy-template-picker.component";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-policy-edit-page",
@@ -88,6 +89,7 @@ export class PolicyEditPageComponent implements OnDestroy {
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly revealInvalid = injectRevealInvalid();
 
   readonly mode = signal<"create" | "edit">("create");
 
@@ -134,14 +136,14 @@ export class PolicyEditPageComponent implements OnDestroy {
    * included. No action value may hold an unescaped comma, since the server would split the value there. A policy
    * that checks all resolvers of a user needs a resolver.
    */
-  readonly canSave = computed(
+  readonly isValid = computed(
     () =>
-      this.savingName() === null &&
-      this.isPolicyEdited() &&
       !!this.panel()?.valid() &&
       !Object.values(this.editedPolicy().action ?? {}).some(hasUnescapedComma) &&
       !this.checkAllResolversWithoutResolver()
   );
+  /** Whether the edits can be saved now. The pending-changes dialog and the cancel dialog offer their save on it. */
+  readonly canSave = computed(() => this.savingName() === null && this.isPolicyEdited() && this.isValid());
   readonly title = computed(() =>
     this.mode() === "edit"
       ? $localize`:@@policy.editPolicy:Edit Policy`
@@ -230,6 +232,10 @@ export class PolicyEditPageComponent implements OnDestroy {
     // the policy list revealed since then is caught here.
     if (this.nameTaken()) {
       this.notificationService.error($localize`:@@policy.nameAlreadyExists:A policy with this name already exists.`);
+      return false;
+    }
+    if (!this.isValid()) {
+      this.revealInvalid(() => this.panel()?.touchAll());
       return false;
     }
     this.savingName.set(this.editedPolicy().name);

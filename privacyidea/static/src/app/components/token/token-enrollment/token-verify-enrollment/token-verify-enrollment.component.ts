@@ -19,6 +19,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { form, FormField, required } from "@angular/forms/signals";
 import { MatInput } from "@angular/material/input";
+import { MatError } from "@angular/material/input";
 import { MatFormField, MatLabel } from "@angular/material/select";
 import { EnrollmentResponse, TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { EnrollmentStep } from "@components/token/token-enrollment/enrollment-step";
@@ -27,15 +28,20 @@ import {
 } from "@components/token/token-enrollment/token-enrollment-data/token-enrollment-data.component";
 import { DialogAction } from "@models/dialog";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
+import { ERR } from "@utils/form-rules.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 // Asks for an OTP value to verify that the authenticator was set up, see the verify_enrollment policy.
 @Component({
   selector: "app-token-verify-enrollment",
-  imports: [MatFormField, MatInput, MatLabel, TokenEnrollmentDataComponent, FormField],
+  imports: [MatError, MatFormField, MatInput, MatLabel, TokenEnrollmentDataComponent, FormField],
   templateUrl: "./token-verify-enrollment.component.html"
 })
 export class TokenVerifyEnrollmentComponent extends EnrollmentStep {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly revealInvalid = injectRevealInvalid();
+  protected readonly ERR = ERR;
+  protected readonly hasError = hasError;
 
   readonly title = signal($localize`:@@token.verifyTokenEnrollment:Verify Token Enrollment`).asReadonly();
   readonly headerState = "verify";
@@ -51,7 +57,6 @@ export class TokenVerifyEnrollmentComponent extends EnrollmentStep {
   verifyOTPForm = form(this.verifyOTP_value, (f) => {
     required(f);
   });
-  invalidInputSignal = computed(() => !this.verifyOTPForm().valid());
   // Set while the OTP is checked, so a second click does not check it again. The flow keeps the request, also when
   // the dialog is closed and reopened meanwhile.
   protected readonly verifying = computed(() => this.flow.sentInput() !== null);
@@ -61,7 +66,7 @@ export class TokenVerifyEnrollmentComponent extends EnrollmentStep {
       label: $localize`:@@token.verify:Verify`,
       type: "confirm",
       value: "verify",
-      disabled: this.invalidInputSignal() || this.verifying()
+      disabled: this.verifying()
     }
   ]);
 
@@ -74,6 +79,10 @@ export class TokenVerifyEnrollmentComponent extends EnrollmentStep {
   verifyOTP() {
     const tokenSerial = this.responseDetails?.serial;
     if (!tokenSerial || this.verifying()) {
+      return;
+    }
+    if (!this.verifyOTPForm().valid()) {
+      this.revealInvalid(this.verifyOTPForm);
       return;
     }
     this.flow.sendStepRequest(this.tokenService.verifyToken(tokenSerial, this.verifyOTP_value()), (response) =>

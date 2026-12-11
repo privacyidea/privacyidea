@@ -25,6 +25,7 @@ import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dial
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
 import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface HotpMachineAssignDialogData {
   tokenSerial: string;
@@ -80,8 +81,13 @@ export class TokenHotpMachineAssignDialogComponent extends AbstractDialogCompone
 
   isFormValid = computed(() => this.countForm().valid() && this.roundsForm().valid());
 
+  private readonly revealInvalid = injectRevealInvalid();
+
   onAssign() {
-    if (!this.isFormValid()) return;
+    if (!this.isFormValid()) {
+      this.revealInvalid(this.countForm, this.roundsForm);
+      return;
+    }
 
     const request = this.machineService.postAssignMachineToToken({
       application: "offline",
