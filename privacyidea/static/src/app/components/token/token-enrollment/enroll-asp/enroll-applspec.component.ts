@@ -84,6 +84,11 @@ export class EnrollApplspecComponent extends EnrollTokenBase<ApplspecEnrollmentD
     this.serviceId() ? null : this.serviceIdService.serviceIdsUnavailableReason()
   );
 
+  constructor() {
+    super();
+    this.serviceIdService.useServiceIdsWhile(signal(true));
+  }
+
   ngOnInit(): void {
     if (this.enrollmentData()) {
       this.serviceId.set(this.enrollmentData()!.serviceId ?? "");

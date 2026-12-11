@@ -80,6 +80,7 @@ export class MockSystemService implements SystemServiceInterface {
   }
   radiusServers = signal<string[]>([]);
   canListRadiusServers = signal<boolean>(true);
+  useSystemConfigWhile = jest.fn();
 
   caConnectorResource?: HttpResourceRef<PiResponse<CaConnectors> | undefined>;
   caConnectors?: WritableSignal<CaConnectors>;

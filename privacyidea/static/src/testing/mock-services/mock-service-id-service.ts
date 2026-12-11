@@ -31,6 +31,7 @@ export class MockServiceIdService implements ServiceIdServiceInterface {
   serviceIds = signal<ServiceId[]>([]);
   canListServiceIds = signal<boolean>(true);
   serviceIdsUnavailableReason = signal<string | null>(null);
+  useServiceIdsWhile = jest.fn();
 
   postServiceId = jest.fn(async (): Promise<void> => {
     return Promise.resolve();

@@ -184,9 +184,7 @@ export class ContentService implements ContentServiceInterface {
   onUserRealms = computed(() => this.matchesPath(ROUTE_PATHS.USERS_REALMS));
   onTokensEnrollment = computed(() => this.matchesPath(ROUTE_PATHS.TOKENS_ENROLLMENT));
   onTokenEnrollmentLikely = computed(
-    () =>
-      // allow token details for rollover
-      this.onTokensEnrollment() || this.onTokenDetails() || this.onTokensWizard() || this.onAnyContainerTemplatesRoute()
+    () => this.onTokensEnrollment() || this.onTokensWizard() || this.onAnyContainerTemplatesRoute()
   );
   onTokensChallenges = computed(() => this.matchesPath(ROUTE_PATHS.TOKENS_CHALLENGES));
   onTokensApplications = computed(() => this.matchesPath(ROUTE_PATHS.TOKENS_APPLICATIONS));
