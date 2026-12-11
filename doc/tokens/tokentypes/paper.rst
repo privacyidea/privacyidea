@@ -17,7 +17,8 @@ Customization
 ~~~~~~~~~~~~~
 
 .. note:: This applies to the previous WebUI only, which is served when ``pi.cfg`` selects it as described in
-   :ref:`legacy_webui`. The WebUI offers a print button for the OTP values, which does not use these files.
+   :ref:`legacy_webui`. The WebUI prints the OTP values with the button *Print OTP Values* in the enrollment dialog, which does not use
+   these files.
 
 CSS
 ....
