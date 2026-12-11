@@ -58,9 +58,10 @@ function ruleHeader(source: string, needle: string): string {
 
 describe("required marker styles", () => {
   const ENABLED_VALID_MARKER =
-    ".mat-mdc-form-field:not(.mat-form-field-disabled):not(.mat-form-field-invalid) .mat-mdc-form-field-required-marker";
+    ".mat-mdc-form-field:not(.mat-form-field-disabled):not(.mat-form-field-invalid) " +
+    ".mat-mdc-form-field-required-marker";
 
-  it("colours the required marker of an enabled, valid form field and the shared required-marker with the error colour", () => {
+  it("gives the required marker of enabled, valid form fields and the shared required-marker the error colour", () => {
     const body = ruleBody(scss, ENABLED_VALID_MARKER);
     const header = ruleHeader(scss, ENABLED_VALID_MARKER);
 

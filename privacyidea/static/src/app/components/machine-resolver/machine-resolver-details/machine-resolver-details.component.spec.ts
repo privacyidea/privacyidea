@@ -256,7 +256,7 @@ describe("MachineResolverDetailsComponent", () => {
       );
     });
 
-    it("keeps the save button enabled when the type is switched from a valid hosts tab to an empty ldap tab", async () => {
+    it("keeps the save button enabled when the type switches from a valid hosts tab to an empty ldap tab", async () => {
       await fillValidHostsResolver();
       const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
       expect(saveButton.disabled).toBe(false);

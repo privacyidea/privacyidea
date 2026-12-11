@@ -232,7 +232,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(registered()).toBe(false);
   });
 
-  it("keeps the save button enabled while the panel reports invalid fields, but saves nothing and reveals them", async () => {
+  it("keeps the save button enabled with invalid fields in the panel, saves nothing and reveals them", async () => {
     const saveButton = () =>
       fixture.debugElement.query(By.css(".sticky-controls .action-button-primary")).nativeElement as HTMLButtonElement;
     component.addPolicyEdit({ name: "ValidName" });

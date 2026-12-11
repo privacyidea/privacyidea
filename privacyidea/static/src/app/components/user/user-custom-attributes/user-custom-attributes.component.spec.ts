@@ -309,7 +309,9 @@ describe("UserCustomAttributesComponent", () => {
       (mode) => {
         openRow(mode);
 
-        const fields = fixture.nativeElement.querySelectorAll(".new-attribute-row mat-form-field") as NodeListOf<HTMLElement>;
+        const fields = fixture.nativeElement.querySelectorAll(
+          ".new-attribute-row mat-form-field"
+        ) as NodeListOf<HTMLElement>;
         expect(fields.length).toBe(2);
         fields.forEach((field) => {
           expect(field.querySelector("mat-label")).not.toBeNull();

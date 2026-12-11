@@ -179,7 +179,11 @@ describe("PolicyActionItemEditComponent", () => {
     });
 
     it("labels the select of an action with three or more options Value with the required marker", () => {
-      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "many", value: ["1", "2", "3"] } as PolicyActionDetail);
+      fixture.componentRef.setInput("actionDetail", {
+        type: "str",
+        desc: "many",
+        value: ["1", "2", "3"]
+      } as PolicyActionDetail);
         fixture.detectChanges();
 
       expect(labelOf()).toBe("Value");
@@ -188,7 +192,12 @@ describe("PolicyActionItemEditComponent", () => {
     });
 
     it("labels the multi select Value with the required marker and describes it by the action name", () => {
-      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] } as PolicyActionDetail);
+      fixture.componentRef.setInput("actionDetail", {
+        type: "str",
+        desc: "multi",
+        multiple: true,
+        value: ["1", "2", "3"]
+      } as PolicyActionDetail);
         fixture.detectChanges();
 
       const multi = fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-form-field");
@@ -198,7 +207,11 @@ describe("PolicyActionItemEditComponent", () => {
     });
 
     it("shows a Value label with the required marker directly before the toggle group", () => {
-      fixture.componentRef.setInput("actionDetail", { type: "str", desc: "switch", value: ["0", "1"] } as PolicyActionDetail);
+      fixture.componentRef.setInput("actionDetail", {
+        type: "str",
+        desc: "switch",
+        value: ["0", "1"]
+      } as PolicyActionDetail);
         fixture.detectChanges();
 
       const marker = fixture.nativeElement.querySelector(".detail-value app-toggle-group")?.previousElementSibling;
@@ -215,10 +228,17 @@ describe("PolicyActionItemEditComponent", () => {
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(MockToggleGroupComponent)).componentInstance.required()).toBe(true);
 
-    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] });
+    fixture.componentRef.setInput("actionDetail", {
+      type: "str",
+      desc: "multi",
+      multiple: true,
+      value: ["1", "2", "3"]
+    });
     fixture.detectChanges();
     expect(
-      fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select").getAttribute("aria-required")
+      fixture.nativeElement
+        .querySelector(".detail-value app-multi-select-only mat-select")
+        .getAttribute("aria-required")
     ).toBe("true");
   });
 
@@ -303,7 +323,12 @@ describe("PolicyActionItemEditComponent", () => {
   });
 
   it("should name the multi select after its Value label and describe it by the action name", () => {
-    fixture.componentRef.setInput("actionDetail", { type: "str", desc: "multi", multiple: true, value: ["1", "2", "3"] });
+    fixture.componentRef.setInput("actionDetail", {
+      type: "str",
+      desc: "multi",
+      multiple: true,
+      value: ["1", "2", "3"]
+    });
     fixture.detectChanges();
     expectNamedByValueLabelAndDescribedBy(
       fixture.nativeElement.querySelector(".detail-value app-multi-select-only mat-select"),

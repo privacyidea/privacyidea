@@ -113,7 +113,7 @@ describe("NewPrivacyideaServerComponent", () => {
     );
   });
 
-  it("keeps Test enabled on an invalid server, sends no test request and focuses the first required field", async () => {
+  it("keeps Test enabled on an invalid server, sends no request and focuses the first required field", async () => {
     const testButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Send Test Request")
     )!;

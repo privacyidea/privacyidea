@@ -1355,7 +1355,7 @@ describe("TokenEnrollmentComponent", () => {
         expect(active.closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
       });
 
-      it("reveals the description and the HOTP key with one click on Enroll and focuses the first of them", async () => {
+      it("reveals the description and HOTP key with one click on Enroll and focuses the first of them", async () => {
         tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
         const { freshFixture, button } = renderWithMissingDescription();
         const hotp = freshFixture.debugElement.query(By.directive(EnrollHotpComponent))
