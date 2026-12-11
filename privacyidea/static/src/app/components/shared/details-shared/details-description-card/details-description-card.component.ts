@@ -40,6 +40,8 @@ export class DetailsDescriptionCardComponent {
   protected readonly ERR = ERR;
 
   readonly description = input<string | undefined>("");
+  // The name of the text field, e.g. "Token Description".
+  readonly label = input.required<string>();
   // The length of the description column of the object.
   readonly maxLength = input.required<number>();
   readonly editable = input(false);

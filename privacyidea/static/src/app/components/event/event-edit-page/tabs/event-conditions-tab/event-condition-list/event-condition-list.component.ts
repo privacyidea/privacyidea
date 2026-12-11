@@ -30,7 +30,7 @@ import {
   ViewChildren
 } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
-import { MatError, MatFormField, MatSuffix } from "@angular/material/form-field";
+import { MatError, MatFormField, MatLabel, MatSuffix } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
@@ -49,6 +49,7 @@ const RAW_VALUE_CONDITIONS: readonly string[] = ["result_value", "result_status"
     TooltipAriaLabelDirective,
     MatFormField,
     MatIcon,
+    MatLabel,
     MatIconButton,
     MatInput,
     MatOption,
@@ -62,8 +63,13 @@ const RAW_VALUE_CONDITIONS: readonly string[] = ["result_value", "result_status"
   styleUrl: "./event-condition-list.component.scss"
 })
 export class EventConditionListComponent {
+  private static nextInstanceId = 0;
+  private readonly instanceId = EventConditionListComponent.nextInstanceId++;
   protected readonly eventService = inject(EventService);
   protected readonly Object = Object;
+  protected conditionLabelId(conditionName: string): string {
+    return `condition-label-${this.instanceId}-${conditionName}`;
+  }
   conditions = input.required<Record<string, string | string[]>>();
   action = input<string>();
   emitOnConditionValueChange = input<boolean>(false);

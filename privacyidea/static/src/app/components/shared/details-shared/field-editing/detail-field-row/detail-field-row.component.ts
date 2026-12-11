@@ -20,6 +20,7 @@ import { Component, input } from "@angular/core";
 
 @Component({
   selector: "app-detail-field-row",
+  exportAs: "appDetailFieldRow",
   standalone: true,
   host: {
     "[class.detail-field--editing]": "isEditing()"
@@ -28,6 +29,10 @@ import { Component, input } from "@angular/core";
   styleUrl: "./detail-field-row.component.scss"
 })
 export class DetailFieldRowComponent {
+  private static nextId = 0;
+
+  /** Unique id of the visible label element; controls inside the row reference it via aria-labelledby. */
+  readonly labelId = `detail-field-label-${DetailFieldRowComponent.nextId++}`;
   readonly label = input.required<string>();
   readonly isEditing = input(false);
 }

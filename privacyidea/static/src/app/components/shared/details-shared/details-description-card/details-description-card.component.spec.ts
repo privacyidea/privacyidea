@@ -70,6 +70,7 @@ describe("DetailsDescriptionCardComponent", () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput("description", "some description");
     fixture.componentRef.setInput("maxLength", limit);
+    fixture.componentRef.setInput("label", "Token Description");
     fixture.componentRef.setInput("editable", true);
     saved = jest.fn().mockResolvedValue(true);
     fixture.componentRef.setInput("save", saved);
@@ -94,12 +95,13 @@ describe("DetailsDescriptionCardComponent", () => {
     expect(button("Edit")).toBeNull();
   });
 
-  it("opens a textarea with 3 rows, a placeholder and the focus, starting from the description", async () => {
+  it("opens a textarea with 3 rows, its label and the focus, starting from the description", async () => {
     clickButton("Edit");
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(textarea()!.getAttribute("rows")).toBe("3");
-    expect(textarea()!.getAttribute("placeholder")).toBe("Enter description");
+    expect(fixture.nativeElement.querySelector("mat-label")?.textContent?.trim()).toBe("Token Description");
+    expect(textarea()!.getAttribute("placeholder")).toBeNull();
     expect(textarea()!.value).toBe("some description");
     expect(document.activeElement).toBe(textarea());
   });
