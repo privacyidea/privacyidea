@@ -47,7 +47,7 @@ from privacyidea.lib.token import (get_tokens_from_serial_or_user, get_tokens,
 from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import (hexlify_and_unicode, parse_timedelta, SQL_LIKE_ESCAPE,
-                                   convert_wildcard_to_sql_like)
+                                   convert_wildcard_to_sql_like, is_true)
 from privacyidea.models import (TokenContainer, TokenContainerOwner, Token, TokenContainerToken,
                                 Realm, TokenContainerTemplate, TokenContainerInfo, TokenContainerStates, Challenge, db)
 
@@ -799,7 +799,7 @@ def create_container_tokens_from_template(container_serial: str, template_tokens
                 token_info["user"] = user.login
                 token_info["realm"] = user.realm
                 token_info["resolver"] = user.resolver
-            elif token_info.get("user"):
+            elif is_true(token_info.get("user")):
                 # If the user flag is set, the token is assigned to the container owner: set the full user information
                 # in the enroll information
                 if container_owner:

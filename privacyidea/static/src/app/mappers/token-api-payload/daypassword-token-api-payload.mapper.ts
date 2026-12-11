@@ -18,7 +18,7 @@
  **/
 import { Injectable } from "@angular/core";
 import { TokenDetails } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   BaseApiPayloadMapper,
   TokenApiPayloadMapper,
@@ -73,7 +73,7 @@ export class DaypasswordApiPayloadMapper
       otpLength: payload.otplen !== undefined ? Number(payload.otplen) : undefined,
       hashAlgorithm: payload.hashlib ?? undefined,
       ...(payload.timeStep !== undefined && { timeStep: `${payload.timeStep}` }),
-      ...(payload.genkey !== undefined && { generateOnServer: parseBooleanValue(payload.genkey) })
+      ...(payload.genkey !== undefined && { generateOnServer: isTrue(payload.genkey) })
     };
   }
 

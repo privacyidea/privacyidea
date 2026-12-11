@@ -483,6 +483,49 @@ describe("EventEditPageComponent — edit mode", () => {
       expect(component.hasChanges()).toBe(true);
     });
 
+    describe("with a stored string value of a checkbox option", () => {
+      beforeEach(() => {
+        mockEventService.eventHandlers.set([
+          { ...mockEventHandler, id: 3, action: "actionA", options: { opt1: "False" } }
+        ]);
+        paramMap$.next(convertToParamMap({ id: "3" }));
+        fixture.detectChanges();
+      });
+
+      it("should stay unchanged when the action tab reports the option as the boolean false", () => {
+        expect(component.editEvent().id).toBe(3);
+        component.setNewOptions({ opt1: false });
+        expect(component.hasChanges()).toBe(false);
+      });
+
+      it("should be changed when the option is switched to true", () => {
+        component.setNewOptions({ opt1: true });
+        expect(component.hasChanges()).toBe(true);
+      });
+    });
+
+    it("should take over a reloaded event handler with a stored checkbox value without changes", () => {
+      mockEventService.eventHandlers.set([
+        { ...mockEventHandler, id: 4, action: "actionA", options: { opt1: "False" } }
+      ]);
+      paramMap$.next(convertToParamMap({ id: "4" }));
+      fixture.detectChanges();
+      mockEventService.eventHandlers.set([
+        { ...mockEventHandler, id: 4, name: "Reloaded", action: "actionA", options: { opt1: "False" } }
+      ]);
+      fixture.detectChanges();
+      expect(component.editEvent().name).toBe("Reloaded");
+      expect(component.editEvent().options).toEqual(expect.objectContaining({ opt1: false }));
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it("should keep the edited event handler when only the module actions reload", () => {
+      const before = component.editEvent();
+      mockEventService.moduleActions.set({ ...mockEventService.moduleActions() });
+      fixture.detectChanges();
+      expect(component.editEvent()).toBe(before);
+    });
+
     it("should ignore the order of the conditions and options", () => {
       component.setNewConditions({ condB: "x", condA: "true" });
       component.setNewConditions({ condA: "true", condB: "x" });

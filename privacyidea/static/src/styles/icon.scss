@@ -147,31 +147,68 @@ mat-icon.ms--shield-list {
       item-spacing: 0
     )
   );
+  // Badge geometry, read by the badge for its size and position and by the base icon for its cut-out.
+  --icon-badge-size: 14px;
+  --icon-badge-right: 0px;
+  --icon-badge-bottom: -1px;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   vertical-align: middle;
 
-  // Small circular badge pinned to the bottom-right corner of the base icon.
-  // The glyph is centered inside the circle; the solid background sits on top of
-  // the base icon (no cut-out). Horizontal placement is controlled by the base
-  // icon's padding-right-* or icon-badge-pad-* / icon-badge-margin-* class (the badge sits flush at the padded edge).
+  // The base icon comes before the badge and cannot see its class, so a badge variant sets its geometry on the wrapper.
+  &:has(> .icon-badge-icon-large) {
+    --icon-badge-size: 16px;
+  }
+
+  &:has(> .icon-badge-corner) {
+    --icon-badge-size: 16px;
+    --icon-badge-right: -4px;
+    --icon-badge-bottom: -3px;
+  }
+
+  // Cuts the badge's circle out of the base icon. The wrapper is as large as the base icon, so the badge's offsets from
+  // the wrapper's corner are offsets from the base icon's border box. A base icon is therefore offset with padding,
+  // never with a margin, which would move it but not its cut-out.
+  // An SVG mask icon keeps its glyph as the first mask layer; a ligature icon has no --svg and gets an opaque one.
+  > .mat-icon:not(.icon-badge-overlay) {
+    --icon-badge-hole: radial-gradient(
+      circle at
+        calc(100% - var(--icon-badge-right) - var(--icon-badge-size) / 2)
+        calc(100% - var(--icon-badge-bottom) - var(--icon-badge-size) / 2),
+      transparent calc(var(--icon-badge-size) / 2),
+      #000 calc(var(--icon-badge-size) / 2 + 0.5px)
+    );
+    -webkit-mask-image: var(--svg, linear-gradient(#000 0 0)), var(--icon-badge-hole);
+    mask-image: var(--svg, linear-gradient(#000 0 0)), var(--icon-badge-hole);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+  // The SVG glyph of pi-logo is placed in the content box; the cut-out is placed in the border box like on every other
+  // base icon. Its clip stays content-box for both layers, so the opaque cut-out layer cannot paint the padding.
+  > .mdi--pi-logo {
+    -webkit-mask-origin: content-box, border-box;
+    mask-origin: content-box, border-box;
+  }
+
+  // Small badge pinned to the bottom-right corner of the base icon, in the circle cut out of it, so whatever lies
+  // behind the icon shows around the glyph. Horizontal placement is controlled by the base icon's padding-right-* or
+  // icon-badge-pad-* class (the badge sits flush at the padded edge).
   .icon-badge-overlay {
     position: absolute;
     z-index: 1;
-    right: 0;
-    bottom: -1px;
+    right: var(--icon-badge-right);
+    bottom: var(--icon-badge-bottom);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background-color: var(--mat-sys-surface-container-lowest);
     color: inherit;
 
     &.mat-icon {
-      width: 14px;
-      height: 14px;
+      width: var(--icon-badge-size);
+      height: var(--icon-badge-size);
       font-size: var(--icon-badge-font-size, 14px);
     }
 
@@ -179,31 +216,16 @@ mat-icon.ms--shield-list {
       font-weight: bold;
     }
 
-    // A slightly larger badge set out past the base icon's corner, on the card's own surface so it
-    // reads as cut out of the card rather than as a disc on top of the icon (the actions trigger's
-    // tool badge on its menu icon).
-    &.icon-badge-corner {
-      right: -4px;
-      bottom: -3px;
-      background: var(--surface-raised);
-
-      &.mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: var(--icon-badge-font-size, 12px);
-      }
+    // Glyph of the badge set out past the base icon's corner (the actions trigger's tool badge on its menu icon); the
+    // wrapper's :has() rule sizes and offsets the badge and its cut-out.
+    &.icon-badge-corner.mat-icon {
+      font-size: var(--icon-badge-font-size, 12px);
     }
 
-    // Larger glyph for the numeric/graphic count badges (e.g. the tokens
-    // dashboard widget) while keeping the circular badge shape.
+    // Larger glyph for the numeric/graphic count badges (e.g. the tokens dashboard widget); the wrapper's :has() rule
+    // sizes the badge and its cut-out.
     &.icon-badge-icon-large.mat-icon {
-      width: 16px;
-      height: 16px;
       font-size: 17px;
-    }
-
-    .dark & {
-      background-color: var(--mat-sys-surface-container-high);
     }
   }
 }
@@ -251,10 +273,6 @@ mat-icon.ms--shield-list {
 
 .icon-badge-pad-6 {
   padding-right: 6px;
-}
-
-.icon-badge-margin-5 {
-  margin-right: 5px;
 }
 
 .mdi--github {

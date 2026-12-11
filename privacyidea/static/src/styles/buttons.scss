@@ -359,19 +359,6 @@ $button-low-contrast-variant: linear-gradient(
     $border: false,
     $primary: true
   );
-
-  .icon-badge-overlay {
-    background-color: var(--mat-sys-primary);
-  }
-
-  // The badge sits above the state layer, so it takes the hovered fill itself.
-  &:hover .icon-badge-overlay {
-    background-color: color-mix(
-      in srgb,
-      var(--mat-sys-on-surface) 12%,
-      var(--mat-sys-primary)
-    );
-  }
 }
 
 .action-button-secondary {
