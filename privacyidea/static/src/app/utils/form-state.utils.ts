@@ -110,9 +110,9 @@ export type RevealTarget = FieldTree<unknown> | (() => void) | null | undefined;
  * Returns a function that touches every target and then focuses the first invalid field of the calling component.
  * A form tree is touched with `touchAll`, a callback is called for fields that are bound by hand. Whether the form
  * may go on stays the caller's decision, so blockers that are no fields stay with the form.
- * Unless `warning` is false, it also shows a warning. By default it names what the form trees report: a `required`
- * error asks to fill in the required fields, other errors ask to correct the entries. A callback hides its fields'
- * errors, so without a `required` error in a form tree the warning names both.
+ * Unless `warning` is false, it also shows a warning. By default it names what the form trees report: only `required`
+ * errors ask to fill in the required fields, only other errors ask to correct the entries, both kinds name both.
+ * A callback hides its fields' errors, so without a `required` error in a form tree the warning names both.
  */
 export function injectRevealInvalid(
   options: { warning?: string | false } = {}
@@ -134,7 +134,7 @@ export function injectRevealInvalid(
         void touchAll(target as FieldTree<unknown>);
         const errors = (result as FieldState<unknown>).errorSummary();
         missing ||= errors.some((error) => error.kind === ERR.required);
-        invalid ||= errors.length > 0;
+        invalid ||= errors.some((error) => error.kind !== ERR.required);
       } else {
         unknown = true;
       }
@@ -142,9 +142,9 @@ export function injectRevealInvalid(
     if (options.warning !== false) {
       notification.warning(
         options.warning ??
-          (missing
+          (missing && !invalid
             ? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`
-            : invalid && !unknown
+            : invalid && !missing && !unknown
               ? $localize`:@@common.pleaseCorrectInvalid:Please correct invalid entries.`
               : $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`)
       );
