@@ -104,3 +104,31 @@
   padding: 16px;
   container-type: size;
 }
+
+// Hidden above the viewport until it takes focus, then drawn over the toolbar.
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 8px 16px;
+  border-radius: var(--border-radius);
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  transform: translateY(calc(-100% - 16px));
+
+  &:focus {
+    transform: none;
+  }
+}
+
+// The skip link's target. Its focus ring is drawn inside the box so the overflow clip of the content area cannot
+// cut it off, and a scroll to it leaves room above for the toolbar.
+#main-content {
+  scroll-margin-top: 64px;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}

@@ -19,16 +19,26 @@
 <div
   class="layout"
   [class.with-secondary-toolbar]="hasSecondaryToolbar()">
+  <a
+    (click)="focusMain($event)"
+    class="skip-link"
+    href="#main-content"
+    i18n="@@nav.skipToMainContent"
+    >Skip to main content</a
+  >
   <div>
     @if (authService.role() === "admin") {
       <div class="admin-layout">
         <app-navigation />
         <app-subscription-expired-notice />
-        <div
+        <main
+          id="main-content"
           class="admin-content"
-          [class.admin-content-flush]="contentService.onDashboard()">
+          [class.admin-content-flush]="contentService.onDashboard()"
+          tabindex="-1">
+          <app-page-heading />
           <router-outlet></router-outlet>
-        </div>
+        </main>
       </div>
     } @else {
       <div class="self-service-layout">
@@ -37,9 +47,13 @@
         } @else {
           <app-navigation-self-service class="flex-size-1" />
         }
-        <div class="selfservice-content-container width-full">
+        <main
+          id="main-content"
+          class="selfservice-content-container width-full"
+          tabindex="-1">
+          <app-page-heading />
           <router-outlet></router-outlet>
-        </div>
+        </main>
       </div>
     }
     @if (showProgressBar()) {

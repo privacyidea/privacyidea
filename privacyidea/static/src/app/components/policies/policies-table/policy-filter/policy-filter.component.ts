@@ -20,7 +20,6 @@
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import {
-  afterNextRender,
   AfterViewInit,
   Component,
   computed,
@@ -59,7 +58,7 @@ export class PolicyFilterComponent implements AfterViewInit {
    */
   @Input() set initialFilter(value: FilterValueGeneric<PolicyDetail>) {
     if (value) {
-      this.updateFilterManually(value);
+      this.applyFilter(value);
     }
   }
 
@@ -89,16 +88,18 @@ export class PolicyFilterComponent implements AfterViewInit {
 
   private _viewInitialized = false;
 
-  constructor() {
-    // Autofocus the filter so the user can type immediately on entering the page.
-    afterNextRender(() => this.focusInput());
-  }
-
   /**
    * Manually updates the filter state.
    * Uses a guard to prevent redundant signal updates and DOM jitter.
    */
   public updateFilterManually(newFilter: FilterValueGeneric<PolicyDetail>): void {
+    if (this.applyFilter(newFilter)) {
+      this.focusInput();
+    }
+  }
+
+  // Applies the filter without moving focus; returns whether the state changed.
+  private applyFilter(newFilter: FilterValueGeneric<PolicyDetail>): boolean {
     // Use strict comparison on trimmed strings to avoid ghost updates
     if (
       this.lastFilter?.rawValue.trim() !== newFilter.rawValue.trim() ||
@@ -108,8 +109,9 @@ export class PolicyFilterComponent implements AfterViewInit {
       this.filter.set(newFilter);
       this.isEmpty.set(newFilter.rawValue.trim() === "");
       this.lastFilter = newFilter;
-      this.focusInput();
+      return true;
     }
+    return false;
   }
 
   ngAfterViewInit(): void {

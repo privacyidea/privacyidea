@@ -35,6 +35,13 @@
   width: 100%;
 }
 
+.dashboard-keyboard-hint {
+  margin: 0;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .dashboard-scroll-wrapper {
   flex: 1;
   min-height: 0;
@@ -97,6 +104,13 @@
 
   &.cdk-drag-dragging {
     z-index: 2;
+  }
+
+  &:focus-visible {
+    z-index: 2;
+    outline: 3px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+    border-radius: var(--border-radius);
   }
 
   &.resizing-invalid {

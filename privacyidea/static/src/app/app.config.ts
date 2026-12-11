@@ -29,6 +29,7 @@ import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from "@angular/material/form-field";
 import { MatPaginatorIntl } from "@angular/material/paginator";
 import { provideRouter, RouterFeatures, TitleStrategy, withExperimentalAutoCleanupInjectors } from "@angular/router";
 import { localeBaseHref, scriptRoot } from "@core/locale";
+import { PageFocusService } from "@core/page-focus";
 import { PageTitleStrategy } from "@core/page-title";
 import { UiPreferencesService } from "@services/user-settings/ui-preferences.service";
 import { routes } from "./app.routes";
@@ -78,6 +79,9 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withInterceptors([loadingInterceptor, userAgentInterceptor, acceptLanguageInterceptor, unauthorizedInterceptor])
     ),
+    provideAppInitializer(() => {
+      inject(PageFocusService);
+    }),
     provideAppInitializer(() => {
       const themeService = inject(ThemeService);
       themeService.initializeTheme();

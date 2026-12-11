@@ -29,7 +29,22 @@
   padding: 8px;
 }
 
-// The title, or the toggle that holds it, then the card's own actions. The actions are siblings of the toggle, since a
+// The heading keeps the look of the plain title: body font size, bold, no browser margins. It takes the free width of
+// the header row, so the toggle inside it spans up to the actions.
+.details-card-heading {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.details-card-title {
+  display: block;
+}
+
+// The heading with the title or the toggle, then the card's own actions. The actions are siblings of the heading, since a
 // button must not contain other controls; they wrap below the title when the card is too narrow for both.
 .details-card-header {
   display: flex;

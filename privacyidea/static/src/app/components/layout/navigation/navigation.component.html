@@ -54,7 +54,9 @@
   </div>
 
   <nav
+    aria-label="Main navigation"
     class="main-nav"
+    i18n-aria-label="@@nav.mainNavigation"
     #mainNavRef>
     @for (item of visibleNavItems; track item.section) {
       <div

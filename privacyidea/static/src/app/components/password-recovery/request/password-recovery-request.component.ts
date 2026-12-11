@@ -25,6 +25,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { LoginLogoComponent } from "@components/shared/login-logo/login-logo.component";
+import { PageHeadingComponent } from "@components/shared/page-heading/page-heading.component";
 import { parseRealms, RealmSelectComponent, realmParam } from "@components/shared/realm-select/realm-select.component";
 import { ConfigService } from "@services/config/config.service";
 import { RecoverService, RecoverServiceInterface } from "@services/recover/recover.service";
@@ -36,6 +37,7 @@ import { RecoverService, RecoverServiceInterface } from "@services/recover/recov
   imports: [
     FormField,
     LoginLogoComponent,
+    PageHeadingComponent,
     MatButtonModule,
     MatFormField,
     MatIconModule,

@@ -16,9 +16,11 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<div
+<main
+  id="main-content"
   class="login-container">
   <div class="login-scroll">
+    <app-page-heading />
     <app-login-logo />
 
     @if (useRemoteLogin()) {
@@ -213,4 +215,4 @@
       </div>
     }
   </div>
-</div>
+</main>
