@@ -699,6 +699,15 @@ describe("NavigationComponent secondary toolbar (rendered template)", () => {
       }
     });
 
+    it("closes the sub nav with its More menu, the trigger of the overflow handling", () => {
+      const root = render(url, onDashboard);
+      const subNav = root.querySelector("nav.sub-nav") as HTMLElement;
+      const more = subNav.lastElementChild as HTMLElement;
+      expect(more.tagName).toBe("APP-OVERFLOW-MORE-MENU");
+      expect(more.hasAttribute("data-overflow-more")).toBe(true);
+      expect(more.querySelector("button.overflow-more-btn")).toBeTruthy();
+    });
+
     it("places the sub nav after the main navigation in DOM order", () => {
       const root = render(url, onDashboard);
       const mainNav = root.querySelector("nav.main-nav") as HTMLElement;

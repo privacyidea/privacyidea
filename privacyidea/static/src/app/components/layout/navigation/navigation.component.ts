@@ -49,6 +49,7 @@ import { UiPreferencesService, UiPreferencesServiceInterface } from "@services/u
 import { ROUTE_PATHS } from "@app/route_paths";
 import { LANDING_PAGE_ROUTES } from "@core/landing-page";
 import { OverflowNavDirective } from "../../shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "../../shared/overflow-more-menu/overflow-more-menu.component";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
 export interface NavItem {
@@ -86,6 +87,7 @@ export interface SubNavSection {
     NgTemplateOutlet,
     MatMenuModule,
     OverflowNavDirective,
+    OverflowMoreMenuComponent,
     MatButton,
     WidgetPaletteComponent
   ],

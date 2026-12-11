@@ -258,13 +258,13 @@ $bar-gradient-end-dark: #464646;
   flex: 1 1 auto;
 }
 
-// The section's links form their own navigation landmark inside the toolbar and lay out like its direct items.
+// The section's links form their own navigation landmark inside the toolbar and lay out like its direct items. It keeps
+// the width of the links it shows and never shrinks under them: the overflow directive folds what does not fit.
 .sub-nav {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .footer-text {

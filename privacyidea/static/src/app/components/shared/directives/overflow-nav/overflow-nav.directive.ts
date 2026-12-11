@@ -16,12 +16,13 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { AfterViewInit, Directive, ElementRef, inject, input, OnDestroy, Renderer2 } from "@angular/core";
+import { AfterViewInit, Directive, ElementRef, inject, OnDestroy, Renderer2, signal } from "@angular/core";
 
 const GAP = 8;
 const PADDING = 16;
 const EXTRA_MARGIN = 40;
-const MAT_ICON_CLASSES = ["mat-icon", "notranslate", "material-icons", "mat-ligature-font"];
+// Width taken for a More trigger that measures 0, e.g. a host without one.
+const FALLBACK_TRIGGER_WIDTH = 160;
 const MAT_INTERNAL_SPANS = [
   "mat-mdc-button-touch-target",
   "mdc-button__label",
@@ -29,10 +30,12 @@ const MAT_INTERNAL_SPANS = [
   "mat-ripple"
 ];
 
-let nextMenuId = 0;
-
 function isActive(el: HTMLElement): boolean {
   return el.classList.contains("sub-nav-active") || el.classList.contains("nav-active");
+}
+
+function isDisabled(el: HTMLElement): boolean {
+  return (el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true";
 }
 
 function isVisible(el: HTMLElement): boolean {
@@ -45,28 +48,37 @@ function getOuterWidth(el: HTMLElement): number {
   return el.offsetWidth + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
 }
 
+// One item folded into the More menu: what the menu shows of a hidden original, and the original itself.
+export interface OverflowNavItem {
+  label: string;
+  // Ligature of the original's icon, and its ms--/mdi-- classes for icons that are not ligatures.
+  icon: string;
+  iconClasses: string[];
+  active: boolean;
+  disabled: boolean;
+  ariaCurrent: string | null;
+  element: HTMLElement;
+}
+
+// Hides the items of a toolbar that do not fit and lists them in hiddenItems() for the host's More menu
+// (app-overflow-more-menu), which the host places as a direct child marked data-overflow-more: last in the item
+// wrapper, or before the spacer of a flat row.
 @Directive({
   selector: "[appOverflowNav]",
-  standalone: true
+  standalone: true,
+  exportAs: "appOverflowNav"
 })
 export class OverflowNavDirective implements AfterViewInit, OnDestroy {
-  // Ligature of the "More" button's icon, and of an optional badge on it. A table's action row
-  // passes "menu" with a "build" badge, the same icon as the actions trigger that replaces the row
-  // once the table scrolls.
-  readonly overflowNavIcon = input("more_horiz");
-  readonly overflowNavBadgeIcon = input<string>();
+  // The originals the calculation hid, in their order, for the More menu of the host.
+  readonly hiddenItems = signal<OverflowNavItem[]>([]);
 
   private el = inject(ElementRef<HTMLElement>);
   private renderer = inject(Renderer2);
   private resizeObserver: ResizeObserver | null = null;
   private mutationObserver: MutationObserver | null = null;
-  private moreButton!: HTMLElement;
-  private menuContainer!: HTMLElement;
-  private isMenuOpen = false;
   private isCalculating = false;
-  private unlisteners: (() => void)[] = [];
-  private menuItemUnlisteners: (() => void)[] = [];
-  private menuItemSources = new WeakMap<HTMLElement, HTMLElement>();
+  private initTimer: ReturnType<typeof setTimeout> | undefined;
+  private hiddenOriginals: HTMLElement[] = [];
 
   private get container(): HTMLElement {
     return this.el.nativeElement;
@@ -83,163 +95,25 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
     return (wrapper as HTMLElement | undefined) ?? this.container;
   }
 
+  // The host's More trigger: a direct child of the item wrapper or of the host marked data-overflow-more. It is
+  // looked up on every calculation, because the wrapper can be rendered anew.
+  private get trigger(): HTMLElement | null {
+    for (const root of [this.itemsRoot, this.container]) {
+      const found = Array.from(root.children).find((el) => el.hasAttribute("data-overflow-more"));
+      if (found) return found as HTMLElement;
+    }
+    return null;
+  }
+
   ngAfterViewInit(): void {
-    this.createMoreButton();
     this.setupObservers();
-    setTimeout(() => this.calculateOverflow(), 50);
+    this.initTimer = setTimeout(() => this.calculateOverflow(), 50);
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.initTimer);
     this.resizeObserver?.disconnect();
     this.mutationObserver?.disconnect();
-    [...this.unlisteners, ...this.menuItemUnlisteners].forEach((fn) => fn());
-    this.menuContainer?.parentNode?.removeChild(this.menuContainer);
-  }
-
-  private listen(target: "window" | "document" | "body" | Element, event: string, handler: (e: Event) => void): void {
-    this.unlisteners.push(this.renderer.listen(target, event, handler));
-  }
-
-  private createMatIcon(ligature: string, extraClasses: string[] = []): HTMLElement {
-    const icon = this.renderer.createElement("mat-icon");
-    for (const cls of [...MAT_ICON_CLASSES, ...extraClasses]) {
-      this.renderer.addClass(icon, cls);
-    }
-    icon.textContent = ligature;
-    return icon;
-  }
-
-  private createMoreButton(): void {
-    this.moreButton = this.renderer.createElement("button");
-    this.renderer.setAttribute(this.moreButton, "type", "button");
-    this.renderer.setStyle(this.moreButton, "cursor", "pointer");
-    this.renderer.setStyle(this.moreButton, "flex-shrink", "0");
-    for (const cls of ["overflow-more-btn", "nav-button", "mdc-button", "mat-mdc-button", "overflow-more-hidden"]) {
-      this.renderer.addClass(this.moreButton, cls);
-    }
-    const menuId = `overflow-nav-menu-${++nextMenuId}`;
-    this.renderer.setAttribute(this.moreButton, "aria-haspopup", "menu");
-    this.renderer.setAttribute(this.moreButton, "aria-expanded", "false");
-    this.renderer.setAttribute(this.moreButton, "aria-controls", menuId);
-    this.renderer.setAttribute(this.moreButton, "id", `${menuId}-trigger`);
-
-    const icon = this.createMatIcon(this.overflowNavIcon());
-    const badgeIcon = this.overflowNavBadgeIcon();
-    if (badgeIcon) {
-      const badge = this.renderer.createElement("span");
-      this.renderer.addClass(badge, "icon-badge");
-      this.renderer.appendChild(badge, icon);
-      this.renderer.appendChild(badge, this.createMatIcon(badgeIcon, ["icon-badge-overlay", "icon-badge-corner"]));
-      this.renderer.appendChild(this.moreButton, badge);
-    } else {
-      this.renderer.appendChild(this.moreButton, icon);
-    }
-
-    const label = this.renderer.createElement("span");
-    label.textContent = $localize`:@@common.more:More`;
-    this.renderer.appendChild(this.moreButton, label);
-
-    this.menuContainer = this.renderer.createElement("div");
-    this.renderer.addClass(this.menuContainer, "overflow-dropdown");
-    this.renderer.setAttribute(this.menuContainer, "id", menuId);
-    this.renderer.setAttribute(this.menuContainer, "role", "menu");
-    this.renderer.setAttribute(this.menuContainer, "aria-labelledby", `${menuId}-trigger`);
-    this.renderer.setStyle(this.menuContainer, "display", "none");
-
-    this.listen(this.moreButton, "click", (e: Event) => {
-      e.stopPropagation();
-      this.toggleMenu();
-    });
-    this.listen(this.moreButton, "keydown", (e: Event) => this.onMoreButtonKeydown(e as KeyboardEvent));
-    this.listen(this.menuContainer, "keydown", (e: Event) => this.onMenuKeydown(e as KeyboardEvent));
-    this.listen("document", "click", () => {
-      if (this.isMenuOpen) this.closeMenu();
-    });
-
-    this.placeMoreButton();
-    this.renderer.appendChild(document.body, this.menuContainer);
-  }
-
-  // The More button closes the row of items: last in the item wrapper, else before the spacer. It is
-  // checked again on every calculation, because the wrapper can be rendered anew.
-  private placeMoreButton(): void {
-    const itemsRoot = this.itemsRoot;
-    if (itemsRoot !== this.container) {
-      if (itemsRoot.lastElementChild !== this.moreButton) {
-        this.renderer.appendChild(itemsRoot, this.moreButton);
-      }
-      return;
-    }
-    if (this.moreButton.parentElement === this.container) return;
-    const spacer = this.spacer;
-    if (spacer && spacer.parentElement === this.container) {
-      this.renderer.insertBefore(this.container, this.moreButton, spacer);
-    } else {
-      this.renderer.appendChild(this.container, this.moreButton);
-    }
-  }
-
-  private onMoreButtonKeydown(event: KeyboardEvent): void {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      if (this.isMenuOpen) {
-        this.closeMenu();
-      } else {
-        this.openMenu();
-        this.focusMenuItem(0);
-      }
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!this.isMenuOpen) this.openMenu();
-      this.focusMenuItem(event.key === "ArrowDown" ? 0 : -1);
-    }
-  }
-
-  private onMenuKeydown(event: KeyboardEvent): void {
-    const items = this.enabledMenuItems();
-    const current = items.indexOf(document.activeElement as HTMLElement);
-    switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        this.focusMenuItem(current < 0 ? 0 : (current + 1) % items.length);
-        break;
-      case "ArrowUp":
-        event.preventDefault();
-        this.focusMenuItem(current <= 0 ? -1 : current - 1);
-        break;
-      case "Home":
-        event.preventDefault();
-        this.focusMenuItem(0);
-        break;
-      case "End":
-        event.preventDefault();
-        this.focusMenuItem(-1);
-        break;
-      case "Escape":
-        event.preventDefault();
-        this.closeMenu();
-        this.moreButton.focus();
-        break;
-      case "Tab":
-        // Focus goes back to the More button first, so the browser's Tab continues from there
-        // instead of from the menu at the end of the body.
-        this.closeMenu();
-        this.moreButton.focus();
-        break;
-    }
-  }
-
-  private enabledMenuItems(): HTMLElement[] {
-    return (Array.from(this.menuContainer.children) as HTMLElement[]).filter(
-      (item) => !(item as HTMLButtonElement).disabled
-    );
-  }
-
-  /** Focuses the enabled menu item at `index`, counted from the end when negative. */
-  private focusMenuItem(index: number): void {
-    const items = this.enabledMenuItems();
-    if (items.length === 0) return;
-    items[index < 0 ? items.length + index : index]?.focus();
   }
 
   private setupObservers(): void {
@@ -252,9 +126,12 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
 
     this.mutationObserver = new MutationObserver((mutations) => {
       if (this.isCalculating) return;
+      const trigger = this.trigger;
       let needsOverflowRecalc = false;
       let needsDisabledRefresh = false;
       for (const m of mutations) {
+        // The trigger's own DOM (its classes, its icon) changes with the menu, not with the items.
+        if (trigger?.contains(m.target)) continue;
         if (m.type === "childList" && (m.addedNodes.length > 0 || m.removedNodes.length > 0)) {
           needsOverflowRecalc = true;
           continue;
@@ -262,7 +139,6 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
         if (m.type !== "attributes") continue;
         const el = m.target as HTMLElement;
         if (m.attributeName === "class") {
-          if (el === this.moreButton) continue;
           if (el.tagName === "A" || el.tagName === "BUTTON") {
             const hadActive = (m.oldValue || "").includes("nav-active");
             const hasNow = (el.className || "").includes("nav-active");
@@ -276,8 +152,8 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       }
       if (needsOverflowRecalc) {
         this.calculateOverflow();
-      } else if (needsDisabledRefresh && this.isMenuOpen) {
-        this.refreshMenuItemStates();
+      } else if (needsDisabledRefresh) {
+        this.publishHiddenItems();
       }
     });
     this.mutationObserver.observe(this.container, {
@@ -292,14 +168,13 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
   private calculateOverflow(): void {
     if (this.isCalculating) return;
     this.isCalculating = true;
+    this.hiddenOriginals = [];
 
     try {
-      this.placeMoreButton();
       const buttons = this.getNavButtons();
 
       if (buttons.length === 0) {
-        this.setMoreButtonVisible(false);
-        this.closeMenu();
+        this.setTriggerVisible(false);
         return;
       }
 
@@ -309,7 +184,7 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
         this.renderer.removeClass(btn, "sub-overflow-hidden");
       });
       this.renderer.removeClass(this.container, "is-overflowing");
-      this.setMoreButtonVisible(false);
+      this.setTriggerVisible(false);
 
       const containerWidth = this.container.clientWidth;
       const reservedWidth = this.measureReservedWidth(buttons[0]) + EXTRA_MARGIN;
@@ -322,13 +197,15 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
         return;
       }
 
-      this.setMoreButtonVisible(true);
-      const moreButtonWidth = getOuterWidth(this.moreButton) || 160;
-      this.setMoreButtonVisible(false);
+      // The trigger is measured while it shows, as it will once items fold away.
+      this.setTriggerVisible(true);
+      const trigger = this.trigger;
+      const triggerWidth = (trigger && getOuterWidth(trigger)) || FALLBACK_TRIGGER_WIDTH;
+      this.setTriggerVisible(false);
 
       this.renderer.setStyle(this.container, "overflow", "hidden");
 
-      const maxWidth = availableForButtons - moreButtonWidth;
+      const maxWidth = availableForButtons - triggerWidth;
       const visibleFlags = this.determineVisibleButtons(buttons, maxWidth);
       const hiddenButtons = buttons.filter((_, i) => !visibleFlags[i]);
 
@@ -338,12 +215,11 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
           this.renderer.addClass(btn, "sub-overflow-hidden");
           this.renderer.setStyle(btn, "display", "none");
         });
-        this.setMoreButtonVisible(true);
-        this.updateMenuContent(hiddenButtons);
-      } else {
-        this.closeMenu();
+        this.setTriggerVisible(true);
+        this.hiddenOriginals = hiddenButtons;
       }
     } finally {
+      this.publishHiddenItems();
       this.isCalculating = false;
     }
   }
@@ -356,7 +232,7 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       el &&
       el !== firstNavButton &&
       el !== itemsRoot &&
-      el !== this.moreButton &&
+      el !== this.trigger &&
       !el.classList.contains("spacer")
     ) {
       if (isVisible(el)) {
@@ -364,13 +240,23 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       }
       el = el.nextElementSibling as HTMLElement | null;
     }
+    // In an item wrapper, the blocks between the wrapper and the spacer sit next to the links as well.
+    if (itemsRoot !== this.container) {
+      let between = itemsRoot.nextElementSibling as HTMLElement | null;
+      while (between && !between.classList.contains("spacer")) {
+        if (isVisible(between)) {
+          left += getOuterWidth(between) + GAP;
+        }
+        between = between.nextElementSibling as HTMLElement | null;
+      }
+    }
 
     let right = PADDING;
     const spacer = this.spacer;
     if (spacer) {
       let sibling = spacer.nextElementSibling as HTMLElement | null;
       while (sibling) {
-        if (sibling !== this.moreButton && sibling !== this.menuContainer && isVisible(sibling)) {
+        if (sibling !== this.trigger && isVisible(sibling)) {
           right += getOuterWidth(sibling) + GAP;
         }
         sibling = sibling.nextElementSibling as HTMLElement | null;
@@ -379,7 +265,6 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
 
     return left + right;
   }
-
   private determineVisibleButtons(buttons: HTMLElement[], maxWidth: number): boolean[] {
     const visible = new Array(buttons.length).fill(false);
     let usedWidth = 0;
@@ -430,12 +315,13 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
 
     return visible;
   }
-
-  private setMoreButtonVisible(show: boolean): void {
+  private setTriggerVisible(show: boolean): void {
+    const trigger = this.trigger;
+    if (!trigger) return;
     if (show) {
-      this.renderer.removeClass(this.moreButton, "overflow-more-hidden");
+      this.renderer.removeClass(trigger, "overflow-more-hidden");
     } else {
-      this.renderer.addClass(this.moreButton, "overflow-more-hidden");
+      this.renderer.addClass(trigger, "overflow-more-hidden");
     }
   }
 
@@ -443,67 +329,35 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
     const spacer = this.spacer;
     return (Array.from(this.itemsRoot.children) as HTMLElement[]).filter(
       (el) =>
-        el !== this.moreButton &&
         (el.tagName === "BUTTON" || el.tagName === "A") &&
-        !el.classList.contains("overflow-more-btn") &&
+        !el.hasAttribute("data-overflow-more") &&
         !el.closest(".spacer") &&
         (!spacer || !(spacer.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
     );
   }
 
-  private updateMenuContent(hiddenButtons: HTMLElement[]): void {
-    this.menuItemUnlisteners.forEach((fn) => fn());
-    this.menuItemUnlisteners = [];
-    this.menuContainer.innerHTML = "";
+  // Publishes what the menu shows of each hidden original, read anew, so a changed disabled state reaches the menu.
+  private publishHiddenItems(): void {
+    this.hiddenItems.set(this.hiddenOriginals.map((btn) => this.toItem(btn)));
+  }
 
-    for (const btn of hiddenButtons) {
-      const menuItem = this.renderer.createElement("button");
-      this.renderer.setAttribute(menuItem, "type", "button");
-      this.renderer.setAttribute(menuItem, "role", "menuitem");
-      this.renderer.setAttribute(menuItem, "tabindex", "-1");
-      const current = btn.getAttribute("aria-current");
-      if (current) {
-        this.renderer.setAttribute(menuItem, "aria-current", current);
+  private toItem(btn: HTMLElement): OverflowNavItem {
+    const srcIcon = btn.querySelector("mat-icon");
+    const iconClasses: string[] = [];
+    srcIcon?.classList.forEach((cls: string) => {
+      if (cls.startsWith("ms--") || cls.startsWith("mdi--")) {
+        iconClasses.push(cls);
       }
-      this.renderer.setStyle(menuItem, "text-decoration", "none");
-      this.renderer.addClass(menuItem, "overflow-menu-item");
-      if (isActive(btn)) {
-        this.renderer.addClass(menuItem, "overflow-menu-item-active");
-      }
-      this.menuItemSources.set(menuItem, btn);
-      this.applyDisabledState(menuItem, btn);
-
-      const srcIcon = btn.querySelector("mat-icon");
-      if (srcIcon) {
-        const customClasses: string[] = [];
-        srcIcon.classList.forEach((cls: string) => {
-          if (cls.startsWith("ms--") || cls.startsWith("mdi--")) {
-            customClasses.push(cls);
-          }
-        });
-        this.renderer.appendChild(menuItem, this.createMatIcon(srcIcon.textContent?.trim() || "", customClasses));
-      }
-
-      const label = this.renderer.createElement("span");
-      label.textContent = this.extractButtonText(btn);
-      this.renderer.appendChild(menuItem, label);
-
-      this.menuItemUnlisteners.push(
-        this.renderer.listen(menuItem, "click", (e: Event) => {
-          e.stopPropagation();
-          if (this.isButtonDisabled(btn)) return;
-          const focusWasInMenu = this.menuContainer.contains(document.activeElement);
-          btn.click();
-          this.closeMenu();
-          const active = document.activeElement;
-          if (focusWasInMenu && (!active || active === document.body || this.menuContainer.contains(active))) {
-            this.moreButton.focus();
-          }
-        })
-      );
-
-      this.renderer.appendChild(this.menuContainer, menuItem);
-    }
+    });
+    return {
+      label: this.extractButtonText(btn),
+      icon: srcIcon?.textContent?.trim() || "",
+      iconClasses,
+      active: isActive(btn),
+      disabled: isDisabled(btn),
+      ariaCurrent: btn.getAttribute("aria-current"),
+      element: btn
+    };
   }
 
   private extractButtonText(btn: HTMLElement): string {
@@ -532,53 +386,4 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
     }
     if (directText.length > 0) return directText.join(" ");
     return btn.textContent?.trim() || "";
-  }
-
-  private toggleMenu(): void {
-    if (this.isMenuOpen) {
-      this.closeMenu();
-    } else {
-      this.openMenu();
-    }
-  }
-
-  private openMenu(): void {
-    this.refreshMenuItemStates();
-    const rect = this.moreButton.getBoundingClientRect();
-    this.renderer.setStyle(this.menuContainer, "position", "fixed");
-    this.renderer.setStyle(this.menuContainer, "top", `${rect.bottom + 4}px`);
-    this.renderer.setStyle(this.menuContainer, "left", `${rect.left}px`);
-    this.renderer.setStyle(this.menuContainer, "display", "block");
-    this.renderer.setAttribute(this.moreButton, "aria-expanded", "true");
-    this.isMenuOpen = true;
-  }
-
-  private isButtonDisabled(btn: HTMLElement): boolean {
-    return (btn as HTMLButtonElement).disabled || btn.getAttribute("aria-disabled") === "true";
-  }
-
-  private applyDisabledState(menuItem: HTMLElement, btn: HTMLElement): void {
-    if (this.isButtonDisabled(btn)) {
-      this.renderer.setAttribute(menuItem, "disabled", "");
-      this.renderer.setAttribute(menuItem, "aria-disabled", "true");
-      this.renderer.addClass(menuItem, "overflow-menu-item-disabled");
-    } else {
-      this.renderer.removeAttribute(menuItem, "disabled");
-      this.renderer.removeAttribute(menuItem, "aria-disabled");
-      this.renderer.removeClass(menuItem, "overflow-menu-item-disabled");
-    }
-  }
-
-  private refreshMenuItemStates(): void {
-    for (const item of Array.from(this.menuContainer.children) as HTMLElement[]) {
-      const src = this.menuItemSources.get(item);
-      if (src) this.applyDisabledState(item, src);
-    }
-  }
-
-  private closeMenu(): void {
-    this.renderer.setStyle(this.menuContainer, "display", "none");
-    this.renderer.setAttribute(this.moreButton, "aria-expanded", "false");
-    this.isMenuOpen = false;
-  }
-}
+  }}

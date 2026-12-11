@@ -217,7 +217,8 @@
 @if (activeSection() === "dashboard") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (authService.adminDashboard() || authService.rssAge() > 0) {
       <nav
@@ -242,6 +243,9 @@
             <span i18n="@@common.news">News</span>
           </a>
         }
+        <app-overflow-more-menu
+          data-overflow-more
+          [items]="overflow.hiddenItems()" />
       </nav>
     }
     @if (contentService.onDashboard()) {
@@ -291,7 +295,8 @@
 @if (activeSection() === "token") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <nav
       class="sub-nav"
@@ -416,6 +421,9 @@
           <span i18n="@@common.createTemplate">Create Template</span>
         </a>
       }
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </nav>
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
   </mat-toolbar>
@@ -424,7 +432,8 @@
 @if (activeSection() === "users") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <nav
       class="sub-nav"
@@ -500,6 +509,9 @@
         <mat-icon>public</mat-icon>
         <span i18n="@@common.realms">Realms</span>
       </a>
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </nav>
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
   </mat-toolbar>
@@ -508,7 +520,8 @@
 @if (activeSection() === "policies") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <nav
       class="sub-nav"
@@ -636,6 +649,9 @@
           <span i18n="@@nav.createEvent">Create Event</span>
         </a>
       }
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </nav>
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
   </mat-toolbar>
@@ -644,7 +660,8 @@
 @if (activeSection() === "subscription") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <nav
       class="sub-nav"
@@ -657,6 +674,9 @@
         <mat-icon>event_repeat</mat-icon>
         <span i18n="@@nav.overview">Overview</span>
       </a>
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </nav>
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
   </mat-toolbar>
@@ -665,7 +685,8 @@
 @if (activeSection() === "logs") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (hasLogsLinks()) {
       <nav
@@ -724,6 +745,9 @@
             <span i18n="@@nav.ipBlocklist">IP Blocklist</span>
           </a>
         }
+        <app-overflow-more-menu
+          data-overflow-more
+          [items]="overflow.hiddenItems()" />
       </nav>
     }
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
@@ -733,7 +757,8 @@
 @if (activeSection() === "config") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <nav
       class="sub-nav"
@@ -851,6 +876,9 @@
           <span i18n="@@common.uiSettings">UI Settings</span>
         </a>
       }
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </nav>
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>
   </mat-toolbar>
@@ -859,7 +887,8 @@
 @if (activeSection() === "external_services") {
   <mat-toolbar
     class="secondary-toolbar"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (hasExternalServicesLinks()) {
       <nav
@@ -1097,6 +1126,9 @@
             <span i18n="@@common.createService">Create Service ID</span>
           </a>
         }
+        <app-overflow-more-menu
+          data-overflow-more
+          [items]="overflow.hiddenItems()" />
       </nav>
     }
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>

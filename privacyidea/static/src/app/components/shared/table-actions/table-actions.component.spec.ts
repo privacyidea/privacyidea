@@ -120,6 +120,14 @@ describe("TableActionsComponent", () => {
     expect(second.hasAttribute("data-overflow-pinned")).toBe(false);
   });
 
+  it("gives the More menu the actions trigger's menu icon with the wrench badge", () => {
+    render([action({ id: "a" })]);
+
+    const more = fixture.nativeElement.querySelector("app-table-actions app-overflow-more-menu[data-overflow-more]");
+    const icons = Array.from(more.querySelectorAll(".overflow-more-btn .icon-badge mat-icon") as HTMLElement[]);
+    expect(icons.map((icon) => icon.textContent?.trim())).toEqual(["menu", "build"]);
+  });
+
   it("draws the badge only for actions that ask for it", () => {
     render([action({ id: "a", badge: true }), action({ id: "b" })]);
 

@@ -62,79 +62,17 @@
   }
 }
 
-.overflow-dropdown {
-  background: var(--mat-sys-surface-container);
-  border-radius: var(--border-radius, 8px);
-  box-shadow: var(--elevation-3);
-  min-width: 160px;
-  padding: 4px 0;
-  overflow: visible;
-  position: fixed;
-  z-index: 10000;
-}
-
-.overflow-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 16px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 14px;
-  font-family: "Roboto", sans-serif;
-  color: var(--mat-sys-on-surface);
-  text-align: left;
-  white-space: nowrap;
-  line-height: 1.4;
-  box-sizing: border-box;
-
-  &:hover {
-    background: var(--mat-sys-surface-container-high);
-  }
-
-  .mat-icon,
-  .material-icons,
-  mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  > span {
-    overflow: visible;
-    visibility: visible;
-    opacity: 1;
-  }
-}
-
-// Doubled class: outranks the item's :hover rule above.
-.overflow-menu-item.overflow-menu-item-active {
+// The More menu of app-overflow-more-menu (a mat-menu with this panel class): the item of the current page stands
+// out like the active link it stands for. Doubled class: outranks Material's hover and focus rules for the item.
+.overflow-more-panel .mat-mdc-menu-item.overflow-menu-item-active {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-weight: 500;
 }
 
-.overflow-menu-item.overflow-menu-item-disabled {
-  cursor: unset;
-  opacity: 0.4;
-  color: var(--mat-sys-on-surface);
-
-  &:hover {
-    background: none;
-  }
-}
-
-// The "More" trigger carries the mat-mdc-button classes, but Material's button rules load with the
-// first MatButton instance, so a page without one leaves the trigger to the browser's defaults. The
-// look is therefore set here as properties; the --mat-button-text-* tokens carry the same values
-// for when Material's rules are present, so either source paints the same button. The compound
-// selector outranks those rules for the properties no token covers.
+// The "More" trigger of app-overflow-more-menu is a mat-button that looks like the nav buttons next to it: the
+// --mat-button-text-* tokens set what Material's rules paint, and the compound selector outranks those rules for the
+// properties no token covers.
 .overflow-more-btn.mat-mdc-button {
   @include mat.button-overrides(
     (
@@ -204,11 +142,6 @@
     );
     background: var(--mat-sys-primary);
   }
-}
-
-.overflow-more-btn > span:nth-child(1) {
-  margin-right: 0;
-  margin-left: 0;
 }
 
 // Display toggles set by the overflow directive; they must hide the element whatever display

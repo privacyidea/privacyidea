@@ -50,7 +50,8 @@
     @if (hasHeaderActions()) {
       <div
         class="header-status-actions"
-        appOverflowNav>
+        appOverflowNav
+        #overflow="appOverflowNav">
         @if (toggleActiveAllowed()) {
           <button
             (click)="toggleActive()"
@@ -106,6 +107,9 @@
             <span i18n="@@common.delete">Delete</span>
           </button>
         }
+        <app-overflow-more-menu
+          data-overflow-more
+          [items]="overflow.hiddenItems()" />
       </div>
     }
 

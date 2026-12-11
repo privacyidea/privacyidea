@@ -76,6 +76,7 @@ import { DetailsUserCardComponent } from "@components/shared/details-shared/deta
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "@components/shared/overflow-more-menu/overflow-more-menu.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
 import { PolicyAction } from "@services/auth/policy-actions";
@@ -114,6 +115,7 @@ import {
     TokenDetailsMachineComponent,
     DetailsHeaderComponent,
     OverflowNavDirective,
+    OverflowMoreMenuComponent,
     MatProgressSpinner,
     CertificateDataComponent,
     DetailsCardComponent

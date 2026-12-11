@@ -1,0 +1,56 @@
+<!--
+ (c) NetKnights GmbH 2026,  https://netknights.it
+
+ This code is free software; you can redistribute it and/or
+ modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ as published by the Free Software Foundation; either
+ version 3 of the License, or any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+
+ You should have received a copy of the GNU Affero General Public
+ License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+ SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+<button
+  mat-button
+  type="button"
+  class="overflow-more-btn nav-button"
+  [id]="triggerId"
+  [matMenuTriggerFor]="menu">
+  @if (badgeIcon(); as badge) {
+    <span class="icon-badge">
+      <mat-icon>{{ icon() }}</mat-icon>
+      <mat-icon class="icon-badge-overlay icon-badge-corner">{{ badge }}</mat-icon>
+    </span>
+  } @else {
+    <mat-icon>{{ icon() }}</mat-icon>
+  }
+  <span i18n="@@common.more">More</span>
+</button>
+
+<mat-menu
+  #menu="matMenu"
+  class="overflow-more-panel"
+  [aria-labelledby]="triggerId">
+  @for (item of items(); track item.element) {
+    <button
+      mat-menu-item
+      type="button"
+      [disabled]="item.disabled"
+      [class.overflow-menu-item-active]="item.active"
+      [attr.aria-current]="item.ariaCurrent"
+      (focus)="onItemFocus(item)"
+      (click)="choose(item)">
+      @if (item.icon || item.iconClasses.length > 0) {
+        <mat-icon [class]="item.iconClasses">{{ item.icon }}</mat-icon>
+      }
+      <span>{{ item.label }}</span>
+    </button>
+  }
+</mat-menu>

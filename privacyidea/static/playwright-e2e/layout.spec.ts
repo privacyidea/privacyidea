@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
 import { TABLE_PAGES } from "./support/routes";
 import {
@@ -90,4 +91,72 @@ test.describe("sticky header", () => {
       expect(gap).toBeLessThanOrEqual(2);
     });
   }
+});
+
+test.describe("dashboard edit mode", () => {
+  // Opens the dashboard in edit mode. Returns false when this admin has no dashboard sub-navigation.
+  async function editDashboard(page: Page): Promise<boolean> {
+    await openPage(page, "dashboard");
+    if ((await page.locator("nav.sub-nav").count()) === 0) {
+      return false;
+    }
+    await page.getByRole("button", { name: "Edit Dashboard" }).click();
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await settle(page);
+    return true;
+  }
+
+  // Leaves edit mode without saving, so the test changes nothing on the server.
+  async function cancelEdit(page: Page): Promise<void> {
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    if (await cancel.isVisible()) {
+      await cancel.click();
+    }
+  }
+
+  test.describe("narrow toolbar", () => {
+    test.use({ viewport: { width: 900, height: 1080 } });
+
+    test("the sub-navigation links do not run under the edit buttons", async ({ page }) => {
+      test.skip(!(await editDashboard(page)), "no dashboard sub-navigation for this admin");
+      try {
+        const layout = await page.evaluate(() => {
+          const nav = document.querySelector("nav.sub-nav")!;
+          const editDiv = nav.nextElementSibling!;
+          const links = Array.from(nav.querySelectorAll<HTMLElement>(":scope > a"))
+            .filter((a) => getComputedStyle(a).display !== "none" && a.getBoundingClientRect().width > 0)
+            .map((a) => ({ name: a.textContent?.trim() ?? "", box: a.getBoundingClientRect().toJSON() as DOMRect }));
+          const buttons = Array.from(editDiv.querySelectorAll<HTMLElement>("button")).map((b) => ({
+            name: b.textContent?.trim() ?? "",
+            box: b.getBoundingClientRect().toJSON() as DOMRect
+          }));
+          const overlaps: string[] = [];
+          for (const link of links) {
+            for (const button of buttons) {
+              const apart =
+                link.box.right <= button.box.left ||
+                button.box.right <= link.box.left ||
+                link.box.bottom <= button.box.top ||
+                button.box.bottom <= link.box.top;
+              if (!apart) {
+                overlaps.push(`${link.name} / ${button.name}`);
+              }
+            }
+          }
+          return {
+            overlaps,
+            navRight: nav.getBoundingClientRect().right,
+            editLeft: editDiv.getBoundingClientRect().left
+          };
+        });
+        expect.soft(layout.overlaps, "visible sub-navigation links that overlap an edit button").toEqual([]);
+        expect(
+          layout.navRight,
+          "right edge of the sub-navigation against the left edge of the edit buttons"
+        ).toBeLessThanOrEqual(layout.editLeft);
+      } finally {
+        await cancelEdit(page);
+      }
+    });
+  });
 });

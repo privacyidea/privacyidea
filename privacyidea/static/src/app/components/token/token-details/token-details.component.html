@@ -53,7 +53,8 @@
     [appStickyHeader]="scrollContainer">
     <div
       class="header-status-actions"
-      appOverflowNav>
+      appOverflowNav
+      #overflow="appOverflowNav">
       @if (
         (tokenIsActive() && authService.actionAllowed("disable")) ||
         (!tokenIsActive() && authService.actionAllowed("enable"))
@@ -150,6 +151,9 @@
           </button>
         }
       }
+      <app-overflow-more-menu
+        data-overflow-more
+        [items]="overflow.hiddenItems()" />
     </div>
   </div>
 

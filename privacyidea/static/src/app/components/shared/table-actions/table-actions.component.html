@@ -19,8 +19,7 @@
 @if (!collapseWhenEmpty() || toolbarActions().length) {
   <div
     appOverflowNav
-    overflowNavIcon="menu"
-    overflowNavBadgeIcon="build"
+    #overflow="appOverflowNav"
     [class.flex-row]="layout() === 'compact'"
     [class.gap-8]="layout() === 'compact'"
     [class.flex-nowrap]="!wrap()"
@@ -67,6 +66,13 @@
         </button>
       }
     }
+    <!-- The More menu takes the actions trigger's menu icon and wrench badge, the trigger that replaces the row
+         once the table scrolls. -->
+    <app-overflow-more-menu
+      data-overflow-more
+      icon="menu"
+      badgeIcon="build"
+      [items]="overflow.hiddenItems()" />
     <!-- Everything after the spacer is reserved right-hand content that the overflow handling keeps
          in place. -->
     <span class="spacer"></span>
