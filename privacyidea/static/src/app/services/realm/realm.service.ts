@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, Observable, throwError } from "rxjs";
 
 export type AdminRealms = string[];
@@ -234,6 +235,8 @@ export class RealmService implements RealmServiceInterface {
     effect(() => {
       this.notificationService.handleResourceError(this.adminRealmResource.error(), "admin realms");
     });
+
+    reloadOnNavigation(this.realmResource);
   }
 
   createRealm(

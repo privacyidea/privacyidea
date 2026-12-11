@@ -316,6 +316,97 @@ describe("RealmService", () => {
     });
   });
 
+  describe("reloads the realm list on navigation", () => {
+    const realmsUrl = /\/realm\/$/;
+    const defaultUrl = `${environment.proxyUrl}/defaultrealm`;
+    const adminUrl = `${environment.proxyUrl}/realm/superuser`;
+    const alpha = { alpha: { default: true, id: 1, option: "", resolver: [] } };
+    const beta = { beta: { default: false, id: 2, option: "", resolver: [] } };
+
+    const realmRequests = () => httpMock.match((req) => req.method === "GET" && realmsUrl.test(req.url));
+
+    const navigate = (url: string) => {
+      contentService.routeUrl.set(url);
+      TestBed.tick();
+    };
+
+    // Opens the first allowed route and answers every request the services send there.
+    const loadOnTokens = async () => {
+      contentService.routeUrl.set("/tokens");
+      TestBed.tick();
+      const [first, ...others] = realmRequests();
+      expect(others).toHaveLength(0);
+      first.flush(MockPiResponse.fromValue(alpha));
+      httpMock.expectOne(defaultUrl).flush(MockPiResponse.fromValue(alpha));
+      httpMock.expectOne(adminUrl).flush(MockPiResponse.fromValue(["alpha"]));
+      await Promise.resolve();
+    };
+
+    it("sends one new realm request per move between allowed routes", async () => {
+      await loadOnTokens();
+
+      navigate("/policies/new");
+      const second = realmRequests();
+      expect(second).toHaveLength(1);
+      second[0].flush(MockPiResponse.fromValue(beta));
+      await Promise.resolve();
+
+      navigate("/users/realms");
+      const third = realmRequests();
+      expect(third).toHaveLength(1);
+      third[0].flush(MockPiResponse.fromValue(beta));
+    });
+
+    it("keeps the previous realms while the reload is pending", async () => {
+      await loadOnTokens();
+      expect(realmService.realmOptions()).toEqual(["alpha"]);
+
+      navigate("/policies/new");
+      const pending = realmRequests();
+      expect(pending).toHaveLength(1);
+
+      expect(realmService.realms()).toEqual(alpha);
+      expect(realmService.realmOptions()).toEqual(["alpha"]);
+
+      pending[0].flush(MockPiResponse.fromValue(beta));
+      await Promise.resolve();
+      expect(realmService.realmOptions()).toEqual(["beta"]);
+    });
+
+    it("reloads only the realm list, not the default realm or the admin realms", async () => {
+      await loadOnTokens();
+
+      navigate("/policies/new");
+      navigate("/users/realms");
+
+      httpMock.expectNone(defaultUrl);
+      httpMock.expectNone(adminUrl);
+      realmRequests().forEach((req) => req.flush(MockPiResponse.fromValue(alpha)));
+    });
+
+    it("does not reload on a query-only change", async () => {
+      await loadOnTokens();
+
+      navigate("/tokens?page=2");
+
+      expect(realmRequests()).toHaveLength(0);
+    });
+
+    it("sends no request on a route that does not use the realms and one when coming back", async () => {
+      await loadOnTokens();
+
+      navigate("/audit");
+      expect(realmRequests()).toHaveLength(0);
+
+      navigate("/tokens");
+      const back = realmRequests();
+      expect(back).toHaveLength(1);
+      back[0].flush(MockPiResponse.fromValue(alpha));
+      httpMock.expectOne(defaultUrl).flush(MockPiResponse.fromValue(alpha));
+      httpMock.expectOne(adminUrl).flush(MockPiResponse.fromValue(["alpha"]));
+    });
+  });
+
   describe("adminRealmOptions", () => {
     it("should default to empty array if resource is empty", () => {
       expect(realmService.adminRealmOptions()).toEqual([]);
