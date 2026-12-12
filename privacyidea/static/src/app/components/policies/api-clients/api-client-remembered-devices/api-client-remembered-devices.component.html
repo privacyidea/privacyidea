@@ -28,26 +28,46 @@
 
       <div class="actions-row">
         <mat-form-field
-          class="realm-filter"
+          class="remembered-devices-filter"
           subscriptSizing="dynamic">
-          <mat-label i18n="@@common.realm">Realm</mat-label>
-          <mat-select [formField]="realmFilterForm">
-            <mat-option
-              value=""
-              i18n="@@apiClient.allRealms"
-              >All realms</mat-option
+          <mat-label i18n="@@apiClient.filterRememberedDevices">Filter Remembered Devices</mat-label>
+          <app-clearable-input
+            (clearButtonClick)="clearFilter()"
+            [showClearButton]="filterDraft().isNotEmpty">
+            <input
+              #filterInput
+              [appFilterAutocomplete]="filterKeywords"
+              (input)="onFilterInput($event)"
+              (keyup.enter)="applyFilterInput($event)"
+              [value]="filterDraft().filterString"
+              i18n-placeholder="@@apiClient.rememberedDevicesExampleQuery"
+              matInput
+              placeholder="Example query: 'user: alice realm: realm1'" />
+          </app-clearable-input>
+          <app-info-hint
+            matSuffix
+            [text]="filterMatchInfo" />
+          @if (userFilterWithoutRealm()) {
+            <mat-error i18n="@@apiClient.userFilterNeedsRealmKeyword">Add a realm to filter by user</mat-error>
+          } @else {
+            <mat-hint>{{ filterHint }}</mat-hint>
+          }
+          @if (showApplyHint()) {
+            <mat-hint
+              align="end"
+              i18n="@@common.pressEnterApply"
+              >Press enter to apply the filter</mat-hint
             >
-            @for (realm of realmOptions(); track realm) {
-              <mat-option [value]="realm">{{ realm }}</mat-option>
-            }
-          </mat-select>
+          }
         </mat-form-field>
 
         @if (authService.actionAllowed("remembered_device_revoke")) {
           <button
             (click)="revokeAll()"
-            [disabled]="count() === 0"
-            class="action-button-delete-secondary button-width-l margin-top-label-room"
+            [disabled]="count() === 0 || !revokeAllScope()"
+            [matTooltip]="revokeAllDisabledTooltip()"
+            disabledInteractive
+            class="action-button-delete-secondary button-width-l revoke-all-button"
             mat-stroked-button>
             <mat-icon>delete_sweep</mat-icon>
             <span>{{ revokeAllLabel() }}</span>
@@ -65,41 +85,113 @@
           <th
             *matHeaderCellDef
             class="col-width-l"
-            i18n="@@common.user"
-            mat-header-cell
-            >User</th
-          >
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@common.user">User</span>
+              <button
+                (click)="onKeywordClick('user')"
+                [attr.aria-label]="userLabel | filterByLabel"
+                class="filter-button"
+                mat-icon-button
+                type="button">
+                <mat-icon class="keyword-button-icon margin-left-0">{{ getFilterIconName("user") }}</mat-icon>
+              </button>
+            </div>
+          </th>
           <td
             *matCellDef="let device"
             class="col-width-l"
             mat-cell>
             @if (device.user) {
-              <a
-                role="button"
-                tabindex="0"
-                (click)="goToUser(device)"
-                (keydown.enter)="goToUser(device)"
-                (keydown.space)="$event.preventDefault(); goToUser(device)">
-                {{ device.user }}@{{ device.realm }}
-              </a>
+              <div class="flex-row flex-nowrap ali-center">
+                <a
+                  role="button"
+                  tabindex="0"
+                  (click)="goToUser(device)"
+                  (keydown.enter)="goToUser(device)"
+                  (keydown.space)="$event.preventDefault(); goToUser(device)">
+                  {{ device.user }}
+                </a>
+                <app-filter-value-button
+                  class="margin-left-8"
+                  column="user"
+                  [value]="device.user"
+                  (filterValue)="filterByUser(device)" />
+              </div>
             } @else {
               <span
                 matTooltip="This account no longer resolves."
                 i18n-matTooltip="@@apiClient.accountNoLongerResolves">
-                {{ device.user_id }}@{{ device.realm }}
+                {{ device.user_id }}
               </span>
             }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="realm">
+          <th
+            *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('realm')"
+            class="col-width-m"
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@common.realm">Realm</span>
+              <div class="flex">
+                <button
+                  [matMenuTriggerFor]="realmMenu"
+                  [attr.aria-label]="realmLabel | filterByLabel"
+                  class="filter-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                </button>
+                <button
+                  (click)="onSortButtonClick('realm')"
+                  [attr.aria-label]="realmLabel | sortByLabel"
+                  class="sort-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("realm", sort()) }}</mat-icon>
+                </button>
+              </div>
+            </div>
+          </th>
+          <td
+            *matCellDef="let device"
+            class="col-width-m"
+            mat-cell>
+            {{ device.realm }}
           </td>
         </ng-container>
 
         <ng-container matColumnDef="ip_address">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('ip_address')"
             class="col-width-m"
-            i18n="@@common.ipAddress"
-            mat-header-cell
-            >IP Address</th
-          >
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@common.ipAddress">IP Address</span>
+              <div class="flex">
+                <button
+                  (click)="onKeywordClick('ip_address')"
+                  [attr.aria-label]="ipAddressLabel | filterByLabel"
+                  class="filter-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon class="keyword-button-icon margin-left-0">{{ getFilterIconName("ip_address") }}</mat-icon>
+                </button>
+                <button
+                  (click)="onSortButtonClick('ip_address')"
+                  [attr.aria-label]="ipAddressLabel | sortByLabel"
+                  class="sort-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("ip_address", sort()) }}</mat-icon>
+                </button>
+              </div>
+            </div>
+          </th>
           <td
             *matCellDef="let device"
             class="col-width-m"
@@ -111,11 +203,31 @@
         <ng-container matColumnDef="user_agent">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('user_agent')"
             class="col-width-xl"
-            i18n="@@common.userAgent"
-            mat-header-cell
-            >User Agent</th
-          >
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@common.userAgent">User Agent</span>
+              <div class="flex">
+                <button
+                  [matMenuTriggerFor]="userAgentMenu"
+                  [attr.aria-label]="userAgentLabel | filterByLabel"
+                  class="filter-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                </button>
+                <button
+                  (click)="onSortButtonClick('user_agent')"
+                  [attr.aria-label]="userAgentLabel | sortByLabel"
+                  class="sort-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon("user_agent", sort()) }}</mat-icon>
+                </button>
+              </div>
+            </div>
+          </th>
           <td
             *matCellDef="let device"
             class="col-width-xl"
@@ -127,11 +239,21 @@
         <ng-container matColumnDef="created_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('created_at')"
             class="col-width-m"
-            i18n="@@token.created"
-            mat-header-cell
-            >Created</th
-          >
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@token.created">Created</span>
+              <button
+                (click)="onSortButtonClick('created_at')"
+                [attr.aria-label]="createdLabel | sortByLabel"
+                class="sort-button"
+                mat-icon-button
+                type="button">
+                <mat-icon>{{ tableUtilsService.getSortIcon("created_at", sort()) }}</mat-icon>
+              </button>
+            </div>
+          </th>
           <td
             *matCellDef="let device"
             class="col-width-m"
@@ -143,10 +265,20 @@
         <ng-container matColumnDef="last_used_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('last_used_at')"
             class="col-width-m"
-            i18n="@@apiClient.lastUsed"
             mat-header-cell>
-            Last Used
+            <div class="flex ali-center">
+              <span i18n="@@apiClient.lastUsed">Last Used</span>
+              <button
+                (click)="onSortButtonClick('last_used_at')"
+                [attr.aria-label]="lastUsedLabel | sortByLabel"
+                class="sort-button"
+                mat-icon-button
+                type="button">
+                <mat-icon>{{ tableUtilsService.getSortIcon("last_used_at", sort()) }}</mat-icon>
+              </button>
+            </div>
           </th>
           <td
             *matCellDef="let device"
@@ -159,11 +291,21 @@
         <ng-container matColumnDef="expires_at">
           <th
             *matHeaderCellDef
+            [attr.aria-sort]="ariaSort('expires_at')"
             class="col-width-m"
-            i18n="@@dashboard.expires"
-            mat-header-cell
-            >Expires</th
-          >
+            mat-header-cell>
+            <div class="flex ali-center">
+              <span i18n="@@dashboard.expires">Expires</span>
+              <button
+                (click)="onSortButtonClick('expires_at')"
+                [attr.aria-label]="expiresLabel | sortByLabel"
+                class="sort-button"
+                mat-icon-button
+                type="button">
+                <mat-icon>{{ tableUtilsService.getSortIcon("expires_at", sort()) }}</mat-icon>
+              </button>
+            </div>
+          </th>
           <td
             *matCellDef="let device"
             class="col-width-m"
@@ -241,3 +383,43 @@
     }
   </div>
 }
+
+<mat-menu #realmMenu="matMenu">
+  <button
+    (click)="setRealm('')"
+    mat-menu-item>
+    <mat-icon>filter_alt_off</mat-icon>
+    <span i18n="@@common.clearFilter">Clear Filter</span>
+  </button>
+  <mat-divider />
+  @for (realm of realmOptions(); track realm) {
+    <button
+      (click)="setRealm(realm)"
+      mat-menu-item>
+      {{ realm }}
+    </button>
+  }
+</mat-menu>
+
+<mat-menu #userAgentMenu="matMenu">
+  <button
+    (click)="onAddCustomFilter('user_agent')"
+    mat-menu-item>
+    <mat-icon>edit</mat-icon>
+    <span i18n="@@common.enterCustomValue">Enter Custom Value</span>
+  </button>
+  <button
+    (click)="setUserAgent('')"
+    mat-menu-item>
+    <mat-icon>filter_alt_off</mat-icon>
+    <span i18n="@@common.clearFilter">Clear Filter</span>
+  </button>
+  <mat-divider />
+  @for (option of userAgentOptions(); track option.value) {
+    <button
+      (click)="setUserAgent(option.value)"
+      mat-menu-item>
+      {{ option.label }}
+    </button>
+  }
+</mat-menu>

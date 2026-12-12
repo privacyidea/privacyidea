@@ -42,11 +42,12 @@ from typing import NamedTuple, TYPE_CHECKING
 from flask_babel import _
 
 from sqlalchemy import func, update
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import InstrumentedAttribute, Query
+from sqlalchemy.sql import ColumnElement
 
 from privacyidea.lib.error import AuthError, ParameterError
 from privacyidea.lib.framework import get_app_config_value
-from privacyidea.lib.sqlutils import delete_matching_rows
+from privacyidea.lib.sqlutils import delete_matching_rows, match_condition
 from privacyidea.lib.utils import parse_timedelta
 from privacyidea.models import Client, RememberedDevice, Realm, db
 
@@ -726,12 +727,57 @@ def remove_idle_devices(client_id: str, identity: UserIdentity, idle_timeout: ti
     return count
 
 
+def find_user_identity(login: str, realm: str) -> UserIdentity | None:
+    """
+    Resolve a login in one realm to the identity a remembered device is bound to.
+
+    Devices store the resolver-stable identity and not the login, so the login is
+    looked up in the user store of the realm (an LDAP round trip for LDAP
+    resolvers). It is matched exactly, without a wildcard.
+
+    :param login: the login to resolve
+    :param realm: the name of the realm to resolve the login in
+    :return: the identity of the account the login names, or ``None`` if it names none
+    """
+    # Imported lazily: privacyidea.lib.user pulls in a large part of the library.
+    from privacyidea.lib.error import UserError
+    from privacyidea.lib.user import User
+    try:
+        return user_identity(User(login=login, realm=realm))
+    except UserError as error:
+        log.debug(f"The login does not resolve in realm {realm!r}: {error}")
+        return None
+
+
+#: The columns a listing of a client's remembered devices may be sorted by, keyed by the name the API accepts. The
+#: user is not among them: a device stores the resolver-stable identity of its user, not the login. The realm sorts by
+#: its name, which needs a join with the realm table.
+SORTABLE_DEVICE_COLUMNS: dict[str, InstrumentedAttribute] = {
+    "realm": Realm.name,
+    "created_at": RememberedDevice.created_at,
+    "last_used_at": RememberedDevice.last_used_at,
+    "expires_at": RememberedDevice.expires_at,
+    "ip_address": RememberedDevice.ip_address,
+    "user_agent": RememberedDevice.user_agent,
+}
+
+
 def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = None,
-                       realm_id: int | None = None, page: int = 1, page_size: int = 50) -> dict:
+                       realm_id: int | None = None, identity: UserIdentity | None = None,
+                       ip_address: str | None = None, user_agent: str | None = None,
+                       sort_by: str = "created_at", sort_dir: str = "desc",
+                       page: int = 1, page_size: int = 50) -> dict:
     """
     Return a page of the remembered devices belonging to a client, newest
-    first, optionally restricted to a set of realms and/or narrowed to a single
-    realm.
+    first unless sorted otherwise, optionally restricted to a set of realms
+    and/or narrowed to a single realm, to one user, an IP address and a user agent.
+
+    The IP address and user agent match the whole value, or with ``*`` as the
+    only wildcard (see :func:`~privacyidea.lib.sqlutils.match_condition`). They
+    are matched case-insensitively on purpose, as a plain comparison would
+    behave differently depending on the database configuration and collation.
+    Every condition is combined with the client id, so a match that no index
+    can serve still only reads the rows of this one client.
 
     Paginated: a client shared across many browsers/devices per user can
     accumulate a very large number of devices, and returning them all in one
@@ -744,18 +790,35 @@ def get_client_devices(client_id: str, realm_ids: list[int] | set[int] | None = 
         realms); ``None`` considers all, an empty set considers none
     :param realm_id: if given, further narrows the listing to this single realm
         (e.g. an admin-selected realm filter)
+    :param identity: if given, only devices bound to this user identity are considered
+        (see :func:`find_user_identity`)
+    :param ip_address: if given, only devices whose IP address matches it are considered
+    :param user_agent: if given, only devices whose user agent matches it are considered
+    :param sort_by: the column to sort by, one of :data:`SORTABLE_DEVICE_COLUMNS`
+    :param sort_dir: ``asc`` or ``desc``, see :func:`device_sort_order`
     :param page: 1-indexed page number
     :param page_size: number of devices per page
     :return: dict with ``devices`` (the page, as ``RememberedDevice`` objects),
         ``count`` (total matching devices across all pages), ``prev`` and
         ``next`` (page numbers, or ``None`` when there is no such page)
+    :raises ParameterError: if *sort_by* or *sort_dir* is not one of the accepted values
     """
+    order = device_sort_order(sort_by, sort_dir)
     query = RememberedDevice.query.filter_by(client_id=client_id)
     if realm_ids is not None:
         query = query.filter(RememberedDevice.realm_id.in_(realm_ids))
     if realm_id is not None:
         query = query.filter_by(realm_id=realm_id)
-    return _device_page(query, page, page_size)
+    if identity is not None:
+        # Together with the client id, this is the ix_remembered_devices_identity index
+        query = query.filter_by(resolver=identity.resolver, user_id=identity.user_id, realm_id=identity.realm_id)
+    for column, value in ((RememberedDevice.ip_address, ip_address), (RememberedDevice.user_agent, user_agent)):
+        condition = match_condition(column, value, case_insensitive=True)
+        if condition is not None:
+            query = query.filter(condition)
+    if sort_by == "realm":
+        query = query.join(Realm, Realm.id == RememberedDevice.realm_id)
+    return _device_page(query, page, page_size, order)
 
 
 def get_user_devices(identity: UserIdentity, page: int = 1, page_size: int = 50) -> dict:
@@ -772,14 +835,45 @@ def get_user_devices(identity: UserIdentity, page: int = 1, page_size: int = 50)
     return _device_page(query, page, page_size)
 
 
-def _device_page(query: Query, page: int, page_size: int) -> dict:
-    """Return one page of the devices *query* selects, newest first, with the total count and the adjacent pages."""
+def device_sort_order(sort_by: str, sort_dir: str) -> tuple[ColumnElement, ColumnElement]:
+    """
+    Check a requested sort order of remembered devices and build its ``ORDER BY`` clauses.
+
+    Devices with the same value are ordered by their device id, so that each page query returns the same order and
+    a device appears on exactly one page. Where NULLs sort is left to the database.
+
+    :param sort_by: the column to sort by, one of :data:`SORTABLE_DEVICE_COLUMNS`
+    :param sort_dir: ``asc`` or ``desc``
+    :return: the clauses to pass to ``order_by``
+    :raises ParameterError: if *sort_by* or *sort_dir* is not one of the accepted values
+    """
+    sort_column = SORTABLE_DEVICE_COLUMNS.get(sort_by)
+    if sort_column is None:
+        raise ParameterError(f"Remembered devices cannot be sorted by {sort_by!r}. "
+                             f"Use one of {', '.join(SORTABLE_DEVICE_COLUMNS)}.")
+    if sort_dir == "asc":
+        return sort_column.asc(), RememberedDevice.device_id.asc()
+    if sort_dir == "desc":
+        return sort_column.desc(), RememberedDevice.device_id.desc()
+    raise ParameterError(f"The sort direction must be 'asc' or 'desc', not {sort_dir!r}.")
+
+
+def _device_page(query: Query, page: int, page_size: int,
+                 order: tuple[ColumnElement, ColumnElement] | None = None) -> dict:
+    """
+    Return one page of the devices *query* selects, with the total count and the adjacent pages.
+
+    :param query: the query selecting the devices
+    :param page: 1-indexed page number
+    :param page_size: number of devices per page
+    :param order: the ``ORDER BY`` clauses from :func:`device_sort_order`; ``None`` sorts newest first
+    :return: dict with ``devices``, ``count``, ``prev`` and ``next`` as :func:`get_client_devices` returns it
+    """
+    if order is None:
+        order = device_sort_order("created_at", "desc")
     total_count = query.count()
     offset = (page - 1) * page_size
-    # Devices created at the same time are ordered by their device id, so that each page query returns the same
-    # order and a device appears on exactly one page.
-    devices = (query.order_by(RememberedDevice.created_at.desc(), RememberedDevice.device_id.desc())
-               .limit(page_size).offset(offset).all())
+    devices = query.order_by(*order).limit(page_size).offset(offset).all()
     return {
         "devices": devices,
         "count": total_count,

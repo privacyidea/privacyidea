@@ -223,6 +223,33 @@ describe("ApiClientService", () => {
     expect(page.devices[0].device_id).toBe("dev1");
   });
 
+  it("should send the filters and the sort order of a client's remembered devices", async () => {
+    const promise = service.getRememberedDevices("abc", {
+      realm: "realm1",
+      username: "alice",
+      ipAddress: "*10.0.*",
+      userAgent: "*curl*",
+      sortBy: "last_used_at",
+      sortDir: "asc"
+    });
+
+    const req = httpMock.expectOne(
+      (r) => r.url === `${environment.proxyUrl}/clients/abc/remembered_devices` && r.method === "GET"
+    );
+    expect(Object.fromEntries(req.request.params.keys().map((key) => [key, req.request.params.get(key)]))).toEqual({
+      page: "1",
+      pagesize: "50",
+      realm: "realm1",
+      username: "alice",
+      ip_address: "*10.0.*",
+      user_agent: "*curl*",
+      sortby: "last_used_at",
+      sortdir: "asc"
+    });
+    req.flush(MockPiResponse.fromValue({ devices: [], count: 0, prev: null, next: null }));
+    await promise;
+  });
+
   it("should notify and reject rather than report an empty page when listing remembered devices fails", async () => {
     const promise = service.getRememberedDevices("abc");
 
@@ -234,6 +261,7 @@ describe("ApiClientService", () => {
       statusText: "Bad Request"
     });
 
+    await expect(promise).rejects.toEqual(expect.objectContaining({ status: 400 }));
     await expect(promise).rejects.toThrow("remembered-devices-load-failed");
     expect(notifyMock.error).toHaveBeenCalledWith("Failed to load remembered devices. Something went wrong");
   });

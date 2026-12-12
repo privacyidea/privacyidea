@@ -9,13 +9,21 @@
 .actions-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  // Top-aligned: the hints below the filter input make it taller than the button
+  align-items: flex-start;
   gap: 16px;
   margin-bottom: 1rem;
 }
 
-.realm-filter {
-  min-width: 200px;
+.remembered-devices-filter {
+  flex: 1 1 360px;
+}
+
+// Centred on the input box of the filter field: that box starts below the room for its floating label
+.revoke-all-button {
+  margin-top: calc(
+    var(--form-field-label-room) + (#{table.$field-input-height} - var(--mat-button-outlined-container-height, 40px)) / 2
+  );
 }
 
 .remembered-devices-table {
@@ -32,4 +40,5 @@
 // Outside a .filter-paginator-container it keeps Material's surface grey and reads as another table row.
 mat-paginator {
   background-color: table.$paginator-bg;
+  margin-top: table.$gap-small;
 }

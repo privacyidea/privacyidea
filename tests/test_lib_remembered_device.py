@@ -13,11 +13,12 @@ from privacyidea.lib.remembered_device import (parse_cookie, build_cookie_value,
                                          hash_series_id, token_usability, TokenUsability, MissReason,
                                          parse_device_duration,
                                          remove_idle_devices, get_client_devices, get_user_devices,
+                                         find_user_identity,
                                          RESOLVER_MAX_LEN, USER_ID_MAX_LEN, MAX_DEVICE_VALIDITY_DAYS)
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policy import SCOPE, delete_policy, get_policies, set_policy
-from privacyidea.lib.realm import set_realm
+from privacyidea.lib.realm import delete_realm, set_realm
 from privacyidea.lib.serviceid import delete_serviceid, set_serviceid
 from privacyidea.lib.config import set_privacyidea_config, delete_privacyidea_config
 from privacyidea.lib.token import enable_token, get_one_token, init_token, remove_token, revoke_token
@@ -542,6 +543,133 @@ class RememberedDeviceLibTestCase(MyTestCase):
             with self.subTest(list_function=name):
                 pages = [[device.device_id for device in list_devices(page)["devices"]] for page in [1, 2]]
                 self.assertListEqual([expected_ids[:2], expected_ids[2:]], pages)
+
+    def test_find_user_identity(self):
+        set_realm("identityrealm", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "identityrealm")
+        other_realm_id = User(login="cornelius", realm="identityrealm").realm_id
+        uid = User(login="cornelius", realm=self.realm1).uid
+
+        self.assertEqual(UserIdentity(self.resolvername1, uid, other_realm_id),
+                         find_user_identity("cornelius", "identityrealm"))
+        self.assertIsNone(find_user_identity("nobody-has-this-login", self.realm1))
+        # The login is matched exactly, without a wildcard
+        self.assertIsNone(find_user_identity("corn*", self.realm1))
+
+    def test_client_devices_filtered_by_identity(self):
+        client_id = self._client_id()
+        vera = self._identity("filtered-vera")
+        vera_device, _cookie = create_remembered_device(vera, client_id)
+        create_remembered_device(self._identity("filtered-tara"), client_id)
+        create_remembered_device(vera, self._client_id())
+
+        def listed(identity):
+            return {device.device_id for device in get_client_devices(client_id, identity=identity)["devices"]}
+
+        self.assertSetEqual({vera_device.device_id}, listed(vera))
+        self.assertSetEqual(set(), listed(self._identity("filtered-vera", realm_id=self.realm_id + 1000)))
+        self.assertEqual(2, len(listed(None)))
+
+    def test_client_devices_filtered_by_ip_address_and_user_agent(self):
+        client_id = self._client_id()
+        vera = self._identity("filtered-vera")
+        devices = {}
+        for name, ip_address, user_agent in [("office", "10.0.0.1", "Mozilla/5.0 (X11; Linux)"),
+                                             ("office_two", "10.0.0.12", "privacyIDEA-Keycloak/1.5"),
+                                             ("remote", "192.168.1.1", "100%_compatible"),
+                                             ("unknown", None, None)]:
+            device, _cookie = create_remembered_device(vera, client_id, ip_address=ip_address,
+                                                       user_agent=user_agent)
+            devices[name] = device.device_id
+
+        def listed(**filters):
+            names = {device_id: name for name, device_id in devices.items()}
+            return {names[device.device_id] for device in get_client_devices(client_id, **filters)["devices"]}
+
+        cases = [({"ip_address": "10.0.0.1"}, {"office"}),
+                 ({"ip_address": "10.0.0.*"}, {"office", "office_two"}),
+                 ({"ip_address": "10.0.0"}, set()),
+                 ({"user_agent": "*keycloak*"}, {"office_two"}),
+                 # Case-insensitive on every database, not only where the collation ignores case
+                 ({"user_agent": "privacyidea-keycloak/1.5"}, {"office_two"}),
+                 # % and _ match literally, only * is a wildcard
+                 ({"user_agent": "100%_*"}, {"remote"}),
+                 ({"user_agent": "100__*"}, set()),
+                 ({"ip_address": "10.*", "user_agent": "mozilla*"}, {"office"}),
+                 ({}, {"office", "office_two", "remote", "unknown"})]
+        for filters, expected in cases:
+            with self.subTest(filters=filters):
+                self.assertSetEqual(expected, listed(**filters))
+
+    def test_client_devices_sorted(self):
+        client_id = self._client_id()
+        identity = self._identity("sorted-vera")
+        now = utc_now()
+        # Every column sorts the devices differently, so a column that is ignored shows
+        devices = {}
+        for name, ip_address, user_agent, created, used, expires in [
+                ("first", "10.0.0.3", "b-agent", 3, 1, 2),
+                ("second", "10.0.0.1", "c-agent", 1, 2, 3),
+                ("third", "10.0.0.2", "a-agent", 2, 3, 1)]:
+            device, _cookie = create_remembered_device(identity, client_id, ip_address=ip_address,
+                                                       user_agent=user_agent)
+            device.created_at = now - timedelta(hours=10 - created)
+            device.last_used_at = now - timedelta(hours=10 - used)
+            device.expires_at = now + timedelta(days=expires)
+            device.save()
+            devices[device.device_id] = name
+
+        cases = {"created_at": ["second", "third", "first"],
+                 "last_used_at": ["first", "second", "third"],
+                 "expires_at": ["third", "first", "second"],
+                 "ip_address": ["second", "third", "first"],
+                 "user_agent": ["third", "first", "second"]}
+        for sort_by, ascending in cases.items():
+            for sort_dir, expected in [("asc", ascending), ("desc", ascending[::-1])]:
+                with self.subTest(sort_by=sort_by, sort_dir=sort_dir):
+                    page = get_client_devices(client_id, sort_by=sort_by, sort_dir=sort_dir)
+                    self.assertListEqual(expected, [devices[device.device_id] for device in page["devices"]])
+
+    def test_client_devices_sorted_by_realm_name(self):
+        client_id = self._client_id()
+        # Created in the opposite order of their names, so sorting by the realm id would show
+        set_realm("sort-zeta", [{"name": self.resolvername1}])
+        set_realm("sort-alpha", [{"name": self.resolvername1}])
+        devices = {}
+        for realm in ["sort-zeta", "sort-alpha"]:
+            self.addCleanup(delete_realm, realm)
+            identity = self._identity("sorted-realm", realm_id=User(login="cornelius", realm=realm).realm_id)
+            device, _cookie = create_remembered_device(identity, client_id)
+            devices[device.device_id] = realm
+
+        for sort_dir, expected in [("asc", ["sort-alpha", "sort-zeta"]), ("desc", ["sort-zeta", "sort-alpha"])]:
+            with self.subTest(sort_dir=sort_dir):
+                page = get_client_devices(client_id, sort_by="realm", sort_dir=sort_dir)
+                self.assertListEqual(expected, [devices[device.device_id] for device in page["devices"]])
+                self.assertEqual(2, page["count"])
+
+    def test_client_devices_with_the_same_value_are_ordered_by_device_id(self):
+        client_id = self._client_id()
+        identity = self._identity("sorted-tara")
+        for suffix in ["c", "a", "b"]:
+            device, _cookie = create_remembered_device(identity, client_id, ip_address="10.0.0.1")
+            device.device_id = f"{client_id}{suffix}"
+            device.save()
+
+        for sort_dir, suffixes in [("asc", ["a", "b", "c"]), ("desc", ["c", "b", "a"])]:
+            with self.subTest(sort_dir=sort_dir):
+                pages = [[device.device_id for device in get_client_devices(
+                    client_id, sort_by="ip_address", sort_dir=sort_dir, page=page, page_size=2)["devices"]]
+                    for page in [1, 2]]
+                expected_ids = [f"{client_id}{suffix}" for suffix in suffixes]
+                self.assertListEqual([expected_ids[:2], expected_ids[2:]], pages)
+
+    def test_client_devices_refuse_an_unknown_sort_order(self):
+        client_id = self._client_id()
+        for sort_by, sort_dir in [("user", "asc"), ("series_id", "asc"), ("created_at", "up")]:
+            with self.subTest(sort_by=sort_by, sort_dir=sort_dir):
+                with self.assertRaises(ParameterError):
+                    get_client_devices(client_id, sort_by=sort_by, sort_dir=sort_dir)
 
     def test_duration_policy_values_are_checked_when_saved(self):
         self.addCleanup(lambda: delete_policy("duration_check") if get_policies(name="duration_check") else None)
