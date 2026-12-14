@@ -358,12 +358,33 @@ describe("AuditComponent (template rendering)", () => {
 
       expect(hrefOf(fixture.nativeElement, "alice")).toBe("/users/details/alice?realm=r1");
     });
+  });
 
-    it("links users to their own details", () => {
-      const selfFixture = TestBed.createComponent(AuditSelfServiceComponent);
-      selfFixture.detectChanges();
+  it.each([
+    ["admin", AuditComponent, true],
+    ["self-service", AuditSelfServiceComponent, false]
+  ])("shows the User, Realm and Resolver columns in the %s audit log: %p", (_, componentType, shown) => {
+    showRows([{ user: "alice", realm: "r1", resolver: "res1" } as AuditData]);
+    const columnFixture = TestBed.createComponent<AuditComponent>(componentType);
+    columnFixture.detectChanges();
+    const element: HTMLElement = columnFixture.nativeElement;
 
-      expect(hrefOf(selfFixture.nativeElement, "alice")).toBe("/users/details");
-    });
+    for (const column of ["user", "realm", "resolver"]) {
+      expect(element.querySelector(`th.mat-column-${column}`) !== null).toBe(shown);
+      expect(element.querySelector(`td.mat-column-${column}`) !== null).toBe(shown);
+    }
+  });
+
+  it.each([
+    ["admin", AuditComponent, ["user", "success"]],
+    ["self-service", AuditSelfServiceComponent, ["success"]]
+  ])("offers the %s audit log filter keywords %p", (_, componentType, keys) => {
+    // As in AuditService, which has no advanced filter keys.
+    mockAuditService.advancedApiFilterKeys = [];
+    const keywordFixture = TestBed.createComponent<AuditComponent>(componentType);
+    const component = keywordFixture.componentInstance;
+
+    expect(component.filterKeys).toEqual(keys);
+    expect(component.filterMatchInfo()).toBe(`Audit partial match: ${keys.join(", ")}`);
   });
 });

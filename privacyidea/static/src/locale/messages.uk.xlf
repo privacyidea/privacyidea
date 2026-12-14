@@ -3016,7 +3016,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeWindow" datatype="html">
         <source>Default Time Window</source>
-        <target>Часове вікно за замовчуванням</target>
+        <target>Часове вікно</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">57</context>
@@ -3024,7 +3024,7 @@
       </trans-unit>
       <trans-unit id="tokenTypeConfig.defaultTimeShift" datatype="html">
         <source>Default Time Shift</source>
-        <target>Зсув часу за замовчуванням</target>
+        <target>Зсув часу</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/configuration/token-type-config/token-types/totp-config/totp-config.component.html</context>
           <context context-type="linenumber">85</context>

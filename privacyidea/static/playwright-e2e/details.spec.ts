@@ -85,5 +85,18 @@ for (const detail of DETAIL_PAGES) {
       ).toEqual([]);
       expect(stops.length, "Tab reaches interactive elements").toBeGreaterThan(3);
     });
+
+    test("Tab moves on from every card header action", async () => {
+      test.skip(!!notOpened, notOpened);
+      const actions = page.locator(".details-card-actions button:visible");
+      for (let i = 0; i < (await actions.count()); i++) {
+        const action = actions.nth(i);
+        const name = (await action.getAttribute("aria-label")) ?? (await action.innerText());
+        await action.focus();
+        await page.keyboard.press("Tab");
+        await settle(page);
+        expect.soft(await action.evaluate((button) => button === document.activeElement), name).toBe(false);
+      }
+    });
   });
 }

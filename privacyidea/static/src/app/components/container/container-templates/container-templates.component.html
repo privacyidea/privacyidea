@@ -95,45 +95,47 @@
             [ngClass]="column.value.width ? 'col-width-' + column.value.width : 'col-width-flex'">
             <div class="table-header-container">
               @if (column.value.label) {
-                <div>{{ column.value.label }}</div>
+                <div class="table-header-label">{{ column.value.label }}</div>
               }
-              @if (column.value.filterable) {
+              @if (column.value.filterable || column.value.sortable) {
                 <div class="flex">
-                  @if (column.key === "container_type") {
+                  @if (column.value.filterable) {
+                    @if (column.key === "container_type") {
+                      <button
+                        mat-icon-button
+                        class="filter-button"
+                        [disabled]="containerTemplateService.templates().length === 0"
+                        [matMenuTriggerFor]="containerTypeMenu"
+                        [attr.aria-label]="column.value.label | filterByLabel"
+                        type="button"
+                        (click)="$event.stopPropagation()">
+                        <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                      </button>
+                    } @else {
+                      <button
+                        [attr.aria-label]="column.value.label | filterByLabel"
+                        mat-icon-button
+                        class="filter-button"
+                        [disabled]="containerTemplateService.templates().length === 0"
+                        (click)="$event.stopPropagation(); onClickFilter(column.key)">
+                        <mat-icon class="keyword-button-icon margin-left-0">
+                          {{ getFilterIconName(column.key) }}
+                        </mat-icon>
+                      </button>
+                    }
+                  }
+                  @if (column.value.sortable) {
                     <button
                       mat-icon-button
-                      class="filter-button"
+                      class="sort-button"
+                      [attr.aria-label]="column.value.label | sortByLabel"
                       [disabled]="containerTemplateService.templates().length === 0"
-                      [matMenuTriggerFor]="containerTypeMenu"
-                      [attr.aria-label]="column.value.label | filterByLabel"
                       type="button"
-                      (click)="$event.stopPropagation()">
-                      <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
-                    </button>
-                  } @else {
-                    <button
-                      [attr.aria-label]="column.value.label | filterByLabel"
-                      mat-icon-button
-                      class="filter-button"
-                      [disabled]="containerTemplateService.templates().length === 0"
-                      (click)="$event.stopPropagation(); onClickFilter(column.key)">
-                      <mat-icon class="keyword-button-icon margin-left-0">
-                        {{ getFilterIconName(column.key) }}
-                      </mat-icon>
+                      (click)="onSortClick(column.key)">
+                      <mat-icon>{{ tableUtilsService.getSortIcon(column.key, activeSort()) }}</mat-icon>
                     </button>
                   }
                 </div>
-              }
-              @if (column.value.sortable) {
-                <button
-                  mat-icon-button
-                  class="sort-button"
-                  [attr.aria-label]="column.value.label | sortByLabel"
-                  [disabled]="containerTemplateService.templates().length === 0"
-                  type="button"
-                  (click)="onSortClick(column.key)">
-                  <mat-icon>{{ tableUtilsService.getSortIcon(column.key, activeSort()) }}</mat-icon>
-                </button>
               }
             </div>
           </th>

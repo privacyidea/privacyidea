@@ -371,16 +371,18 @@ class AValidateOfflineTestCase(MyApiTestCase):
         remove_token(serial)
 
     def test_03_refill_unsupported_token_type(self):
-        """A TOTP token with an offline attachment hits neither branch in offlinerefill and
-        returns the generic 'not an offline token' error. Pins down current (misleading) behavior.
+        """A TOTP token with an offline attachment has no offline values to renew: the refill gives the generic error,
+        and the authentication log gives the reason NOT_AN_OFFLINE_TOKEN.
         """
         serial = "SE_OFFLINE_TOTP"
-        init_token({"serial": serial, "otpkey": self.otpkey, "type": "totp", "pin": "pin"},
-                   user=User("cornelius", self.realm1))
+        user = User("cornelius", self.realm1)
+        init_token({"serial": serial, "otpkey": self.otpkey, "type": "totp", "pin": "pin"}, user=user)
         attach_token(serial, "offline", hostname="pippin",
                      resolver_name="testresolver", options={"count": 100})
+        clear_authentication_log()
         with self.app.test_request_context('/validate/offlinerefill',
                                            method='POST',
+                                           headers={"User-Agent": REFILL_USER_AGENT},
                                            data={"serial": serial, "pass": "pin123456",
                                                  "refilltoken": "a" * 2 * REFILLTOKEN_LENGTH},
                                            environ_base={'REMOTE_ADDR': '192.168.0.2'}):
@@ -388,6 +390,8 @@ class AValidateOfflineTestCase(MyApiTestCase):
             self.assertEqual(400, res.status_code, res)
             self.assertEqual("ERR905: Token is not an offline token or refill token is incorrect",
                              res.json["result"]["error"]["message"])
+        self._assert_refill_logged(AuthEventType.OFFLINE_REFILL_FAIL, serial, user,
+                                   AuthEventReason.NOT_AN_OFFLINE_TOKEN)
         remove_token(serial)
 
     def test_03a_refilltoken_is_compared_in_constant_time(self):

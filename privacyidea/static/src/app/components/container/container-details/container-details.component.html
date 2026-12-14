@@ -30,6 +30,15 @@
       i18n-aria-label="@@common.loading"
       mode="indeterminate" />
   </div>
+} @else if (containerNotFound()) {
+  <div class="details-container details-container--not-found">
+    <app-details-not-found
+      heading="Container not found"
+      i18n="@@container.details.notFound"
+      i18n-heading="@@container.details.notFoundHeading">
+      The container with the serial {{ containerSerial() }} does not exist or you are not allowed to see it.
+    </app-details-not-found>
+  </div>
 } @else {
   <div
     #scrollContainer
@@ -102,45 +111,50 @@
         </div>
       </app-details-card>
 
-      <app-details-user-card
-        class="details-card--user"
-        userKey="user_name"
-        [userData]="userData()"
-        [assignAllowed]="authService.actionAllowed('container_assign_user')"
-        [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
-        [blockEditing]="isAnyEditing()"
-        [(isEditing)]="isEditingUser"
-        (assign)="saveUser()"
-        (unassign)="unassignUser()" />
+      <!-- A user only sees their own containers, so the card would only repeat who they are. -->
+      @if (!authService.isSelfServiceUser()) {
+        <app-details-user-card
+          class="details-card--user"
+          userKey="user_name"
+          [userData]="userData()"
+          [assignAllowed]="authService.actionAllowed('container_assign_user')"
+          [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+          [blockEditing]="isAnyEditing()"
+          [(isEditing)]="isEditingUser"
+          [saving]="isAssigningUser()"
+          (assign)="saveUser()"
+          (unassign)="unassignUser()" />
+      }
 
 
-      <app-container-details-description
+      <app-details-description-card
         [description]="str(containerDetails().description)"
-        [blockEditing]="isAnyEditing()" />
+        [maxLength]="descriptionMaxLength"
+        [editable]="authService.actionAllowed('container_description')"
+        [blockEditing]="isAnyEditing()"
+        [save]="saveDescription" />
 
       <div class="token-pair">
         <app-details-card class="details-card--add-token">
           <app-container-add-token (addToken)="addTokenToContainer($event)"></app-container-add-token>
         </app-details-card>
 
-        <app-details-card class="details-card--tokens">
-          <app-container-details-token-table [containerTokenData]="containerTokenData()" />
-        </app-details-card>
+        <app-container-details-token-table
+          class="details-card--tokens"
+          [containerTokenData]="containerTokenData()" />
       </div>
 
-      <app-details-card
+      <app-details-info-card
         class="details-info-area"
-        title="Information"
-        i18n-title="@@common.information"
-        [collapsible]="true"
-        [collapseLocked]="isEditingInfo()">
-        <app-container-details-info
-          [detailData]="containerDetailData()"
-          [infoData]="infoData()"
-          [isAnyEditingOrRevoked]="isAnyEditing()"
-          [(isEditingInfo)]="isEditingInfo"
-          [isEditingUser]="isEditingUser()" />
-      </app-details-card>
+        [info]="containerInfo()"
+        [hiddenKeys]="hiddenInfoKeys"
+        [readonlyKeys]="internalInfoKeys()"
+        [undeletableKeys]="internalInfoKeys()"
+        [editable]="authService.actionAllowed('container_info')"
+        [blockEditing]="isAnyEditing()"
+        [(isEditing)]="isEditingInfo"
+        (save)="saveInfo($event)"
+        (deleteEntry)="deleteInfo($event)" />
     </div>
   </div>
   </div>

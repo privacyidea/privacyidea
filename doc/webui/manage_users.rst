@@ -49,6 +49,9 @@ So you need to choose an existing
 resolver and not a realm. The user will be visible in all realms, the
 resolver is contained in.
 
+For every resolver, privacyIDEA refuses a new user password with characters
+that UTF-8 cannot encode, also at registration and password reset.
+
 .. note:: Of course you can set policies to allow or deny the administrator
    these rights.
 

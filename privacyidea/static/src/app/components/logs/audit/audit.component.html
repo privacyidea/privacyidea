@@ -32,7 +32,7 @@
             <input
               #filterHTMLInputElement
               [appRefocusAfterReload]="auditService.auditResource.isLoading()"
-              [appFilterAutocomplete]="auditService.apiFilterKeys"
+              [appFilterAutocomplete]="filterKeys"
               (input)="auditService.handleFilterInput($event)"
               [value]="auditService.filterDraft().value"
               i18n-placeholder="@@audit.exampleQueryAction"

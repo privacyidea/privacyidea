@@ -85,9 +85,9 @@ const columnKeysMap = [
   { key: "active", label: $localize`:@@common.active:Active`, width: "s" },
   { key: "description", label: $localize`:@@common.description:Description`, width: "xl" },
   { key: "failcount", label: $localize`:@@token.failCounter:Fail Counter`, width: "s" },
-  { key: "rollout_state", label: $localize`:@@token.rolloutState:Rollout State`, width: "s" },
+  { key: "rollout_state", label: $localize`:@@token.rolloutState:Rollout State`, width: "m" },
   { key: "username", label: $localize`:@@common.user:User`, width: "s" },
-  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm`, width: "s" },
+  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm`, width: "m" },
   { key: "realms", label: $localize`:@@token.tokenRealm:Token Realm`, width: "s" },
   { key: "container_serial", label: $localize`:@@common.container:Container`, width: "m" }
 ];

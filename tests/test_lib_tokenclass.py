@@ -1138,6 +1138,18 @@ class TokenBaseTestCase(MyTestCase):
         r = token.is_pin_change()
         self.assertTrue(r)
 
+        # An interval that is not a number of days, or that no date can hold, removes the date and logs a warning.
+        # An old date stays in no case.
+        for interval in ("3m", "1y", "99999999999d"):
+            for password in (False, True):
+                with self.subTest(interval=interval, password=password):
+                    key = "next_password_change" if password else "next_pin_change"
+                    token.set_next_pin_change("-1d", password=password)
+                    with self.assertLogs("privacyidea.lib.tokenclass", level="WARNING") as captured:
+                        token.set_next_pin_change(interval, password=password)
+                    self.assertIn("is not a number of days", captured.output[0])
+                    self.assertIsNone(token.get_tokeninfo(key))
+
     def test_36_change_pin(self):
         db_token = Token.query.filter_by(serial=self.serial1).first()
         token = TokenClass(db_token)

@@ -468,4 +468,12 @@ individual resolver details.  The total status will be included either way.
 .. note:: In order to limit the amount of information exposed to third parties,
     it is recommended to activate this policy.
 
+.. note:: At ``/healthz/resolversz``, a condition of this policy has no user,
+    token, container, request header, request data or environment, and the
+    policy matches with an empty user agent. A condition therefore always meets
+    missing data. With the default handling of missing data, the endpoint
+    answers every request with ``503`` and ``{"status": "error"}``, and the log
+    shows the cause as a warning. A policy that names user agents never applies
+    at this endpoint. Do not set conditions or user agents on this policy.
+
 .. versionadded:: 3.13

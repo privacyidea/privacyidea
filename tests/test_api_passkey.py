@@ -39,12 +39,14 @@ from privacyidea.lib.fido2.policy_action import FIDO2PolicyAction, PasskeyAction
 from privacyidea.lib.fido2.token_info import FIDO2TokenInfo
 from privacyidea.lib.framework import get_app_config_value
 from privacyidea.lib.policies.actions import PolicyAction
+from privacyidea.lib.policies.helper import AuthTimeLimitResult
 from privacyidea.lib.policy import set_policy, SCOPE, delete_policy, LOGINMODE
 from privacyidea.lib.realm import set_realm, delete_realm, get_realms
 from privacyidea.lib.resolver import save_resolver, delete_resolver, get_resolver_list
 from privacyidea.lib.token import (remove_token, init_token, get_tokens, get_one_token, enable_token,
                                    assign_token, unassign_token)
-from privacyidea.lib.config import set_privacyidea_config
+from privacyidea.lib.challenge import get_challenges
+from privacyidea.lib.config import delete_privacyidea_config, set_privacyidea_config
 from privacyidea.lib.tokenclass import (DATE_FORMAT, FAILCOUNTER_CLEAR_TIMEOUT,
                                         FAILCOUNTER_EXCEEDED)
 from privacyidea.lib.tokenrolloutstate import RolloutState
@@ -385,8 +387,8 @@ class PasskeyAPITest(PasskeyAPITestBase):
                                         transaction_id=transaction_id, endpoint='/validate/initialize')
         assert_authentication_log_entry(auth_log_entries[AuthEventType.CHALLENGE_ANSWERED_FAIL], user=self.user,
                                         serials={serial}, transaction_id=transaction_id, endpoint='/validate/check',
-                                        reason=AuthEventReason.CHALLENGE_WRONG_RESPONSE,
-                                        reasons={serial: AuthEventReason.CHALLENGE_WRONG_RESPONSE})
+                                        reason=AuthEventReason.USER_VERIFICATION_MISSING,
+                                        reasons={serial: AuthEventReason.USER_VERIFICATION_MISSING})
         remove_token(serial)
 
     def test_04_authenticate_with_uv(self):
@@ -925,6 +927,72 @@ class PasskeyAPITest(PasskeyAPITestBase):
         remove_token(spass_token.get_serial())
         remove_token(passkey_serial)
 
+    def test_09b_enroll_passkey_via_multichallenge_owner_not_in_user_store(self):
+        """
+        The registration of a passkey that an enrollment via multichallenge started completes the login only if the
+        token has an owner in a user store. With an owner that the user store does not know, the registration fails,
+        and the token stays in the rollout state. The owner is checked before the authentication limits, as for the
+        answer by serial, so a reached limit does not change the result.
+        """
+        spass_token = init_token({"type": "spass", "pin": "1"}, self.user)
+        self.addCleanup(remove_token, spass_token.get_serial())
+        self.set_policy_with_cleanup("enroll_passkey", scope=SCOPE.AUTH, action="enroll_via_multichallenge=PASSKEY")
+        time_limits = {"no authentication limit": AuthTimeLimitResult(True),
+                       "authentication limit reached": AuthTimeLimitResult(
+                           False, AuthEventReason.AUTH_MAX_FAIL,
+                           {"message": "Only 1 failed authentications per 1:00:00 allowed."})}
+        for limit_state, time_limit in time_limits.items():
+            with self.subTest(limit_state=limit_state):
+                with patch('privacyidea.lib.fido2.challenge.get_fido2_nonce') as get_nonce:
+                    get_nonce.return_value = self.registration_challenge
+                    with self.app.test_request_context('/validate/check', method='POST',
+                                                       data={"user": self.user.login, "pass": "1"}):
+                        res = self.app.full_dispatch_request()
+                        self.assertEqual(AUTH_RESPONSE.CHALLENGE, res.json["result"]["authentication"], res.json)
+                        passkey_serial = res.json["detail"]["serial"]
+                        transaction_id = res.json["detail"]["multi_challenge"][0]["transaction_id"]
+                self.addCleanup(lambda serial=passkey_serial: [remove_token(token.get_serial())
+                                                               for token in get_tokens(serial=serial)])
+
+                # The owner of the passkey token is a user id that the user store does not know
+                token_id = get_one_token(serial=passkey_serial).token.id
+                owner = db.session.query(TokenOwner).filter_by(token_id=token_id).one()
+                owner.user_id = "9999"
+                owner.save()
+
+                data = {
+                    "attestationObject": self.registration_attestation,
+                    "clientDataJSON": self.registration_client_data,
+                    "credential_id": self.credential_id,
+                    "rawId": self.credential_id,
+                    "authenticatorAttachment": self.authenticator_attachment,
+                    FIDO2PolicyAction.RELYING_PARTY_ID: self.rp_id,
+                    "transaction_id": transaction_id,
+                    "type": "passkey",
+                    "serial": passkey_serial
+                }
+                with patch("privacyidea.api.validate.check_auth_time_limit", return_value=time_limit):
+                    with self.app.test_request_context('/validate/check', method='POST', data=data,
+                                                       headers=self.pk_headers):
+                        res = self.app.full_dispatch_request()
+                        self.assertEqual(200, res.status_code, res.json)
+                        self.assertFalse(res.json["result"]["value"], res.json)
+                        self.assertEqual(AUTH_RESPONSE.REJECT, res.json["result"]["authentication"], res.json)
+                        self.assertEqual("No user found for the token with the given credential ID!",
+                                         res.json["detail"]["message"], res.json)
+                self.assertEqual(RolloutState.CLIENTWAIT, get_one_token(serial=passkey_serial).rollout_state)
+                # The refused registration is a step of the attempt of the enrollment. The entry keeps the resolver of
+                # the owner, but names no user id, because the user store does not know the owner.
+                auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED,
+                                                              AuthEventType.USER_UNKNOWN],
+                                                             transaction_id=transaction_id)
+                assert_authentication_log_entry(auth_log_entries[AuthEventType.USER_UNKNOWN],
+                                                user=User(resolver=self.resolvername1, realm=self.realm1),
+                                                serials={passkey_serial}, transaction_id=transaction_id,
+                                                endpoint='/validate/check')
+                # The next enrollment via multichallenge needs a user without a passkey token in the rollout state
+                remove_token(passkey_serial)
+
     def test_10_auth_success(self):
         """
         To use a passkey with /auth, the challenge is initiated via /validate/initialize and
@@ -973,7 +1041,7 @@ class PasskeyAPITest(PasskeyAPITestBase):
 
     def test_11_auth_fail_uv(self):
         """
-        Test an authentication with a wrong response and without user verification.
+        Test an authentication with a valid response without user verification, while the policy requires it.
         """
         self.set_policy_with_cleanup("user_verification", scope=SCOPE.AUTH,
                                      action=f"{FIDO2PolicyAction.USER_VERIFICATION_REQUIREMENT}=required")
@@ -993,8 +1061,8 @@ class PasskeyAPITest(PasskeyAPITestBase):
                                         transaction_id=transaction_id, endpoint='/validate/initialize')
         assert_authentication_log_entry(auth_log_entries[AuthEventType.CHALLENGE_ANSWERED_FAIL], user=self.user,
                                         serials={serial}, transaction_id=transaction_id, endpoint='/auth',
-                                        reason=AuthEventReason.CHALLENGE_WRONG_RESPONSE,
-                                        reasons={serial: AuthEventReason.CHALLENGE_WRONG_RESPONSE})
+                                        reason=AuthEventReason.USER_VERIFICATION_MISSING,
+                                        reasons={serial: AuthEventReason.USER_VERIFICATION_MISSING})
         remove_token(serial)
 
     def test_12_auth_fail_signature(self):
@@ -1152,8 +1220,10 @@ class PasskeyAPITest(PasskeyAPITestBase):
         # Check the authentication log.
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.LOGIN_SUCCESS],
                                                      transaction_id=enroll_transaction_id)
+        # The entry names the token of the cancelled enrollment
         assert_authentication_log_entry(auth_log_entries[AuthEventType.LOGIN_SUCCESS], user=self.user,
-                                        transaction_id=enroll_transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=enroll_transaction_id,
+                                        endpoint='/validate/check')
         remove_token(serial)
 
     def test_16_cancel_enroll_via_multichallenge_smartphone(self):
@@ -1219,8 +1289,10 @@ class PasskeyAPITest(PasskeyAPITestBase):
         # Check auth log entries
         auth_log_entries = assert_authentication_log([AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.LOGIN_SUCCESS],
                                                      transaction_id=transaction_id)
+        # The entry names the container of the cancelled enrollment
         assert_authentication_log_entry(auth_log_entries[AuthEventType.LOGIN_SUCCESS], user=self.user,
-                                        transaction_id=transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=transaction_id,
+                                        endpoint='/validate/check')
 
         remove_token(serial)
 
@@ -1284,7 +1356,8 @@ class PasskeyAPITest(PasskeyAPITestBase):
         auth_log_entries = assert_authentication_log(
             [AuthEventType.ENROLLMENT_TRIGGERED, AuthEventType.ENROLLMENT_CANCELED_FAIL], transaction_id=transaction_id)
         assert_authentication_log_entry(auth_log_entries[AuthEventType.ENROLLMENT_CANCELED_FAIL], user=self.user,
-                                        transaction_id=transaction_id, endpoint='/validate/check')
+                                        serials={evm_serial}, transaction_id=transaction_id,
+                                        endpoint='/validate/check')
         remove_token(serial)
         remove_token(evm_serial)  # the token still exists because the enrollment was not cancelled
 
@@ -2183,8 +2256,8 @@ class PasskeyAPITest(PasskeyAPITestBase):
             [AuthEventType.CHALLENGE_TRIGGERED, AuthEventType.CHALLENGE_ANSWERED_FAIL], transaction_id=transaction_id)
         assert_authentication_log_entry(auth_log_entries[AuthEventType.CHALLENGE_ANSWERED_FAIL], user=self.user,
                                         serials={serial}, transaction_id=transaction_id, endpoint='/auth',
-                                        reason=AuthEventReason.CHALLENGE_WRONG_RESPONSE,
-                                        reasons={serial: AuthEventReason.CHALLENGE_WRONG_RESPONSE})
+                                        reason=AuthEventReason.USER_VERIFICATION_MISSING,
+                                        reasons={serial: AuthEventReason.USER_VERIFICATION_MISSING})
 
         # The challenge was not used up, and /validate/check accepts the same assertion
         with self.app.test_request_context('/validate/check', method='POST', data=data,
@@ -2992,6 +3065,87 @@ class PasskeyAPITest(PasskeyAPITestBase):
         self.addCleanup(remove_token, detail["serial"])
         self.assertEqual("passkey", detail["type"], res.json)
         self.assertNotIn("extensions", detail["multi_challenge"][0]["passkey_registration"])
+
+
+class PasskeyUserVerificationReasonTest(PasskeyAPITestBase):
+    """
+    A valid answer of a passkey without the required user verification gets the reason USER_VERIFICATION_MISSING in
+    the authentication log, on each path that verifies a passkey answer. Any other wrong answer, also a forged answer
+    without user verification, keeps CHALLENGE_WRONG_RESPONSE. The event type is CHALLENGE_ANSWERED_FAIL in both cases,
+    because conditional access counts the event types.
+    """
+
+    def test_01_reason_of_an_answer_without_user_verification(self):
+        self.set_policy_with_cleanup("user_verification", scope=SCOPE.AUTH,
+                                     action=f"{FIDO2PolicyAction.USER_VERIFICATION_REQUIREMENT}=required")
+        serial = self._enroll_static_passkey()
+        self.addCleanup(remove_token, serial)
+
+        def initialize_challenge() -> str:
+            return self._trigger_passkey_challenge(self.authentication_challenge_no_uv)["transaction_id"]
+
+        def pin_challenge() -> str:
+            return self._trigger_passkey_challenge_with_pin(self.authentication_challenge_no_uv)
+
+        user_data = {"user": self.user.login, "realm": self.user.realm}
+        # The challenge, the endpoint, more data of the answer, a forged signature, the expected reason
+        cases = [
+            ("initialize", initialize_challenge, "/auth", {}, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("initialize", initialize_challenge, "/auth", {}, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+            ("initialize", initialize_challenge, "/validate/check", {}, False,
+             AuthEventReason.USER_VERIFICATION_MISSING),
+            ("initialize", initialize_challenge, "/validate/check", {}, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+            ("pin", pin_challenge, "/auth", {}, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("pin", pin_challenge, "/auth", {}, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+            ("pin", pin_challenge, "/validate/check", user_data, False, AuthEventReason.USER_VERIFICATION_MISSING),
+            ("pin", pin_challenge, "/validate/check", user_data, True, AuthEventReason.CHALLENGE_WRONG_RESPONSE),
+        ]
+        for challenge_name, trigger_challenge, endpoint, more_data, forged, expected_reason in cases:
+            with self.subTest(challenge=challenge_name, endpoint=endpoint, forged=forged):
+                transaction_id = trigger_challenge()
+                data = {**self.authentication_response_no_uv, **more_data, "transaction_id": transaction_id}
+                if forged:
+                    data["signature"] = "wrong_signature"
+                with self.app.test_request_context(endpoint, method="POST", data=data,
+                                                   headers={"Origin": self.expected_origin}):
+                    response = self.app.full_dispatch_request()
+                if endpoint == "/auth":
+                    self.assertEqual(401, response.status_code, response.json)
+                else:
+                    self.assertEqual(AUTH_RESPONSE.REJECT, response.json["result"]["authentication"], response.json)
+                entries = assert_authentication_log(
+                    [AuthEventType.CHALLENGE_TRIGGERED, AuthEventType.CHALLENGE_ANSWERED_FAIL],
+                    transaction_id=transaction_id, same_attempt=False)
+                failed_answer = entries[AuthEventType.CHALLENGE_ANSWERED_FAIL]
+                self.assertEqual([str(expected_reason)], [row.reason for row in failed_answer.reasons])
+                self.assertEqual({serial: str(expected_reason)},
+                                 failed_answer.other_info["reason_detail"]["reasons"])
+
+
+class PasskeyInitializeValidityTest(PasskeyAPITestBase):
+    """
+    The answer of /validate/initialize contains the validity of the passkey challenge. A client that keeps the
+    challenge open, as the login page does for the passkeys in the suggestions of the username field, requests a new
+    challenge before this time is over.
+    """
+
+    def test_01_validity_time_is_the_validity_of_the_stored_challenge(self):
+        self.addCleanup(delete_privacyidea_config, "WebauthnChallengeValidityTime")
+        self.addCleanup(delete_privacyidea_config, "DefaultChallengeValidityTime")
+        # WebauthnChallengeValidityTime, DefaultChallengeValidityTime, the validity of the challenge
+        cases = [(None, None, 120), (None, 60, 60), (300, 60, 300)]
+        for webauthn_validity, default_validity, expected_validity in cases:
+            with self.subTest(webauthn_validity=webauthn_validity, default_validity=default_validity):
+                for key, value in [("WebauthnChallengeValidityTime", webauthn_validity),
+                                   ("DefaultChallengeValidityTime", default_validity)]:
+                    if value is None:
+                        delete_privacyidea_config(key)
+                    else:
+                        set_privacyidea_config(key, value)
+                passkey = self._trigger_passkey_challenge(self.authentication_challenge_no_uv)
+                self.assertEqual(expected_validity, passkey["validity_time"])
+                challenge = get_challenges(transaction_id=passkey["transaction_id"])[0]
+                self.assertEqual(timedelta(seconds=expected_validity), challenge.expiration - challenge.timestamp)
 
 
 class PasskeyAuthAPITest(PasskeyAPITestBase, OverrideConfigTestCase):

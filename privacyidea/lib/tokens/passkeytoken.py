@@ -41,6 +41,7 @@ from webauthn.registration.verify_registration_response import VerifiedRegistrat
 
 from privacyidea.lib import _, fido2
 from privacyidea.lib.challenge import get_challenges
+from privacyidea.lib.conditional_access.authentication_event_types import AUTH_EVENT_REASON_KEY, AuthEventReason
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.decorators import check_token_locked
 from privacyidea.lib.error import EnrollmentError, ParameterError, Error, PolicyError
@@ -207,6 +208,19 @@ class PasskeyTokenClass(TokenClass):
     @staticmethod
     def get_class_prefix():
         return "PIPK"
+
+    @staticmethod
+    def get_import_csv(row: list) -> dict:
+        """
+        Read the list from a line of a CSV file and return a dictionary, that can be used to do a token_init. A passkey
+        token does not use an OTP length, so the fourth column is not read.
+
+        :param row: The list of the line of a csv file
+        :return: A dictionary of init params
+        """
+        params = TokenClass.get_import_csv(row)
+        params.pop("otplen", None)
+        return params
 
     @staticmethod
     @log_with(log)
@@ -726,12 +740,19 @@ class PasskeyTokenClass(TokenClass):
                 expected_challenge=expected_challenge,
                 expected_rp_id=rp_id,
                 expected_origin=expected_origin,
-                require_user_verification=user_verification == "required",
+                # Checked below, after the signature. The library checks the flag before the signature, and then a
+                # forged answer without the flag also gets the reason of a missing user verification.
+                require_user_verification=False,
                 credential_current_sign_count=current_sign_count,
                 credential_public_key=public_key,
             )
         except InvalidAuthenticationResponse as ex:
             log.error(f"Passkey authentication failed: {ex}")
+            return -1
+        if user_verification == "required" and not verified_authentication.user_verified:
+            log.error(f"Passkey authentication failed: the passkey {self.token.serial} did not verify the user, but "
+                      f"the user verification is required.")
+            self.auth_details[AUTH_EVENT_REASON_KEY] = AuthEventReason.USER_VERIFICATION_MISSING
             return -1
 
         # The signature and sign count are valid proof that this authenticator (not a clone or a replay) produced

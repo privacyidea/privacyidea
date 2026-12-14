@@ -88,6 +88,8 @@ organizational unit the relying party represents.
 
 See also: :ref:`policy_webauthn_enroll_relying_party_name`.
 
+.. _webauthn_challenge_validity_time:
+
 Challenge Validity Time
 ~~~~~~~~~~~~~~~~~~~~~~~
 

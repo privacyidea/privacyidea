@@ -286,6 +286,10 @@ class QuestionnaireTokenClass(TokenClass):
         res = -1
         question = challenge_object.challenge
         answer = self.get_tokeninfo(question)
+        if answer is None:
+            # The token was enrolled again with other questions after the challenge was created
+            log.info(f"The question of the challenge no longer exists for token {self.get_serial()!s}.")
+            return res
         # We need to compare two unicode strings
         if safe_compare(answer, given_answer):
             res = 1

@@ -32,7 +32,7 @@ import { RealmService, RealmServiceInterface } from "@services/realm/realm.servi
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserData, UserService, UserServiceInterface } from "@services/user/user.service";
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
-import { blurErrorStateMatcher, clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { blurErrorStateMatcher, clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface SelectedUserAssignResult {
   username: string;
@@ -69,6 +69,7 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
+  private readonly revealInvalid = injectRevealInvalid();
 
   // The user text is the autocomplete input. A user counts as chosen only through `selectedUser`, and only while the
   // text still shows that user.
@@ -101,8 +102,7 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
       value: "submit",
       type: "confirm",
       className: "input-width-m",
-      primary: true,
-      disabled: !this.form().valid()
+      primary: true
     }
   ]);
   selectionContainsAssignedToken = computed(() =>
@@ -138,7 +138,7 @@ export class SelectedUserAssignDialogComponent extends AbstractDialogComponent<
   onConfirm(): void {
     const user = this.selectedUser();
     if (!this.form().valid() || !user) {
-      void touchAll(this.form);
+      this.revealInvalid(this.form);
       return;
     }
     this.dialogRef.close({

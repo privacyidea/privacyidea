@@ -176,6 +176,29 @@ describe("ApiClientEditComponent", () => {
     expect(apiClientServiceMock.dismissIssuedKey).toHaveBeenCalled();
   });
 
+  it("keeps Save enabled on a new client and shows the required errors on click", async () => {
+    await setup();
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["api_client_add"]
+    });
+    fixture.detectChanges();
+    const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Save")
+    )!;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector("mat-form-field input");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("Display name is required.");
+    expect(document.activeElement).toBe(input);
+    expect(apiClientServiceMock.createClient).not.toHaveBeenCalled();
+  });
+
   it("should call createClient when saving a new client", async () => {
     await setup();
     component.apiClientModel.update((m) => ({ ...m, display_name: "My Client", client_type: "keycloak" }));
@@ -196,6 +219,15 @@ describe("ApiClientEditComponent", () => {
 
     expect(success).toBe(false);
     expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it("titles the edit page with the client name after a colon", async () => {
+    await setupEditMode();
+    fixture.detectChanges();
+
+    const title: HTMLElement = fixture.nativeElement.querySelector("h3");
+    expect(title.textContent?.trim()).toBe("Edit API Client: Existing Client");
+    expect(title.querySelector(".h3-color")?.textContent).toBe("Existing Client");
   });
 
   it("should load the existing client and call updateClient in edit mode", async () => {

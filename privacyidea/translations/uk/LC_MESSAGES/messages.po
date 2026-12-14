@@ -3603,6 +3603,11 @@ msgstr ". попередній otp використано знову"
 msgid "wrong otp pin"
 msgstr "неправильний otp-пін"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " Будь ласка, натисніть: {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "маркер ініціалізації не вдалося. Невідомий тип маркера:"
@@ -5279,9 +5284,6 @@ msgstr ""
 
 #~ msgid "Authentication failure. Wrong credentials"
 #~ msgstr "Помилка автентифікації. Неправильні облікові дані"
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " Будь ласка, натисніть: {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "Встановіть значення для ключа вище."

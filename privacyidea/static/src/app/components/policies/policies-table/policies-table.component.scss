@@ -18,10 +18,10 @@
   @include styles.main-component-style;
   @include table.base-table-structure(".policies-table", ".policies-table-filter", ".table-scroll-container");
   // Sized from the col-width-* tiers the columns below use (select checkbox + priority s + name l +
-  // scope s + description xl + active s), plus the actions/conditions columns' $list-column-width each,
+  // scope m + description xl + active s), plus the actions/conditions columns' $list-column-width each,
   // since those two are a list that can badly overflow and are deliberately left without a tier.
   @include table.page-table-state-size(
-    calc(#{table.table-width(checkbox, s, l, s, xl, s)} + 2 * #{$list-column-width})
+    calc(#{table.table-width(checkbox, s, l, m, xl, s)} + 2 * #{$list-column-width})
   );
 
   & {
@@ -68,11 +68,18 @@
       display: flex;
       flex-direction: row;
       align-items: center;
-      gap: 8px;
       white-space: nowrap;
       flex-wrap: nowrap;
       > div {
         flex-shrink: 0;
+      }
+      // A header wider than its column's tier in another language (German "Geltungsbereich" for Scope) wraps
+      // beside the filter and sort buttons instead of overflowing the column, hyphenated by the header cell's
+      // hyphens: auto (styles/table-global.scss).
+      > .table-header-label {
+        flex-shrink: 1;
+        min-width: 0;
+        white-space: normal;
       }
     }
 

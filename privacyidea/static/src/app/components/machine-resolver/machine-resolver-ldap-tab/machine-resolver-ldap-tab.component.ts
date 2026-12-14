@@ -28,6 +28,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatSelectModule } from "@angular/material/select";
 import { LdapMachineResolverData, MachineResolverData } from "@services/machine-resolver/machine-resolver.service";
 import { ERR, requiredNonBlank } from "@utils/form-rules.utils";
+import { isTrue } from "@utils/parse-boolean-value";
 import { hasError, touchAll } from "@utils/form-state.utils";
 
 interface LdapFormModel {
@@ -77,7 +78,7 @@ function toFormModel(source: MachineResolverData): LdapFormModel {
   const data = source as LdapMachineResolverData;
   return {
     LDAPURI: data.LDAPURI ?? "",
-    TLS_VERIFY: !!data.TLS_VERIFY,
+    TLS_VERIFY: isTrue(data.TLS_VERIFY),
     TLS_CA_FILE: data.TLS_CA_FILE ?? "",
     LDAPBASE: data.LDAPBASE ?? "",
     BINDDN: data.BINDDN ?? "",
@@ -85,7 +86,7 @@ function toFormModel(source: MachineResolverData): LdapFormModel {
     AUTHTYPE: data.AUTHTYPE ?? "",
     TIMEOUT: data.TIMEOUT ?? DEFAULT_TIMEOUT,
     SIZELIMIT: data.SIZELIMIT ?? "",
-    NOREFERRALS: data.NOREFERRALS === "True",
+    NOREFERRALS: isTrue(data.NOREFERRALS),
     IDATTRIBUTE: data.IDATTRIBUTE ?? "",
     SEARCHFILTER: data.SEARCHFILTER ?? "",
     HOSTNAMEATTRIBUTE: data.HOSTNAMEATTRIBUTE ?? "",

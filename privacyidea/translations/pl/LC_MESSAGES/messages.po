@@ -3572,6 +3572,11 @@ msgstr ". Ponownie użyto poprzedniego kodu OTP"
 msgid "wrong otp pin"
 msgstr "Błędny PIN tokena"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " Naciśnij: {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "Nie udało się zainicjować tokena. Nieznany typ tokena:"
@@ -5040,9 +5045,6 @@ msgstr ""
 #~ "Nieprawidłowa nazwa atrybutu! Nazwa nie "
 #~ "może zaczynać się od {prefix}. Ten "
 #~ "prefiks jest używany wewnętrznie."
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " Naciśnij: {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "Ustaw wartość powyższego klucza."

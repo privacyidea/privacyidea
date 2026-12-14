@@ -135,7 +135,7 @@ export class EventComponent {
   protected readonly toolbarActions = computed<TableAction[]>(() => [
     {
       id: "create",
-      label: $localize`:@@event.createNewEvent:Create New Event Handler`,
+      label: $localize`:@@event.createNewEvent:Create Event Handler`,
       tone: "primary",
       width: "xl",
       icon: "flag",

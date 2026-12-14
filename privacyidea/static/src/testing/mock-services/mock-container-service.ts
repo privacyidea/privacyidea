@@ -38,6 +38,7 @@ import { Observable, of, Subject } from "rxjs";
 import { Debouncer } from "@utils/debounce.utils";
 
 export class MockContainerService implements ContainerServiceInterface {
+  readonly maxDescriptionLength = 1024;
   containersForTokenType: Signal<string[]> = signal([]);
   compareWithTemplate: () => Promise<void> = jest.fn().mockResolvedValue(undefined);
   compareContainersWithTemplates = jest.fn().mockResolvedValue([] as ContainerTemplateComparisonRow[]);
@@ -73,6 +74,9 @@ export class MockContainerService implements ContainerServiceInterface {
   userContainersResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
     MockPiResponse.fromValue({ containers: [], count: 0 })
   );
+  ownContainersResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
+    MockPiResponse.fromValue({ containers: [], count: 0 })
+  );
   containersForTokenTypeResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
     MockPiResponse.fromValue({ containers: [], count: 0 })
   );
@@ -81,6 +85,7 @@ export class MockContainerService implements ContainerServiceInterface {
   );
   containerPickerFilter: WritableSignal<string | null> = signal(null);
   userContainerSerials: WritableSignal<string[]> = signal([]);
+  ownContainerSerials: WritableSignal<Set<string> | undefined> = signal<Set<string> | undefined>(undefined);
   pickableContainerDetails: WritableSignal<ContainerDetailData[]> = signal([]);
   pickableContainers: WritableSignal<string[]> = signal([]);
   selectableContainers = signal<ContainerDetailData[]>([]);

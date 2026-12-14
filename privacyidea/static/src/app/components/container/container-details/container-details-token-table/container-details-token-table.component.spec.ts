@@ -24,7 +24,7 @@ import { MatTableDataSource } from "@angular/material/table";
 import { provideRouter } from "@angular/router";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
-import { ContainerDetailToken, ContainerService } from "@services/container/container.service";
+import { ContainerDetails, ContainerDetailToken, ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
@@ -47,6 +47,8 @@ import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { Subject, of } from "rxjs";
 import { ContainerDetailsTokenTableComponent } from "./container-details-token-table.component";
 import { axe } from "@testing/axe";
+import { By } from "@angular/platform-browser";
+import { MatPaginator } from "@angular/material/paginator";
 
 describe("ContainerDetailsTokenTableComponent", () => {
   let fixture: ComponentFixture<ContainerDetailsTokenTableComponent>;
@@ -133,6 +135,40 @@ describe("ContainerDetailsTokenTableComponent", () => {
         (a) => a.textContent?.trim() === text
       );
 
+    describe("assigning the container's user to a token without owner", () => {
+      const showOwnerlessToken = (rights: string[]): void => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["container_list", ...rights]
+        });
+        (TestBed.inject(ContainerService) as unknown as MockContainerService).containerDetails.set({
+          containers: [{ serial: "C-1", users: [{ user_name: "alice", user_realm: "r1" }] }],
+          count: 1
+        } as unknown as ContainerDetails);
+        fixture.componentRef.setInput(
+          "containerTokenData",
+          new MatTableDataSource([
+            { serial: "T-1", tokentype: "hotp", active: true, username: "" }
+          ] as ContainerDetailToken[])
+        );
+        fixture.detectChanges();
+      };
+      const assignButton = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector("td.mat-column-username button");
+
+      it("offers the button with the assign right", () => {
+        showOwnerlessToken(["assign"]);
+
+        expect(assignButton()).not.toBeNull();
+      });
+
+      it("hides the button without the assign right, which POST /token/assign requires", () => {
+        showOwnerlessToken([]);
+
+        expect(assignButton()).toBeNull();
+      });
+    });
+
     it.each(["admin", "user"] as const)("passes the axe accessibility checks for the %s", async (role) => {
       (TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService).getDisplayText.mockReturnValue("Active");
       showTokens(role);
@@ -188,6 +224,24 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.tableState.status()).toBe("ready");
   });
 
+  it("shows its title and the token actions in the card header, the actions only with rows", () => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["container_list", "enable"]
+    });
+    const header = (): HTMLElement => fixture.nativeElement.querySelector(".details-card-header");
+    fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+    fixture.detectChanges();
+
+    expect(header().querySelector(".details-card-title")!.textContent).toContain("Tokens in Container");
+    expect(header().querySelector(".details-card-actions app-container-details-token-actions")).not.toBeNull();
+
+    fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+    fixture.detectChanges();
+
+    expect(header().querySelector("app-container-details-token-actions")).toBeNull();
+  });
+
   it("gates the table on its read right, row count and filter", () => {
     expectsTableStateGating({
       state: component.tableState,
@@ -209,15 +263,72 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(cmp.displayedColumns).toEqual(expect.arrayContaining(["actions"]));
   });
 
-  it("sets the paginator but leaves sort unset on both internal and external data sources", () => {
+  it("leaves sort unset on both internal and external data sources", () => {
     // MatTableDataSource reads _sort.sortChange/_sort.initialized whenever the table reconnects.
     // Anything that is not a MatSort there makes that a merge() over undefined, which throws and
     // leaves the data source unable to render. Ordering is done by this component, not by the
     // data source, so the seat stays empty.
     const ds = component.containerTokenData();
-    expect(ds.paginator).toBe(component.paginator);
     expect(ds.sort).toBeFalsy();
     expect(component.dataSource().sort).toBeFalsy();
+  });
+
+  describe("paging", () => {
+    beforeEach(() => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["container_list"]
+      });
+    });
+
+    const showTokenCount = async (count: number): Promise<void> => {
+      fixture.componentRef.setInput(
+        "containerTokenData",
+        new MatTableDataSource(
+          Array.from({ length: count }, (_, index) => ({
+            serial: `T-${index}`,
+            tokentype: "hotp",
+            active: true,
+            username: ""
+          })) as ContainerDetailToken[]
+        )
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const shownRows = (): number => fixture.nativeElement.querySelectorAll("tbody tr.mat-mdc-row").length;
+    const shownPaginator = (): MatPaginator | undefined =>
+      fixture.debugElement.query(By.directive(MatPaginator))?.componentInstance;
+
+    it("pages the rows added to a container that showed a single token", async () => {
+      await showTokenCount(1);
+      expect(shownPaginator()).toBeUndefined();
+
+      await showTokenCount(7);
+
+      expect(component.dataSource().paginator).toBe(shownPaginator());
+      expect(shownRows()).toBe(5);
+    });
+
+    it("pages with the current paginator after it went away and came back", async () => {
+      await showTokenCount(6);
+      const first = shownPaginator();
+
+      await showTokenCount(1);
+      expect(component.dataSource().paginator).toBeNull();
+      await showTokenCount(6);
+
+      expect(shownPaginator()).not.toBe(first);
+      expect(component.dataSource().paginator).toBe(shownPaginator());
+      expect(shownRows()).toBe(5);
+    });
+
+    it("keeps showing the rows when the container reloads with the same tokens", async () => {
+      await showTokenCount(6);
+      await showTokenCount(6);
+
+      expect(shownRows()).toBe(5);
+    });
   });
 
   it("updates filterValue & sets filter on both internal and external data sources", () => {

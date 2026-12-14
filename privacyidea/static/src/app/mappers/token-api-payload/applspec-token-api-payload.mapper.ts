@@ -18,7 +18,7 @@
  **/
 import { Injectable } from "@angular/core";
 import { TokenDetails } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   BaseApiPayloadMapper,
   TokenApiPayloadMapper,
@@ -65,7 +65,7 @@ export class ApplspecApiPayloadMapper
     return {
       ...baseData,
       type: "applspec",
-      ...(payload.genkey !== undefined && { generateOnServer: parseBooleanValue(payload.genkey) }),
+      ...(payload.genkey !== undefined && { generateOnServer: isTrue(payload.genkey) }),
       otpKey: payload.otpkey ?? undefined,
       serviceId: payload.service_id ?? undefined
     };

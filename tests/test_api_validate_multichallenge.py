@@ -44,7 +44,7 @@ from privacyidea.lib.resolver import save_resolver, get_resolver_list, delete_re
 from privacyidea.lib.smsprovider.SMSProvider import set_smsgateway
 from privacyidea.lib.token import (get_tokens, init_token, remove_token,
                                    reset_token, enable_token, revoke_token,
-                                   set_pin, get_one_token, unassign_token)
+                                   get_one_token, set_realms)
 from privacyidea.lib.tokenclass import (ClientMode, FAILCOUNTER_EXCEEDED,
                                         FAILCOUNTER_CLEAR_TIMEOUT, DATE_FORMAT,
                                         AUTH_DATE_FORMAT)
@@ -1038,6 +1038,74 @@ class PinChangeViaValidateTestCase(MyApiTestCase):
         result = self._check("otherpin", self._enter_new_pin(otp_index=1)[1])
         self.assertEqual("PINs do not match", result["detail"]["message"], result)
         self.assertEqual("hotp", result["detail"]["type"], result)
+
+    def _change_pin_of_other_token(self, new_pin: str, otp_index: int) -> str:
+        """
+        Log in with the other token and enter the new PIN, and confirm it if the server accepts it. Returns "ACCEPT",
+        or the error message for the new PIN.
+        """
+        result = self._check("test" + self.valid_otp_values[otp_index], serial=self.other_serial)
+        if result["detail"]["message"] != "Please enter a new PIN":
+            return f"login: {result['detail']['message']}"
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           data={"serial": self.other_serial, "pass": new_pin,
+                                                 "transaction_id": result["detail"]["transaction_id"]}):
+            g.pop("logged_in_user", None)
+            response = self.app.full_dispatch_request()
+        if response.status_code != 200:
+            return response.json["result"]["error"]["message"]
+        result = self._check(new_pin, response.json["detail"]["transaction_id"], serial=self.other_serial)
+        return result["result"]["authentication"]
+
+    def test_18_new_pin_follows_the_pin_policies_of_the_token(self) -> None:
+        # The PIN policies of the owner apply. For a token without owner, the PIN policies of each realm of the token
+        # apply. A token in no realm gets the policies without a user and a realm. These policies also apply to the
+        # other tokens.
+        self.setUp_user_realm3()
+        set_policy("pin_length_realm1", scope=SCOPE.USER, action=f"{PolicyAction.OTPPINMINLEN}=10",
+                   realm=self.realm1, priority=2)
+        self.addCleanup(delete_policy, "pin_length_realm1")
+        set_policy("pin_contents_realm1", scope=SCOPE.USER, action=f"{PolicyAction.OTPPINCONTENTS}=-s",
+                   realm=self.realm1)
+        self.addCleanup(delete_policy, "pin_contents_realm1")
+        set_policy("pin_length_realm3", scope=SCOPE.USER, action=f"{PolicyAction.OTPPINMINLEN}=12",
+                   realm=self.realm3)
+        self.addCleanup(delete_policy, "pin_length_realm3")
+        # A policy for the owner with a higher priority replaces the minimum length of realm1
+        set_policy("pin_length_owner", scope=SCOPE.USER, action=f"{PolicyAction.OTPPINMINLEN}=11",
+                   realm=self.realm1, user="cornelius", priority=1)
+        self.addCleanup(delete_policy, "pin_length_owner")
+        set_policy("pin_length_everywhere", scope=SCOPE.USER, action=f"{PolicyAction.OTPPINMAXLEN}=14")
+        self.addCleanup(delete_policy, "pin_length_everywhere")
+        too_short = "The minimum OTP PIN length is {}"
+        too_long = "The maximum OTP PIN length is 14"
+        special_character = "Not allowed character in PIN!"
+        # owner, realms of a token without owner, the refused new PINs with their error messages, the accepted new PIN
+        rows = {"owner in realm1": (User("cornelius", self.realm1), [],
+                                    {"pin1234567": too_short.format(11), "pin123456789012": too_long,
+                                     "pin12345678!": special_character}, "pin12345678"),
+                "no owner, realm1": (None, [self.realm1],
+                                     {"pin123456": too_short.format(10), "pin123456789012": too_long,
+                                      "pin1234567!": special_character}, "pin1234567"),
+                "no owner, realm1 and realm3": (None, [self.realm1, self.realm3],
+                                                {"pin12345678": too_short.format(12), "pin123456789012": too_long,
+                                                 "pin123456789!": special_character}, "pin1234567890"),
+                "no owner, no realm": (None, [], {"pin123456789012": too_long}, "pin12!")}
+        for row, (owner, realms, refused_pins, accepted_pin) in rows.items():
+            with self.subTest(row):
+                token = init_token({"type": "hotp", "serial": self.other_serial, "otpkey": self.otpkey,
+                                    "pin": "test"}, user=owner)
+                if realms:
+                    set_realms(self.other_serial, realms)
+                token.set_next_pin_change(diff="-1d")
+                outcomes = {}
+                for otp_index, refused_pin in enumerate(refused_pins):
+                    outcomes[refused_pin] = self._change_pin_of_other_token(refused_pin, otp_index=otp_index)
+                outcomes[accepted_pin] = self._change_pin_of_other_token(accepted_pin, otp_index=len(refused_pins))
+                pin_set = get_one_token(serial=self.other_serial).token.check_pin(accepted_pin)
+                remove_token(self.other_serial)
+                self.assertEqual({**refused_pins, accepted_pin: "ACCEPT"}, outcomes)
+                self.assertTrue(pin_set)
 
 
 class LastUsedTokenTypeWriteTestCase(MyApiTestCase):

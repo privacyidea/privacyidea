@@ -55,7 +55,6 @@
         </button>
         <button
           (click)="save()"
-          [disabled]="!smtpForm().valid()"
           class="action-button-primary button-width-s"
           mat-stroked-button>
           <mat-icon>save</mat-icon>
@@ -303,7 +302,7 @@
           </app-clearable-input>
           <button
             (click)="test()"
-            [disabled]="isTesting() || !smtpForm().valid()"
+            [disabled]="isTesting()"
             class="margin-right-16"
             i18n-matTooltip="@@smtpServer.sendTestEmail"
             mat-icon-button
@@ -311,6 +310,12 @@
             matTooltip="Send Test Email">
             <mat-icon>send</mat-icon>
           </button>
+          @if (hasError(recipientForm.recipient, ERR.required)) {
+            <mat-error i18n="@@smtpServer.recipientRequired">Recipient is <strong>required</strong>.</mat-error>
+          }
+          @if (hasError(recipientForm.recipient, 'email')) {
+            <mat-error i18n="@@smtpServer.invalidEmailFormat">Invalid email format.</mat-error>
+          }
         </mat-form-field>
       </div>
     </div>

@@ -41,6 +41,7 @@ from webauthn.registration.verify_registration_response import VerifiedRegistrat
 
 from privacyidea.lib import _, lazy_gettext
 from privacyidea.lib.challenge import get_challenges
+from privacyidea.lib.conditional_access.authentication_event_types import AUTH_EVENT_REASON_KEY, AuthEventReason
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.crypto import geturandom
 from privacyidea.lib.decorators import check_token_locked
@@ -1520,10 +1521,17 @@ class WebAuthnTokenClass(TokenClass):
                         base64url_to_bytes(user.public_key)
                     ),
                     credential_current_sign_count=int(user.sign_count),
-                    require_user_verification=uv_req == UserVerificationLevel.REQUIRED,
+                    # Checked below, after the signature. The library checks the flag before the signature, and then
+                    # a forged answer without the flag also gets the reason of a missing user verification.
+                    require_user_verification=False,
                 )
             except (InvalidAuthenticationResponse, InvalidJSONStructure, UnicodeDecodeError, ValueError) as ex:
                 log.warning(f"Checking response for token {self.token.serial} failed. {ex}")
+                return -1
+            if uv_req == UserVerificationLevel.REQUIRED and not verified_authentication.user_verified:
+                log.warning(f"Checking response for token {self.token.serial} failed. The token did not verify the "
+                            f"user, but the user verification is required.")
+                self.auth_details[AUTH_EVENT_REASON_KEY] = AuthEventReason.USER_VERIFICATION_MISSING
                 return -1
 
             # The authorization policies are checked for a valid assertion only. Check if a whitelist for AAGUIDs

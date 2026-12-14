@@ -29,6 +29,7 @@ import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.
 import { EnrollmentSecretComponent } from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { downloadBlob } from "@utils/download.utils";
+import { TokenRolloutState } from "@utils/value-label.utils";
 import { SavedValues } from "@components/token/token-enrollment/token-enrollment-data/saved-values";
 
 @Component({
@@ -61,7 +62,7 @@ export class CertificateDataComponent {
    * PIN was used as the passphrase instead.
    */
   pkcs12Password = input<string>("");
-  rolloutState = input<string>("");
+  rolloutState = input<TokenRolloutState>("");
   /**
    * True while this shows an enrollment response. Only there does a missing passphrase mean
    * that the token PIN was used instead: the server never stores the generated passphrase, so

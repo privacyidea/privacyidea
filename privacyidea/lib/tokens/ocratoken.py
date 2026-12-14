@@ -267,10 +267,15 @@ class OcraTokenClass(TokenClass):
         :param otpval: the password (pin + otp)
         :param counter: ignored
         :param window: ignored
-        :param options: dictionary that *must* contain "challenge"
+        :param options: dictionary with the "challenge". Without a challenge in the options, the value is refused.
         :return: >=0 if the challenge matches, -1 otherwise
         """
-        return self.verify_response(otpval, options['challenge'])
+        challenge = (options or {}).get("challenge")
+        if challenge is None:
+            # No challenge in the options: the value can not be checked
+            log.info(f"The request gives no challenge for the response to token {self.token.serial}.")
+            return -1
+        return self.verify_response(otpval, challenge)
 
     @staticmethod
     def get_import_csv(row):

@@ -1,10 +1,12 @@
 """
 This test file tests the lib.tokens.smstoken
 """
+from unittest import mock
+
 from privacyidea.lib.policy import set_policy, delete_policy, SCOPE, PolicyClass
 from privacyidea.lib.realm import (set_realm)
 from privacyidea.lib.resolver import (save_resolver)
-from privacyidea.lib.token import init_token, remove_token, import_tokens, get_tokens
+from privacyidea.lib.token import init_token, remove_token, import_tokens, get_tokens, create_challenge
 from privacyidea.lib.tokens.indexedsecrettoken import IndexedSecretTokenClass, PIIXACTION
 from privacyidea.lib.user import (User)
 from privacyidea.models import Token
@@ -219,4 +221,30 @@ class IndexedSecretTokenTestCase(MyTestCase):
         self.assertEqual(-1, r)
 
         delete_policy("pol1")
+        remove_token("PIIX1234")
+
+    def test_07_secret_with_multibyte_characters(self):
+        # "ä" has two bytes and "€" three bytes in UTF-8. The positions count characters, so the highest position
+        # is 4, and every position can be answered.
+        my_secret = "aä€b"
+        t = init_token({"type": "indexedsecret", "otpkey": my_secret, "serial": "PIIX1234"})
+        with mock.patch("privacyidea.lib.tokens.indexedsecrettoken.urandom.randint",
+                        side_effect=lambda lowest, highest: highest):
+            r, message, transaction_id, reply_dict = t.create_challenge()
+        self.assertTrue(r)
+        positions = reply_dict.get("attributes").get("random_positions")
+        self.assertEqual([4, 4], positions)
+        self.assertEqual(1, t.check_challenge_response(passw="bb", options={"transaction_id": transaction_id}))
+
+        for position, answer in ((2, "ä"), (3, "€")):
+            with mock.patch("privacyidea.lib.tokens.indexedsecrettoken.urandom.randint", return_value=position):
+                r, message, transaction_id, reply_dict = t.create_challenge()
+            self.assertEqual(1, t.check_challenge_response(passw=answer * 2,
+                                                           options={"transaction_id": transaction_id}))
+
+        # A challenge that asks for a position after the last character is answered as wrong, without an error
+        challenge = create_challenge("PIIX1234", data={"positions": "7"})
+        self.assertEqual(-1, t.check_challenge_response(passw="x",
+                                                        options={"transaction_id": challenge.transaction_id}))
+
         remove_token("PIIX1234")

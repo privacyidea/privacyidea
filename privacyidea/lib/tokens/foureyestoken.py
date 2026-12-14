@@ -251,19 +251,30 @@ class FourEyesTokenClass(TokenClass):
         self.write_tokeninfo("4eyes", realms)
         self.write_tokeninfo("tokenkind", Tokenkind.VIRTUAL)
 
-    def _authenticate_in_realm(self, realm, password):
+    def _authenticate_in_realm(self, realm: str, password: str) -> str | None:
         """
         This method tries to authenticate a given credential (can be PIN + OTP)
         against tokens in a realm and returns the serial of the token, if successful.
         Otherwise None
 
+        The check runs without the context of the request. So the authentication policies of the other users do not
+        apply, and no challenge_response policy limits their tokens. A PIN alone starts a challenge for each token of
+        another user that has a challenge mode. An email or SMS token then sends its message. A RADIUS or remote token
+        that leaves the PIN check to its server sends each credential to that server, and that server can start its
+        own challenge.
+
+        The check leaves out push, WebAuthn and passkey tokens. A push token needs the request also to check a
+        credential. A WebAuthn token or a passkey can not answer within the four-eyes login, because its answer and
+        its challenge need the request. So a failed four-eyes login does not raise the fail counter or count_auth of
+        these tokens, and the PIN of a WebAuthn token alone gives a failed login.
+
         :param realm: The realm where to authenticate
         :param password: The PIN + OTP
-        :return: token_id or None
+        :return: The serial of the matching token or None
         """
         serial = None
         res, reply = check_realm_pass(realm, password,
-                                      exclude_types=[self.get_tokentype()])
+                                      exclude_types=[self.get_tokentype(), "push", "webauthn", "passkey"])
         if res:
             serial = reply.get("serial")
         return serial

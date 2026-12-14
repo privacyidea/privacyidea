@@ -41,6 +41,7 @@ import {
   MockMachineService,
   MockNotificationService,
   MockPendingChangesService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
@@ -50,16 +51,16 @@ import {
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { of } from "rxjs";
 import { ROUTE_PATHS } from "@app/route_paths";
-// NOTE: token-details.component must be loaded before the self-service component.
-// token-details-info.component imports TIMESTAMP_INFO_KEYS from token-details.component;
-// loading the info component first leaves the parent's @ViewChild(TokenDetailsInfoComponent)
-// query with an undefined selector (circular import initialization order).
 import { TokenDetailsComponent } from "./token-details.component";
 import { TokenDetailsSelfServiceComponent } from "./token-details.self-service.component";
+import { By } from "@angular/platform-browser";
+import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 
 describe("TokenDetailsSelfServiceComponent", () => {
   let fixture: ComponentFixture<TokenDetailsSelfServiceComponent>;
   let component: TokenDetailsSelfServiceComponent;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -88,10 +89,16 @@ describe("TokenDetailsSelfServiceComponent", () => {
       ]
     }).compileComponents();
 
+    mockSerial = (
+      (TestBed.inject(TokenService) as unknown as MockTokenService).tokenDetailResource.value() as {
+        result: { value: { tokens: { serial: string }[] } };
+      }
+    ).result.value.tokens[0].serial;
+
     fixture = TestBed.createComponent(TokenDetailsSelfServiceComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
+    component.tokenSerial = signal(mockSerial);
     component.tokenIsActive = signal(true);
     component.tokenIsRevoked = signal(false);
     component.infoData = signal([
@@ -110,7 +117,39 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
   it("creates and renders the self-service template", () => {
     expect(component).toBeInstanceOf(TokenDetailsComponent);
-    expect(fixture.nativeElement.textContent).toContain("Mock serial");
+    expect(fixture.nativeElement.textContent).toContain(mockSerial);
+  });
+
+  it("shows the description at the top of the second information column, where the admin page has the user", () => {
+    component.tokenDetailData.set([
+      {
+        keyMap: { key: "description", label: "Description", group: "assignment" },
+        value: "some description",
+        isEditing: signal(false)
+      }
+    ]);
+    fixture.detectChanges();
+
+    const cards = (column: string): string[] =>
+      Array.from(fixture.nativeElement.querySelector(`.details-column--${column}`).children as HTMLCollection).map(
+        (card) => card.tagName.toLowerCase()
+      );
+    expect(cards("info-a")).not.toContain("app-details-description-card");
+    expect(cards("info-b")[0]).toBe("app-details-description-card");
+  });
+
+  it("moves the Information card to the end of the first column for a token without counters", () => {
+    const lastCard = (column: string): string | undefined =>
+      Array.from(fixture.nativeElement.querySelector(`.details-column--${column}`).children as HTMLCollection)
+        .map((card) => card.tagName.toLowerCase())
+        .at(-1);
+    expect(lastCard("info-b")).toBe("app-details-info-card");
+
+    component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "passkey" });
+    fixture.detectChanges();
+
+    expect(lastCard("info-a")).toBe("app-details-info-card");
+    expect(lastCard("info-b")).not.toBe("app-details-info-card");
   });
 
   it("shows a spinner instead of the page until the token details have loaded", () => {
@@ -121,6 +160,20 @@ describe("TokenDetailsSelfServiceComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("mat-progress-spinner")).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+  });
+
+  it("shows the not-found notice naming the serial, without header and actions, when the answer holds no token", () => {
+    const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+    tokenService.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }) as never);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("app-details-not-found h2").textContent.trim()).toBe("Token not found");
+    expect(fixture.nativeElement.querySelector("app-details-not-found p").textContent).toContain(
+      `The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+    );
+    expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
     expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
   });
 
@@ -145,6 +198,14 @@ describe("TokenDetailsSelfServiceComponent", () => {
         button.textContent?.replace(button.querySelector("mat-icon")?.textContent ?? "", "").trim() === label
     );
 
+  it("moves the header actions that do not fit into More, like the administrator page", () => {
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+
+    const row = fixture.debugElement.query(By.directive(OverflowNavDirective));
+    expect(row).not.toBeNull();
+    expect(row.nativeElement.classList).toContain("header-status-actions");
+  });
+
   describe("activating, deactivating and revoking the token", () => {
     it("offers no header action without the rights", () => {
       grantRights([]);
@@ -158,7 +219,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Deactivate")!.click();
 
-      expect(tokenService.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+      expect(tokenService.toggleActive).toHaveBeenCalledWith(mockSerial, true);
     });
 
     it("offers Activate for an inactive token only with the enable right", () => {
@@ -177,7 +238,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Revoke")!.click();
 
-      expect(tokenService.revokeToken).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.revokeToken).toHaveBeenCalledWith(mockSerial);
     });
 
     it("disables Deactivate and Revoke on a revoked token", () => {
@@ -249,7 +310,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Unassign")!.click();
 
-      expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.unassignUser).toHaveBeenCalledWith(mockSerial);
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
       expect(component.tokenSerial()).toBe("");
     });

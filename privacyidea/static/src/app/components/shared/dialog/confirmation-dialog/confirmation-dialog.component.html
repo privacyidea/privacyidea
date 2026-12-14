@@ -32,7 +32,7 @@
           this {{ data.itemType }}?
         }
       </p>
-      <ul>
+      <ul [class.item-columns]="data.items.length > 1">
         @for (item of data.items; track item) {
           <li class="dialog-break-anywhere">{{ item }}</li>
         }

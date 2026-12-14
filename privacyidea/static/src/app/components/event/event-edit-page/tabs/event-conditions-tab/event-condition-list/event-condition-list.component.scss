@@ -4,6 +4,12 @@
   display: flex;
   align-items: center;
   gap: 0;
+
+  // A condition name added later that is longer than the column wraps instead of pushing the value aside.
+  .action-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .condition-value-container {
@@ -24,7 +30,9 @@
   padding: 8px 16px;
   // layout
   display: grid;
-  grid-template-columns: auto auto;
+  // The name column is fixed, so switching the condition group does not resize the rows. It fits the longest name,
+  // container_last_synchronization, and the info button; the card width in event-edit-page is sized from this row.
+  grid-template-columns: 304px auto;
   justify-content: space-between;
 }
 

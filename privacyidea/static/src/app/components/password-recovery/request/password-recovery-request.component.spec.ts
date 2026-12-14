@@ -58,6 +58,10 @@ describe("PasswordRecoveryRequestComponent", () => {
     expect(submit.hasAttribute("aria-label")).toBe(false);
   });
 
+  it("shows no required star on the username and email fields", () => {
+    expect(fixture.nativeElement.querySelectorAll(".mat-mdc-form-field-required-marker").length).toBe(0);
+  });
+
   it("disables the submit button until the username and the email are given", () => {
     expect(component.isSubmitDisabled()).toBe(true);
     component.username.set("alice");
@@ -125,6 +129,24 @@ describe("PasswordRecoveryRequestComponent", () => {
     expect(component.sent()).toBe(false);
     expect(component.submitting()).toBe(false);
     expect(component.errorMessage()).toBe("The email does not match the users email.");
+  });
+
+  it("shows an error in an alert that is present before the error arrives", () => {
+    fixture.detectChanges();
+    const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+    expect(alert).not.toBeNull();
+    expect(alert.textContent?.trim()).toBe("");
+    recoverService.requestRecoveryCode.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { result: { error: { message: "No email" } } } }))
+    );
+    component.username.set("alice");
+    component.email.set("alice@example.com");
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".error-message[role=alert]")).toBe(alert);
+    expect(alert.textContent).toContain("No email");
   });
 
   it("shows the generic message if the server sends no message", () => {

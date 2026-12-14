@@ -87,6 +87,37 @@ describe("SetPinActionComponent", () => {
     fixture.detectChanges();
   });
 
+  describe("buttons", () => {
+    // The rights are mocked functions, not signals, so each case renders a new component after setting them.
+    const render = (setPin: boolean, randomPin: boolean): HTMLElement => {
+      // The component of the setup was rendered with all rights and would be checked again with the new ones.
+      fixture.destroy();
+      const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+      auth.actionAllowed.mockImplementation((action: string) => setPin && action === "setpin");
+      auth.actionsAllowed.mockReturnValue(randomPin);
+      const created = TestBed.createComponent(SetPinActionComponent);
+      created.detectChanges();
+      return created.nativeElement.querySelector(".set-pin-buttons");
+    };
+    const content = (buttons: HTMLElement): string[] =>
+      Array.from(buttons.children).map((child) =>
+        child.tagName === "MAT-DIVIDER"
+          ? "divider"
+          : (child.textContent ?? "").replace(child.querySelector("mat-icon")?.textContent ?? "", "").trim()
+      );
+
+    it("stacks Random PIN below Set PIN, separated by a divider", () => {
+      expect(content(render(true, true))).toEqual(["Set PIN", "divider", "Random PIN"]);
+    });
+
+    it.each([
+      ["Set PIN", true, false],
+      ["Random PIN", false, true]
+    ])("shows %s alone without a divider", (label, setPin, randomPin) => {
+      expect(content(render(setPin, randomPin))).toEqual([label]);
+    });
+  });
+
   it("should create", () => {
     expect(component).toBeTruthy();
   });
@@ -132,14 +163,29 @@ describe("SetPinActionComponent", () => {
     expect(setPinButton().disabled).toBe(false);
   });
 
-  it("a differing repeat reports pinMismatch, shows the error and disables the button", () => {
+  it("a differing repeat reports pinMismatch, shows the error and still allows the click", () => {
     const [, repeat] = pinInputs();
     typeInto(repeat, "4321");
     repeat.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
     expect(hasError(component.repeatPinForm, "pinMismatch")).toBe(true);
-    expect(setPinButton().disabled).toBe(true);
+    expect(setPinButton().disabled).toBe(false);
     expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("PINs do not match.");
+  });
+
+  it("keeps Set PIN enabled on a mismatch and focuses the repeat field on click", async () => {
+    const [, repeat] = pinInputs();
+    typeInto(repeat, "4321");
+    expect(setPinButton().disabled).toBe(false);
+
+    setPinButton().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(repeat);
   });
 
   it("changing the PIN re-evaluates the repeat", () => {

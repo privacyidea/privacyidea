@@ -313,6 +313,10 @@ def get_render_context():
         gdpr_link = ""
 
     passkey_login = _start_page_action_value(PolicyAction.PASSKEY_LOGIN) or PasskeyLoginButtonOptions.SHOW
+    # The login page then requests a passkey challenge on each view. /auth refuses a passkey login without a username
+    # if WEBUI_PASSKEY_LOGIN_ENABLED is off, so the page does not offer the passkeys in that case.
+    passkey_autofill = (bool(get_app_config_value("WEBUI_PASSKEY_LOGIN_ENABLED", True))
+                        and bool(_start_page_policies(SCOPE.WEBUI, PolicyAction.PASSKEY_AUTOFILL)))
 
     # The version number is injected into the rendered login HTML, which the
     # hide_version postpolicy cannot strip (it only rewrites JSON responses).
@@ -346,6 +350,7 @@ def get_render_context():
         'page_title': page_title,
         'privacyideaVersionNumber': version_number,
         'passkey_login': passkey_login,
+        'passkey_autofill': passkey_autofill,
     }
     return render_context
 

@@ -130,6 +130,6 @@
 
 // Content column of the token enrollment forms: as wide as the largest enrollment form needs.
 .enroll-content-width {
-  max-width: 948px;
+  max-width: var(--enroll-content-width);
   width: 100%;
 }

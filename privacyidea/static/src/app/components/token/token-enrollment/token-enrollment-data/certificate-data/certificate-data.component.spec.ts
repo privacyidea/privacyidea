@@ -336,6 +336,29 @@ describe("CertificateDataComponent", () => {
       expect(fixture.nativeElement.textContent).not.toContain("is the token PIN");
     });
 
+    const downloadButtons = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll(".certificate-actions button"));
+
+    it("offers the downloads as the next step of the enrollment", () => {
+      setInputs({ serial: "CRT0001", certificate: CERTIFICATE, pkcs12: PKCS12, fromEnrollment: true });
+
+      expect(downloadButtons()).toHaveLength(2);
+      downloadButtons().forEach((button) => {
+        expect(button.classList).toContain("action-button-primary");
+        expect(button.classList).not.toContain("action-button-secondary");
+      });
+    });
+
+    it("offers the downloads as secondary actions in the token details", () => {
+      setInputs({ serial: "CRT0001", certificate: CERTIFICATE, pkcs12: PKCS12 });
+
+      expect(downloadButtons()).toHaveLength(2);
+      downloadButtons().forEach((button) => {
+        expect(button.classList).toContain("action-button-secondary");
+        expect(button.classList).not.toContain("action-button-primary");
+      });
+    });
+
     it("promises only the private key while the request is pending", () => {
       setInputs({ serial: "CRT0001", pkcs12: PKCS12, rolloutState: "pending" });
 

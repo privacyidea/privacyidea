@@ -16,11 +16,14 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, output } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
+import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import {
   MachineService,
   MachineServiceInterface,
@@ -40,6 +43,19 @@ export class TokenDetailsMachineComponent {
 
   private machineService: MachineServiceInterface = inject(MachineService);
   private contentService: ContentServiceInterface = inject(ContentService);
+  private readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly dialogService: DialogServiceInterface = inject(DialogService);
+
+  protected readonly offlineTitle = $localize`:@@token.offlineParameter:Offline Parameter`;
+  protected readonly offlineDeleteLabel = $localize`:@@token.deleteOfflineParameter:Delete Offline Parameter`;
+  protected readonly sshTitle = $localize`:@@token.sshKeyAssignment:SSH Key Assignment`;
+  protected readonly sshDeleteLabel = $localize`:@@token.deleteSshKeyAssignment:Delete SSH Key Assignment`;
+
+  // The server removes an assignment only with this right, like the offline and machine actions of the page header.
+  protected readonly canDelete = computed(() => this.authService.actionAllowed("manage_machine_tokens"));
+
+  // After a deletion the card is gone, so the page decides where the focus goes.
+  readonly removed = output<void>();
 
   machineData = computed<TokenApplications>(() => this.machineService.tokenApplications() || []);
 
@@ -60,6 +76,29 @@ export class TokenDetailsMachineComponent {
     return out;
   }
 
+  protected confirmUnassign(machine: TokenApplication): void {
+    const ssh = machine.application === "ssh";
+    this.dialogService
+      .openDialog({
+        component: SimpleConfirmationDialogComponent,
+        data: {
+          title: ssh ? this.sshDeleteLabel : this.offlineDeleteLabel,
+          message: ssh
+            ? $localize`:@@token.deleteSshKeyAssignmentMessage:The machine then no longer receives this SSH key from privacyIDEA.`
+            : $localize`:@@token.deleteOfflineParameterMessage:privacyIDEA no longer provides offline values for this token. Values a machine has already stored stay usable there until the machine asks privacyIDEA for new ones.`,
+          items: [],
+          itemType: "",
+          confirmAction: { label: $localize`:@@common.delete:Delete`, value: true, type: "destruct" }
+        }
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.unassignMachine(machine.id, machine.application);
+        }
+      });
+  }
+
   unassignMachine(mtid: number, application: string): void {
     this.machineService
       .deleteAssignMachineToToken({
@@ -70,6 +109,7 @@ export class TokenDetailsMachineComponent {
       .subscribe({
         next: () => {
           this.machineService.tokenApplicationResource.reload();
+          this.removed.emit();
         }
       });
   }

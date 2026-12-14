@@ -23,8 +23,8 @@
 // two leading columns for the presets, so they are named here rather than repeated - the track only lines up with the
 // bars for as long as both rows agree on them.
 $row-gap: 8px;
-// Widened from 60px to fit the brush row's five presets at their own enlarged minimum width (see .auth-range-presets
-// in styles/buttons.scss) without the group spilling past the column the chart-row above reserves for it.
+// Widened from 60px to fit the brush row's five presets at their 32px minimum width (see .chart-range-presets in
+// styles/buttons.scss) without the group spilling past the column the chart-row above reserves for it.
 $label-column: 90px;
 $value-column: 76px;
 $leading-columns: $label-column + $row-gap + $value-column;

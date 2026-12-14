@@ -1,11 +1,5 @@
-@use "table";
-
 :host {
   display: contents;
-}
-
-.details-card--identity {
-  @include table.card-width(s);
 }
 
 .status-toggle {

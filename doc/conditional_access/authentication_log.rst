@@ -271,6 +271,15 @@ Challenge-response
      not allowed.
    ``CHALLENGE_WRONG_RESPONSE``
      the response did not match the challenge.
+   ``USER_VERIFICATION_MISSING``
+     a passkey or WebAuthn token gave a valid response, but it did not verify
+     the user, for example with a PIN or a fingerprint. The request requires
+     this user verification, see
+     :ref:`policy_webauthn_authn_user_verification_requirement`. At
+     ``/auth``, a login with a passkey and a login without a username always
+     require it. The event type is the same as for
+     ``CHALLENGE_WRONG_RESPONSE``, so conditional access counts both in the
+     same way.
    ``CHALLENGE_UNKNOWN_TRANSACTION``
      the transaction holds no challenge for this token: already consumed,
      belonging to another token, or never issued.
@@ -293,7 +302,8 @@ Offline refill
      the refilltoken the client sent is not the one stored for the token: a
      client that missed a rotation, or a refilltoken replayed by someone else.
    ``NOT_AN_OFFLINE_TOKEN``
-     the token is not attached to any machine with the offline application.
+     the token is not attached to any machine with the offline application, or
+     its type has no offline refill.
    ``MACHINE_NOT_IDENTIFIED``
      a WebAuthn or passkey refill whose user agent names no machine, so no
      refilltoken can be looked up for it.

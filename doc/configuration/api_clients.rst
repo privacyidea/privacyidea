@@ -85,7 +85,12 @@ can discover whether it is available with :http:get:`/validate/capabilities`.
 .. note:: ``capabilities`` answers at the **client** level ("is the feature
    available to me?"). Whether it applies to a specific user is decided when a
    cookie is issued and recognized, so a policy scoped to particular users or
-   realms may still report ``true`` to the client.
+   realms may still report ``true`` to the client. The request of
+   ``capabilities`` has no user, token or container. If a condition of a
+   ``remember_device`` policy raises an error because of this missing data,
+   ``capabilities`` skips the conditions on user, token and container in
+   every ``remember_device`` policy. Then only the conditions on the data of
+   its request decide.
 
 Issuing the cookie
 ~~~~~~~~~~~~~~~~~~

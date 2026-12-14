@@ -89,6 +89,10 @@ describe("PasswordRecoveryResetComponent", () => {
     expect(submit.hasAttribute("aria-label")).toBe(false);
   });
 
+  it("shows no required star on the password fields", () => {
+    expect(fixture.nativeElement.querySelectorAll(".mat-mdc-form-field-required-marker").length).toBe(0);
+  });
+
   it("disables the submit button until both passwords are given and equal", () => {
     expect(component.isSubmitDisabled()).toBe(true);
     component.password.set("secret");
@@ -179,6 +183,24 @@ describe("PasswordRecoveryResetComponent", () => {
 
     expect(component.errorMessage()).toBe("Not allowed");
     expect(component.submitting()).toBe(false);
+  });
+
+  it("shows an error in an alert that is present before the error arrives", () => {
+    fixture.detectChanges();
+    const alert = fixture.nativeElement.querySelector(".error-message[role=alert]") as HTMLElement;
+    expect(alert).not.toBeNull();
+    expect(alert.textContent?.trim()).toBe("");
+    recoverService.resetPassword.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { result: { error: { message: "Not allowed" } } } }))
+    );
+    component.password.set("secret");
+    component.repeatPassword.set("secret");
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".error-message[role=alert]")).toBe(alert);
+    expect(alert.textContent).toContain("Not allowed");
   });
 
   it("shows the generic message when the server sends no message", () => {

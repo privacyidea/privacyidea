@@ -3617,6 +3617,11 @@ msgstr ". முந்தைய OTP மீண்டும் பயன்பட�
 msgid "wrong otp pin"
 msgstr "தவறான OTP முள்"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " தயவுசெய்து அழுத்தவும்: {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "INIT கிள்ளாக்கு தோல்வியுற்றது: தெரியாத கிள்ளாக்கு வகை:"
@@ -5283,9 +5288,6 @@ msgstr ""
 
 #~ msgid "Authentication failure. Wrong credentials"
 #~ msgstr "அங்கீகார தோல்வி. தவறான நற்சான்றிதழ்கள்"
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " தயவுசெய்து அழுத்தவும்: {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "மேலே உள்ள விசைக்கான மதிப்பை அமைக்கவும்."

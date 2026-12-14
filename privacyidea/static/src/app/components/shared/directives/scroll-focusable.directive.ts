@@ -31,7 +31,9 @@ export class ScrollFocusableDirective implements AfterViewInit, OnDestroy {
   private resizeObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
-    this.update();
+    // The first check runs in the initial callback of the observer, after the browser laid out the whole table
+    // once. A check here reads the layout while the next cells are still being written, so the browser lays out
+    // the table again for every cell, and a table of a few hundred rows blocks the page for minutes.
     this.resizeObserver = new ResizeObserver(() => this.update());
     this.resizeObserver.observe(this.host);
   }

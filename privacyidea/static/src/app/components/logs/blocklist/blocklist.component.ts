@@ -144,7 +144,7 @@ export class BlocklistComponent {
         id: "unblock",
         label: $localize`:@@blocklist.unblock:Unblock`,
         tone: "secondary",
-        width: "m",
+        width: "l",
         icon: "lock_open",
         visible: canReset,
         disabled: this.selection().length === 0,
@@ -154,7 +154,7 @@ export class BlocklistComponent {
         id: "delete-expired",
         label: $localize`:@@token.deleteExpired:Delete Expired`,
         tone: "delete-secondary",
-        width: "m",
+        width: "l",
         icon: "delete_sweep",
         visible: canReset,
         run: () => this.cleanUpExpired()

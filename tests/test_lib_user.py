@@ -757,6 +757,16 @@ class UserTestCase(PristineSqliteFixtures, MyTestCase):
                 user.check_password("test")
                 mock_check_password.assert_called_with("1234", "test", "cornelius")
 
+                # A password that UTF-8 cannot encode is wrong, and no resolver gets it, whatever its type
+                mock_check_password.reset_mock()
+                for user in (User(login="cornelius", realm="passwordrealm"),
+                             User(login="cornelius", realm="EntraID", resolver="entraid", uid="1234")):
+                    with self.subTest(resolver=user.resolver):
+                        with mock.patch("privacyidea.lib.user.get_resolver_object") as get_resolver:
+                            self.assertIsNone(user.check_password("\ud800"))
+                            get_resolver.assert_not_called()
+                mock_check_password.assert_not_called()
+
     def test_get_search_fields(self):
         user = User(login="cornelius", realm=self.realm1)
         s_f = user.get_search_fields()

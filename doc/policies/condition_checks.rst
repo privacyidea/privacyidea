@@ -271,7 +271,7 @@ WebUI
   their realm, resolver and user, and they have no user, token and container data. These
   policies are ``realm_dropdown``, ``login_text``, ``gdpr_link``,
   :ref:`webui_custom_menu`, :ref:`webui_custom_baseline`, :ref:`policy_passkey_login`,
-  ``show_node``, :ref:`policy_password_reset` (scope *user*) and ``hide_version``
+  :ref:`policy_passkey_autofill`, ``show_node``, :ref:`policy_password_reset` (scope *user*) and ``hide_version``
   (scope *hardening*).
 * Start page, :ref:`policy_remote_user`: if the web server sends ``REMOTE_USER``,
   privacyIDEA checks this policy for the account that ``REMOTE_USER`` names. Without a

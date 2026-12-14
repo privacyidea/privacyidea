@@ -38,6 +38,7 @@ import { Observable, lastValueFrom } from "rxjs";
   imports: [DialogWrapperComponent, EnrollTokenTypeSwitchComponent],
   standalone: true,
   templateUrl: "./token-rollover.component.html",
+  styleUrl: "./token-rollover.component.scss",
   providers: [ENROLL_FORM_FIELD_OPTIONS]
 })
 export class TokenRolloverComponent extends AbstractDialogComponent<
@@ -119,7 +120,7 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
     const enrollmentArgs = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`
       );
       return;
     }

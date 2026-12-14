@@ -1,4 +1,6 @@
-ul {
+// Several items (e.g. selected token serials) are spread over three columns. A single item keeps the full width, so a
+// longer text or a device ID is not squeezed into a third of the dialog.
+ul.item-columns {
   column-count: 3;
   column-gap: 32px;
 }

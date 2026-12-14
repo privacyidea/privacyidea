@@ -50,6 +50,15 @@
   grid-column: 1 / -1;
 }
 
+// A checkbox in a row with an input after it: the row wraps by each item's basis, so the label's full length would push
+// the input onto a row of its own in a language with a longer label. The basis leaves room for the input on the row;
+// the checkbox grows up to its label's length and wraps the label onto further lines once the row has no more room.
+.checkbox-beside-input {
+  flex: 1 1 var(--input-width-m);
+  max-width: max-content;
+  min-width: 0;
+}
+
 @media (max-width: 768px) {
   form {
     grid-template-columns: 1fr;

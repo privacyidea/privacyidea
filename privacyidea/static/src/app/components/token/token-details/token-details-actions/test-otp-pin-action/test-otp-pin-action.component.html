@@ -16,7 +16,6 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<ng-content select="[panelTitle]"></ng-content>
 <div
   [id]="challengeMessageId"
   class="challenge-message"
@@ -85,7 +84,7 @@
       (click)="testToken()"
       class="action-button-secondary button-width-l"
       mat-stroked-button>
-      <mat-icon>help_outline</mat-icon>
+      <mat-icon>task_alt</mat-icon>
       <span i18n="@@token.testToken">Test Token</span>
     </button>
     @if (showTestOtpOnly()) {
@@ -93,7 +92,7 @@
         (click)="testOtpOnly()"
         class="action-button-secondary button-width-l"
         mat-stroked-button>
-        <mat-icon>help_outline</mat-icon>
+        <mat-icon>dialpad</mat-icon>
         <span i18n="@@token.testOtpOnly">Test OTP Only</span>
       </button>
     }
@@ -102,7 +101,7 @@
         (click)="triggerChallenge()"
         class="action-button-secondary button-width-l"
         mat-stroked-button>
-        <mat-icon>help_outline</mat-icon>
+        <mat-icon>rocket_launch</mat-icon>
         <span i18n="@@token.triggerChallenge">Trigger Challenge</span>
       </button>
     }

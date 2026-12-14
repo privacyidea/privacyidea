@@ -22,8 +22,8 @@ from sqlalchemy import select
 from privacyidea.models import PrivacyIDEAServer as PrivacyIDEAServerDB, db
 import logging
 from privacyidea.lib.log import log_with
-from privacyidea.lib.utils import fetch_one_resource, to_unicode
-from privacyidea.lib.error import ConfigAdminError
+from privacyidea.lib.utils import fetch_one_resource, is_utf8_encodable, to_unicode
+from privacyidea.lib.error import ConfigAdminError, ParameterError
 from privacyidea.lib.utils.export import (register_import, register_export, get_import_names)
 import json
 import requests
@@ -100,7 +100,11 @@ class PrivacyIDEAServer:
         :param user: the username to test
         :param password: the password/OTP to test
         :return: True or False. If any error occurs, an exception is raised.
+        :raises ParameterError: if UTF-8 cannot encode the user name or the password. No request is sent.
         """
+        for name, value in (("user name", user), ("password", password)):
+            if not is_utf8_encodable(value):
+                raise ParameterError(f"The {name} contains characters that are not valid Unicode.")
         response = requests.post(config.url + "/validate/check",
                                  data={"user": quote(user), "pass": quote(password)},
                                  verify=config.tls,

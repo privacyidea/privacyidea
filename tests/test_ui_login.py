@@ -318,7 +318,7 @@ class ConfigTestCase(MyApiTestCase):
                                 "translation_warning", "password_reset", "hsm_ready", "has_job_queue", "customization",
                                 "custom_css", "customization_menu_file", "customization_baseline_file", "realms",
                                 "show_node", "external_links", "login_text", "gdpr_link", "logo", "page_title",
-                                "privacyideaVersionNumber", "passkey_login"}
+                                "privacyideaVersionNumber", "passkey_login", "passkey_autofill"}
             self.assertSetEqual(expected_entries, set(config.keys()))
 
             self.assertEqual("static/customize", config["customization"])
@@ -332,6 +332,7 @@ class ConfigTestCase(MyApiTestCase):
             self.assertEqual("", config["login_text"])
             self.assertEqual(get_version_number(), config["privacyideaVersionNumber"])
             self.assertEqual(PasskeyLoginButtonOptions.SHOW, config["passkey_login"])
+            self.assertIs(False, config["passkey_autofill"])
 
     def test_02_get_ui_config_custom_values(self):
         self.setUp_user_realms()
@@ -343,7 +344,7 @@ class ConfigTestCase(MyApiTestCase):
         set_policy("ui", scope=SCOPE.WEBUI,
                    action=f"{PolicyAction.REALMDROPDOWN}={self.realm1} {self.realm2},{PolicyAction.SHOW_NODE},"
                           f"{PolicyAction.CUSTOM_MENU}=myMenu.html,{PolicyAction.LOGIN_TEXT}=Please log in,"
-                          f"{PolicyAction.PASSKEY_LOGIN}=hide")
+                          f"{PolicyAction.PASSKEY_LOGIN}=hide,{PolicyAction.PASSKEY_AUTOFILL}")
 
         with self.app.test_request_context("/config",
                                            method="GET"):
@@ -362,6 +363,7 @@ class ConfigTestCase(MyApiTestCase):
             self.assertEqual("templates/baseline.html", config["customization_baseline_file"])
             self.assertEqual("Please log in", config["login_text"])
             self.assertEqual("hide", config["passkey_login"])
+            self.assertIs(True, config["passkey_autofill"])
 
     def test_03_get_ui_config_deactivated(self):
         """When PI_UI_DEACTIVATED, get_render_context returns {} (only logo is appended by endpoint)."""
@@ -403,6 +405,7 @@ class ConfigTestCase(MyApiTestCase):
              "https://privacy.example.com", ""),
             (SCOPE.WEBUI, PolicyAction.PASSKEY_LOGIN, PasskeyLoginButtonOptions.HIDE,
              lambda config: config["passkey_login"], PasskeyLoginButtonOptions.HIDE, PasskeyLoginButtonOptions.SHOW),
+            (SCOPE.WEBUI, PolicyAction.PASSKEY_AUTOFILL, None, lambda config: config["passkey_autofill"], True, False),
             (SCOPE.WEBUI, PolicyAction.REMOTE_USER, REMOTE_USER.FORCE,
              lambda config: (config["remote_user"], config["force_remote_user"]), ("unknown_user", True), ("", False)),
             (SCOPE.USER, PolicyAction.PASSWORDRESET, None, lambda config: config["password_reset"], True, False),
@@ -482,6 +485,18 @@ class ConfigTestCase(MyApiTestCase):
         response_text = response.get_data(as_text=True)
         for policy_detail in ["random_pin_policy", "10.1.0.0/16", PolicyAction.OTPPINSETRANDOM]:
             self.assertNotIn(policy_detail, response_text)
+
+    def test_08_passkey_autofill_needs_passkey_login_without_username(self):
+        # /auth refuses a passkey login without a username if WEBUI_PASSKEY_LOGIN_ENABLED is off. Then the login page
+        # does not offer the passkeys in the username field, also with the passkey_autofill policy.
+        delete_all_policies()
+        set_policy("autofill", scope=SCOPE.WEBUI, action=PolicyAction.PASSKEY_AUTOFILL)
+        self.addCleanup(delete_all_policies)
+        self.assertIs(True, self._get_ui_config()["passkey_autofill"])
+        for passkey_login_enabled, expected_autofill in [(False, False), (True, True)]:
+            with self.subTest(passkey_login_enabled=passkey_login_enabled):
+                with mock.patch.dict(self.app.config, {"WEBUI_PASSKEY_LOGIN_ENABLED": passkey_login_enabled}):
+                    self.assertIs(expected_autofill, self._get_ui_config()["passkey_autofill"])
 
 
 class NewUIRoutingTestCase(MyTestCase):

@@ -50,6 +50,7 @@ from privacyidea.lib.conditional_access.authentication_log import (ClientLabelSo
 from privacyidea.lib.conditional_access.request_context import AuthPrincipal, get_ca_context, claimed_ca_message
 from privacyidea.lib.error import ResolverError, UserError
 from privacyidea.lib.user import User
+from privacyidea.lib.resolver import get_resolver_object
 from privacyidea.lib.audit import getAudit
 from privacyidea.lib.config import get_from_config, SYSCONF
 from privacyidea.lib.event import EventConfiguration
@@ -99,6 +100,7 @@ INTERNAL_OPTION_KEYS = frozenset({
     # so it cannot be used to bypass authentication.
     "push_triggered",  # set by create_challenges_from_tokens
     "valid_token_num",  # server-set count of already-valid tokens (check_token_list -> pushtoken)
+    "answered_enrollment_challenge",  # set by TokenClass.check_challenge_response for the further challenge
 })
 
 # The following user-agents (with versions) do not need extra unquoting
@@ -300,6 +302,38 @@ def _determine_user_role(user: User | None, internal_admin: bool) -> AuthLogUser
     return AuthLogUserRole.USER
 
 
+def _user_id_not_in_user_store(user: User) -> bool:
+    """
+    Whether the user store answers that the user id of the user does not exist, for example for the owner of a token
+    whose user was deleted. As for an orphaned token, an empty login name means that the user does not exist. Unlike
+    the orphan check, this function makes an exception for an LDAP resolver with several login name attributes.
+
+    Only a user with a user id but without a login name is asked for, since the user store or its cache gave the
+    login name of every other user. A user that the request names by a login name exists.
+
+    An LDAP resolver with several login name attributes answers an empty login name also for an entry without the
+    attribute that it maps to the username. For such a resolver, the user information of the user id shows whether
+    the entry exists. Other resolvers do not decide by the user information, because an HTTP resolver fills in the
+    mapped attributes also for a successful answer without a user. An error of the user store is no answer, so the
+    user id then counts as existing.
+
+    :param user: The user with a resolver
+    :return: True if the user store does not know the user id
+    """
+    if not user.uid or user.login or user.used_login:
+        return False
+    try:
+        resolver = get_resolver_object(user.resolver)
+        if resolver is None:
+            return True
+        if resolver.lookup_username(user.uid):
+            return False
+        return not (resolver.has_multiple_loginnames and resolver.get_user_info(user.uid))
+    except Exception as error:
+        log.debug(f"Could not look up the user id {user.uid!r} in the resolver {user.resolver!r}: {error!r}")
+        return False
+
+
 def request_endpoint() -> str | None:
     """
     The endpoint of the current request, as its path with a trailing slash removed (``/auth``,
@@ -404,7 +438,11 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
 
     The ``(resolver, uid, realm)`` identity tuple is only written for a resolved
     user; an unresolvable user (e.g. USER_UNKNOWN) is logged with resolver and uid
-    None while realm and username are still captured from the User object.
+    None while realm and username are still captured from the User object. An
+    entry for the owner of a token whose user id the user store no longer
+    resolves keeps the resolver, but not the uid, whatever its event type, and
+    also after a later stage changes its event type. The principal for
+    conditional access then has no uid either.
 
     ``username`` overrides the login name derived from the User object. It is needed for
     local administrators, who have no User object (the login name is not stored there) but
@@ -492,6 +530,14 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
                 resolved = True
         except Exception as ex:
             log.debug(f"Could not resolve the token owner for the authentication log: {ex!r}")
+    principal_user = user
+    logged_uid = user.uid if resolved else None
+    if resolved and _user_id_not_in_user_store(user):
+        # The owner of a token whose user id the user store no longer resolves. The row and the principal keep the
+        # resolver but carry no user id, so that conditional access does not count the event for a user id that the
+        # user store can give to another user later, and does not lock that user id.
+        principal_user = User(realm=user.realm, resolver=user.resolver)
+        logged_uid = None
     # The login this row is recorded under: the caller's override where it has one, else the User object's. Resolved
     # before the canonicalization below rather than after, because a caller that leaves the override out - the
     # restricted-login rejection does - would otherwise canonicalize nothing and record the typed spelling.
@@ -528,7 +574,8 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
     # out, after the view has already recorded who did authenticate. Overwriting that with an empty principal would
     # leave the request's own evaluation to run against nobody.
     if event_type not in CLIENT_SIGNAL_EVENT_TYPES:
-        context.principal = AuthPrincipal(user=user or User(), username=login_name, internal_admin=internal_admin)
+        context.principal = AuthPrincipal(user=principal_user or User(), username=login_name,
+                                          internal_admin=internal_admin)
     context.source_ip = source_ip
     # The caller's own info and the reason detail share the row's other_info, the detail under a key of its own
     # (see REASON_DETAIL_INFO_KEY), so neither has to know about the other.
@@ -540,7 +587,7 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
         reasons=list(reasons or []),
         transaction_id=transaction_id,
         resolver=user.resolver if resolved else None,
-        uid=user.uid if resolved else None,
+        uid=logged_uid,
         realm=realm or ((user.realm or None) if user else None),
         username=login_name,
         user_role=_determine_user_role(user, internal_admin),
@@ -939,33 +986,45 @@ def hardening_action_active(g, request, action) -> bool:
     handlers cannot themselves fail with a 500.
     """
     try:
-        # Ensure g.policy_object and g.client_ip/user_agent are available even
-        # when before_request failed early (e.g. an AuthError before the policy
-        # object was created).
-        if not hasattr(g, "policy_object"):
-            from privacyidea.lib.policy import PolicyClass
-            g.policy_object = PolicyClass()
+        _complete_policy_context(g, request)
         # Skip the policy evaluation entirely when no hardening policy is
         # configured. This keeps high-volume endpoints fast while the feature is
         # disabled instead of running a full policy match on every request.
         if not g.policy_object.list_policies(scope=SCOPE.HARDENING, active=True):
             return False
         # Match.action_only matches the client IP and user agent implicitly.
-        if not hasattr(g, "client_ip") or not g.client_ip:
-            from privacyidea.lib.config import get_from_config, SYSCONF
-            from privacyidea.lib.utils import get_client_ip_info
-            try:
-                override_client = get_from_config(SYSCONF.OVERRIDECLIENT)
-            except Exception:
-                override_client = None
-            g.client_ip_info = get_client_ip_info(request, override_client)
-            g.client_ip = g.client_ip_info.ip
-        if not g.get("user_agent"):
-            ua_name, _ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
-            g.user_agent = ua_name
         return Match.action_only(g, scope=SCOPE.HARDENING, action=action).any(write_to_audit_log=False)
     except Exception:
         return False
+
+
+def _complete_policy_context(g, request) -> None:
+    """
+    Set the values that policy matching reads from ``g`` and that the request does not have yet: the policy object,
+    the client IP, the serial and the user agent.
+
+    ``before_request`` sets them, but an error that it raises before it sets them leaves them out, for example a
+    failed database read. The error handlers and the response hooks match policies for such a request as well. The
+    client IP comes from the request, with the override configuration if the configuration can be read. The serial
+    is None.
+
+    :param g: the flask ``g`` object
+    :param request: the current request
+    """
+    if not hasattr(g, "policy_object"):
+        g.policy_object = PolicyClass()
+    if not hasattr(g, "client_ip") or not g.client_ip:
+        try:
+            override_client = get_from_config(SYSCONF.OVERRIDECLIENT)
+        except Exception:
+            override_client = None
+        g.client_ip_info = get_client_ip_info(request, override_client)
+        g.client_ip = g.client_ip_info.ip
+    if not hasattr(g, "serial"):
+        g.serial = None
+    if not g.get("user_agent"):
+        ua_name, _ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+        g.user_agent = ua_name
 
 
 def _is_authentication_endpoint(request) -> bool:
@@ -1034,6 +1093,8 @@ def hide_specific_error_message(request, response):
     original, specific message is expected to have been written to the audit log
     already, so the administrator still sees the real reason.
 
+    If the policy check fails, for example because the database is not available, the response is masked as well.
+
     :param request: the request object
     :param response: the response object
     :return: the (in-place modified) response
@@ -1050,8 +1111,18 @@ def hide_specific_error_message(request, response):
         return response
 
     user_object = request.User if hasattr(request, "User") else None
-    hide = Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE,
-                      user_object=user_object).any()
+    try:
+        # The error response of a request whose before_request failed early passes this hook as well.
+        _complete_policy_context(g, request)
+        hide = Match.user(g, scope=SCOPE.AUTH, action=PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE,
+                          user_object=user_object).any(write_to_audit_log=g.get("audit_object") is not None)
+    except Exception as error:
+        # A response hook must not raise: Flask then skips the remaining hooks, the response signature among them.
+        # Without an answer from the policy check, the response is masked, so that a failed check never shows a
+        # message that the policy hides.
+        log.warning(f"Could not check the policy action {PolicyAction.HIDE_SPECIFIC_ERROR_MESSAGE!r} "
+                    f"for this response, so the response is masked: {error!r}")
+        hide = True
     if not hide:
         return response
 

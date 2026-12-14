@@ -420,14 +420,19 @@ def _restriction_expiry(duration_seconds: int | None, moment: datetime) -> datet
     """
     The expiry of a manually imposed restriction: ``None`` for a permanent one, otherwise *moment* plus the
     duration. A non-positive or non-integer duration is a :class:`ParameterError` rather than a silently
-    permanent restriction - the two are the opposite of each other, so guessing is not an option.
+    permanent restriction - the two are the opposite of each other, so guessing is not an option. A duration whose
+    expiry no date can hold is a :class:`ParameterError` too.
     """
     if duration_seconds is None:
         return None
     if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or duration_seconds <= 0:
         raise ParameterError("'duration_seconds' must be a positive number of seconds, or be omitted for a "
                              "restriction that does not expire.")
-    return moment + timedelta(seconds=duration_seconds)
+    try:
+        return moment + timedelta(seconds=duration_seconds)
+    except OverflowError as error:
+        raise ParameterError("'duration_seconds' is too large. Omit it for a restriction that does not "
+                             "expire.") from error
 
 
 @log_with(log)

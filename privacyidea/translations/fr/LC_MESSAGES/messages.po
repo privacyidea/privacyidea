@@ -3689,6 +3689,11 @@ msgstr ". otp précédent encore utilisé"
 msgid "wrong otp pin"
 msgstr "mauvais pin otp"
 
+#: lib/token/auth.py:1118
+#, python-brace-format
+msgid " Please press: {presence_answer}"
+msgstr " Veuillez presser : {presence_answer}"
+
 #: lib/token/lifecycle.py:200
 msgid "init token failed. Unknown token type:"
 msgstr "initialisation du jeton échouée : type de jeton inconnu :"
@@ -5490,9 +5495,6 @@ msgstr ""
 
 #~ msgid "Authentication failure. Wrong credentials"
 #~ msgstr "Échec de l'authentification. Identifiants invalides"
-
-#~ msgid " Please press: {presence_answer}"
-#~ msgstr " Veuillez presser : {presence_answer}"
 
 #~ msgid "Set the value for the key above."
 #~ msgstr "Définir la valeur pour la clé ci-dessous."

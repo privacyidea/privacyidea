@@ -179,7 +179,7 @@ In the *Test* card, the administrator can check whether a token works:
 
 * *Test Token* checks the OTP PIN followed by the OTP value, entered in *PIN and/or OTP*, like an authentication
   request.
-* *Verify OTP Value* checks only the OTP value, without the OTP PIN. It requires the admin right
+* *Test OTP Only* checks only the OTP value, without the OTP PIN. It requires the admin right
   :ref:`policy_tokenlist` and is not shown for token types that can not be checked by the OTP value alone, such as
   Simple Pass, push or TiQR tokens.
 * *Trigger Challenge* creates a challenge for the token without the OTP PIN and shows the challenge message. The
@@ -225,16 +225,17 @@ token type other necessary information. For more information on the different to
 Assign
 -------
 
-If no user is assigned to the token, the assign button in the *User* card of the token details assigns one. Select a
-realm in *Select Realm of User* and start typing a username in *Enter User* to find the user, to whom the token should
-be assigned.
+If no user is assigned to the token, the *User* card of the token details shows the button *Assign User*. It requires
+the policy action :ref:`policy_assign`; without it, the card only states that no user is assigned. Select a realm in
+*Select Realm of User* and start typing a username in *Enter User* to find the user, to whom the token should be
+assigned.
 
 Unassign
 ---------
 
-The icon button next to the username in the *User* card of the token details unassigns the token. After that, the token
-can be assigned to a new user. Unassigning removes the OTP PIN and resets the fail counter. The token stays active and
-keeps its token realms; disable it if it must not be used until it is assigned again.
+The unassign icon button in the header of the *User* card of the token details unassigns the token. After that, the
+token can be assigned to a new user. Unassigning removes the OTP PIN and resets the fail counter. The token stays
+active and keeps its token realms; disable it if it must not be used until it is assigned again.
 
 Add to Container
 ----------------
@@ -252,6 +253,17 @@ Remove from Container
 
 The icon button next to the container serial in the *Assignments* card removes the token from its container. Afterward,
 the token can be added to a new container.
+
+Remove from Machine
+-------------------
+
+Each machine assignment of an SSH key or HOTP token has its own card in the token details: *SSH Key Assignment* for an
+SSH key attached to a machine (:ref:`application_ssh`), *Offline Parameter* for an HOTP token used offline
+(:ref:`application_offline`). The delete button in the header of the card removes the assignment after a confirmation.
+It requires the policy action :ref:`policy_manage_machine_tokens`. Removing an offline assignment only stops privacyIDEA
+from providing new offline values; values a machine has already stored stay usable there until it asks for a refill. A
+passkey used offline has no such card; the button *Disable Offline* at the top of its token details removes its offline
+assignment.
 
 Enable
 ------

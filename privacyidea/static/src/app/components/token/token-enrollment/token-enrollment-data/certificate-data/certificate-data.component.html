@@ -43,7 +43,9 @@
       @if (certificate()) {
         <button
           (click)="downloadCertificate()"
-          class="action-button-primary button-width-l"
+          [class.action-button-primary]="fromEnrollment()"
+          [class.action-button-secondary]="!fromEnrollment()"
+          class="button-width-l"
           mat-stroked-button>
           <mat-icon>download</mat-icon>
           <span i18n="@@token.downloadCertificate">Download Certificate</span>
@@ -52,7 +54,9 @@
       @if (pkcs12()) {
         <button
           (click)="downloadPkcs12()"
-          class="action-button-primary button-width-l"
+          [class.action-button-primary]="fromEnrollment()"
+          [class.action-button-secondary]="!fromEnrollment()"
+          class="button-width-l"
           mat-stroked-button>
           <mat-icon>download</mat-icon>
           <span i18n="@@token.downloadPkcs12">Download PKCS#12 File</span>

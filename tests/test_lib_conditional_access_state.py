@@ -217,6 +217,14 @@ class UserLockStateTestCase(ConditionalAccessTestCase):
             self.assertRaises(ParameterError, lock_user, self.user, duration)
         self.assertEqual(0, db.session.query(UserLockState).count())
 
+    def test_restriction_rejects_a_duration_that_no_date_can_hold(self):
+        with self.assertRaisesRegex(ParameterError, "'duration_seconds' is too large"):
+            lock_user(self.user, duration_seconds=10 ** 20)
+        with self.assertRaisesRegex(ParameterError, "'duration_seconds' is too large"):
+            block_ip("203.0.113.9", duration_seconds=10 ** 20)
+        self.assertEqual(0, db.session.query(UserLockState).count())
+        self.assertEqual(0, db.session.query(BlockList).count())
+
     def test_lock_user_rejects_an_unresolved_user(self):
         # The row is keyed on (resolver, uid, realm), so a user that does not resolve has no key.
         self.assertRaises(ParameterError, lock_user, User())

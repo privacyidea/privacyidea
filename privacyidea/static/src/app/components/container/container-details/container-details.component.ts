@@ -19,24 +19,22 @@
 
 import {
   Component,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  WritableSignal,
   computed,
   effect,
   inject,
   linkedSignal,
-  signal
+  OnDestroy,
+  OnInit,
+  signal,
+  untracked,
+  ViewChild,
+  WritableSignal
 } from "@angular/core";
 import { MatPaginator } from "@angular/material/paginator";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableDataSource } from "@angular/material/table";
-import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
-import { ContainerDetailsInfoComponent } from "@components/container/container-details/container-details-info/container-details-info.component";
-import { ContainerDetailsDescriptionComponent } from "@components/container/container-details/container-details-description/container-details-description.component";
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
@@ -46,6 +44,8 @@ import { DetailsCardComponent } from "@components/shared/details-shared/details-
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
+import { DetailsDescriptionCardComponent } from "@components/shared/details-shared/details-description-card/details-description-card.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { infoDetailsKeyMap } from "@components/token/token-details/token-details.constants";
 import { FilterValue } from "@core/models/filter_value/filter_value";
@@ -65,25 +65,8 @@ import { TokenService, TokenServiceInterface } from "@services/token/token.servi
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
-
-type ContainerDetailGroup = "status" | "container";
-
-export const containerDetailsKeyMap: { key: string; label: string; group: ContainerDetailGroup }[] = [
-  { key: "states", label: $localize`:@@common.status:Status`, group: "status" },
-  { key: "last_authentication", label: $localize`:@@common.lastAuthentication:Last Authentication`, group: "status" },
-  {
-    key: "last_synchronization",
-    label: $localize`:@@container.lastSynchronization:Last Synchronization`,
-    group: "status"
-  },
-  { key: "registration_state", label: $localize`:@@container.registrationState:Registration State`, group: "status" },
-  { key: "type", label: $localize`:@@common.type:Type`, group: "container" },
-  { key: "template", label: $localize`:@@container.template:Template`, group: "container" },
-  { key: "realms", label: $localize`:@@common.realms:Realms`, group: "container" },
-  { key: "description", label: $localize`:@@common.description:Description`, group: "container" }
-];
-
-const CONTAINER_TIMESTAMP_KEYS = ["last_authentication", "last_synchronization"];
+import { catchError, firstValueFrom, forkJoin, map, of } from "rxjs";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 export function formatContainerTimestamp(value: string | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
@@ -91,8 +74,8 @@ export function formatContainerTimestamp(value: string | undefined): string | un
 }
 
 const containerUserDetailsKeyMap = [
-  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_name", label: $localize`:@@common.user:User` },
+  { key: "user_realm", label: $localize`:@@common.userRealm:User Realm` },
   { key: "user_resolver", label: $localize`:@@common.resolver:Resolver` },
   { key: "user_id", label: $localize`:@@common.userId:User ID` }
 ];
@@ -108,8 +91,9 @@ interface TokenOption {
   selector: "app-container-details",
   standalone: true,
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
-    ContainerDetailsInfoComponent,
+    DetailsInfoCardComponent,
     ContainerDetailsTokenTableComponent,
     ContainerDetailsActionsComponent,
     ScrollToTopDirective,
@@ -118,7 +102,7 @@ interface TokenOption {
     DetailFieldComponent,
     ContainerDetailsStatesComponent,
     ContainerDetailsRealmsComponent,
-    ContainerDetailsDescriptionComponent,
+    DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
     ContainerAddTokenComponent,
     MatProgressSpinner
@@ -140,13 +124,18 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   private previousPageSize = 10;
-  private router = inject(Router);
   states = this.containerService.states;
   isEditingUser = signal(false);
+  // The container details loaded when an assignment succeeded, null if none were; the form stays open until
+  // the reloaded ones arrive.
+  private readonly detailsBeforeAssignment = signal<unknown>(undefined);
+  // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
+  readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
   tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
   containerDetailResource = this.containerService.containerDetailsResource;
+  protected readonly descriptionMaxLength = this.containerService.maxDescriptionLength;
   containerDetails: WritableSignal<ContainerDetailData> = linkedSignal({
     source: this.containerDetailResource.value,
     computation: (containerDetailResourceValue, previous) => {
@@ -184,6 +173,19 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.containerDetailResource.isLoading() && !this.containerDetailResource.hasValue()
   );
+  // The container does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches containers also shows the notice. The compare ignores case because the
+  // backend matches serials that way. A transient failure (network, server error) is reported by the service and
+  // keeps the page.
+  protected readonly containerNotFound = computed(() => {
+    const error = this.containerDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    if (!this.containerDetailResource.hasValue()) return false;
+    const containers = this.containerDetailResource.value()?.result?.value?.containers ?? [];
+    return containers.length !== 1 || containers[0].serial?.toLowerCase() !== this.containerSerial().toLowerCase();
+  });
   containerType = computed(() => {
     return this.containerDetails()?.type ?? "";
   });
@@ -197,54 +199,29 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     this.str(this.containerDetails()?.info?.registration_state)
   );
   constructor() {
+    // The assign form closes only once the reloaded details show the new owner, or the reload failed, so the User card
+    // does not show "No user assigned" in between.
+    effect(() => {
+      const before = this.detailsBeforeAssignment();
+      if (before === undefined) return;
+      // The value of a failed load throws when read, so the error is checked first.
+      if (!this.containerDetailResource.error() && this.containerDetailResource.value() === before) return;
+      untracked(() => {
+        this.detailsBeforeAssignment.set(undefined);
+        this.isAssigningUser.set(false);
+        this.userService.selectionFilter.set("");
+        this.userService.selectedUserRealm.set("");
+        this.isEditingUser.set(false);
+      });
+    });
+
     this.previousPageSize = this.tokenService.pageSize();
     this.tokenService.pageSize.set(5);
-
-    effect(() => {
-      if (!this.containerDetailResource.hasValue()) return;
-      const res = this.containerDetailResource.value();
-      if (res && res?.result?.value?.containers.length === 0) {
-        setTimeout(() => {
-          this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS);
-        });
-      }
-    });
   }
 
   protected str(value: unknown): string {
     return value === null || value === undefined ? "" : String(value);
   }
-  containerDetailData = linkedSignal({
-    source: this.containerDetails,
-    computation: (containerDetails) => {
-      if (!containerDetails) {
-        return containerDetailsKeyMap.map((detail) => ({
-          keyMap: detail,
-          value: "",
-          isEditing: signal(false)
-        }));
-      }
-      return containerDetailsKeyMap
-        .map((detail) => {
-          let value: unknown;
-          if (detail.key === "registration_state") {
-            value = containerDetails.info?.registration_state;
-          } else if (CONTAINER_TIMESTAMP_KEYS.includes(detail.key)) {
-            value = formatContainerTimestamp(
-              containerDetails[detail.key as "last_authentication" | "last_synchronization"]
-            );
-          } else {
-            value = containerDetails[detail.key as keyof ContainerDetailData];
-          }
-          return {
-            keyMap: detail,
-            value,
-            isEditing: signal(false)
-          };
-        })
-        .filter((detail) => detail.value !== undefined);
-    }
-  });
   infoData = linkedSignal({
     source: this.containerDetails,
     computation: (containerDetails) => {
@@ -264,6 +241,14 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
         .filter((detail) => detail.value !== undefined);
     }
   });
+  // The container info, for the Information card; empty until the container has loaded.
+  protected readonly containerInfo = computed(
+    () => (this.infoData()[0]?.value || undefined) as Record<string, string> | undefined
+  );
+  // Entries of type PI_INTERNAL: the server neither changes nor deletes them.
+  protected readonly internalInfoKeys = computed(() => this.containerDetails().internal_info_keys ?? []);
+  // The registration state is shown in the Status card.
+  protected readonly hiddenInfoKeys: readonly string[] = ["registration_state"];
   containerTokenData: WritableSignal<MatTableDataSource<ContainerDetailToken, MatPaginator>> = linkedSignal({
     source: this.containerDetails,
     computation: (containerDetails, previous) => {
@@ -324,6 +309,10 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     );
   });
   saveUser() {
+    if (this.isAssigningUser()) {
+      return;
+    }
+    this.isAssigningUser.set(true);
     this.containerService
       .assignUser({
         containerSerial: this.containerSerial(),
@@ -332,13 +321,51 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: () => {
-          this.userService.selectionFilter.set("");
-          this.userService.selectedUserRealm.set("");
-          this.isEditingUser.update((b) => !b);
+          const loaded = this.containerDetailResource.hasValue() ? this.containerDetailResource.value() : null;
+          this.detailsBeforeAssignment.set(loaded);
           this.containerDetailResource.reload();
-        }
+        },
+        // The service has shown the error; the form stays open with the chosen user.
+        error: () => this.isAssigningUser.set(false)
       });
   }
+
+  saveInfo(entries: Record<string, string>): void {
+    // One request per entry; without changed entries there is nothing to send.
+    const requests = this.containerService.setContainerInfos(this.containerSerial(), entries);
+    if (requests.length === 0) {
+      this.isEditingInfo.set(false);
+      return;
+    }
+    forkJoin(requests).subscribe({
+      next: () => {
+        this.isEditingInfo.set(false);
+        this.containerDetailResource.reload();
+      },
+      // The service has shown the error; the card stays in edit mode with the typed values.
+      error: () => undefined
+    });
+  }
+
+  deleteInfo(key: string): void {
+    this.containerService.deleteInfo(this.containerSerial(), key).subscribe({
+      next: () => {
+        this.containerDetailResource.reload();
+      }
+    });
+  }
+
+  // Resolves to false when the save failed; the service has shown the error and the card keeps the typed text.
+  readonly saveDescription = (description: string): Promise<boolean> =>
+    firstValueFrom(
+      this.containerService.setContainerDescription(this.containerSerial(), description).pipe(
+        map(() => {
+          this.containerDetailResource.reload();
+          return true;
+        }),
+        catchError(() => of(false))
+      )
+    );
 
   unassignUser() {
     const userName = this.userData().find((d) => d.keyMap.key === "user_name")?.value;
@@ -359,7 +386,8 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  @ViewChild(ContainerDetailsInfoComponent) infoChild?: ContainerDetailsInfoComponent;
+  @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
+  @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
   ngOnInit(): void {
     this.pendingChangesService.registerHasChanges(() => this.isUserEditing());
@@ -369,7 +397,9 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
 
   /** False while an open inline edit holds a value that must not be saved. */
   protected canSaveInlineEdits(): boolean {
-    return !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true);
+    return (
+      !this.editRegistry.anyInvalid() && (this.infoChild?.canSave() ?? true) && (this.userChild?.canSave() ?? true)
+    );
   }
 
   async saveAllInlineEdits(): Promise<boolean> {
@@ -381,7 +411,7 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
       this.saveUser();
     }
     if (this.isEditingInfo()) {
-      if (this.infoData().some((d) => d.keyMap.key === "info")) {
+      if (this.containerInfo()) {
         this.infoChild?.saveInfo();
       } else {
         this.isEditingInfo.set(false);

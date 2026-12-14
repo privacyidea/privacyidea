@@ -531,6 +531,33 @@ class APIAuditTestCase(MyApiTestCase):
 
         delete_policy("audit_age")
 
+    def test_05a_audit_age_of_policies_for_different_realms(self):
+        # The time limit applies to the whole audit query, so the shortest time of the policies applies to all realms
+        Audit.query.delete()
+        self.setUp_user_realms()
+        now = datetime.now(timezone.utc)
+        for realm in (self.realm1a, self.realm2b):
+            for days in (0, 5):
+                audit = Audit(action=f"{realm} {days} days ago", success=1, realm=realm)
+                audit.date = now - timedelta(days=days)
+                audit.save()
+        set_policy("audit_read", scope=SCOPE.ADMIN, action=PolicyAction.AUDIT, realm=[self.realm1a, self.realm2b])
+        set_policy("audit_age_10d", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=10d", realm=self.realm1a)
+        set_policy("audit_age_1d", scope=SCOPE.ADMIN, action=f"{PolicyAction.AUDIT_AGE}=1d", realm=self.realm2b)
+        for policy_name in ("audit_read", "audit_age_10d", "audit_age_1d"):
+            self.addCleanup(delete_policy, policy_name)
+
+        with self.app.test_request_context("/audit/", method="GET", query_string={"action": "realm*"},
+                                           headers={"Authorization": self.at}):
+            res = self.app.full_dispatch_request()
+        self.assertEqual(200, res.status_code, res.json)
+        self.assertEqual({f"{self.realm1a} 0 days ago", f"{self.realm2b} 0 days ago"},
+                         {entry["action"] for entry in res.json["result"]["value"]["auditdata"]})
+        # The audit entry of the request names the policy whose time applies
+        audit_entry = Audit.query.filter_by(action="GET /audit/").order_by(Audit.id.desc()).first()
+        self.assertIn("audit_age_1d", audit_entry.policies)
+        self.assertNotIn("audit_age_10d", audit_entry.policies)
+
     def test_06_audit_pagination(self):
         self.setUp_user_realms()
         # prepare some log entries
