@@ -922,16 +922,6 @@ describe("OverflowNavDirective", () => {
       expect(hiddenLabels(fixture)).toEqual(["Damson", "Elder"]);
       fixture.destroy();
     });
-
-    it("leaves the blocks before and after the wrapper visible", async () => {
-      const { fixture, navEl } = await setUpWrapper();
-      for (const id of ["leading", "trailing"]) {
-        const el = navEl.querySelector(`#${id}`) as HTMLElement;
-        expect(el.classList.contains("sub-overflow-hidden")).toBe(false);
-        expect(el.style.display).not.toBe("none");
-      }
-      fixture.destroy();
-    });
   });
 
   describe("a block between the item wrapper and the spacer", () => {

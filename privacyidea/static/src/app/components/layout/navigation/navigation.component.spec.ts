@@ -736,6 +736,7 @@ describe("NavigationComponent secondary toolbar (rendered template)", () => {
 
   it("keeps the sub nav with the active details link on an SMTP server page without any list right", () => {
     authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
+    authService.oneActionAllowed.mockReturnValue(false);
     const root = render(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS + "relay-north");
     const subNav = root.querySelector("nav.sub-nav") as HTMLElement;
     expect(subNav).toBeTruthy();
@@ -744,6 +745,14 @@ describe("NavigationComponent secondary toolbar (rendered template)", () => {
     expect(links.length).toBe(1);
     expect(links[0].classList).toContain("sub-nav-active");
     expect(links[0].getAttribute("aria-current")).toBe("page");
+  });
+
+  it("renders no sub nav in the audit section when none of its links is allowed", () => {
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
+    authService.oneActionAllowed.mockReturnValue(false);
+    const root = render(ROUTE_PATHS.AUDIT);
+    expect(root.querySelector(".secondary-toolbar")).toBeTruthy();
+    expect(root.querySelector("nav.sub-nav")).toBeNull();
   });
 
   it("marks only the active sub-nav link with aria-current page", () => {
