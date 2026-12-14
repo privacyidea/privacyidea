@@ -940,7 +940,7 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
     };
     const lock = { action_type: "LOCK_USER" as const, action_value: 60 };
     const stageNotes = () =>
-      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".ca-stages-error")).map((note) =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".list-error")).map((note) =>
         note.textContent?.trim()
       );
 
@@ -1289,12 +1289,13 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
       ]);
     });
 
-    it("should render the list while saving is blocked and drop it once it is not", () => {
+    it("should render the list while saving is blocked and drop it once it is not", async () => {
       const listed = () =>
         Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".ca-save-blockers li")).map((li) =>
           li.textContent!.trim()
         );
       helpers.setTimeWindow("0");
+      await component.savePolicy();
       fixture.detectChanges();
       expect(listed()).toEqual(["Time window must be a whole number of at least 1 second."]);
 
@@ -1533,21 +1534,25 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     fixture.detectChanges();
   });
 
+  const renderedErrors = (): string[] =>
+    Array.from(fixture.nativeElement.querySelectorAll("mat-error")).map((element) =>
+      (element as HTMLElement).textContent!.trim()
+    );
+
   it("should start empty and invalid (no name, no counter types, no stages)", () => {
     expect(component.isNewPolicy()).toBe(true);
     expect(component.editPolicy().name).toBe("");
     expect(component.canSave()).toBe(false);
   });
 
-  it("should show the missing-name hint immediately, without the field being touched first", () => {
-    expect(component.policyForm.name().touched()).toBe(true);
-    // mat-error only renders once the field is touched, so the DOM is checked as well.
+  it("should not show the missing-name hint before the field is touched", () => {
+    expect(component.policyForm.name().touched()).toBe(false);
     fixture.detectChanges();
     expect(
       Array.from(fixture.nativeElement.querySelectorAll("mat-error")).map((el) =>
         (el as HTMLElement).textContent!.trim()
       )
-    ).toContain("Name is required.");
+    ).not.toContain("Name is required.");
   });
 
   it("should show the create title", () => {
@@ -1610,18 +1615,55 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
     expect(component.canSave()).toBe(true);
   });
 
-  it("should show the required hints of the empty fields from the start", () => {
-    expect(component.policyForm.priority().touched()).toBe(true);
-    expect(component.policyForm.counter_types_to_track().touched()).toBe(true);
-    expect(
-      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("mat-error")).map((el) => el.textContent!.trim())
-    ).toEqual(
-      expect.arrayContaining([
-        "Name is required.",
-        "Priority is required.",
-        "At least one event type is required. A policy that counts nothing never trips."
-      ])
-    );
+  it("should not show the required hints of the empty fields on load", () => {
+    expect(component.policyForm.priority().touched()).toBe(false);
+    expect(component.policyForm.counter_types_to_track().touched()).toBe(false);
+    expect(renderedErrors()).toEqual([]);
+  });
+
+  describe("saving a fresh invalid policy", () => {
+    const saveButton = (): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".action-buttons button")).find((button) =>
+        button.textContent?.includes("Save")
+      );
+
+    it("should let Save be clicked on a fresh invalid policy and show every required error instead of saving", async () => {
+      policyServiceMock.savePolicy.mockClear();
+      expect(saveButton()!.disabled).toBe(false);
+
+      saveButton()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(policyServiceMock.savePolicy).not.toHaveBeenCalled();
+      expect(renderedErrors()).toEqual(
+        expect.arrayContaining([
+          "Name is required.",
+          "Priority is required.",
+          "At least one event type is required. A policy that counts nothing never trips."
+        ])
+      );
+    });
+
+    it("moves the focus to the name field when Save is clicked on a fresh invalid policy", async () => {
+      saveButton()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(inputOf(fixture, "Name"));
+    });
+
+    it("should show the saving blockers only after a Save click on an invalid policy", () => {
+      expect(fixture.nativeElement.querySelector(".ca-save-blockers")).toBeNull();
+
+      saveButton()!.click();
+      fixture.detectChanges();
+
+      const box: HTMLElement | null = fixture.nativeElement.querySelector(".ca-save-blockers");
+      expect(box).not.toBeNull();
+      expect(box!.textContent).toContain("Name is required.");
+    });
   });
 
   it("should not offer delete for a new (unsaved) policy", async () => {
@@ -1976,7 +2018,7 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
       );
       setStages(component, stageWith("LOCK_USER", "PERMANENT_LOCK_USER"));
       fixture.detectChanges();
-      const errorText = fixture.nativeElement.querySelector(".ca-stages-error")?.textContent ?? "";
+      const errorText = fixture.nativeElement.querySelector(".list-error")?.textContent ?? "";
       expect(errorText).not.toContain("allow");
       expect(errorText).toContain("lock temporarily and permanently");
       expect(errorText).toContain("block temporarily and permanently");

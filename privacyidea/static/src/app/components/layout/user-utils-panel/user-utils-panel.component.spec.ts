@@ -236,13 +236,21 @@ describe("UserUtilsPanelComponent", () => {
       expect(tokenService.tokenResource.reload).toHaveBeenCalled();
     });
 
-    it("refreshes user details route", () => {
+    it("refreshes every card of the user details route", () => {
+      const conditionalAccessStateService = TestBed.inject(
+        ConditionalAccessStateService
+      ) as unknown as MockConditionalAccessStateService;
+      const apiClientService = TestBed.inject(ApiClientService) as unknown as MockApiClientService;
       content.routeUrl.set(`${ROUTE_PATHS.USERS_DETAILS}/alice`);
       component.refreshPage();
       expect(userService.userResource.reload).toHaveBeenCalled();
+      expect(userService.userAttributesResource.reload).toHaveBeenCalled();
+      expect(userService.internalAttributesResource.reload).toHaveBeenCalled();
+      expect(conditionalAccessStateService.userLockResource.reload).toHaveBeenCalled();
       expect(tokenService.tokenResource.reload).toHaveBeenCalled();
       expect(tokenService.userTokenResource.reload).toHaveBeenCalled();
       expect(containerService.userContainersResource.reload).toHaveBeenCalled();
+      expect(apiClientService.reloadRememberedDevices).toHaveBeenCalled();
     });
 
     it("refreshes the conditional-access page", () => {

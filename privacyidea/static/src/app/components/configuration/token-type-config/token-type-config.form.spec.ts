@@ -68,6 +68,18 @@ describe("token type config form", () => {
       expect(toTokenTypeConfigModel({ [REMOTE_VERIFY_SSL]: "False" }).verifySsl).toBe(false);
       expect(toTokenTypeConfigModel({}).verifySsl).toBe(false);
     });
+
+    it("reads a stored empty SSL flag as unchecked without throwing", () => {
+      expect(() => toTokenTypeConfigModel({ [REMOTE_VERIFY_SSL]: "" })).not.toThrow();
+      expect(toTokenTypeConfigModel({ [REMOTE_VERIFY_SSL]: "" }).verifySsl).toBe(false);
+    });
+
+    it.each(["TRUE", "1"])(
+      "reads a stored SSL flag %p as checked (guard, already green with parseBooleanValue)",
+      (v) => {
+        expect(toTokenTypeConfigModel({ [REMOTE_VERIFY_SSL]: v }).verifySsl).toBe(true);
+      }
+    );
   });
 
   describe("toSystemConfig", () => {
@@ -112,6 +124,13 @@ describe("token type config form", () => {
       it("is written as False when the box is unchecked and the backend has a value", () => {
         expect(toSystemConfig({ values: {}, verifySsl: false }, { [REMOTE_VERIFY_SSL]: "True" })).toEqual({
           [REMOTE_VERIFY_SSL]: "False"
+        });
+      });
+
+      it("keeps a stored empty flag of the backend while the box is unchecked, without throwing", () => {
+        expect(() => toSystemConfig({ values: {}, verifySsl: false }, { [REMOTE_VERIFY_SSL]: "" })).not.toThrow();
+        expect(toSystemConfig({ values: {}, verifySsl: false }, { [REMOTE_VERIFY_SSL]: "" })).toEqual({
+          [REMOTE_VERIFY_SSL]: ""
         });
       });
 

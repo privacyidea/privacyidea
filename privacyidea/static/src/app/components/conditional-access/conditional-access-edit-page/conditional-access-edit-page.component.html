@@ -76,7 +76,7 @@
           }
           <button
             (click)="$event.stopPropagation(); savePolicy()"
-            [disabled]="!canSave() || !hasChanges()"
+            [disabled]="savingName() !== null || (!isNewPolicy() && !hasChanges())"
             class="action-button-primary button-width-s"
             mat-stroked-button>
             <mat-icon>save</mat-icon>
@@ -162,7 +162,7 @@
               >A policy named "{{ nameConflict()?.name }}" already exists.</mat-error
             >
           } @else if (hasError(policyForm.name, ERR.required)) {
-            <mat-error i18n="@@conditionalAccess.nameRequired">Name is required.</mat-error>
+            <mat-error i18n="@@conditionalAccess.nameRequired">Name is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
       </div>
@@ -192,7 +192,7 @@
             }
           </mat-select>
           @if (hasError(policyForm.count_mode, ERR.required)) {
-            <mat-error i18n="@@conditionalAccess.countModeRequired">Count Mode is required.</mat-error>
+            <mat-error i18n="@@conditionalAccess.countModeRequired">Count Mode is <strong>required</strong>.</mat-error>
           } @else if (hasError(policyForm.count_mode, CA_ERR.countModeNotAllowed)) {
             <mat-error i18n="@@conditionalAccess.countModeNotAllowed"
               >This count mode is not allowed for the selected target.</mat-error
@@ -229,7 +229,7 @@
           } @else if (hasError(policyForm.time_window_value, CA_ERR.notInteger)) {
             <mat-error i18n="@@common.enterWholeNumber">Enter a whole number.</mat-error>
           } @else if (hasError(policyForm.time_window_value, ERR.required)) {
-            <mat-error i18n="@@conditionalAccess.timeWindowRequired">Time window is required.</mat-error>
+            <mat-error i18n="@@conditionalAccess.timeWindowRequired">Time window is <strong>required</strong>.</mat-error>
           } @else if (hasError(policyForm.time_window_value, ERR.min)) {
             <mat-error i18n="@@conditionalAccess.mustLeast">Must be at least 1.</mat-error>
           }
@@ -291,7 +291,7 @@
           @if (hasError(policyForm.priority, ERR.parse)) {
             <mat-error i18n="@@conditionalAccess.priorityNotNumber">Enter a valid number.</mat-error>
           } @else if (hasError(policyForm.priority, ERR.required)) {
-            <mat-error i18n="@@conditionalAccess.priorityRequired">Priority is required.</mat-error>
+            <mat-error i18n="@@conditionalAccess.priorityRequired">Priority is <strong>required</strong>.</mat-error>
           } @else if (hasError(policyForm.priority, CA_ERR.notInteger)) {
             <mat-error i18n="@@common.enterWholeNumber">Enter a whole number.</mat-error>
           } @else if (hasError(policyForm.priority, ERR.min)) {
@@ -309,7 +309,7 @@
         </mat-form-field>
       </div>
 
-      @if (!canSave()) {
+      @if (saveAttempted() && !canSave()) {
         <div
           class="ca-save-blockers"
           role="status">
@@ -349,28 +349,28 @@
       </p>
       @if (!stagesValid()) {
         <p
-          class="ca-stages-error"
+          class="list-error"
           i18n="@@conditionalAccess.leastOneStageRequired">
           At least one stage is required, and every stage needs a non-negative failure threshold.
         </p>
       }
       @if (!stageThresholdsUnique()) {
         <p
-          class="ca-stages-error"
+          class="list-error"
           i18n="@@conditionalAccess.eachStageMustHave">
           Each stage must have a different failure threshold.
         </p>
       }
       @if (!targetActionsValid()) {
         <p
-          class="ca-stages-error"
+          class="list-error"
           i18n="@@conditionalAccess.someActionsNotAllowed">
           Some actions are not allowed for the selected target. Change the target or remove those actions.
         </p>
       }
       @if (!stageActionsValid()) {
         <p
-          class="ca-stages-error"
+          class="list-error"
           i18n="@@conditionalAccess.stageCarriesSameAction">
           A stage carries the same action twice, or two actions that contradict each other. Only the email actions may
           be repeated, and a stage cannot both lock temporarily and permanently, or both block temporarily and
@@ -379,7 +379,7 @@
       }
       @if (!actionValuesValid()) {
         <p
-          class="ca-stages-error"
+          class="list-error"
           i18n="@@conditionalAccess.someActionsMissingValue">
           Some actions are missing a value they need to run: a lock or block needs a duration, an email needs a subject
           and body. Open the action to fix it.

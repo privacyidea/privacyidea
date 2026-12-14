@@ -136,6 +136,16 @@ describe("EnrollFoureyesComponent", () => {
     });
   });
 
+  it("marks both the separator and the realms as touched when both are empty", () => {
+    component.separator.set("");
+    component.requiredTokensOfRealms.set([]);
+
+    component.markFieldsTouched({ type: "4eyes" } as TokenEnrollmentData);
+
+    expect(component.separatorForm().touched()).toBe(true);
+    expect(component.requiredTokensOfRealmsForm().touched()).toBe(true);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

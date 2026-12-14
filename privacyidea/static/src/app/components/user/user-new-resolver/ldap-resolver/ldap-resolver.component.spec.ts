@@ -539,4 +539,30 @@ describe("LdapResolverComponent", () => {
     },
     AXE_TIMEOUT
   );
+  describe("stored boolean strings", () => {
+    const keys = [
+      "START_TLS",
+      "TLS_VERIFY",
+      "SERVERPOOL_PERSISTENT",
+      "EDITABLE",
+      "recursive_group_search",
+      "NOREFERRALS",
+      "NOSCHEMAS"
+    ] as const;
+
+    it.each(keys)("reads a stored empty string of %s as false without throwing", (key) => {
+      componentRef.setInput("data", { LDAPURI: "ldap://ldap.example.com", [key]: "" });
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(component.model()[key]).toBe(false);
+    });
+
+    it.each(keys)("reads a stored TRUE or 1 of %s as true (guard, already green with parseBooleanValue)", (key) => {
+      componentRef.setInput("data", { LDAPURI: "ldap://ldap.example.com", [key]: "TRUE" });
+      fixture.detectChanges();
+      expect(component.model()[key]).toBe(true);
+      componentRef.setInput("data", { LDAPURI: "ldap://ldap.example.com", [key]: "1" });
+      fixture.detectChanges();
+      expect(component.model()[key]).toBe(true);
+    });
+  });
 });

@@ -279,6 +279,17 @@ describe("TokenDetailsAssignmentsComponent", () => {
     expect(link.getAttribute("href")).toBe("/containers/details/CONT-1");
   });
 
+  it.each([false, undefined])("shows the self-service container serial as plain text when not owned (%s)", (owns) => {
+    containerService.containerBelongsToUser.mockReturnValue(owns);
+    fixture.componentRef.setInput("selfService", true);
+    fixture.componentRef.setInput("tokenDetails", mockTokenDetails({ container_serial: "CONT-1" }));
+    fixture.detectChanges();
+
+    const row: HTMLElement = fixture.nativeElement.querySelector(".container-serial-row");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.textContent).toContain("CONT-1");
+  });
+
   describe("container input", () => {
     const input = (): HTMLInputElement | null => fixture.nativeElement.querySelector(".container-serial-row input");
 
@@ -371,7 +382,7 @@ describe("TokenDetailsAssignmentsComponent", () => {
       expect(internals.containerForm().dirty()).toBe(true);
     });
 
-    it("requires a container: an empty or blank input is invalid and Save is disabled", () => {
+    it("requires a container: an empty or blank input is invalid and Save adds nothing", () => {
       (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
         ...MockAuthService.MOCK_AUTH_DATA,
         rights: ["container_add_token"]
@@ -379,21 +390,27 @@ describe("TokenDetailsAssignmentsComponent", () => {
       openContainerEditing();
       fixture.componentRef.setInput("isAnyEditingOrRevoked", true);
       fixture.detectChanges();
-      const saveDisabled = (): boolean =>
-        (fixture.nativeElement.querySelector('button[aria-label="Save"]') as HTMLButtonElement).disabled;
+      const save = (): HTMLButtonElement =>
+        fixture.nativeElement.querySelector('button[aria-label="Save"]') as HTMLButtonElement;
 
       expect(kinds()).toEqual(["required"]);
       expect(internals.containerField.valid()).toBe(false);
-      expect(saveDisabled()).toBe(true);
+      expect(save().disabled).toBe(false);
+      save().click();
+      fixture.detectChanges();
+      expect(containerService.addToken).not.toHaveBeenCalled();
 
       type("   ");
       expect(kinds()).toEqual(["required"]);
-      expect(saveDisabled()).toBe(true);
+      expect(save().disabled).toBe(false);
+      save().click();
+      fixture.detectChanges();
+      expect(containerService.addToken).not.toHaveBeenCalled();
 
       type("CONT-1");
       expect(kinds()).toEqual([]);
       expect(internals.containerField.valid()).toBe(true);
-      expect(saveDisabled()).toBe(false);
+      expect(save().disabled).toBe(false);
     });
 
     it("shows the required error once the input was left", () => {

@@ -170,7 +170,6 @@
         <button
           mat-stroked-button
           class="action-button-primary button-width-m"
-          [disabled]="!canSaveCondition()"
           (click)="saveCondition()">
           @if (editIndex() !== null) {
             <span i18n="@@policy.updateCondition">Update Condition</span>
