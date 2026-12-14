@@ -33,8 +33,13 @@ export const test = base.extend({
 });
 
 // A logged-in context outside the per-test fixtures, for a describe block whose tests share one loaded page (see
-// pages.spec.ts). It takes the settings of the running project (playwright.config.ts) over.
-export async function newAdminContext(browser: Browser, testInfo: TestInfo): Promise<BrowserContext> {
+// pages.spec.ts). It takes the settings of the running project (playwright.config.ts) over. `session` replaces the
+// administrator's session of global-setup (see session.ts login).
+export async function newAdminContext(
+  browser: Browser,
+  testInfo: TestInfo,
+  session: string = adminSession()
+): Promise<BrowserContext> {
   const { baseURL, ignoreHTTPSErrors, storageState, reducedMotion, viewport, colorScheme } = testInfo.project.use;
   const context = await browser.newContext({
     baseURL,
@@ -44,7 +49,7 @@ export async function newAdminContext(browser: Browser, testInfo: TestInfo): Pro
     viewport,
     colorScheme
   });
-  await restoreSession(context, adminSession());
+  await restoreSession(context, session);
   return context;
 }
 
