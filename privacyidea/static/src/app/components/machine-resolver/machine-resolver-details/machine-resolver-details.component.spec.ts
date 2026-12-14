@@ -19,12 +19,14 @@
 
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { ResourceStatus, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
+  HostsMachineResolver,
   MachineResolver,
   MachineResolverData,
   MachineResolverService
@@ -631,6 +633,36 @@ describe("MachineResolverDetailsComponent", () => {
         expect(pendingChangesService.clearAllRegistrations).not.toHaveBeenCalled();
         expect(router.navigateByUrl).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("while the resource reloads", () => {
+    const stored: HostsMachineResolver = {
+      resolvername: "hosts1",
+      type: "hosts",
+      data: { resolver: "hosts1", type: "hosts", filename: "/etc/hosts" }
+    };
+
+    it("fills the form from the kept value and refreshes it when the reload finishes", async () => {
+      await setup("hosts1");
+      const resource = machineResolverServiceMock.machineResolverResource;
+      resource.set({ result: { value: { hosts1: stored } } } as never);
+      machineResolverServiceMock.machineResolvers.set([stored]);
+      (resource.status as WritableSignal<ResourceStatus>).set("reloading");
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentMachineResolver().data).toEqual(stored.data);
+      expect(component.isEdited()).toBe(false);
+
+      const fresh: HostsMachineResolver = { ...stored, data: { ...stored.data, filename: "/etc/hosts2" } };
+      machineResolverServiceMock.machineResolvers.set([fresh]);
+      (resource.status as WritableSignal<ResourceStatus>).set("resolved");
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentMachineResolver().data).toEqual(fresh.data);
+      expect(component.isEdited()).toBe(false);
     });
   });
 

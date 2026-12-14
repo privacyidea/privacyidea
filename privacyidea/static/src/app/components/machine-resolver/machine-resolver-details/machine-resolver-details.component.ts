@@ -177,7 +177,7 @@ export class MachineResolverDetailsComponent implements OnInit, OnDestroy {
       }
       const resource = this.machineResolverService.machineResolverResource;
       const status = resource.status();
-      if (status === "loading" || status === "reloading" || !resource.hasValue()) {
+      if (status === "loading" || !resource.hasValue()) {
         return;
       }
       const resolver = this.machineResolverService.machineResolvers().find((r) => r.resolvername === name);
