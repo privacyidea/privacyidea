@@ -210,9 +210,12 @@ export class RealmService implements RealmServiceInterface {
     return defaultRealm;
   });
 
-  // False while the default realm request is still in flight, so consumers can
+  // False while the first default realm request is still in flight, so consumers can
   // avoid latching onto a provisional realm before the real default is known.
-  defaultRealmResolved = computed<boolean>(() => !this.defaultRealmResource.isLoading());
+  // A reload keeps the known value, so it stays resolved and does not reset what consumers picked.
+  defaultRealmResolved = computed<boolean>(
+    () => this.defaultRealmResource.hasValue() || !this.defaultRealmResource.isLoading()
+  );
 
   // True only once the realm list has been loaded and is empty, so it never fires on a provisional state.
   noRealm = computed<boolean>(
@@ -236,7 +239,7 @@ export class RealmService implements RealmServiceInterface {
       this.notificationService.handleResourceError(this.adminRealmResource.error(), "admin realms");
     });
 
-    reloadOnNavigation(this.realmResource);
+    reloadOnNavigation(this.realmResource, this.defaultRealmResource);
   }
 
   createRealm(

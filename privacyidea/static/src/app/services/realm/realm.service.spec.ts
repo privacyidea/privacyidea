@@ -329,6 +329,8 @@ describe("RealmService", () => {
       contentService.routeUrl.set(url);
       TestBed.tick();
     };
+    const answerDefaultRealm = () =>
+      httpMock.match(defaultUrl).forEach((req) => req.flush(MockPiResponse.fromValue(alpha)));
 
     // Opens the first allowed route and answers every request the services send there.
     const loadOnTokens = async () => {
@@ -349,12 +351,14 @@ describe("RealmService", () => {
       const second = realmRequests();
       expect(second).toHaveLength(1);
       second[0].flush(MockPiResponse.fromValue(beta));
+      answerDefaultRealm();
       await Promise.resolve();
 
       navigate("/users/realms");
       const third = realmRequests();
       expect(third).toHaveLength(1);
       third[0].flush(MockPiResponse.fromValue(beta));
+      answerDefaultRealm();
     });
 
     it("keeps the previous realms while the reload is pending", async () => {
@@ -369,19 +373,35 @@ describe("RealmService", () => {
       expect(realmService.realmOptions()).toEqual(["alpha"]);
 
       pending[0].flush(MockPiResponse.fromValue(beta));
+      answerDefaultRealm();
       await Promise.resolve();
       expect(realmService.realmOptions()).toEqual(["beta"]);
     });
 
-    it("reloads only the realm list, not the default realm or the admin realms", async () => {
+    it("reloads the default realm with the realm list, but not the admin realms", async () => {
       await loadOnTokens();
 
       navigate("/policies/new");
-      navigate("/users/realms");
-
-      httpMock.expectNone(defaultUrl);
+      const defaults = httpMock.match(defaultUrl);
+      expect(defaults).toHaveLength(1);
       httpMock.expectNone(adminUrl);
+      realmRequests().forEach((req) => req.flush(MockPiResponse.fromValue(beta)));
+      defaults[0].flush(MockPiResponse.fromValue(beta));
+      await Promise.resolve();
+      expect(realmService.defaultRealm()).toBe("beta");
+    });
+
+    it("keeps the default realm resolved while it reloads", async () => {
+      await loadOnTokens();
+      expect(realmService.defaultRealmResolved()).toBe(true);
+
+      navigate("/policies/new");
+      expect(realmService.defaultRealmResource.isLoading()).toBe(true);
+      expect(realmService.defaultRealmResolved()).toBe(true);
+      expect(realmService.defaultRealm()).toBe("alpha");
+
       realmRequests().forEach((req) => req.flush(MockPiResponse.fromValue(alpha)));
+      httpMock.expectOne(defaultUrl).flush(MockPiResponse.fromValue(alpha));
     });
 
     it("does not reload on a query-only change", async () => {
