@@ -4,6 +4,9 @@ Version 3.14.2
   * WebUI: Required fields show a red asterisk. The Save, Enroll and Create buttons and the buttons of dialogs stay
     enabled while a form is incomplete. A click saves nothing, shows every missing field in red, moves the focus
     to the first one and shows a warning that required fields are missing or entries are invalid (#6407)
+  * WebUI: New end-to-end tests find tables that build disproportionately slowly. They load each table with a growing
+    number of rows, up to 1000, and fail if not all rows show, if the number of layouts grows with the rows or if an
+    added row costs clearly more in a large table than in a small one (#6461)
 
   Fixes:
   * WebUI: A boolean option that the server stores as `False` or `0` shows as not set. This applies, for example, to
