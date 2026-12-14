@@ -211,6 +211,7 @@
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
               <app-table-state
+                [headingLevel]="3"
                 [status]="tableState.rowStatus()"
                 [table]="tableState"
                 heading="No tokens assigned to this user"
@@ -224,6 +225,7 @@
       <ng-container *ngTemplateOutlet="assignAction() ?? null"></ng-container>
     } @else {
       <app-table-state
+        [headingLevel]="3"
         [hint]="emptyHint()"
         [table]="tableState"
         heading="No tokens assigned to this user"

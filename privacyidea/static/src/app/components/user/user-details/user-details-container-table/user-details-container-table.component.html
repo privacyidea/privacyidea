@@ -184,6 +184,7 @@
         <tr *matNoDataRow>
           <td [attr.colspan]="displayedColumns.length">
             <app-table-state
+              [headingLevel]="3"
               [status]="tableState.rowStatus()"
               [table]="tableState"
               heading="No containers assigned to this user"
@@ -196,6 +197,7 @@
     </div>
   } @else {
     <app-table-state
+      [headingLevel]="3"
       [hint]="emptyHint()"
       [table]="tableState"
       heading="No containers assigned to this user"

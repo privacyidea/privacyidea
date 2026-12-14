@@ -188,6 +188,7 @@
         <tr *matNoDataRow>
           <td [attr.colspan]="displayedColumns.length">
             <app-table-state
+              [headingLevel]="3"
               [status]="tableState.rowStatus()"
               [table]="tableState" />
           </td>
@@ -207,6 +208,7 @@
     }
   } @else {
     <app-table-state
+      [headingLevel]="3"
       [table]="tableState"
       heading="No remembered devices"
       hint="Devices this user has had remembered at a login through an API client will be listed here."

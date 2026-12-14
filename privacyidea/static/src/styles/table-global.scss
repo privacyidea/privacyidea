@@ -672,7 +672,9 @@ app-details-card .details-header {
   }
 }
 
+// An h2 below the page's hidden h1, at the size of an h3.
 .selfservice-paginator-label {
+  font-size: 1.17em;
   flex: 1;
   margin-right: 16px;
 }

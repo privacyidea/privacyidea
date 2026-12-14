@@ -101,7 +101,7 @@ export const routes: Routes = [
       },
       { path: "challenges", title: PAGE_NAMES.challenges, component: ChallengesTableComponent },
       { path: "applications", title: PAGE_NAMES.applications, component: TokenApplicationsComponent },
-      { path: "get-serial", title: PAGE_NAMES.getSerial, component: TokenFindSerialComponent },
+      { path: "get-serial", title: PAGE_NAMES.getSerial, data: ownHeading, component: TokenFindSerialComponent },
       {
         path: "details/:serial",
         title: detailsTitle(PAGE_NAMES.tokens),

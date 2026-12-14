@@ -22,10 +22,10 @@
   @if (tableState.showTable()) {
     <div class="filter-paginator-container">
       <div class="filter-actions-group">
-        <h3
+        <h2
           class="selfservice-paginator-label"
           i18n="@@container.yourContainers"
-          >Your Containers</h3
+          >Your Containers</h2
         >
         @if (authService.rights().includes("container_create")) {
           <button

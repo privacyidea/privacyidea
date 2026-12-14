@@ -74,7 +74,8 @@ export function detailsTitle(base: string): string {
   return $localize`:@@pageTitle.details:${base}:PAGE: - Details`;
 }
 
-// Route data of a page that names itself with a visible h1, such as a record's details page. The app shell then
-// renders no visually hidden h1, so the page has a single h1 and focus after navigation lands on the visible one.
+// Route data of a page that names itself with a visible h1, such as a record's details page or Find Token. The app
+// shell then renders no visually hidden h1, so the page has a single h1 and focus after navigation lands on the
+// visible one.
 export const OWN_HEADING = "ownHeading";
 export const ownHeading = { [OWN_HEADING]: true };

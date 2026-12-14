@@ -608,8 +608,8 @@ $status-colors: (
   color: var(--mat-sys-primary-dark);
 }
 
-// The visible h1 of a page that names itself (a record's details page), at the size and spacing of an h3. A spacing
-// utility on the same element overrides the margin, since the utilities load later.
+// The visible h1 of a page that names itself (a record's details page, Find Token), at the size and spacing of an h3.
+// A spacing utility on the same element overrides the margin, since the utilities load later.
 .details-title {
   font-size: 1.17em;
   margin: 1em 0;
