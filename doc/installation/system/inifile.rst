@@ -94,10 +94,13 @@ database restart is handed to a request and fails it with *MySQL server has gone
 away*. The ping is skipped for SQLite, where connections cannot go stale, and it can
 be switched off with ``SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": False}``.
 
-privacyIDEA opens two connection pools to the database, and both use these options.
+privacyIDEA opens two connection pools with these options.
 The first pool serves the request. The second pool serves the authentication log, the
 conditional access state and the metrics, which privacyIDEA writes in transactions of
-their own. A request holds at most one connection of each pool.
+their own. A request holds at most one connection of each pool. The SQL audit module
+uses neither pool: it opens connections of its own, by default to the same database.
+How many depends on ``PI_ENGINE_REGISTRY_CLASS`` (see :ref:`audit_parameters` and
+:ref:`engine-registry`).
 
 By default, a pool keeps 5 connections (``pool_size``) and opens up to 10 more
 (``max_overflow``). If ``pool_size`` plus ``max_overflow`` is at least the number of
