@@ -152,18 +152,20 @@
                   }
                   @case ("serial-link") {
                     @if (element.serial) {
-                      <app-copyable [copyText]="element.serial">
-                        <a
-                          [appTruncationTooltip]="element.serial"
-                          [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]"
-                          class="cell-truncate">
-                          {{ element[column.key] }}
-                        </a>
-                        <app-filter-value-button
-                          column="serial"
-                          [value]="element.serial"
-                          (filterValue)="addFilterValue('serial', $event)" />
-                      </app-copyable>
+                      @for (serial of element.serial.split(","); track $index) {
+                        <app-copyable [copyText]="serial">
+                          <a
+                            [appTruncationTooltip]="serial"
+                            [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, serial]"
+                            class="cell-truncate">
+                            {{ serial }}
+                          </a>
+                          <app-filter-value-button
+                            column="serial"
+                            [value]="serial"
+                            (filterValue)="addFilterValue('serial', $event)" />
+                        </app-copyable>
+                      }
                     }
                   }
                   @case ("container-link") {

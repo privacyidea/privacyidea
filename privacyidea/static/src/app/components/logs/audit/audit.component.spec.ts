@@ -346,6 +346,19 @@ describe("AuditComponent (template rendering)", () => {
     it.each([
       ["admin", AuditComponent],
       ["self-service", AuditSelfServiceComponent]
+    ])("links each of several serials in the %s audit log to its own details page", (_, componentType) => {
+      showRows([{ serial: "S-1,S-2" } as AuditData]);
+      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+      linkFixture.detectChanges();
+
+      expect(hrefOf(linkFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
+      expect(hrefOf(linkFixture.nativeElement, "S-2")).toBe("/tokens/details/S-2");
+      expect(hrefOf(linkFixture.nativeElement, "S-1,S-2")).toBeUndefined();
+    });
+
+    it.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
     ])("passes the %s axe accessibility checks", async (_, componentType) => {
       const axeFixture = TestBed.createComponent<AuditComponent>(componentType);
       axeFixture.detectChanges();
