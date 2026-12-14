@@ -135,7 +135,9 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
 
   formData = linkedSignal<Record<string, string>, TokenTypeConfigModel>({
     source: () => this.systemService.systemConfig(),
-    computation: (config) => {
+    computation: (config, previous) => {
+      // A reload that returns the same config (e.g. on a page change) must not discard the user's edits.
+      if (previous && recordsEqual(previous.source, config)) return previous.value;
       const model = toTokenTypeConfigModel(config);
       return { ...model, values: this.reconcileQuestions(model.values, true) };
     }
@@ -181,7 +183,8 @@ export class TokenTypeConfigComponent implements OnInit, AfterViewInit, OnDestro
 
   pendingDeletes = linkedSignal<Record<string, string>, Set<string>>({
     source: () => this.systemService.systemConfig(),
-    computation: () => new Set<string>()
+    computation: (config, previous) =>
+      previous && recordsEqual(previous.source, config) ? previous.value : new Set<string>()
   });
 
   hasChanges = computed(() => {

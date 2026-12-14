@@ -651,15 +651,23 @@ export class TokenService extends FilterableTableService implements TokenService
     };
   });
 
-  selectedTokenType = linkedSignal({
+  selectedTokenType = linkedSignal<{ tokenTypeOptions: TokenType[]; routeUrl: string }, TokenType>({
     source: () => ({
       tokenTypeOptions: this.tokenTypeOptions(),
       routeUrl: this.contentService.routeUrl()
     }),
-    computation: (source) =>
-      source.tokenTypeOptions.find((type) => type.key === this.authService.defaultTokentype()) ||
-      source.tokenTypeOptions[0] ||
-      ({ key: "hotp", info: "", text: "" } as TokenType)
+    computation: (source, previous) => {
+      // A reload of the token types on the same page keeps the type the user picked while it is still offered.
+      if (previous && previous.source.routeUrl === source.routeUrl && previous.source.tokenTypeOptions.length > 0) {
+        const kept = source.tokenTypeOptions.find((type) => type.key === previous.value.key);
+        if (kept) return kept;
+      }
+      return (
+        source.tokenTypeOptions.find((type) => type.key === this.authService.defaultTokentype()) ||
+        source.tokenTypeOptions[0] ||
+        ({ key: "hotp", info: "", text: "" } as TokenType)
+      );
+    }
   });
 
   // The token endpoint filters by realm exactly, so an input without a realm keyword is
