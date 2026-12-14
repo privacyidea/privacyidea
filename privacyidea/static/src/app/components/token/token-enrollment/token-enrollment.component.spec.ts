@@ -326,6 +326,20 @@ describe("TokenEnrollmentComponent", () => {
       expect(enrollmentArgsGetterSpy).toHaveBeenCalledWith(expect.objectContaining({ pin: "" }));
     });
 
+    it.each([
+      [["container_add_token"], "CONT0001"],
+      [["container_list"], ""]
+    ])("with the rights %j submits the preset container %j", (rights, containerSerial) => {
+      const enrollmentArgsGetterSpy = jest.fn().mockReturnValue({ data: {}, mapper: {} });
+      installStrategy(component, { buildEnrollmentArgs: enrollmentArgsGetterSpy });
+      authServiceMock.authData.set({ ...authServiceMock.authData()!, rights });
+      component.selectedContainer.set("CONT0001");
+
+      component.enrollToken();
+
+      expect(enrollmentArgsGetterSpy).toHaveBeenCalledWith(expect.objectContaining({ containerSerial }));
+    });
+
     it("Submits the PIN and enforces the repeat for a type that uses one", () => {
       const enrollmentArgsGetterSpy = jest.fn().mockReturnValue({ data: {}, mapper: {} });
       installStrategy(component, { buildEnrollmentArgs: enrollmentArgsGetterSpy });

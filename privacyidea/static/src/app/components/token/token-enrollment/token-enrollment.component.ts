@@ -411,7 +411,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const basicOptions: TokenEnrollmentData = {
       type: currentTokenType.key,
       description: this.description().trim(),
-      containerSerial: this.selectedContainer().trim(),
+      // The container field shows only with container_add_token; a container preset elsewhere is not sent without it.
+      containerSerial: this.authService.actionAllowed("container_add_token") ? this.selectedContainer().trim() : "",
       validityPeriodStart: validityPeriodStart,
       validityPeriodEnd: validityPeriodEnd,
       user: user?.username ?? "",
