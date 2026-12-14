@@ -250,11 +250,16 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
 
       if (hiddenButtons.length > 0) {
         this.renderer.addClass(this.container, "is-overflowing");
+        const focused = document.activeElement;
         hiddenButtons.forEach((btn) => {
           this.renderer.addClass(btn, "sub-overflow-hidden");
           this.renderer.setStyle(btn, "display", "none");
         });
         this.setTriggerVisible(true);
+        // A focused item that folds away hands the focus to the More trigger instead of dropping it to the body.
+        if (hiddenButtons.some((btn) => btn.contains(focused))) {
+          this.trigger?.querySelector<HTMLElement>("button")?.focus();
+        }
         this.hiddenOriginals = hiddenButtons;
       }
     } finally {

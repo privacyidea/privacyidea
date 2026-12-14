@@ -17,7 +17,19 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass, NgOptimizedImage, NgTemplateOutlet } from "@angular/common";
-import { AfterViewInit, Component, computed, ElementRef, inject, OnDestroy, signal, ViewChild } from "@angular/core";
+import {
+  afterNextRender,
+  AfterViewInit,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnDestroy,
+  signal,
+  viewChild,
+  ViewChild
+} from "@angular/core";
 import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatIcon, MatIconModule } from "@angular/material/icon";
 import { MatMenuModule } from "@angular/material/menu";
@@ -123,6 +135,11 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
   // username/realm text, not at some independently-tuned width of its own - a plain media query
   // drifted out of sync with this signal's actual breakpoint and made the two rows misalign.
   @ViewChild(UserUtilsPanelComponent) userUtilsPanel!: UserUtilsPanelComponent;
+  // The buttons that take the focus when the dashboard edit mode starts or ends, so it does not drop to the body
+  // with the button that was pressed.
+  private readonly saveDashboardButton = viewChild("saveDashboardButton", { read: ElementRef });
+  private readonly editDashboardButton = viewChild("editDashboardButton", { read: ElementRef });
+  private readonly injector = inject(Injector);
   primaryNavItems: NavItem[] = [
     {
       icon: "dashboard",
@@ -283,16 +300,24 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
       this.dashboardLayoutService.saveEdit();
       return Promise.resolve(true);
     });
+    this.focusAfterRender(this.saveDashboardButton);
   }
 
   protected saveDashboard(): void {
     this.dashboardLayoutService.saveEdit();
     this.pendingChanges.clearAllRegistrations();
+    this.focusAfterRender(this.editDashboardButton);
   }
 
   protected cancelDashboard(): void {
     this.dashboardLayoutService.cancelEdit();
     this.pendingChanges.clearAllRegistrations();
+    this.focusAfterRender(this.editDashboardButton);
+  }
+
+  // Focuses the button once the toolbar shows the new mode: the pressed button is gone by then.
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   openSupport(): void {

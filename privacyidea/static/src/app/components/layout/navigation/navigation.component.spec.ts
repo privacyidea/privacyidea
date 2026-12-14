@@ -727,6 +727,46 @@ describe("NavigationComponent secondary toolbar (rendered template)", () => {
     expect(editButton!.closest("nav.sub-nav")).toBeNull();
   });
 
+  describe("focus when the dashboard edit mode starts or ends", () => {
+    const editAction = (root: HTMLElement, text: string): HTMLButtonElement =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>(".edit-actions button")).find((b) =>
+        b.textContent?.includes(text)
+      )!;
+
+    // Clicks the button the way the keyboard does, with the focus on it, and lets the toolbar render the new mode.
+    async function press(root: HTMLElement, text: string): Promise<void> {
+      const button = editAction(root, text);
+      expect(button).toBeTruthy();
+      button.focus();
+      button.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it("moves the focus to Save when Edit Dashboard starts the edit mode", async () => {
+      const root = render(ROUTE_PATHS.DASHBOARD, true);
+      await press(root, "Edit Dashboard");
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(editAction(root, "Save"));
+    });
+
+    it("moves the focus to Edit Dashboard when Cancel ends the edit mode", async () => {
+      const root = render(ROUTE_PATHS.DASHBOARD, true);
+      await press(root, "Edit Dashboard");
+      await press(root, "Cancel");
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(editAction(root, "Edit Dashboard"));
+    });
+
+    it("moves the focus to Edit Dashboard when Save ends the edit mode", async () => {
+      const root = render(ROUTE_PATHS.DASHBOARD, true);
+      await press(root, "Edit Dashboard");
+      await press(root, "Save");
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(editAction(root, "Edit Dashboard"));
+    });
+  });
+
   it("renders no sub nav on the dashboard when no sub-nav link is allowed", () => {
     authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, admin_dashboard: false, rss_age: 0 });
     const root = render(ROUTE_PATHS.DASHBOARD, true);

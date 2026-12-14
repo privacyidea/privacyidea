@@ -256,6 +256,7 @@
         data-overflow-shrinks>
         @if (dashboardLayoutService.editMode()) {
           <button
+            #saveDashboardButton
             mat-stroked-button
             type="button"
             class="action-button-secondary button-width-s"
@@ -282,6 +283,7 @@
           <app-widget-palette />
         } @else {
           <button
+            #editDashboardButton
             mat-stroked-button
             type="button"
             class="action-button-secondary button-width-l"

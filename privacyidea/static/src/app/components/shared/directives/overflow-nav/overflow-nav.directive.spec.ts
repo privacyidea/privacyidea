@@ -529,6 +529,47 @@ class OwnTriggerHostComponent {
   @ViewChild(OverflowNavDirective) overflowNav!: OverflowNavDirective;
 }
 
+// A flat row whose trigger holds a real button, as app-overflow-more-menu does, for where the focus goes.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <nav
+      #nav
+      appOverflowNav>
+      <button
+        class="nav-button"
+        id="btn1">
+        <span>Home</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn2">
+        <span>Tokens</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn3">
+        <span>Users</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn4">
+        <span>Config</span>
+      </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more>
+        <button id="moreButton">More</button>
+      </div>
+      <div class="spacer"></div>
+    </nav>
+  `
+})
+class FocusedItemHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
 describe("OverflowNavDirective", () => {
   beforeAll(() => {
     patchGetComputedStyle();
@@ -952,6 +993,34 @@ describe("OverflowNavDirective", () => {
       expect(moreBtn.classList.contains("overflow-more-hidden")).toBe(false);
       // The folded links stay reachable: the trigger shows, and the hidden items its menu lists hold all four.
       expect(hiddenLabels(fixture)).toEqual(["Birch", "Cedar", "Damson", "Elder"]);
+      fixture.destroy();
+    });
+  });
+
+  describe("an item that folds away while it has the focus", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [FocusedItemHostComponent]
+      }).compileComponents();
+    });
+
+    // 2000 wide all four items fit. At 250 (16 + 16 + 40 reserved, 80 for the trigger) all four fold away, the
+    // focused Config among them.
+    it("moves the focus to the More trigger's button", async () => {
+      const { fixture, navEl } = await setup(FocusedItemHostComponent, 2000, 100);
+      const config = navEl.querySelector("#btn4") as HTMLElement;
+      expect(config.classList.contains("sub-overflow-hidden")).toBe(false);
+      config.focus();
+      expect(document.activeElement).toBe(config);
+
+      mockClientWidth(navEl, 250);
+      // jest.setup mocks ResizeObserver, so the directive's callback is called by hand with the resize.
+      const calls = (ResizeObserver as unknown as jest.Mock).mock.calls;
+      (calls[calls.length - 1][0] as ResizeObserverCallback)([], {} as ResizeObserver);
+
+      expect(config.classList.contains("sub-overflow-hidden")).toBe(true);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(navEl.querySelector("#moreButton"));
       fixture.destroy();
     });
   });
