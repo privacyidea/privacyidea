@@ -82,6 +82,13 @@ describe("TokenSshMachineAssignDialogComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("needs the users and the machines while it is open", () => {
+    expect(userService.useUserListWhile).toHaveBeenCalledTimes(1);
+    expect(userService.useUserListWhile.mock.calls[0][0]()).toBe(true);
+    expect(machineService.useMachinesWhile).toHaveBeenCalledTimes(1);
+    expect(machineService.useMachinesWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("availableApplications includes 'ssh' when service IDs are available", () => {
     expect(component.availableApplications()).toEqual(["ssh"]);
   });

@@ -85,6 +85,11 @@ describe("SelectedUserAssignDialogComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("needs the user list while it is open", () => {
+    expect(userService.useUserListWhile).toHaveBeenCalledTimes(1);
+    expect(userService.useUserListWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("should close the dialog with null on cancel", () => {
     component.onCancel();
     expect(component.dialogRef.close).toHaveBeenCalledWith(null);

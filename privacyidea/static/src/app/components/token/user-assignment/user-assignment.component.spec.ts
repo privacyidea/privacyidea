@@ -53,6 +53,11 @@ describe("UserAssignmentComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("needs the user list while it is shown", () => {
+    expect(userServiceMock.useUserListWhile).toHaveBeenCalledTimes(1);
+    expect(userServiceMock.useUserListWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("should disable user filter when onlyAddToRealm is checked", () => {
     userServiceMock.selectedUserRealm.set("realm1");
     fixture.detectChanges();
