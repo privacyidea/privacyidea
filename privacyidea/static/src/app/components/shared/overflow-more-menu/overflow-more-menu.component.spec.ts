@@ -148,6 +148,37 @@ describe("OverflowMoreMenuComponent", () => {
       expect(icons[1].classList).toContain("icon-badge-corner");
     });
 
+    it("is a plain button built like the other composite icons, not a Material button", async () => {
+      await setup(
+        originals.map((el) => toItem(el)),
+        { icon: "menu", badgeIcon: "build" }
+      );
+      const button = trigger();
+      expect(button.tagName).toBe("BUTTON");
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.classList).toContain("overflow-more-btn");
+      expect(button.classList).toContain("nav-button");
+      // No Material button: its state layer paints the hover fill that shows as a disc behind the badge.
+      expect(Array.from(button.classList).filter((cls) => /^(mat-mdc-button|mdc-button)/.test(cls))).toEqual([]);
+      expect(button.querySelector(".mat-mdc-button-persistent-ripple, .mdc-button__label")).toBeNull();
+      // The menu trigger and the name stay.
+      expect(button.id).toBe(fixture.componentInstance.triggerId);
+      expect(button.getAttribute("aria-haspopup")).toBe("menu");
+      const shown = button.cloneNode(true) as HTMLElement;
+      shown.querySelectorAll("[aria-hidden='true']").forEach((el) => el.remove());
+      expect(shown.textContent?.trim()).toBe("More");
+      // The badge: the base icon and the overlay icon in a span.icon-badge, a direct child of the button.
+      const badge = button.querySelector(":scope > .icon-badge") as HTMLElement;
+      expect(badge).toBeTruthy();
+      const icons = Array.from(badge.children) as HTMLElement[];
+      expect(icons.map((icon) => [icon.tagName, icon.textContent?.trim()])).toEqual([
+        ["MAT-ICON", "menu"],
+        ["MAT-ICON", "build"]
+      ]);
+      expect(icons[0].classList).not.toContain("icon-badge-overlay");
+      expect(icons[1].classList).toContain("icon-badge-overlay");
+    });
+
     it("stays in the DOM while there is nothing to fold", async () => {
       await setup([]);
       expect(trigger()).toBeTruthy();
@@ -166,6 +197,25 @@ describe("OverflowMoreMenuComponent", () => {
       await menu.open();
       expect(panel()?.getAttribute("aria-labelledby")).toBe(trigger().id);
       expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    });
+
+    it("names the trigger by its label when one is given and keeps the visible text More", async () => {
+      await setup(
+        originals.map((el) => toItem(el)),
+        { label: "More dashboard actions" }
+      );
+      const shown = trigger().cloneNode(true) as HTMLElement;
+      shown.querySelectorAll("[aria-hidden='true']").forEach((el) => el.remove());
+      expect(trigger().getAttribute("aria-label")).toBe("More dashboard actions");
+      expect(shown.textContent?.trim()).toBe("More");
+    });
+
+    it("names the trigger More when no label is given", async () => {
+      await setup(originals.map((el) => toItem(el)));
+      const shown = trigger().cloneNode(true) as HTMLElement;
+      shown.querySelectorAll("[aria-hidden='true']").forEach((el) => el.remove());
+      expect(trigger().hasAttribute("aria-label")).toBe(false);
+      expect(shown.textContent?.trim()).toBe("More");
     });
 
     it("marks the trigger as a collapsed menu button", async () => {

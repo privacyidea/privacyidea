@@ -17,7 +17,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Component, input, OnChanges, SimpleChanges, viewChild } from "@angular/core";
-import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatMenuModule, MatMenuTrigger } from "@angular/material/menu";
 import { OverflowNavItem } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
@@ -29,7 +28,7 @@ let nextTriggerId = 0;
 @Component({
   selector: "app-overflow-more-menu",
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatMenuModule],
+  imports: [MatIconModule, MatMenuModule],
   templateUrl: "./overflow-more-menu.component.html",
   styleUrl: "./overflow-more-menu.component.scss"
 })
@@ -38,6 +37,9 @@ export class OverflowMoreMenuComponent implements OnChanges {
   // Ligature of the trigger's icon, and of an optional badge on it (a table's action row passes "menu" and "build").
   readonly icon = input("more_horiz");
   readonly badgeIcon = input<string>();
+  // Accessible name of the trigger, used only as its aria-label, when More alone is too vague, e.g. a second More in
+  // the same toolbar. The visible text stays More.
+  readonly label = input<string>();
 
   readonly triggerId = `overflow-more-trigger-${++nextTriggerId}`;
 

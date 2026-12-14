@@ -249,7 +249,11 @@
       </nav>
     }
     @if (contentService.onDashboard()) {
-      <div class="flex gap-8 margin-left-4">
+      <div
+        class="edit-actions flex gap-8 margin-left-4"
+        appOverflowNav
+        #editOverflow="appOverflowNav"
+        data-overflow-shrinks>
         @if (dashboardLayoutService.editMode()) {
           <button
             mat-stroked-button
@@ -286,6 +290,13 @@
             <span i18n="@@nav.editDashboard">Edit Dashboard</span>
           </button>
         }
+        <app-overflow-more-menu
+          data-overflow-more
+          icon="menu"
+          badgeIcon="build"
+          label="More dashboard actions"
+          i18n-label="Accessible name of the More button of the dashboard edit actions, it must contain the translation of the visible text More@@nav.moreDashboardActions"
+          [items]="editOverflow.hiddenItems()" />
       </div>
     }
     <ng-container *ngTemplateOutlet="supportDocs"></ng-container>

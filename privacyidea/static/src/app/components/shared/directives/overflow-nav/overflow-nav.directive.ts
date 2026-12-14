@@ -21,6 +21,10 @@ import { AfterViewInit, Directive, ElementRef, inject, OnDestroy, Renderer2, sig
 const GAP = 8;
 const PADDING = 16;
 const EXTRA_MARGIN = 40;
+// A host that shrinks (a flex item that gives up width before its neighbours do) marks itself with this and
+// publishes the least width it needs, its reserved blocks, pinned items and trigger, in the second one.
+const SHRINKS_ATTRIBUTE = "data-overflow-shrinks";
+const MIN_WIDTH_ATTRIBUTE = "data-overflow-min-width";
 // Width taken for a More trigger that measures 0, e.g. a host without one.
 const FALLBACK_TRIGGER_WIDTH = 160;
 const MAT_INTERNAL_SPANS = [
@@ -43,9 +47,31 @@ function isVisible(el: HTMLElement): boolean {
   return style.display !== "none" && style.visibility !== "hidden";
 }
 
+// An element laid out with display: contents has no box of its own and measures 0, so it counts as its children.
 function getOuterWidth(el: HTMLElement): number {
   const style = window.getComputedStyle(el);
-  return el.offsetWidth + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
+  if (style.display === "contents") {
+    return (Array.from(el.children) as HTMLElement[]).filter(isVisible).reduce((sum, c) => sum + getOuterWidth(c), 0);
+  }
+  return el.offsetWidth + marginsOf(style);
+}
+
+function isItemTag(el: HTMLElement): boolean {
+  return el.tagName === "BUTTON" || el.tagName === "A";
+}
+
+function marginsOf(style: CSSStyleDeclaration): number {
+  return (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
+}
+
+// The width a block next to the items takes: a nested overflow row that shrinks takes its published minimum, which
+// it keeps whatever width the flex layout gives it at the moment.
+function getBlockWidth(el: HTMLElement): number {
+  const min = el.getAttribute(MIN_WIDTH_ATTRIBUTE);
+  if (el.hasAttribute(SHRINKS_ATTRIBUTE) && min !== null) {
+    return parseFloat(min) + marginsOf(window.getComputedStyle(el));
+  }
+  return getOuterWidth(el);
 }
 
 // One item folded into the More menu: what the menu shows of a hidden original, and the original itself.
@@ -82,6 +108,11 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
 
   private get container(): HTMLElement {
     return this.el.nativeElement;
+  }
+
+  // A host that shrinks has no padding of its own and no safety margin: its parent's flex layout gives it its width.
+  private get shrinks(): boolean {
+    return this.container.hasAttribute(SHRINKS_ATTRIBUTE);
   }
 
   private get spacer(): HTMLElement | null {
@@ -144,6 +175,9 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
             const hasNow = (el.className || "").includes("nav-active");
             if (hadActive !== hasNow) needsOverflowRecalc = true;
           }
+        } else if (m.attributeName === MIN_WIDTH_ATTRIBUTE) {
+          // A nested row that shrinks published a new minimum; its own publication is not a change for itself.
+          if (el !== this.container) needsOverflowRecalc = true;
         } else if (m.attributeName === "disabled" || m.attributeName === "aria-disabled") {
           if (el.tagName === "BUTTON" || el.tagName === "A") {
             needsDisabledRefresh = true;
@@ -160,7 +194,7 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "disabled", "aria-disabled"],
+      attributeFilter: ["class", "disabled", "aria-disabled", MIN_WIDTH_ATTRIBUTE],
       attributeOldValue: true
     });
   }
@@ -187,21 +221,26 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       this.setTriggerVisible(false);
 
       const containerWidth = this.container.clientWidth;
-      const reservedWidth = this.measureReservedWidth(buttons[0]) + EXTRA_MARGIN;
+      const reservedWidth = this.measureReservedWidth(buttons[0]) + (this.shrinks ? 0 : EXTRA_MARGIN);
       const availableForButtons = containerWidth - reservedWidth;
 
       const totalWidth = buttons.reduce((sum, btn, i) => sum + btn.offsetWidth + (i > 0 ? GAP : 0), 0);
+
+      let triggerWidth: number | undefined;
+      if (this.shrinks) {
+        triggerWidth = this.measureTriggerWidth();
+        const pinnedWidth = buttons
+          .filter((btn) => btn.hasAttribute("data-overflow-pinned"))
+          .reduce((sum, btn) => sum + btn.offsetWidth + GAP, 0);
+        this.publishMinWidth(reservedWidth + pinnedWidth + triggerWidth);
+      }
 
       if (totalWidth <= availableForButtons) {
         this.renderer.setStyle(this.container, "overflow", "hidden");
         return;
       }
 
-      // The trigger is measured while it shows, as it will once items fold away.
-      this.setTriggerVisible(true);
-      const trigger = this.trigger;
-      const triggerWidth = (trigger && getOuterWidth(trigger)) || FALLBACK_TRIGGER_WIDTH;
-      this.setTriggerVisible(false);
+      triggerWidth ??= this.measureTriggerWidth();
 
       this.renderer.setStyle(this.container, "overflow", "hidden");
 
@@ -224,8 +263,26 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
     }
   }
 
+  // The trigger is measured while it shows, as it will once items fold away.
+  private measureTriggerWidth(): number {
+    this.setTriggerVisible(true);
+    const trigger = this.trigger;
+    const width = (trigger && getOuterWidth(trigger)) || FALLBACK_TRIGGER_WIDTH;
+    this.setTriggerVisible(false);
+    return width;
+  }
+
+  // Written only on a change, because the parent row recalculates on every write.
+  private publishMinWidth(min: number): void {
+    const value = String(Math.ceil(min));
+    if (this.container.getAttribute(MIN_WIDTH_ATTRIBUTE) !== value) {
+      this.renderer.setAttribute(this.container, MIN_WIDTH_ATTRIBUTE, value);
+    }
+  }
+
   private measureReservedWidth(firstNavButton: HTMLElement): number {
-    let left = PADDING;
+    const padding = this.shrinks ? 0 : PADDING;
+    let left = padding;
     const itemsRoot = this.itemsRoot;
     let el = this.container.firstElementChild as HTMLElement | null;
     while (
@@ -240,18 +297,26 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       }
       el = el.nextElementSibling as HTMLElement | null;
     }
+    // Blocks among or after the items that are not items themselves, e.g. a widget palette after the actions.
+    let after = firstNavButton.nextElementSibling as HTMLElement | null;
+    while (after && !after.classList.contains("spacer")) {
+      if (!isItemTag(after) && after !== this.trigger && isVisible(after)) {
+        left += getOuterWidth(after) + GAP;
+      }
+      after = after.nextElementSibling as HTMLElement | null;
+    }
     // In an item wrapper, the blocks between the wrapper and the spacer sit next to the links as well.
     if (itemsRoot !== this.container) {
       let between = itemsRoot.nextElementSibling as HTMLElement | null;
       while (between && !between.classList.contains("spacer")) {
         if (isVisible(between)) {
-          left += getOuterWidth(between) + GAP;
+          left += getBlockWidth(between) + GAP;
         }
         between = between.nextElementSibling as HTMLElement | null;
       }
     }
 
-    let right = PADDING;
+    let right = padding;
     const spacer = this.spacer;
     if (spacer) {
       let sibling = spacer.nextElementSibling as HTMLElement | null;
@@ -329,7 +394,7 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
     const spacer = this.spacer;
     return (Array.from(this.itemsRoot.children) as HTMLElement[]).filter(
       (el) =>
-        (el.tagName === "BUTTON" || el.tagName === "A") &&
+        isItemTag(el) &&
         !el.hasAttribute("data-overflow-more") &&
         !el.closest(".spacer") &&
         (!spacer || !(spacer.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))

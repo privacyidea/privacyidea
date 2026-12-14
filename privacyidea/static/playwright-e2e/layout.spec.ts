@@ -101,18 +101,90 @@ test.describe("dashboard edit mode", () => {
       return false;
     }
     await page.getByRole("button", { name: "Edit Dashboard" }).click();
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    // Add Widget never folds away, Cancel does on a narrow toolbar.
+    await expect(page.getByRole("button", { name: "Add Widget" })).toBeVisible();
     await settle(page);
     return true;
   }
 
-  // Leaves edit mode without saving, so the test changes nothing on the server.
+  // Leaves edit mode without saving, so the test changes nothing on the server. On a narrow toolbar Cancel sits in
+  // the edit actions' own More menu.
   async function cancelEdit(page: Page): Promise<void> {
-    const cancel = page.getByRole("button", { name: "Cancel" });
+    const cancel = page.getByRole("button", { name: "Cancel", exact: true });
     if (await cancel.isVisible()) {
       await cancel.click();
+      return;
+    }
+    const actionsMore = page.getByRole("button", { name: "More dashboard actions" });
+    if (await actionsMore.isVisible()) {
+      await actionsMore.click();
+      await page.getByRole("menuitem", { name: "Cancel" }).click();
     }
   }
+
+  // The folded items of the secondary toolbar, by their text.
+  async function foldedItems(page: Page): Promise<string[]> {
+    return page
+      .locator(".secondary-toolbar .sub-overflow-hidden")
+      .evaluateAll((els) => els.map((el) => el.textContent?.trim().replace(/\s+/g, " ") ?? ""));
+  }
+
+  // Every visible child of the secondary toolbar and every visible button in it whose right edge passes the
+  // toolbar's right edge, i.e. is cut off.
+  async function cutOff(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+      const toolbar = document.querySelector(".secondary-toolbar")!;
+      const right = toolbar.getBoundingClientRect().right;
+      const shown = (el: Element) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
+      const elements = [...Array.from(toolbar.children), ...Array.from(toolbar.querySelectorAll("button"))];
+      return elements
+        .filter((el) => shown(el) && el.getBoundingClientRect().right > right + 0.5)
+        .map((el) => `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim()}"`);
+    });
+  }
+
+  test.describe("toolbar width", () => {
+    for (const width of [900, 1400]) {
+      test(`at ${width} px nothing in the secondary toolbar is cut off`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 1080 });
+        test.skip(!(await editDashboard(page)), "no dashboard sub-navigation for this admin");
+        try {
+          expect(await cutOff(page)).toEqual([]);
+          if (width === 1400) {
+            expect(await foldedItems(page), "folded items on a wide toolbar").toEqual([]);
+          } else {
+            const editDiv = page.locator(".secondary-toolbar nav.sub-nav + div");
+            const inside = async (name: string) => {
+              const button = page.getByRole("button", { name, exact: true });
+              await expect(button, name).toBeVisible();
+              const [box, div] = [await button.boundingBox(), await editDiv.boundingBox()];
+              return box!.x >= div!.x - 0.5 && box!.x + box!.width <= div!.x + div!.width + 0.5;
+            };
+            expect(await inside("Add Widget"), "Add Widget inside the edit actions").toBe(true);
+            expect(await inside("More dashboard actions"), "the actions' More inside the edit actions").toBe(true);
+          }
+        } finally {
+          await cancelEdit(page);
+        }
+      });
+    }
+
+    test("folds the same items again after widening and narrowing", async ({ page }) => {
+      await page.setViewportSize({ width: 900, height: 1080 });
+      test.skip(!(await editDashboard(page)), "no dashboard sub-navigation for this admin");
+      try {
+        const first = await foldedItems(page);
+        await page.setViewportSize({ width: 1400, height: 1080 });
+        await settle(page);
+        expect(await foldedItems(page), "folded items at 1400 px").toEqual([]);
+        await page.setViewportSize({ width: 900, height: 1080 });
+        await settle(page);
+        expect(await foldedItems(page), "folded items back at 900 px").toEqual(first);
+      } finally {
+        await cancelEdit(page);
+      }
+    });
+  });
 
   test.describe("narrow toolbar", () => {
     test.use({ viewport: { width: 900, height: 1080 } });

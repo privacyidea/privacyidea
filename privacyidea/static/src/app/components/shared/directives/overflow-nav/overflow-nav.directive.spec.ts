@@ -1044,3 +1044,241 @@ describe("OverflowNavDirective", () => {
     });
   });
 });
+
+// ── The dashboard's edit actions: a shrinking overflow row inside the secondary toolbar ─────────────────────────────
+
+// Widths measured live on the dashboard in edit mode (Chrome, 2026-12-14): the secondary toolbar's children and the
+// edit actions with Save, Cancel, Reset, the widget palette and their own More trigger.
+const LIVE_WIDTH: Record<string, number> = {
+  footerIcons: 80,
+  overview: 113.5,
+  news: 91,
+  outerMore: 96.9,
+  sup: 40,
+  docs: 40,
+  tr: 40,
+  ver: 27.3,
+  save: 120,
+  cancel: 120,
+  reset: 180,
+  paletteBtn: 180,
+  innerMore: 96.9,
+  a: 100,
+  b: 100,
+  c: 100,
+  d: 100,
+  inner: 150,
+  rowMore: 80
+};
+const LIVE_MARGIN_LEFT: Record<string, number> = { edit: 4, ver: 16 };
+const LIVE_MARGIN_RIGHT: Record<string, number> = { footerIcons: 9, ver: 113 };
+// Elements laid out with display: contents, which measure 0 themselves: the palette host and its stand-in.
+const DISPLAY_CONTENTS = new Set(["palette", "contents"]);
+
+const isFolded = (el: Element) =>
+  (el as HTMLElement).style?.display === "none" ||
+  el.classList.contains("sub-overflow-hidden") ||
+  el.classList.contains("overflow-more-hidden");
+
+// The secondary toolbar of the dashboard in edit mode, with the edit actions as their own overflow row that shrinks.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      id="bar"
+      appOverflowNav>
+      <div
+        class="footer-text"
+        style="display: none">
+        OSS
+      </div>
+      <div id="footerIcons">icons</div>
+      <nav
+        class="sub-nav"
+        data-overflow-items>
+        <a
+          class="nav-button sub-nav-active"
+          id="overview"
+          href="#o">
+          Overview
+        </a>
+        <a
+          class="nav-button"
+          id="news"
+          href="#n">
+          News
+        </a>
+        <div
+          id="outerMore"
+          data-overflow-more></div>
+      </nav>
+      <div
+        id="edit"
+        appOverflowNav
+        data-overflow-shrinks>
+        <button id="save">Save</button>
+        <button id="cancel">Cancel</button>
+        <button id="reset">Reset</button>
+        <span id="palette"><button id="paletteBtn">Add Widget</button></span>
+        <div
+          id="innerMore"
+          data-overflow-more></div>
+      </div>
+      <span class="spacer"></span>
+      <button id="sup">S</button>
+      <button id="docs">D</button>
+      <button id="tr">T</button>
+      <span id="ver">3.14</span>
+    </div>
+  `
+})
+class DashboardEditToolbarHostComponent {}
+
+// A flat row whose items are followed by a display: contents block before its trigger and spacer.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      id="row"
+      appOverflowNav>
+      <button id="a">A</button>
+      <button id="b">B</button>
+      <button id="c">C</button>
+      <button id="d">D</button>
+      <span id="contents"><button id="inner">Inner</button></span>
+      <div
+        id="rowMore"
+        data-overflow-more></div>
+      <span class="spacer"></span>
+    </div>
+  `
+})
+class ContentsBlockHostComponent {}
+
+describe("OverflowNavDirective with live widths", () => {
+  let toolbarWidth = 900;
+  let root: HTMLElement;
+  const descriptors = new Map<string, PropertyDescriptor | undefined>();
+
+  const outerOf = (el: Element): number =>
+    DISPLAY_CONTENTS.has(el.id)
+      ? Array.from(el.children).reduce((sum, child) => sum + outerOf(child), 0)
+      : (LIVE_WIDTH[el.id] ?? 0) + (LIVE_MARGIN_LEFT[el.id] ?? 0) + (LIVE_MARGIN_RIGHT[el.id] ?? 0);
+  const rowWidth = (els: Element[], gap: number) => {
+    const shown = els.filter((el) => !isFolded(el));
+    return shown.reduce((sum, el) => sum + outerOf(el), 0) + gap * Math.max(0, shown.length - 1);
+  };
+
+  // A flex layout of the toolbar: the edit actions get what the other children leave (room), at most their content.
+  // 16 + footer icons 89 + gaps of 4 + sub-nav + (4 + edit actions) + spacer + three icon buttons of 40 + version
+  // 156.3 + 16.
+  function geometry() {
+    const navWidth = rowWidth(Array.from(root.querySelector("nav")!.children), 4);
+    const content = rowWidth(Array.from(root.querySelector("#edit")!.children), 8);
+    const room = toolbarWidth - 32 - 89 - navWidth - 7 * 4 - 4 - (120 + 156.3);
+    return { content, room, edit: Math.max(0, Math.min(room, content)) };
+  }
+
+  function override(proto: object, name: string, get: (this: HTMLElement) => number): void {
+    descriptors.set(name, Object.getOwnPropertyDescriptor(proto, name));
+    Object.defineProperty(proto, name, { configurable: true, get });
+  }
+
+  beforeAll(() => {
+    window.getComputedStyle = (el: Element) =>
+      new Proxy(originalGetComputedStyle(el), {
+        get(target, prop) {
+          if (prop === "display") return isFolded(el) ? "none" : DISPLAY_CONTENTS.has(el.id) ? "contents" : "block";
+          if (prop === "visibility") return "visible";
+          if (prop === "marginLeft") return String(LIVE_MARGIN_LEFT[el.id] ?? 0);
+          if (prop === "marginRight") return String(LIVE_MARGIN_RIGHT[el.id] ?? 0);
+          return Reflect.get(target, prop);
+        }
+      }) as CSSStyleDeclaration;
+    override(HTMLElement.prototype, "offsetWidth", function () {
+      if (isFolded(this) || DISPLAY_CONTENTS.has(this.id)) return 0;
+      if (this.id === "edit") return geometry().edit;
+      return LIVE_WIDTH[this.id] ?? 0;
+    });
+    override(HTMLElement.prototype, "clientWidth", function () {
+      if (this.id === "bar") return toolbarWidth;
+      if (this.id === "row") return 600;
+      if (this.id === "edit") return geometry().edit;
+      return 0;
+    });
+  });
+
+  afterAll(() => {
+    window.getComputedStyle = originalGetComputedStyle;
+    for (const [name, descriptor] of descriptors) {
+      if (descriptor) {
+        Object.defineProperty(HTMLElement.prototype, name, descriptor);
+      } else {
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+      }
+    }
+  });
+
+  // jest.setup mocks the observers, so the two rows are recalculated by hand, the outer one first, until neither
+  // changes any more: what the browser's resize observers do in turn.
+  function settle(outer: OverflowNavDirective, inner: OverflowNavDirective): void {
+    const calculate = (dir: OverflowNavDirective) =>
+      (dir as unknown as { calculateOverflow(): void }).calculateOverflow();
+    let last = "";
+    for (let round = 0; round < 8; round++) {
+      calculate(outer);
+      calculate(inner);
+      const now = foldedIds();
+      if (now === last) return;
+      last = now;
+    }
+  }
+
+  const ITEMS = ["overview", "news", "save", "cancel", "reset"];
+  const foldedIds = () => ITEMS.filter((id) => isFolded(root.querySelector(`#${id}`)!)).join(",");
+
+  it("folds the edit actions before the sub-navigation links and fits every width it can", async () => {
+    await TestBed.configureTestingModule({ imports: [DashboardEditToolbarHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(DashboardEditToolbarHostComponent);
+    fixture.detectChanges();
+    root = fixture.nativeElement.querySelector("#bar");
+    const directives = fixture.debugElement.queryAll(By.directive(OverflowNavDirective));
+    const directiveOn = (id: string) =>
+      directives.find((d) => d.nativeElement.id === id)!.injector.get(OverflowNavDirective);
+    const [outer, inner] = [directiveOn("bar"), directiveOn("edit")];
+    await waitForInit();
+
+    const visits = [1400, 1100, 900, 1400, 900].map((width) => {
+      toolbarWidth = width;
+      settle(outer, inner);
+      const { content, room, edit } = geometry();
+      return { width, folded: foldedIds(), contentFits: content <= edit + 0.01, roomFits: room >= edit && room >= 0 };
+    });
+    const fits = { contentFits: true, roomFits: true };
+    expect(visits).toEqual([
+      { width: 1400, folded: "", ...fits },
+      { width: 1100, folded: "cancel,reset", ...fits },
+      { width: 900, folded: "overview,news,save,cancel,reset", ...fits },
+      { width: 1400, folded: "", ...fits },
+      { width: 900, folded: "overview,news,save,cancel,reset", ...fits }
+    ]);
+    fixture.destroy();
+  });
+
+  // 600 wide: 16 + the block of 150 (+ 8) + 16 + 40 reserved leave 370 for four items of 100 (424 with gaps), so with
+  // the trigger of 80 two items stay. Counted as 0, the block would leave room for all four.
+  it("counts a display: contents block after the items by the width of its children", async () => {
+    await TestBed.configureTestingModule({ imports: [ContentsBlockHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(ContentsBlockHostComponent);
+    fixture.detectChanges();
+    root = fixture.nativeElement.querySelector("#row");
+    await waitForInit();
+    fixture.detectChanges();
+    const folded = ["a", "b", "c", "d"].filter((id) => isFolded(root.querySelector(`#${id}`)!));
+    expect(folded).toEqual(["c", "d"]);
+    expect(isFolded(root.querySelector("#inner")!)).toBe(false);
+    fixture.destroy();
+  });
+});

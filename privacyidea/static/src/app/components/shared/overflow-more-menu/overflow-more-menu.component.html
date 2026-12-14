@@ -18,10 +18,10 @@
 -->
 
 <button
-  mat-button
   type="button"
   class="overflow-more-btn nav-button"
   [id]="triggerId"
+  [attr.aria-label]="label() ?? null"
   [matMenuTriggerFor]="menu">
   @if (badgeIcon(); as badge) {
     <span class="icon-badge">

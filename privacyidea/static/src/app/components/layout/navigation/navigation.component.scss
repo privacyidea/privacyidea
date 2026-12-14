@@ -267,6 +267,13 @@ $bar-gradient-end-dark: #464646;
   flex: 0 0 auto;
 }
 
+// The dashboard's edit actions are their own overflow row: they give up width first and fold their actions into
+// their own More before the sub navigation folds its links.
+.edit-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .footer-text {
   font-size: 12px;
   color: var(--mat-sys-on-surface-variant);

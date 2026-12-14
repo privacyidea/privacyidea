@@ -70,10 +70,10 @@
   font-weight: 500;
 }
 
-// The "More" trigger of app-overflow-more-menu is a mat-button that looks like the nav buttons next to it: the
-// --mat-button-text-* tokens set what Material's rules paint, and the compound selector outranks those rules for the
-// properties no token covers.
-.overflow-more-btn.mat-mdc-button {
+// The "More" trigger of app-overflow-more-menu is a plain button, like the other composite icons, so no Material state
+// layer paints a hover fill behind its icon badge. It looks like the nav buttons next to it: the --mat-button-text-*
+// tokens carry its label colour, which turns to the primary tone on hover.
+.overflow-more-btn {
   @include mat.button-overrides(
     (
       text-container-height: 40px,
