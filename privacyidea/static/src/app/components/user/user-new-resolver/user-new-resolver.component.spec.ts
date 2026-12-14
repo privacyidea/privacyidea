@@ -372,7 +372,7 @@ describe("UserNewResolverComponent", () => {
     let success = await component.onSave();
     expect(success).toBe(false);
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("Please enter a resolver name.");
+    expect(notificationService.warning).toHaveBeenCalledWith("Please enter a resolver name.", { persistent: false });
 
     notificationService.warning.mockClear();
     component.resolverNameModel.set({ resolverName: "res" });
@@ -380,7 +380,9 @@ describe("UserNewResolverComponent", () => {
     success = await component.onSave();
     expect(success).toBe(false);
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"));
+    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"), {
+      persistent: false
+    });
 
     notificationService.warning.mockClear();
     setResolverType("passwdresolver");
@@ -389,7 +391,10 @@ describe("UserNewResolverComponent", () => {
     success = await component.onSave();
     expect(success).toBe(false);
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields or correct invalid entries.");
+    expect(notificationService.warning).toHaveBeenCalledWith(
+      "Please fill in all required fields or correct invalid entries.",
+      { persistent: false }
+    );
   });
 
   it.each([
@@ -531,7 +536,9 @@ describe("UserNewResolverComponent", () => {
     setResolverType("" as unknown as ResolverType);
     component.onTest();
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"));
+    expect(notificationService.warning).toHaveBeenCalledWith(expect.stringContaining("select a resolver type"), {
+      persistent: false
+    });
 
     notificationService.warning.mockClear();
     setResolverType("passwdresolver");
@@ -539,7 +546,10 @@ describe("UserNewResolverComponent", () => {
     component.passwdResolver()?.model.set({ fileName: "" });
     component.onTest();
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields or correct invalid entries.");
+    expect(notificationService.warning).toHaveBeenCalledWith(
+      "Please fill in all required fields or correct invalid entries.",
+      { persistent: false }
+    );
   });
 
   it("should include resolver name in test payload when in edit mode", async () => {

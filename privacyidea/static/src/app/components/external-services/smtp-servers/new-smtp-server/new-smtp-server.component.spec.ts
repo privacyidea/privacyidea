@@ -143,7 +143,9 @@ describe("NewSmtpServerComponent", () => {
 
       expect(success).toBe(false);
       expect(notificationService.warning).toHaveBeenCalledTimes(1);
-      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.", {
+        persistent: false
+      });
     });
 
     it("should call save when form is valid", async () => {

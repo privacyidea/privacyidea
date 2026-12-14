@@ -146,7 +146,9 @@ export function injectRevealInvalid(
             ? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`
             : invalid && !missing && !unknown
               ? $localize`:@@common.pleaseCorrectInvalid:Please correct invalid entries.`
-              : $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`)
+              : $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`),
+        // The warning is feedback on this attempt only. It times out, so a later notification is not merged into it.
+        { persistent: false }
       );
     }
     afterNextRender({ read: () => focusFirstInvalid(host) }, { injector });
