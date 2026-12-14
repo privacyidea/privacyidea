@@ -210,6 +210,9 @@ const displayOnlyTokenTypeLabels: Record<string, string> = {
   pw: "Static Password"
 };
 
+// Types without UI enrollment that tokens can still have
+export const displayOnlyTokenTypeKeys = Object.keys(displayOnlyTokenTypeLabels);
+
 const tokenTypeLabels: Record<string, string> = {
   ...displayOnlyTokenTypeLabels,
   ...Object.fromEntries(tokenTypes.map((tokenType) => [tokenType.key.toLowerCase(), tokenType.name]))
