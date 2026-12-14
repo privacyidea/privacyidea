@@ -21,9 +21,7 @@
   <div class="copyable-actions">
     <ng-content select="app-filter-value-button"></ng-content>
     @if (copyText()) {
-      <app-copy-button
-        [copyText]="copyText()"
-        [label]="copyLabel()" />
+      <app-copy-button [copyText]="copyText()" />
     }
   </div>
 </div>

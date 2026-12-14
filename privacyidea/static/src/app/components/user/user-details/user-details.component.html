@@ -38,10 +38,7 @@
     <!-- The h1 holds the username alone. "in Realm" follows on the same line as plain text in the h1's style, so the
          line reads as before while the heading's name stays text only; each copy button sits next to its value. -->
     <div class="details-header">
-      <app-copyable
-        [copyText]="userService.detailsUser().username"
-        copyLabel="Copy username"
-        i18n-copyLabel="@@user.copyUsername">
+      <app-copyable [copyText]="userService.detailsUser().username">
         <h1 class="details-title">
           <span i18n="@@user.detailsUser">Details for User:</span>&ngsp;<span class="h3-color">{{
             userService.detailsUser().username
@@ -50,9 +47,7 @@
       </app-copyable>
       <app-copyable
         [copyText]="userService.selectedUserRealm()"
-        class="user-details-realm"
-        copyLabel="Copy realm"
-        i18n-copyLabel="@@user.copyRealm">
+        class="user-details-realm">
         <span class="user-details-realm-text"
           ><span i18n="@@user.inRealm">in Realm</span>:&ngsp;{{ userService.selectedUserRealm() }}</span
         >

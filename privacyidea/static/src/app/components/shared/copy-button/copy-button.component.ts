@@ -19,21 +19,16 @@
 import { CdkCopyToClipboard } from "@angular/cdk/clipboard";
 import { Component, input, output, signal } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
-import { MatTooltip } from "@angular/material/tooltip";
 
 @Component({
   selector: "app-copy-button",
   standalone: true,
-  imports: [CdkCopyToClipboard, MatIcon, MatTooltip],
+  imports: [CdkCopyToClipboard, MatIcon],
   templateUrl: "./copy-button.component.html",
   styleUrls: ["./copy-button.component.scss"]
 })
 export class CopyButtonComponent {
   copyText = input.required<string>();
-  // Names the button and shows as its tooltip, for a place with several copy buttons whose plain "Copy" would not say
-  // which value each one copies.
-  label = input<string>();
-  protected readonly defaultLabel = $localize`:@@common.copy:Copy`;
   copyClicked = output<void>();
   copied = signal(false);
 
