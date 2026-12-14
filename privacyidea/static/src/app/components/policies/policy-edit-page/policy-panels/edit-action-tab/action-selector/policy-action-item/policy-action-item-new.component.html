@@ -18,9 +18,12 @@
 -->
 <div class="policy-action-item">
   <div class="detail-text">
-    <span
-      class="detail-label"
-      [innerHTML]="selectableAction().label | highlight: highlight()"></span>
+    <div class="detail-title">
+      <span
+        class="detail-label"
+        [id]="actionLabelId"
+        [innerHTML]="selectableAction().label | highlight: highlight()"></span>
+    </div>
     @if (selectableAction().detail.desc; as description) {
       <span
         class="detail-description"
@@ -47,10 +50,14 @@
         @if (selectableAction().detail.multiple) {
           <app-multi-select-only
             class="flex-2"
-            [ariaLabel]="valueLabel()"
+            label="Value"
+            i18n-label="@@common.value"
+            [ariaDescribedby]="actionLabelId"
             subscriptSizing="dynamic"
             i18n-placeholder="@@policy.selectOptions"
             placeholder="Select options..."
+            [required]="valueForm().required()"
+            [invalid]="showInvalid()"
             [items]="actionValues"
             [itemLabel]="valueLabelOf"
             [selectedItems]="selectedItems()"
@@ -60,12 +67,20 @@
           @if (actionValues.length === 0) {
             <p i18n="@@policy.noValuesAvailable">No values available.</p>
           } @else if (actionValues.length < 3) {
+            @if (valueForm().required()) {
+              <span i18n="@@common.value">Value</span>
+              <span
+                class="required-marker"
+                aria-hidden="true">*</span>
+            }
             <app-toggle-group
               #selectorComponent
               class="flex-1"
               [values]="actionValues"
               [labels]="valueLabels()"
               [groupLabel]="valueLabel()"
+              [required]="valueForm().required()"
+              [invalid]="showInvalid()"
               [hideSelectionIndicator]="true"
               [value]="selectedValue()"
               (valueChange)="updateSelectedActionValue($event ?? '')" />
@@ -73,9 +88,12 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectElement
-                [aria-label]="valueLabel()"
+                [appErrorState]="valueForm().touched() && valueForm().invalid()"
+                [aria-describedby]="actionLabelId"
+                [required]="valueForm().required()"
                 [value]="selectedValue()"
                 (selectionChange)="updateSelectedActionValue($event.value)">
                 @for (option of valueOptions(); track option.value) {
@@ -91,10 +109,11 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 type="text"
                 [formField]="textField"
                 (keydown.enter)="onEnter()" />
@@ -104,10 +123,11 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <input
                 #inputElement
                 matInput
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 type="number"
                 [formField]="valueForm"
                 (keydown.enter)="onEnter()" />
@@ -117,6 +137,7 @@
             <mat-form-field
               class="flex-1"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <!-- The autosize measures 15px per line while the field renders 24px lines, so 8 measured rows are 5 rendered rows. -->
               <textarea
                 #inputElement
@@ -124,7 +145,7 @@
                 cdkTextareaAutosize
                 [cdkAutosizeMinRows]="1"
                 [cdkAutosizeMaxRows]="8"
-                [attr.aria-label]="valueLabel()"
+                [aria-describedby]="actionLabelId"
                 [formField]="textField"></textarea>
             </mat-form-field>
           }
@@ -138,7 +159,6 @@
         #buttonElement
         mat-icon-button
         [attr.aria-label]="addLabel()"
-        [disabled]="!valueForm().valid()"
         (click)="$event.stopPropagation(); addAction()">
         <mat-icon>add</mat-icon>
       </button>

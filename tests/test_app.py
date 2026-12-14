@@ -25,7 +25,8 @@ from privacyidea.app import (ENV_KEY, PrivacyIDEARequest, create_app, create_doc
 from privacyidea.config import config, ConfigKey, DefaultConfigValues, TestingConfig
 from privacyidea.lib.log import DEFAULT_LOGGING_CONFIG, DOCKER_LOGGING_CONFIG
 from privacyidea.models import db
-from .base import MyApiTestCase
+from privacyidea.models.db import SECONDARY_BIND_KEY
+from .base import MyApiTestCase, dispose_engines
 
 dirname = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
 
@@ -337,6 +338,33 @@ class DatabaseEngineOptionsTestCase(unittest.TestCase):
         _setup_database_engine_options(app)
         self.assertTrue(app.config[ConfigKey.SQLALCHEMY_ENGINE_OPTIONS]["pool_pre_ping"])
 
+    def test_07_secondary_engine_for_every_database_but_an_in_memory_one(self):
+        # An in-memory SQLite database exists only on the connection that created it, so a second engine would open
+        # an empty one. Every other database gets a second engine with the same URI and the same options.
+        uris = {
+            "mysql+pymysql://pi:pi@localhost/pi": True,
+            "postgresql+psycopg2://pi:pi@localhost/pi": True,
+            "sqlite:////etc/privacyidea/data.sqlite": True,
+            "sqlite:///file:/etc/privacyidea/data.sqlite?uri=true": True,
+            "sqlite://": False,
+            "sqlite:///:memory:": False,
+            "sqlite:///file:memdb?mode=memory&uri=true": False,
+            "sqlite:///file:memdb?mode=memory&cache=shared&uri=true": False,
+        }
+        for database_uri, has_secondary_engine in uris.items():
+            with self.subTest(database_uri):
+                app = flask.Flask(__name__)
+                app.config[ConfigKey.VERBOSE] = False
+                app.config[ConfigKey.SQLALCHEMY_DATABASE_URI] = database_uri
+                app.config[ConfigKey.SQLALCHEMY_ENGINE_OPTIONS] = {"pool_size": 7}
+                _setup_database_engine_options(app)
+                binds = app.config.get(ConfigKey.SQLALCHEMY_BINDS) or {}
+                self.assertEqual(has_secondary_engine, SECONDARY_BIND_KEY in binds, binds)
+                if has_secondary_engine:
+                    self.assertEqual({"url": database_uri, **app.config[ConfigKey.SQLALCHEMY_ENGINE_OPTIONS]},
+                                     binds[SECONDARY_BIND_KEY])
+                    self.assertEqual(7, binds[SECONDARY_BIND_KEY]["pool_size"])
+
 
 class DockerConfigSecretKeyTestCase(unittest.TestCase):
     """
@@ -461,7 +489,7 @@ class DbUpgradeCommandTestCase(unittest.TestCase):
 
     def dispose_engine(self) -> None:
         with self.app.app_context():
-            db.engine.dispose()
+            dispose_engines()
 
     def run_sql(self, *statements: str) -> None:
         with self.app.app_context(), db.engine.begin() as connection:

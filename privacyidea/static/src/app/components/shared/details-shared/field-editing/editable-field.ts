@@ -21,12 +21,15 @@ import {
   DetailFieldHandle,
   DetailsEditRegistry
 } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 
 export interface EditableFieldOptions {
   onOpen?: () => void;
   onCancel?: () => void;
-  /** Whether the edited value may be saved. While it is false the save button is disabled and a commit does nothing. */
+  /**
+   * Whether the edited value may be saved. While it is false a commit does nothing and focuses the first invalid field.
+   */
   valid?: Signal<boolean>;
   /** Runs when a commit is refused because `valid` is false, for example to touch the fields so their errors show. */
   onInvalid?: () => void;
@@ -45,6 +48,7 @@ export interface EditableField {
 export function injectEditableField(options: EditableFieldOptions): EditableField {
   const registry = inject(DetailsEditRegistry);
   const destroyRef = inject(DestroyRef);
+  const reveal = injectRevealInvalid({ warning: false });
 
   const isEditing = signal(false);
   const valid = options.valid ?? signal(true).asReadonly();
@@ -58,7 +62,7 @@ export function injectEditableField(options: EditableFieldOptions): EditableFiel
 
   const commit = async (): Promise<void> => {
     if (!valid()) {
-      options.onInvalid?.();
+      reveal(options.onInvalid);
       return;
     }
     const resolved = await options.onCommit();

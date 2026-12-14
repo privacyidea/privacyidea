@@ -313,4 +313,18 @@ describe("SqlResolverComponent", () => {
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });
+  it("should read a stored empty string of Editable as false without throwing", () => {
+    componentRef.setInput("data", { Editable: "" });
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(component.model().Editable).toBe(false);
+  });
+
+  it("should read a stored TRUE of Editable as true (guard, already green with parseBooleanValue)", () => {
+    componentRef.setInput("data", { Editable: "TRUE" });
+
+    fixture.detectChanges();
+
+    expect(component.model().Editable).toBe(true);
+  });
 });

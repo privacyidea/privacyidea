@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { computed, linkedSignal, Signal } from "@angular/core";
+import { computed, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import {
   applyEach,
   applyWhenValue,
@@ -60,7 +60,7 @@ import {
   YUBICO_URL
 } from "@constants/token.constants";
 import { ERR, requiredNonBlank, WHOLE_NUMBER_PATTERN } from "@utils/form-rules.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 
 /**
  * Model of the whole token type configuration form. `values` holds the system config entries in their wire
@@ -146,7 +146,7 @@ export function toTokenTypeConfigModel(config: Record<string, string>): TokenTyp
   for (const key of TOKEN_TYPE_CONFIG_KEYS) {
     values[key] ??= "";
   }
-  return { values, verifySsl: parseBooleanValue(config[REMOTE_VERIFY_SSL]) };
+  return { values, verifySsl: isTrue(config[REMOTE_VERIFY_SSL]) };
 }
 
 /**
@@ -160,7 +160,7 @@ export function toSystemConfig(model: TokenTypeConfigModel, backend: Record<stri
     if (value === "" && (isOmittedWhenEmpty(key) || (PANEL_KEY_SET.has(key) && !(key in backend)))) continue;
     config[key] = value;
   }
-  if (REMOTE_VERIFY_SSL in backend && parseBooleanValue(backend[REMOTE_VERIFY_SSL]) === model.verifySsl) {
+  if (REMOTE_VERIFY_SSL in backend && isTrue(backend[REMOTE_VERIFY_SSL]) === model.verifySsl) {
     config[REMOTE_VERIFY_SSL] = backend[REMOTE_VERIFY_SSL];
   } else if (model.verifySsl || REMOTE_VERIFY_SSL in backend) {
     config[REMOTE_VERIFY_SSL] = model.verifySsl ? "True" : "False";
@@ -234,18 +234,20 @@ export const tokenTypeConfigSchema: SchemaFn<TokenTypeConfigModel> = (path) => {
 };
 
 /**
- * The state of one panel for its header: `incomplete` is true while one of the panel's entries is invalid, which is
- * the reason Save is disabled; `revealed` turns true with it and stays true, so the panel opens once and the user
- * can still collapse it.
+ * The state of one panel for its header: `incomplete` is true while one of the panel's entries is invalid.
+ * `revealed` turns true with it and stays true, so the panel opens once and the user can still collapse it. The panel
+ * sets `revealed` to false when the user closes it, and a rise of `refusedSaves` sets it to true again while the panel
+ * is incomplete, so a refused save reopens a closed incomplete panel.
  */
 export function panelCompleteness(
   config: () => TokenTypeConfigForm,
-  keys: () => readonly string[]
-): { incomplete: Signal<boolean>; revealed: Signal<boolean> } {
+  keys: () => readonly string[],
+  refusedSaves: () => number = () => 0
+): { incomplete: Signal<boolean>; revealed: WritableSignal<boolean> } {
   const incomplete = computed(() => keys().some((key) => config().values[key]?.().invalid() ?? false));
-  const revealed = linkedSignal<boolean, boolean>({
-    source: incomplete,
-    computation: (current, previous) => current || (previous?.value ?? false)
+  const revealed = linkedSignal<{ incomplete: boolean; refusedSaves: number }, boolean>({
+    source: () => ({ incomplete: incomplete(), refusedSaves: refusedSaves() }),
+    computation: (current, previous) => current.incomplete || (previous?.value ?? false)
   });
   return { incomplete, revealed };
 }

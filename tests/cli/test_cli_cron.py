@@ -22,11 +22,10 @@ from flask import Flask
 from sqlalchemy.orm.session import close_all_sessions
 
 from privacyidea.app import create_app
-from privacyidea.models import db
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.lib.periodictask import get_periodic_task_by_name, set_periodic_task
 from privacyidea.cli.tools.cron import cli as privacyidea_cron
-from ..base import _reset_database
+from ..base import _reset_database, dispose_engines
 
 
 @pytest.fixture(scope="class")
@@ -41,7 +40,7 @@ def app():
     with app.app_context():
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
 
 
 class TestPICronExec:

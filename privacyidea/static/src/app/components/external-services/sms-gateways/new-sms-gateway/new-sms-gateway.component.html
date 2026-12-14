@@ -55,7 +55,6 @@
         </button>
         <button
           (click)="save()"
-          [disabled]="!canSave"
           class="action-button-primary button-width-s"
           mat-stroked-button>
           <mat-icon>save</mat-icon>
@@ -329,7 +328,6 @@
                 <div class="add-button">
                   <button
                     (click)="addOption()"
-                    [disabled]="!optionDraftForm().valid()"
                     aria-label="Add"
                     color="primary"
                     i18n-aria-label="@@common.add"
@@ -502,7 +500,6 @@
                 <div class="flex ali-center just-center">
                   <button
                     (click)="addHeader()"
-                    [disabled]="!headerDraftForm().valid()"
                     aria-label="Add"
                     color="primary"
                     i18n-aria-label="@@common.add"

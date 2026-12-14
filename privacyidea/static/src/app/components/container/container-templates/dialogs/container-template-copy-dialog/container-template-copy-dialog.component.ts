@@ -34,7 +34,7 @@ import {
 import { ContainerTemplate } from "@services/container/container.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-container-template-copy-dialog",
@@ -82,10 +82,11 @@ export class ContainerTemplateCopyDialogComponent extends PendingChangesDialogCo
     {
       label: $localize`:@@container.copyTemplate:Copy Template`,
       value: "copy",
-      type: "confirm",
-      disabled: !this.canSave()
+      type: "confirm"
     }
   ]);
+
+  private readonly revealInvalid = injectRevealInvalid();
 
   // Set once the name has differed from the original, so that an error is shown from then on even when the
   // user types the original name back.
@@ -93,7 +94,7 @@ export class ContainerTemplateCopyDialogComponent extends PendingChangesDialogCo
 
   constructor() {
     super();
-    // Copy is disabled for an invalid name, so the reason shows while the field still has focus.
+    // Once the name was edited, the reason for an invalid name shows while the field still has focus.
     effect(() => {
       if (this.isDirty()) {
         this.edited = true;
@@ -116,6 +117,10 @@ export class ContainerTemplateCopyDialogComponent extends PendingChangesDialogCo
 
   async onAction(action: string): Promise<void> {
     if (action === "copy") {
+      if (!this.canSave()) {
+        this.revealInvalid(this.form);
+        return;
+      }
       const success = await this.containerTemplateService.postTemplateEdits(this.template());
       if (success) {
         this.dialogRef.close(this.template().name);
