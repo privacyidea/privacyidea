@@ -147,7 +147,8 @@
                   <div class="expanded-token-list-self-serivce">
                     @for (token of element.tokens; track token) {
                       <div class="token-item">
-                        @if (containerService.containerBelongsToUser(token.container_serial)) {
+                        <!-- The backend returns the tokens the user does not own as {serial} only. -->
+                        @if (token.container_serial) {
                           <a [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, token.serial]">
                             {{ token.serial }}
                           </a>

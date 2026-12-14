@@ -195,15 +195,21 @@ describe("DetailsDescriptionCardComponent", () => {
     expect(registry.anyInvalid()).toBe(false);
   });
 
-  it("blocks a longer text: shows the error, disables Save and ignores Ctrl+Enter", async () => {
+  it("blocks a longer text: shows the error, saves nothing on Save or Ctrl+Enter", async () => {
     clickButton("Edit");
     type("x".repeat(limit + 1));
     textarea()!.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("mat-error").textContent).toContain(`${limit} characters`);
-    expect(button("Save")!.disabled).toBe(true);
+    expect(button("Save")!.disabled).toBe(false);
     expect(registry.anyInvalid()).toBe(true);
+
+    clickButton("Save");
+    await fixture.whenStable();
+
+    expect(saved).not.toHaveBeenCalled();
+    expect(textarea()).not.toBeNull();
 
     await press("Enter", { ctrlKey: true });
 

@@ -28,14 +28,14 @@ import traceback
 
 from sqlalchemy import case, func, select, delete, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
 from privacyidea.lib.config import get_privacyidea_node
 from privacyidea.lib.framework import get_app_config_value, get_request_local_store, is_request_context
 from privacyidea.lib.lifecycle import register_finalizer
 from privacyidea.lib.utils import is_true
-from privacyidea.models import db
+from privacyidea.models.db import get_secondary_engine
 from privacyidea.models.metric_aggregate import MetricAggregate
 
 log = logging.getLogger(__name__)
@@ -130,19 +130,18 @@ def _window_start(now: datetime.datetime) -> datetime.datetime:
     return datetime.datetime.fromtimestamp(bucket_epoch, tz=datetime.timezone.utc).replace(tzinfo=None)
 
 
-# Metric writes happen on a dedicated session so they cannot piggyback on
-# the caller's transaction (committing it early) and cannot be rolled back
-# by a later failure in the caller. The session is bound to the same engine
-# as ``db.session``, so reads through ``db.session`` see committed writes.
-_metric_sessionmaker: sessionmaker | None = None
+def _metric_session() -> Session:
+    """Return a fresh SQLAlchemy session for an isolated metric write.
 
-
-def _metric_session():
-    """Return a fresh SQLAlchemy session for an isolated metric write."""
-    global _metric_sessionmaker
-    if _metric_sessionmaker is None:
-        _metric_sessionmaker = sessionmaker(bind=db.engine, expire_on_commit=False)
-    return _metric_sessionmaker()
+    Metric writes happen on a dedicated session so they cannot piggyback on
+    the caller's transaction (committing it early) and cannot be rolled back
+    by a later failure in the caller. The session is bound to the secondary
+    engine of the current app (see :func:`~privacyidea.models.db.get_secondary_engine`):
+    the same database, but a connection pool of its own, because a request
+    writes its metrics at teardown while it still holds the connection of
+    ``db.session``.
+    """
+    return Session(bind=get_secondary_engine(), expire_on_commit=False)
 
 
 def _increment_row(session: Session, metric_name: str, labels_hash: str, node: str,

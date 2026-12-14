@@ -162,12 +162,13 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   }
 
   buildEnrollmentArgs(basicOptions: TokenEnrollmentData): EnrollmentArgs<SmsEnrollmentData> | null {
-    if (!this.smsGatewayForm().valid()) {
+    const gatewayInvalid = !this.smsGatewayForm().valid();
+    const phoneInvalid = !this.readNumberDynamically() && !this.phoneNumberForm().valid();
+    if (gatewayInvalid || phoneInvalid) {
       this.smsGatewayForm().markAsTouched();
-      return null;
-    }
-    if (!this.readNumberDynamically() && !this.phoneNumberForm().valid()) {
-      this.phoneNumberForm().markAsTouched();
+      if (phoneInvalid) {
+        this.phoneNumberForm().markAsTouched();
+      }
       return null;
     }
     const enrollmentData: SmsEnrollmentOptions = {

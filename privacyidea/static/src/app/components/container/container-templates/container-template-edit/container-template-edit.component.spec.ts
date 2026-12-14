@@ -29,6 +29,7 @@ import { TokenEnrollmentPayload } from "../../../../mappers/token-api-payload/_t
 import { ContainerTemplateService } from "../../../../services/container-template/container-template.service";
 import { ContainerTemplate } from "../../../../services/container/container.service";
 import { ERR } from "../../../../utils/form-rules.utils";
+import { touchAll } from "../../../../utils/form-state.utils";
 import { MockContainerTemplateService } from "../../../../../testing/mock-services/mock-container-template-service";
 import { TokenService } from "../../../../services/token/token.service";
 import { SystemService } from "../../../../services/system/system.service";
@@ -205,6 +206,47 @@ describe("ContainerTemplateEditComponent", () => {
         { name: "Valid", container_type: "generic", default: false, template_options: { tokens: [] } }
       ]);
       expect(component.canSave()).toBe(false);
+    });
+  });
+
+  describe("missing tokens message", () => {
+    const token = { type: "hotp" } as unknown as TokenEnrollmentPayload;
+    const alerts = (): HTMLElement[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("[role=alert]")).filter((el) =>
+        el.textContent?.includes("Add at least one token.")
+      );
+
+    it("shows no message before the form is touched", () => {
+      component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [] } });
+      fixture.detectChanges();
+
+      expect(alerts().length).toBe(0);
+    });
+
+    it("tells the user to add a token once the touched template has none", async () => {
+      component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [] } });
+      await touchAll(component.form);
+      fixture.detectChanges();
+
+      expect(alerts().length).toBe(1);
+    });
+
+    it("shows the missing-token message as a list error, not as a field error", async () => {
+      component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [] } });
+      await touchAll(component.form);
+      fixture.detectChanges();
+
+      const message = alerts()[0];
+      expect(message.classList).toContain("list-error");
+      expect(message.classList).not.toContain("checkbox-error");
+    });
+
+    it("shows no message for a touched template with a token", async () => {
+      component.editTemplate({ name: "tpl1", container_type: "generic", template_options: { tokens: [token] } });
+      await touchAll(component.form);
+      fixture.detectChanges();
+
+      expect(alerts().length).toBe(0);
     });
   });
 
