@@ -28,4 +28,6 @@ import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.
 })
 export class CopyableComponent {
   copyText = input.required<string>();
+  // Names the copy button, where a plain "Copy" would not say which value it copies.
+  copyLabel = input<string>();
 }

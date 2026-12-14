@@ -20,6 +20,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { CopyButtonComponent } from "./copy-button.component";
 import { axe } from "@testing/axe";
+import { MatTooltip } from "@angular/material/tooltip";
 
 describe("CopyButtonComponent", () => {
   let fixture: ComponentFixture<CopyButtonComponent>;
@@ -77,6 +78,24 @@ describe("CopyButtonComponent", () => {
 
     jest.advanceTimersByTime(1);
     expect(component.copied()).toBe(false);
+  });
+
+  function tooltip(): MatTooltip {
+    return fixture.debugElement.query((el) => el.name === "button").injector.get(MatTooltip);
+  }
+
+  it("is named Copy and has no tooltip without a label", () => {
+    expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Copy");
+    expect(tooltip().disabled).toBe(true);
+  });
+
+  it("is named by its label, which shows as its tooltip", () => {
+    fixture.componentRef.setInput("label", "Copy username");
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("button").getAttribute("aria-label")).toBe("Copy username");
+    expect(tooltip().message).toBe("Copy username");
+    expect(tooltip().disabled).toBe(false);
   });
 
   it("passes the axe accessibility checks", async () => {

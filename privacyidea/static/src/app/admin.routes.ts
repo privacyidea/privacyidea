@@ -19,7 +19,7 @@
 
 import { Routes } from "@angular/router";
 import { ROUTE_PARAMS } from "@app/route_paths";
-import { detailsTitle, newTitle, PAGE_NAMES } from "@core/route-titles";
+import { detailsTitle, newTitle, ownHeading, PAGE_NAMES } from "@core/route-titles";
 import { dashboardGuard } from "@app/guards/dashboard.guard";
 import { logsLandingRedirect } from "@app/routing/landing-redirects";
 import { pendingChangesGuard } from "@app/guards/pending-changes.guard";
@@ -105,6 +105,7 @@ export const routes: Routes = [
       {
         path: "details/:serial",
         title: detailsTitle(PAGE_NAMES.tokens),
+        data: ownHeading,
         component: TokenDetailsComponent,
         canDeactivate: [pendingChangesGuard]
       },
@@ -129,6 +130,7 @@ export const routes: Routes = [
       {
         path: "details/:serial",
         title: detailsTitle(PAGE_NAMES.containers),
+        data: ownHeading,
         component: ContainerDetailsComponent,
         canDeactivate: [pendingChangesGuard]
       },
@@ -165,6 +167,7 @@ export const routes: Routes = [
       {
         path: "details/:username",
         title: detailsTitle(PAGE_NAMES.users),
+        data: ownHeading,
         component: UserDetailsComponent,
         canDeactivate: [pendingChangesGuard]
       },

@@ -22,12 +22,17 @@ import { PageTitleStrategy } from "@core/page-title";
 
 /**
  * The visually hidden `<h1>` that names the current page for assistive technology. It belongs inside the page's
- * `<main>` landmark so that a screen reader user who jumps to the main content lands on the page's name.
+ * `<main>` landmark so that a screen reader user who jumps to the main content lands on the page's name. A page whose
+ * route carries `ownHeading` names itself with a visible h1, so this one is left out there.
  */
 @Component({
   selector: "app-page-heading",
   standalone: true,
-  template: `<h1 class="visually-hidden">{{ pageTitle.heading() }}</h1>`,
+  template: `
+    @if (!pageTitle.pageHasOwnHeading()) {
+      <h1 class="visually-hidden">{{ pageTitle.heading() }}</h1>
+    }
+  `,
   // The host adds no box, so it takes no part in the flex layout of the content area it sits in.
   styles: `
     :host {

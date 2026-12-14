@@ -30,4 +30,14 @@ describe("PageHeadingComponent", () => {
     const h1 = fixture.nativeElement.querySelector("h1.visually-hidden") as HTMLElement;
     expect(h1.textContent).toBe("Tokens");
   });
+
+  it("renders no h1 on a page that names itself with its own", () => {
+    const fixture = TestBed.createComponent(PageHeadingComponent);
+    const pageTitle = TestBed.inject(PageTitleStrategy);
+    pageTitle.heading.set("Tokens - Details");
+    pageTitle.pageHasOwnHeading.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("h1")).toBeNull();
+  });
 });

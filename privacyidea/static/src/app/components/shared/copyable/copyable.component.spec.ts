@@ -26,7 +26,9 @@ import { axe } from "@testing/axe";
   standalone: true,
   imports: [CopyableComponent, FilterValueButtonComponent],
   template: `
-    <app-copyable [copyText]="value()">
+    <app-copyable
+      [copyText]="value()"
+      [copyLabel]="label()">
       <span class="value">{{ value() }}</span>
       @if (showFilter()) {
         <app-filter-value-button [value]="value()" />
@@ -37,6 +39,7 @@ import { axe } from "@testing/axe";
 class HostComponent {
   readonly value = signal("alice");
   readonly showFilter = signal(true);
+  readonly label = signal<string | undefined>(undefined);
 }
 
 describe("CopyableComponent", () => {
@@ -69,6 +72,16 @@ describe("CopyableComponent", () => {
 
     const children = Array.from(actions().children).map((child) => child.tagName.toLowerCase());
     expect(children).toEqual(["app-copy-button"]);
+  });
+
+  it("names the copy button Copy, or by the label it is given", () => {
+    const copyButton = (): HTMLButtonElement => actions().querySelector("app-copy-button button")!;
+    expect(copyButton().getAttribute("aria-label")).toBe("Copy");
+
+    fixture.componentInstance.label.set("Copy username");
+    fixture.detectChanges();
+
+    expect(copyButton().getAttribute("aria-label")).toBe("Copy username");
   });
 
   it("renders no copy button without text to copy", () => {

@@ -564,10 +564,16 @@ app-details-card .details-header {
 }
 
 app-details-card .details-header {
+  h2,
   h3,
   h4 {
     margin: 0;
   }
+}
+
+// A card's own section heading (an h2, beside the cards' titles) at the size of the card titles.
+.details-section-title {
+  font-size: 1em;
 }
 
 .details-cards-column {

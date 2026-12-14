@@ -18,9 +18,11 @@
 -->
 <div class="user-details-remembered-devices-layout">
   <div class="details-header">
-    <h4 i18n="@@user.rememberedDevicesOfUser">Remembered Devices of User</h4>
-    <h4 class="username-header">&nbsp;{{ userService.detailsUser().username }}</h4>
-    <h4>:</h4>
+    <h2 class="details-section-title">
+      <span i18n="@@user.rememberedDevicesOfUser">Remembered Devices of User</span>&ngsp;<span class="username-header">{{
+        userService.detailsUser().username
+      }}</span>:
+    </h2>
   </div>
 
   @if (tableState.showTable()) {
