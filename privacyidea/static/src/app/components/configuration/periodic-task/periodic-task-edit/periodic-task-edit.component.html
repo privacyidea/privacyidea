@@ -62,7 +62,6 @@
     </button>
     <button
       (click)="save()"
-      [disabled]="!canSave()"
       class="action-button-primary button-width-s"
       mat-stroked-button>
       <mat-icon>save</mat-icon>
@@ -241,7 +240,7 @@
             <mat-checkbox
               (change)="toggleOption(entry[0], entry[1], $event.checked)"
               [aria-label]="entry[0]"
-              [checked]="isOptionSet(entry[0])"
+              [checked]="isOptionChecked(entry[0], entry[1])"
               [disabled]="entry[1].required || !authService.actionAllowed('periodictask_write')"
               [disableRipple]="true"></mat-checkbox>
             <span class="option-name">

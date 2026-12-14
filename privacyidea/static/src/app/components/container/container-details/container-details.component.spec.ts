@@ -17,10 +17,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
 import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
@@ -52,6 +53,7 @@ import {
   MockContentService,
   MockHttpResourceRef,
   MockNotificationService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
@@ -70,6 +72,8 @@ describe("ContainerDetailsComponent", () => {
   let component: ContainerDetailsComponent;
   let fixture: ComponentFixture<ContainerDetailsComponent>;
   let containerService: ContainerServiceInterface;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
   let userService: UserServiceInterface;
   let pendingChangesService: MockPendingChangesService;
 
@@ -102,8 +106,6 @@ describe("ContainerDetailsComponent", () => {
     fixture = TestBed.createComponent(ContainerDetailsComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
-    component.containerSerial = signal("Mock serial");
     component.infoData = signal([
       {
         keyMap: { key: "info", label: "Info" },
@@ -120,6 +122,13 @@ describe("ContainerDetailsComponent", () => {
     ]);
 
     containerService = TestBed.inject(ContainerService);
+    mockSerial = (
+      containerService.containerDetailsResource as unknown as MockHttpResourceRef<{
+        result: { value: { containers: { serial: string }[] } };
+      }>
+    ).value()!.result.value.containers[0].serial;
+    component.tokenSerial = signal(mockSerial);
+    component.containerSerial = signal(mockSerial);
     userService = TestBed.inject(UserService);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
 
@@ -165,7 +174,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.saveInfo({ a: "1", b: "2" });
 
-    expect(saveSpy).toHaveBeenCalledWith("Mock serial", { a: "1", b: "2" });
+    expect(saveSpy).toHaveBeenCalledWith(mockSerial, { a: "1", b: "2" });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
     expect(component.isEditingInfo()).toBe(false);
   });
@@ -200,7 +209,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.deleteInfo("a");
 
-    expect(deleteSpy).toHaveBeenCalledWith("Mock serial", "a");
+    expect(deleteSpy).toHaveBeenCalledWith(mockSerial, "a");
     expect(reloadSpy).toHaveBeenCalled();
   });
 
@@ -243,7 +252,7 @@ describe("ContainerDetailsComponent", () => {
       await new Promise<void>((resolve) => setTimeout(resolve));
       fixture.detectChanges();
 
-      expect(containerService.setContainerDescription).toHaveBeenCalledWith("Mock serial", "new text");
+      expect(containerService.setContainerDescription).toHaveBeenCalledWith(mockSerial, "new text");
       expect(reloadSpy).toHaveBeenCalled();
       expect(card().querySelector("textarea")).toBeNull();
     });
@@ -294,7 +303,7 @@ describe("ContainerDetailsComponent", () => {
 
     const saved = await component.saveDescription("new text");
 
-    expect(saveSpy).toHaveBeenCalledWith("Mock serial", "new text");
+    expect(saveSpy).toHaveBeenCalledWith(mockSerial, "new text");
     expect(reloadSpy).toHaveBeenCalled();
     expect(saved).toBe(true);
   });
@@ -332,7 +341,7 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     expect(containerService.assignUser).toHaveBeenCalledWith({
-      containerSerial: "Mock serial",
+      containerSerial: mockSerial,
       username: "alice",
       userRealm: "realmUser"
     });
@@ -426,7 +435,7 @@ describe("ContainerDetailsComponent", () => {
 
     component.unassignUser();
 
-    expect(containerService.unassignUser).toHaveBeenCalledWith("Mock serial", "bob", "realmUser");
+    expect(containerService.unassignUser).toHaveBeenCalledWith(mockSerial, "bob", "realmUser");
   });
 
   describe("lastAuthenticationDisplay", () => {
@@ -537,26 +546,125 @@ describe("ContainerDetailsComponent", () => {
       const tokenService = TestBed.inject(TokenService);
       expect(tokenService.pageSize()).toBe(5);
     });
+  });
 
-    it("navigates to containers route when resource returns empty containers", async () => {
-      const router = TestBed.inject(Router);
-      const navigateSpy = jest.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+  describe("container that cannot be shown", () => {
+    const notFound = () => fixture.nativeElement.querySelector("app-details-not-found") as HTMLElement | null;
 
-      // Simulate resource returning empty containers
-      Object.defineProperty(component.containerDetailResource, "hasValue", {
-        value: () => true
-      });
-      Object.defineProperty(component.containerDetailResource, "value", {
-        value: signal({ result: { value: { containers: [] } } })
-      });
+    it("shows the details of an existing container and no empty state", () => {
+      expect(notFound()).toBeNull();
+    });
 
-      // Re-create fixture to trigger the effect with the mocked resource
+    it("shows an empty state and does not redirect when the answer holds no container", async () => {
+      const navigateSpy = jest.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+      const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+      containerService.containerDetailsResource.set(MockPiResponse.fromValue({ containers: [], count: 0 }));
       fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      // The effect checks for empty containers and navigates
-      // Since we're testing the wiring, just verify navigateByUrl is callable
-      expect(navigateSpy).toBeDefined();
+      expect(notFound()!.querySelector("p")!.textContent).toContain("does not exist");
+      expect(notFound()!.querySelector("h2")!.textContent!.trim()).toBe("Container not found");
+      expect(notFound()!.querySelector("mat-icon")!.textContent!.trim()).toBe("disabled_visible");
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
+      expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+      expect(announce).toHaveBeenCalledWith(
+        "Container not found. " +
+          `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`,
+        "polite"
+      );
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it("shows the empty state when the answer carries no container list at all", () => {
+      containerService.containerDetailsResource.set({ result: { status: true, value: {} } } as never);
+      fixture.detectChanges();
+
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
+    });
+
+    it.each([403, 404])("shows the empty state when the request is refused with %s", (status) => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).error.set(
+        new HttpErrorResponse({ status })
+      );
+      fixture.detectChanges();
+
+      expect(notFound()!.textContent).toContain(
+        `The container with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+      );
+    });
+
+    it("keeps the page when the request fails for another reason", () => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).error.set(
+        new HttpErrorResponse({ status: 500 })
+      );
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
+    });
+
+    it("shows no notice while there is neither an answer nor an error", () => {
+      (containerService.containerDetailsResource as unknown as MockHttpResourceRef<unknown>).value.set(undefined);
+      fixture.detectChanges();
+
+      expect(notFound()).toBeNull();
+    });
+
+    it("shows the empty state when the answer holds a container without a serial", () => {
+      containerService.containerDetailsResource.set(
+        MockPiResponse.fromValue({ containers: [{ type: "generic" }], count: 1 }) as never
+      );
+      fixture.detectChanges();
+
+      expect(notFound()).not.toBeNull();
+    });
+
+    describe("serial from the route", () => {
+      const showContainers = (routeSerial: string, containerSerials: string[]): void => {
+        const template = (
+          containerService.containerDetailsResource as unknown as MockHttpResourceRef<{
+            result: { value: { containers: Record<string, unknown>[] } };
+          }>
+        ).value()!.result!.value.containers[0];
+        const containers = containerSerials.map((serial) => ({ ...template, serial }));
+        (containerService.containerSerial as WritableSignal<string>).set(routeSerial);
+        component.containerSerial.set(routeSerial);
+        containerService.containerDetailsResource.set(
+          MockPiResponse.fromValue({ containers, count: containers.length }) as never
+        );
+        fixture.detectChanges();
+      };
+      const expectAnnouncedNotice = (routeSerial: string) => {
+        expect(notFound()!.querySelector(".details-not-found-hint")!.textContent).toContain(
+          `The container with the serial ${routeSerial} does not exist or you are not allowed to see it.`
+        );
+        expect(notFound()!.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
+        expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+      };
+
+      it("shows the empty state when a wildcard serial matches several containers", () => {
+        showContainers("CONT*", ["CONT0001", "CONT0002"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice("CONT*");
+      });
+
+      it("shows the empty state when a wildcard serial matches a single container", () => {
+        showContainers("CONT*", ["CONT0001"]);
+
+        expect(notFound()).not.toBeNull();
+        expectAnnouncedNotice("CONT*");
+      });
+
+      it("shows the details when the serial differs from the container only in case", () => {
+        showContainers("cont0001", ["CONT0001"]);
+
+        expect(notFound()).toBeNull();
+        expect(fixture.nativeElement.querySelector("app-details-header")).toBeTruthy();
+      });
     });
   });
 

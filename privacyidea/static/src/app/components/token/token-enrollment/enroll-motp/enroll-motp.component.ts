@@ -74,6 +74,7 @@ export class EnrollMotpComponent extends EnrollTokenBase<MotpEnrollmentData> {
   });
 
   repeatMotpPinForm = form(this.repeatMotpPin, (f) => {
+    required(f);
     validate(f, (ctx) => (ctx.value() !== this.motpPin() ? [{ kind: "motpPinMismatch" }] : []));
     disabled(f, () => this.disabled());
   });
@@ -93,25 +94,28 @@ export class EnrollMotpComponent extends EnrollTokenBase<MotpEnrollmentData> {
   });
 
   repeatMotpPinError = computed(() => {
-    const mismatch = this.repeatMotpPinForm()
-      .errors()
-      .some((e) => e.kind === "motpPinMismatch");
-    return mismatch && this.repeatMotpPinForm().touched()
-      ? $localize`:@@token.motpPinsDoNot:mOTP PINs do not match.`
-      : "";
+    if (!this.repeatMotpPinForm().touched()) {
+      return "";
+    }
+    const errors = this.repeatMotpPinForm().errors();
+    if (errors.some((e) => e.kind === "required")) {
+      return $localize`:@@token.passwordRequired:Password is required.`;
+    }
+    if (errors.some((e) => e.kind === "motpPinMismatch")) {
+      return $localize`:@@token.motpPinsDoNot:mOTP PINs do not match.`;
+    }
+    return "";
   });
 
   buildEnrollmentArgs(basicOptions: TokenEnrollmentData): EnrollmentArgs<MotpEnrollmentData> | null {
-    if (!this.motpPinForm().valid()) {
-      this.motpPinForm().markAsTouched();
-      return null;
-    }
-    if (!this.repeatMotpPinForm().valid()) {
-      this.repeatMotpPinForm().markAsTouched();
-      return null;
-    }
-    if (!this.generateOnServer() && !this.otpKeyForm().valid()) {
-      this.otpKeyForm().markAsTouched();
+    // Every invalid form is touched at once, so one click shows all errors.
+    const invalid = [
+      this.motpPinForm,
+      this.repeatMotpPinForm,
+      ...(this.generateOnServer() ? [] : [this.otpKeyForm])
+    ].filter((f) => !f().valid());
+    if (invalid.length > 0) {
+      invalid.forEach((f) => f().markAsTouched());
       return null;
     }
 

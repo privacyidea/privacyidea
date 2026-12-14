@@ -29,6 +29,7 @@ from privacyidea.lib.conditional_access.session import (_SESSION_KEY, close_ca_s
                                                         guarded_write, release_ca_connection)
 from privacyidea.lib.lifecycle import call_finalizers
 from privacyidea.models import db
+from privacyidea.models.db import get_secondary_engine, is_in_memory_sqlite
 from privacyidea.models.authentication_log import AuthenticationLog
 from .base import MyTestCase
 
@@ -53,8 +54,15 @@ class ConditionalAccessSessionTestCase(MyTestCase):
         # ``db.session`` is a scoped_session proxy, so compare against the session it proxies to.
         self.assertIsNot(db.session(), get_ca_session())
 
-    def test_bound_to_the_same_engine(self):
-        self.assertIs(db.engine, get_ca_session().get_bind())
+    def test_bound_to_the_secondary_engine(self):
+        # The same database, but a connection pool of its own: the request holds the connection of db.session while
+        # this session reads and writes.
+        engine = get_ca_session().get_bind()
+        self.assertIs(get_secondary_engine(), engine)
+        self.assertEqual(db.engine.url, engine.url)
+        if not is_in_memory_sqlite(db.engine.url):
+            self.assertIsNot(db.engine, engine)
+            self.assertIsNot(db.engine.pool, engine.pool)
 
     def test_write_is_visible_to_the_request_session(self):
         ca_session = get_ca_session()
