@@ -73,11 +73,21 @@ describe("VerifyEnrollmentComponent", () => {
     expect(snackSpy).not.toHaveBeenCalled();
   });
 
-  it("should disable button if otpControl is invalid", () => {
+  it("keeps Verify enabled with an empty OTP, sends nothing, shows the required error and focuses the field", async () => {
     component.otpValue.set("");
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector("button");
-    expect(button.disabled).toBe(true);
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");
+    expect(button.disabled).toBe(false);
+
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokenService.verifyToken).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("OTP is required.");
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector("input"));
   });
 
   it("passes the axe accessibility checks", async () => {

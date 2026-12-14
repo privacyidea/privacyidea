@@ -41,6 +41,7 @@ import {
   MockMachineService,
   MockNotificationService,
   MockPendingChangesService,
+  MockPiResponse,
   MockRealmService,
   MockTableUtilsService,
   MockTokenService,
@@ -58,6 +59,8 @@ import { OverflowNavDirective } from "@components/shared/directives/overflow-nav
 describe("TokenDetailsSelfServiceComponent", () => {
   let fixture: ComponentFixture<TokenDetailsSelfServiceComponent>;
   let component: TokenDetailsSelfServiceComponent;
+  // The serial the mocked detail resource answers with, which the route serial has to equal.
+  let mockSerial: string;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -86,10 +89,16 @@ describe("TokenDetailsSelfServiceComponent", () => {
       ]
     }).compileComponents();
 
+    mockSerial = (
+      (TestBed.inject(TokenService) as unknown as MockTokenService).tokenDetailResource.value() as {
+        result: { value: { tokens: { serial: string }[] } };
+      }
+    ).result.value.tokens[0].serial;
+
     fixture = TestBed.createComponent(TokenDetailsSelfServiceComponent);
     component = fixture.componentInstance;
 
-    component.tokenSerial = signal("Mock serial");
+    component.tokenSerial = signal(mockSerial);
     component.tokenIsActive = signal(true);
     component.tokenIsRevoked = signal(false);
     component.infoData = signal([
@@ -108,7 +117,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
   it("creates and renders the self-service template", () => {
     expect(component).toBeInstanceOf(TokenDetailsComponent);
-    expect(fixture.nativeElement.textContent).toContain("Mock serial");
+    expect(fixture.nativeElement.textContent).toContain(mockSerial);
   });
 
   it("shows the description at the top of the second information column, where the admin page has the user", () => {
@@ -154,6 +163,20 @@ describe("TokenDetailsSelfServiceComponent", () => {
     expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
   });
 
+  it("shows the not-found notice naming the serial, without header and actions, when the answer holds no token", () => {
+    const tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+    grantRights(["disable", "revoke", "unassign", "delete"]);
+    tokenService.tokenDetailResource.set(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }) as never);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("app-details-not-found h2").textContent.trim()).toBe("Token not found");
+    expect(fixture.nativeElement.querySelector("app-details-not-found p").textContent).toContain(
+      `The token with the serial ${mockSerial} does not exist or you are not allowed to see it.`
+    );
+    expect(fixture.nativeElement.querySelector(".details-header")).toBeNull();
+    expect(fixture.nativeElement.querySelector(".header-status-actions")).toBeNull();
+  });
+
   it("offers the scroll-to-top button on its scroll container", () => {
     expect(fixture.nativeElement.querySelector(".details-container .scroll-to-top-fab")).not.toBeNull();
   });
@@ -196,7 +219,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Deactivate")!.click();
 
-      expect(tokenService.toggleActive).toHaveBeenCalledWith("Mock serial", true);
+      expect(tokenService.toggleActive).toHaveBeenCalledWith(mockSerial, true);
     });
 
     it("offers Activate for an inactive token only with the enable right", () => {
@@ -215,7 +238,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Revoke")!.click();
 
-      expect(tokenService.revokeToken).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.revokeToken).toHaveBeenCalledWith(mockSerial);
     });
 
     it("disables Deactivate and Revoke on a revoked token", () => {
@@ -287,7 +310,7 @@ describe("TokenDetailsSelfServiceComponent", () => {
 
       headerButton("Unassign")!.click();
 
-      expect(tokenService.unassignUser).toHaveBeenCalledWith("Mock serial");
+      expect(tokenService.unassignUser).toHaveBeenCalledWith(mockSerial);
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS);
       expect(component.tokenSerial()).toBe("");
     });

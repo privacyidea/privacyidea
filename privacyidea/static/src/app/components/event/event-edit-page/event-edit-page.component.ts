@@ -25,7 +25,8 @@ import {
   inject,
   OnDestroy,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { disabled, form, FormField, pattern, required, validate } from "@angular/forms/signals";
@@ -52,13 +53,14 @@ import {
   EventService,
   isValidOrdering,
   MAX_ORDERING,
-  toEventHandlerSaveParams
+  toEventHandlerSaveParams,
+  withBooleanOptions
 } from "@services/event/event.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, EVENT_NAME_PATTERN, requiredNonEmptyArray } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 import { EventSelectionComponent } from "./event-selection/event-selection.component";
 import { EventActionOptionValues, EventActionTabComponent } from "./tabs/event-action-tab/event-action-tab.component";
 import { EventConditionsTabComponent } from "./tabs/event-conditions-tab/event-conditions-tab.component";
@@ -126,8 +128,14 @@ export class EventEditPageComponent implements OnDestroy {
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly revealInvalid = injectRevealInvalid();
+  private readonly actionTab = viewChild(EventActionTabComponent);
   private editEventId: string | null = null;
   availableTabs: eventTab[] = ["action", "conditions"];
+  /** The open tab. A refused save opens the first tab with an error. */
+  readonly selectedTabIndex = signal(0);
+  /** Set by a refused save, so an empty value of a configured condition shows its error. */
+  readonly revealEmptyConditions = signal(false);
   // original event handler serves as input for child components to avoid a loop of change detection
   event = signal(EMPTY_EVENT);
   // edited event handler
@@ -160,7 +168,8 @@ export class EventEditPageComponent implements OnDestroy {
     );
     disabled(f.active, () => !this.authService.actionAllowed("eventhandling_write"));
   });
-  hasChanges = computed(() => comparableHandler(this.editEvent()) !== comparableHandler(this.event()));
+  savedEvent = computed<EventHandler>(() => this.withBooleans(this.event()));
+  hasChanges = computed(() => comparableHandler(this.editEvent()) !== comparableHandler(this.savedEvent()));
   // Validity of the options of the action, reported by the action tab
   validOptions = signal(false);
   canSave = computed(() => this.editForm().valid() && this.validOptions());
@@ -179,7 +188,7 @@ export class EventEditPageComponent implements OnDestroy {
         const handler = (this.eventService.eventHandlers() ?? []).find((h) => String(h.id) === id);
         if (handler) {
           this.event.set(deepCopy(handler));
-          this.editEvent.set(deepCopy(handler));
+          this.editEvent.set(this.withBooleans(deepCopy(handler)));
         }
       } else {
         this.isNewEvent.set(true);
@@ -198,11 +207,14 @@ export class EventEditPageComponent implements OnDestroy {
     effect(() => {
       const handlers = this.eventService.eventHandlers() ?? [];
       if (!this.isNewEvent() && this.editEventId && !this.hasChanges()) {
-        const found = handlers.find((h) => String(h.id) === this.editEventId);
-        if (found) {
-          this.event.set(deepCopy(found));
-          this.editEvent.set(deepCopy(found));
-        }
+        // The module actions are read by withBooleans only, a reload of them must not reset the form.
+        untracked(() => {
+          const found = handlers.find((h) => String(h.id) === this.editEventId);
+          if (found) {
+            this.event.set(deepCopy(found));
+            this.editEvent.set(this.withBooleans(deepCopy(found)));
+          }
+        });
       }
     });
 
@@ -232,6 +244,13 @@ export class EventEditPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.pendingChangesService.clearAllRegistrations();
+  }
+
+  // The action tab reports a bool option as a boolean, the server returns the stored string. The edited event handler
+  // starts with booleans too, so it equals the saved one. Otherwise the reload effect would loop on the tab's report.
+  private withBooleans(handler: EventHandler): EventHandler {
+    const definitions = this.eventService.moduleActions()[handler.action] ?? {};
+    return { ...handler, options: withBooleanOptions(handler.options ?? {}, definitions) } as EventHandler;
   }
 
   cancelEdit(): void {
@@ -271,7 +290,12 @@ export class EventEditPageComponent implements OnDestroy {
 
   async saveEvent(): Promise<boolean> {
     if (!this.canSave()) {
-      await touchAll(this.editForm);
+      this.revealEmptyConditions.set(true);
+      const invalidTab = this.firstInvalidTab();
+      if (invalidTab !== -1) {
+        this.selectedTabIndex.set(invalidTab);
+      }
+      this.revealInvalid(this.editForm, () => this.actionTab()?.touchAll());
       return false;
     }
     return new Promise((resolve) => {
@@ -297,6 +321,16 @@ export class EventEditPageComponent implements OnDestroy {
         error: () => resolve(false)
       });
     });
+  }
+
+  /** The index of the first tab, in the order of `availableTabs`, that holds an error, or -1. */
+  private firstInvalidTab(): number {
+    const invalid: Record<eventTab, boolean> = {
+      events: false,
+      action: this.editForm.action().invalid() || !this.validOptions(),
+      conditions: this.editForm.conditions().invalid()
+    };
+    return this.availableTabs.findIndex((tab) => invalid[tab]);
   }
 
   async deleteEvent(): Promise<void> {

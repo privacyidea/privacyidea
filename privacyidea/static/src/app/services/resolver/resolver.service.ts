@@ -24,7 +24,7 @@ import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import { catchError, Observable, throwError } from "rxjs";
 
 export type ResolverType =
@@ -291,9 +291,8 @@ export class ResolverService implements ResolverServiceInterface {
     if (!resolvers) return [];
     const editableResolverNames: string[] = [];
     for (const [name, resolver] of Object.entries(resolvers)) {
-      const editable =
-        resolver.data?.["Editable"] || resolver.data?.["editable"] || resolver.data?.["EDITABLE"] || false;
-      if (parseBooleanValue(editable)) {
+      const d = resolver.data;
+      if (isTrue(d?.["Editable"]) || isTrue(d?.["editable"]) || isTrue(d?.["EDITABLE"])) {
         editableResolverNames.push(name);
       }
     }

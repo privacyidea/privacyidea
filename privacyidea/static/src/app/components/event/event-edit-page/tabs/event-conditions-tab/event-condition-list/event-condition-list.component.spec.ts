@@ -183,6 +183,69 @@ describe("EventConditionListComponent", () => {
     expect(component.editConditions()["token_locked"]).toBe("True");
   });
 
+  describe("required marker of the condition value", () => {
+    const REQUIRED_MARKER = ".mat-mdc-form-field-required-marker";
+    const setConditions = (inputRequired: boolean) => {
+      const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+      eventService.moduleConditions.set({
+        textCond: { type: "str", desc: "descText" },
+        selectCond: { type: "str", desc: "descSelect", value: ["x", "y"] }
+      });
+      fixture.componentRef.setInput("conditions", { textCond: "a", selectCond: "x" });
+      fixture.componentRef.setInput("inputRequired", inputRequired);
+      fixture.detectChanges();
+    };
+    const valueField = (conditionName: string): HTMLElement => {
+      const containers = Array.from(
+        fixture.nativeElement.querySelectorAll(".condition-value-container")
+      ) as HTMLElement[];
+      const index = ["textCond", "selectCond"].indexOf(conditionName);
+      return containers[index].querySelector("mat-form-field") as HTMLElement;
+    };
+
+    it.each(["textCond", "selectCond"])("shows the required marker in the label of the %s value field", (name) => {
+      setConditions(true);
+
+      const field = valueField(name);
+      expect(field.querySelector("mat-label")?.textContent).toContain("Value");
+      expect(field.querySelector(`label ${REQUIRED_MARKER}`)).not.toBeNull();
+    });
+
+    it("draws no free star beside the value fields of a required condition", () => {
+      setConditions(true);
+
+      expect(fixture.nativeElement.querySelector(".required-marker")).toBeNull();
+    });
+
+    it.each(["textCond", "selectCond"])("shows no required marker on the %s value field when not required", (name) => {
+      setConditions(false);
+
+      expect(valueField(name).querySelector(REQUIRED_MARKER)).toBeNull();
+      expect(fixture.nativeElement.querySelector(".required-marker")).toBeNull();
+    });
+  });
+
+  it("marks an empty condition value red once revealEmpty is set", () => {
+    const eventService = TestBed.inject(EventService) as unknown as MockEventService;
+    eventService.moduleConditions.set({ textCond: { type: "str", desc: "descText" } });
+    fixture.componentRef.setInput("conditions", { textCond: "" });
+    fixture.componentRef.setInput("inputRequired", true);
+    fixture.componentRef.setInput("revealEmpty", false);
+    fixture.detectChanges();
+
+    const formField = () => fixture.nativeElement.querySelector(".condition-value-container mat-form-field");
+    expect(formField().classList).not.toContain("mat-form-field-invalid");
+    expect(fixture.nativeElement.querySelector("mat-error")).toBeNull();
+
+    fixture.componentRef.setInput("revealEmpty", true);
+    fixture.detectChanges();
+
+    expect(formField().classList).toContain("mat-form-field-invalid");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain(
+      "Enter a value or remove the condition."
+    );
+  });
+
   it("clearConditionValue should reset the value and emit when emitOnConditionValueChange is true", () => {
     const emitSpy = jest.fn();
     fixture.componentRef.setInput("emitOnConditionValueChange", true);

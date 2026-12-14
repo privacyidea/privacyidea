@@ -451,11 +451,31 @@ describe("TokenTypeConfigComponent", () => {
         expect(saveButton().disabled).toBe(false);
       });
 
-      it("is disabled while a partly filled panel has an empty required entry", async () => {
+      it("stays enabled while a partly filled panel has an empty required entry, which the form reports as invalid", async () => {
         jest.spyOn(component.authService, "actionAllowed").mockReturnValue(true);
         await typeInto('input[placeholder="https://www.privacyidea.org"]', "https://pi.example");
         expect(component.configForm().valid()).toBe(false);
-        expect(saveButton().disabled).toBe(true);
+        expect(saveButton().disabled).toBe(false);
+      });
+    });
+
+    describe("revealing an invalid change", () => {
+      it("keeps Save enabled with an invalid changed value and focuses the field on click", async () => {
+        jest.spyOn(component.authService, "actionAllowed").mockReturnValue(true);
+        await typeInto('input[placeholder="https://www.privacyidea.org"]', "https://pi.example");
+        expect(component.configForm().valid()).toBe(false);
+        expect(saveButton().disabled).toBe(false);
+
+        saveButton().click();
+        await flush();
+        await fixture.whenStable();
+
+        expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
+        const firstInvalid = query(
+          ".mat-form-field-invalid input:not([type=hidden]), .mat-form-field-invalid textarea, .mat-form-field-invalid mat-select"
+        );
+        expect(firstInvalid).not.toBeNull();
+        expect(document.activeElement).toBe(firstInvalid);
       });
     });
 
@@ -500,7 +520,6 @@ describe("TokenTypeConfigComponent", () => {
 
         expect(component.configForm().valid()).toBe(true);
         expect(saveButton().disabled).toBe(false);
-        expect(query(".save-blocked-hint")).toBeNull();
         expect(await component.save()).toBe(true);
         expect(savedPayload()[HOTP_HASHLIB]).toBe("sha256");
         expect(savedPayload()).not.toHaveProperty(YUBICO_URL);
@@ -515,13 +534,31 @@ describe("TokenTypeConfigComponent", () => {
         fixture.detectChanges();
       });
 
-      it("marks the header of the panel and says why Save is disabled", async () => {
+      it("marks the header of the panel as incomplete", async () => {
         await flush();
 
-        expect(saveButton().disabled).toBe(true);
-        expect(query(".save-blocked-hint")?.textContent).toContain("Incomplete");
+        expect(component.configForm().valid()).toBe(false);
+        expect(saveButton().disabled).toBe(false);
         expect(query("app-yubico-config .panel-incomplete")?.textContent).toContain("Incomplete");
         expect(query("app-hotp-config .panel-incomplete")).toBeNull();
+      });
+
+      it("reopens a closed incomplete panel when Save is clicked", async () => {
+        await flush();
+        const panel = () => query("app-yubico-config mat-expansion-panel");
+        expect(panel().classList).toContain("mat-expanded");
+        query("app-yubico-config mat-expansion-panel-header").click();
+        await flush();
+        expect(panel().classList).not.toContain("mat-expanded");
+
+        saveButton().click();
+        await flush();
+        await fixture.whenStable();
+        await flush();
+
+        expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
+        expect(panel().classList).toContain("mat-expanded");
+        expect(panel().contains(document.activeElement)).toBe(true);
       });
 
       it("opens the incomplete panel and drops the markers once the panel is complete", async () => {
@@ -531,13 +568,12 @@ describe("TokenTypeConfigComponent", () => {
         await typeInto('input[placeholder="API Key"]', "secret");
 
         expect(query("app-yubico-config .panel-incomplete")).toBeNull();
-        expect(query(".save-blocked-hint")).toBeNull();
         expect(saveButton().disabled).toBe(false);
       });
     });
 
     describe("a loaded config", () => {
-      it("shows the error of a stored duplicate question without a touch", async () => {
+      it("shows no error for a stored duplicate question until a save is refused", async () => {
         systemService.systemConfig.set({
           [QUESTION_NUMBER_OF_ANSWERS]: "2",
           "question.question.0": "Pet?",
@@ -545,15 +581,27 @@ describe("TokenTypeConfigComponent", () => {
         });
         await flush();
 
-        expect(component.configForm.values["question.question.1"]().touched()).toBe(true);
+        expect(component.configForm.values["question.question.1"]().touched()).toBe(false);
+        expect(query("app-questionnaire-config mat-error")).toBeNull();
+
+        expect(await component.save()).toBe(false);
+        await flush();
+
         expect(query("app-questionnaire-config mat-error")?.textContent).toContain("This question already exists.");
       });
 
-      it("shows the error of a stored incomplete panel without a touch", async () => {
+      it("shows no error for a stored incomplete panel until a save is refused", async () => {
         jest.spyOn(component.authService, "actionAllowed").mockReturnValue(true);
         systemService.systemConfig.set({ [YUBICO_ID]: "12345" });
         await flush();
 
+        expect(query("app-yubico-config mat-error")).toBeNull();
+        expect(query("app-yubico-config .panel-incomplete")?.textContent).toContain("Incomplete");
+
+        expect(await component.save()).toBe(false);
+        await flush();
+
+        expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
         expect(query("app-yubico-config mat-error")).not.toBeNull();
       });
 
@@ -742,6 +790,7 @@ describe("TokenTypeConfigComponent", () => {
         await flush();
 
         expect(component.configForm().valid()).toBe(false);
+        // The right to write the config is not granted in this block, so the button stays disabled for that reason.
         expect(saveButton().disabled).toBe(true);
         expect(await component.save()).toBe(false);
         expect(systemService.saveSystemConfig).not.toHaveBeenCalled();
