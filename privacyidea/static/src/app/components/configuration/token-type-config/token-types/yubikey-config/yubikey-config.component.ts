@@ -27,7 +27,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatDivider } from "@angular/material/list";
 import { TokenTypeConfigForm } from "@components/configuration/token-type-config/token-type-config.form";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface ApiKeyData {
   apiId: string;
@@ -54,6 +54,7 @@ export interface ApiKeyData {
 export class YubikeyConfigComponent {
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   config = input.required<TokenTypeConfigForm>();
   yubikeyApiIds = input.required<string[]>();
@@ -68,7 +69,11 @@ export class YubikeyConfigComponent {
   });
 
   createNewKey() {
-    if (!this.newKeyForm().valid()) return;
+    // An invalid client ID adds nothing, its error shows and the field gets the focus.
+    if (!this.newKeyForm().valid()) {
+      this.revealInvalid(this.newKeyForm);
+      return;
+    }
     this.yubikeyCreateNewKey.emit(this.newKey());
     this.newKey.update((key) => ({ ...key, apiId: "", apiKey: "" }));
     this.newKeyForm().reset();

@@ -13,6 +13,11 @@ $light-source-step-angle: math.div(360, $light-source-steps);
 // Must stay in step with AppearanceService's DEFAULT_LIGHT_SOURCE.
 $default-light-source: 16;
 
+// The icon and heading size of a state panel (empty, not found) that is the content of its page.
+$page-state-icon-frame-size: 7rem;
+$page-state-icon-size: 56px;
+$page-state-heading-font: var(--mat-sys-title-large);
+
 // The outer container of a routed page. `.admin-content` / `.selfservice-content-container`
 // (layout.component.scss) are size containers, so 100cq* is whatever the toolbars, the
 // self-service drawer and the region's own padding leave over. With border-box the caps measure

@@ -34,17 +34,21 @@ $two-columns: 832px;
   }
 }
 
-// The pre-data state has no columns to size it, so it takes the width of the loaded page with a side column, just
-// centering the spinner in it meanwhile.
-.details-container--loading {
-  align-items: center;
-  justify-content: center;
+// The pre-data and not-found states have no columns to size them, so they take the width of the loaded page with a
+// side column.
+.details-container--loading,
+.details-container--not-found {
   min-height: 15rem;
   width: table.details-panel-width(m, xs);
 
   @container (min-width: #{$three-columns}) {
     width: table.details-panel-width(m, m, xs);
   }
+}
+
+.details-container--loading {
+  align-items: center;
+  justify-content: center;
 }
 
 .details-header h3 {

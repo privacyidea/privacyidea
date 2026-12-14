@@ -30,7 +30,7 @@ import {
   ViewChildren
 } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
-import { MatError, MatFormField, MatSuffix } from "@angular/material/form-field";
+import { MatError, MatFormField, MatLabel, MatSuffix } from "@angular/material/form-field";
 import { MatIcon } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatOption, MatSelect } from "@angular/material/select";
@@ -39,6 +39,7 @@ import { ClearButtonComponent } from "@components/shared/clear-button/clear-butt
 import { EventConditionMultiValue, EventService } from "@services/event/event.service";
 import { labeledOptions, LabeledValue } from "@utils/value-label.utils";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 
 // These conditions keep their raw values: they are literally "True"/"False", not a yes/no or on/off.
 const RAW_VALUE_CONDITIONS: readonly string[] = ["result_value", "result_status"];
@@ -49,6 +50,7 @@ const RAW_VALUE_CONDITIONS: readonly string[] = ["result_value", "result_status"
     TooltipAriaLabelDirective,
     MatFormField,
     MatIcon,
+    MatLabel,
     MatIconButton,
     MatInput,
     MatOption,
@@ -56,7 +58,8 @@ const RAW_VALUE_CONDITIONS: readonly string[] = ["result_value", "result_status"
     MatTooltip,
     MatError,
     MatSuffix,
-    ClearButtonComponent
+    ClearButtonComponent,
+    ErrorStateDirective
   ],
   templateUrl: "./event-condition-list.component.html",
   styleUrl: "./event-condition-list.component.scss"
@@ -72,6 +75,8 @@ export class EventConditionListComponent {
   inputName = input<string>("");
   focusConditionName = input<string | null>(null);
   toolTipText = input<string>("");
+  /** Set after a refused save: an empty value then shows its error, also when the user has not touched it. */
+  revealEmpty = input<boolean>(false);
   newConditionValue = output<{ conditionName: string; conditionValue: string | string[] }>();
   actionButtonClicked = output<{ conditionName: string; conditionValue: string | string[] }>();
   editConditions = linkedSignal(() => {
@@ -116,6 +121,12 @@ export class EventConditionListComponent {
       this.focusInputByConditionName(conditionName);
     }
   });
+
+  /** True while the condition has no value, a multi condition also with an empty list. */
+  isConditionEmpty(conditionName: string): boolean {
+    const value = this.editConditions()[conditionName];
+    return Array.isArray(value) ? value.length === 0 : (value ?? "") === "";
+  }
 
   getMultiValues(value: string | string[]): string[] {
     if (typeof value === "string") {

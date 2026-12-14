@@ -108,6 +108,18 @@ describe("NewCaConnectorComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("keeps Save enabled on a new connector and focuses the first required field on click", async () => {
+    const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    await flush(fixture);
+    await fixture.whenStable();
+
+    expect(caConnectorServiceMock.postCaConnector).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(inputOf(fixture, "MyConnector1"));
+  });
+
   it("should initialize form with local type by default", () => {
     expect(component.caConnectorModel().type).toBe("local");
     // cacert is required when type is local
@@ -353,13 +365,27 @@ describe("NewCaConnectorComponent", () => {
         await flush(fixture);
       });
 
-      it("is disabled until hostname and port are valid", async () => {
-        expect(loadCasButton(fixture).disabled).toBe(true);
+      it("can be loaded only once hostname and port are valid", async () => {
+        expect(component.canLoadAvailableCas()).toBe(false);
+        expect(loadCasButton(fixture).disabled).toBe(false);
         await typeInto(fixture, inputOf(fixture, "example.net"), "ms.example");
-        expect(loadCasButton(fixture).disabled).toBe(true);
+        expect(component.canLoadAvailableCas()).toBe(false);
+        expect(loadCasButton(fixture).disabled).toBe(false);
         await typeInto(fixture, inputOf(fixture, "1234"), "443");
         expect(component.canLoadAvailableCas()).toBe(true);
         expect(loadCasButton(fixture).disabled).toBe(false);
+      });
+
+      it("keeps Get Available CAs enabled without a hostname, loads nothing and focuses the hostname", async () => {
+        caConnectorServiceMock.getCaSpecificOptions.mockClear();
+        expect(loadCasButton(fixture).disabled).toBe(false);
+
+        loadCasButton(fixture).click();
+        await flush(fixture);
+        await fixture.whenStable();
+
+        expect(caConnectorServiceMock.getCaSpecificOptions).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(inputOf(fixture, "example.net"));
       });
 
       it("requests the CAs when clicked", async () => {
@@ -374,14 +400,14 @@ describe("NewCaConnectorComponent", () => {
         expect(component.availableCas()).toEqual(["CA1", "CA2"]);
       });
 
-      it("stays disabled while the port holds text the browser cannot parse", async () => {
+      it("cannot be loaded while the port holds text the browser cannot parse", async () => {
         await typeInto(fixture, inputOf(fixture, "example.net"), "ms.example");
         await typeInto(fixture, inputOf(fixture, "1234"), "443");
         const port = inputOf(fixture, "1234");
         jest.spyOn(port, "validity", "get").mockReturnValue({ badInput: true } as ValidityState);
         await typeInto(fixture, port, "");
         expect(component.canLoadAvailableCas()).toBe(false);
-        expect(loadCasButton(fixture).disabled).toBe(true);
+        expect(loadCasButton(fixture).disabled).toBe(false);
       });
 
       it("does not request the CAs for an invalid form", () => {
@@ -661,5 +687,29 @@ describe("NewCaConnectorComponent edit mode of a Microsoft connector", () => {
     await flush(fixture);
     expect(component.caConnectorModel().hostname).toBe("other");
     expect(component.hasChanges).toBe(false);
+  });
+  describe("stored boolean strings", () => {
+    const load = async (stored: string) => {
+      caConnectorServiceMock.caConnectors.set([
+        { ...msConnector, data: { ...msConnector.data, http_proxy: stored, use_ssl: stored } }
+      ]);
+      await flush(fixture);
+    };
+
+    it.each(["False", "0", ""])("shows http_proxy and use_ssl stored as %p as unchecked", async (stored) => {
+      await load(stored);
+      expect(component.caConnectorModel().http_proxy).toBe(false);
+      expect(component.caConnectorModel().use_ssl).toBe(false);
+      expect(checkboxInput(fixture, "Use HTTP proxy").checked).toBe(false);
+      expect(checkboxInput(fixture, "Use SSL").checked).toBe(false);
+    });
+
+    it.each(["True", "1"])("shows http_proxy and use_ssl stored as %p as checked (guard)", async (stored) => {
+      await load(stored);
+      expect(component.caConnectorModel().http_proxy).toBe(true);
+      expect(component.caConnectorModel().use_ssl).toBe(true);
+      expect(checkboxInput(fixture, "Use HTTP proxy").checked).toBe(true);
+      expect(checkboxInput(fixture, "Use SSL").checked).toBe(true);
+    });
   });
 });

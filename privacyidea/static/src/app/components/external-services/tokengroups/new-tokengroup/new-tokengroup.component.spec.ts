@@ -78,6 +78,20 @@ describe("NewTokengroupComponent", () => {
     expect(component.tokengroupModel().groupname).toBe("");
   });
 
+  it("keeps Save enabled on a new token group and focuses the identifier on click", async () => {
+    const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokengroupServiceMock.postTokengroup).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[placeholder="myNewGroup"]'));
+  });
+
   it("should call save when form is valid", async () => {
     component.tokengroupModel.update((m) => ({
       ...m,

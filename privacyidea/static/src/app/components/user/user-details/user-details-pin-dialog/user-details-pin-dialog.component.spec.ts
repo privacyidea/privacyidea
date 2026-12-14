@@ -86,13 +86,31 @@ describe("UserDetailsPinDialogComponent", () => {
     expect(component.pinForm.pinRepeat().dirty()).toBe(true);
   });
 
-  it('should disable "assign" when PINs do not match', async () => {
+  it('should not close on "assign" when PINs do not match', async () => {
     const [pin, repeat] = inputs();
     await type(pin, "1234");
     await type(repeat, "4321");
 
     expect(kinds()).toEqual([ERR.pinMismatch]);
-    expect(confirmButton().disabled).toBe(true);
+    expect(component.pinForm().valid()).toBe(false);
+    confirmButton().click();
+    await flush();
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+  });
+
+  it("keeps Assign enabled on a mismatch and focuses the repeat field on confirm", async () => {
+    const [pin, repeat] = inputs();
+    await type(pin, "1234");
+    await type(repeat, "4321");
+
+    expect(confirmButton().disabled).toBe(false);
+    confirmButton().click();
+    await flush();
+
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+    expect(component.pinForm.pinRepeat().touched()).toBe(true);
+    expect(el.querySelector("mat-error")?.textContent).toContain("PINs do not match");
+    expect(document.activeElement).toBe(repeat);
   });
 
   it('should enable "assign" when PINs match', async () => {
@@ -111,7 +129,10 @@ describe("UserDetailsPinDialogComponent", () => {
     await type(pin, "12345");
 
     expect(kinds()).toEqual([ERR.pinMismatch]);
-    expect(confirmButton().disabled).toBe(true);
+    expect(component.pinForm().valid()).toBe(false);
+    confirmButton().click();
+    await flush();
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
   });
 
   it("shows the mismatch message once the repeat is touched, also when the repeat is empty", async () => {
