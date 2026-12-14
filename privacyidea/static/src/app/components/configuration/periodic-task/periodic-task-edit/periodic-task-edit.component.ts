@@ -62,8 +62,8 @@ import {
 import { SystemService } from "@services/system/system.service";
 import { deepCopy } from "@utils/deep-copy.utils";
 import { ERR, identifierName, requiredNonEmptyArray } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
+import { isTrue } from "@utils/parse-boolean-value";
 import { firstValueFrom } from "rxjs";
 
 /** The edited task. `ordering` is `null` while the number input is empty. */
@@ -108,9 +108,9 @@ export class PeriodicTaskEditComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   protected readonly Object = Object;
-  protected readonly parseBooleanValue = parseBooleanValue;
   protected readonly hasError = hasError;
   protected readonly clearField = clearField;
   protected readonly ERR = ERR;
@@ -206,6 +206,12 @@ export class PeriodicTaskEditComponent implements OnDestroy {
     return Object.prototype.hasOwnProperty.call(this.editTask().options, key);
   }
 
+  /** A bool option is on when its stored value reads as true, any other option is on while its key is present. */
+  isOptionChecked(key: string, opt: PeriodicTaskOption): boolean {
+    if (!this.isOptionSet(key)) return false;
+    return opt.type === "bool" ? isTrue(this.editTask().options[key]) : true;
+  }
+
   isDateValue(value: string): boolean {
     if (value === "") return false;
     return !Number.isNaN(Date.parse(value));
@@ -250,7 +256,7 @@ export class PeriodicTaskEditComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.canSave()) {
-      await touchAll(this.editTaskForm);
+      this.revealInvalid(this.editTaskForm);
       return false;
     }
     try {

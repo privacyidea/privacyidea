@@ -107,11 +107,27 @@ describe("YubikeyConfigComponent", () => {
       await create({}, []);
     });
 
-    it("starts with the Add button disabled and no error", () => {
-      expect(addButton().disabled).toBe(true);
+    it("starts with the Add button enabled and no error", () => {
+      expect(addButton().disabled).toBe(false);
       expect(errors()).toEqual([]);
       expect(generateCheckbox().checked).toBe(true);
       expect(keyInput().disabled).toBe(true);
+    });
+
+    it("keeps Add enabled with an empty API ID and shows its error on click", async () => {
+      // The user opens the panel before reaching Add.
+      (fixture.nativeElement.querySelector("mat-expansion-panel-header") as HTMLElement).click();
+      await flush();
+      const emitted = jest.spyOn(component.yubikeyCreateNewKey, "emit");
+      expect(errors()).toEqual([]);
+      expect(addButton().disabled).toBe(false);
+
+      addButton().click();
+      await flush();
+
+      expect(emitted).not.toHaveBeenCalled();
+      expect(errors()).toEqual(["Client ID is required."]);
+      expect(document.activeElement).toBe(idInput());
     });
 
     it("enables the Add button for a valid client ID", async () => {
@@ -128,7 +144,7 @@ describe("YubikeyConfigComponent", () => {
       await flush();
 
       expect(errors()).toEqual(["Client ID is required."]);
-      expect(addButton().disabled).toBe(true);
+      expect(addButton().disabled).toBe(false);
     });
 
     it("rejects a client ID with characters other than alphanumerics, dots, underscores and hyphens", async () => {
@@ -137,7 +153,7 @@ describe("YubikeyConfigComponent", () => {
       await flush();
 
       expect(errors()).toEqual(["Invalid characters. Only alphanumeric, dots, underscores and hyphens are allowed."]);
-      expect(addButton().disabled).toBe(true);
+      expect(addButton().disabled).toBe(false);
     });
 
     it("accepts alphanumerics, dots, underscores and hyphens", async () => {

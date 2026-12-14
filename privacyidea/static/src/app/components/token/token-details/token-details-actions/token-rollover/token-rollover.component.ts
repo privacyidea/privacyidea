@@ -120,7 +120,7 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
     const enrollmentArgs = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`
       );
       return;
     }

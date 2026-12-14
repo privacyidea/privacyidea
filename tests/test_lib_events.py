@@ -24,7 +24,8 @@ from werkzeug.test import EnvironBuilder
 from privacyidea.lib.audit import getAudit
 from privacyidea.lib.config import get_config_object
 from privacyidea.lib.container import (init_container, find_container_by_serial, get_all_containers,
-                                       delete_container_by_serial, add_token_to_container, create_endpoint_url)
+                                       delete_container_by_serial, add_token_to_container, create_endpoint_url,
+                                       find_container_for_token)
 from privacyidea.lib.containers.container_info import TokenContainerInfoData, PI_INTERNAL
 from privacyidea.lib.counter import increase as counter_increase
 from privacyidea.lib.error import ResourceNotFoundError, ConfigAdminError
@@ -3274,6 +3275,74 @@ class ContainerEventTestCase(MyTestCase):
         self.assertEqual("{now}+2h {does_not_exist}", infos.get("raw"))
 
         container.delete()
+
+    def test_12_set_states_ignores_unticked_options(self):
+        container_serial = init_container({"type": "generic"})["container_serial"]
+        container = find_container_by_serial(container_serial)
+        try:
+            options = self.setup_request(container_serial=container_serial)
+            # Stored option values are strings, an unticked checkbox is saved as "False"
+            options["handler_def"]["options"] = {"active": "False", "lost": "True"}
+
+            ContainerEventHandler().do(C_ACTION_TYPE.SET_STATES, options=options)
+
+            self.assertEqual(["lost"], sorted(container.get_states()))
+        finally:
+            container.delete()
+
+    def test_13_add_states_ignores_unticked_options(self):
+        container_serial = init_container({"type": "generic"})["container_serial"]
+        container = find_container_by_serial(container_serial)
+        try:
+            options = self.setup_request(container_serial=container_serial)
+            options["handler_def"]["options"] = {"disabled": "False"}
+
+            ContainerEventHandler().do(C_ACTION_TYPE.ADD_STATES, options=options)
+
+            self.assertNotIn("disabled", container.get_states())
+        finally:
+            container.delete()
+
+    def test_14_init_container_ignores_unticked_user(self):
+        self.setUp_user_realms()
+        options = self.setup_request()
+        options["request"].User = User("cornelius", self.realm1)
+        # Stored option values are strings, an unticked checkbox is saved as "False"
+        options["handler_def"]["options"] = {"type": "yubikey", "user": "False"}
+
+        existing = {container.serial for container in get_all_containers(ctype="yubikey")["containers"]}
+        try:
+            ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
+
+            new_containers = [container for container in get_all_containers(ctype="yubikey")["containers"]
+                              if container.serial not in existing]
+            self.assertEqual(1, len(new_containers))
+            self.assertEqual([], new_containers[0].get_users())
+        finally:
+            for container in get_all_containers(ctype="yubikey")["containers"]:
+                if container.serial not in existing:
+                    container.delete()
+
+    def test_15_init_container_ignores_unticked_token(self):
+        options = self.setup_request()
+        token_serial = "SPASS15"
+        token = init_token({"serial": token_serial, "type": "spass"})
+        existing = {container.serial for container in get_all_containers(ctype="generic")["containers"]}
+        try:
+            options["request"].all_data["serial"] = token_serial
+            options["handler_def"]["options"] = {"type": "generic", "token": "False"}
+
+            ContainerEventHandler().do(C_ACTION_TYPE.INIT, options=options)
+
+            new_containers = [container for container in get_all_containers(ctype="generic")["containers"]
+                              if container.serial not in existing]
+            self.assertEqual(1, len(new_containers))
+            self.assertIsNone(find_container_for_token(token_serial))
+        finally:
+            for container in get_all_containers(ctype="generic")["containers"]:
+                if container.serial not in existing:
+                    container.delete()
+            token.delete_token()
 
     def test_10_unregister(self):
         # create container

@@ -95,18 +95,24 @@ describe("TokenCompleteEnrollmentTwoStepComponent", () => {
     expect(enrollmentData.componentInstance.tokenType()).toBe("totp");
   });
 
-  it("should disable enroll action if input is invalid", () => {
+  it("keeps the enroll action enabled while the input is empty", () => {
     component.clientPart.set("");
     fixture.detectChanges();
-    expect(component.invalidInputSignal()).toBe(true);
-    expect(component.actions()[0].disabled).toBe(true);
+    expect(component.actions()[0].disabled).toBe(false);
   });
 
-  it("should enable enroll action if input is valid", () => {
-    component.clientPart.set("SOMEKEY");
+  it("sends no request and reveals the empty input when Enroll is chosen", async () => {
+    mockTokenService.enrollToken = jest.fn();
+    component.clientPart.set("");
+    component.onAction("enroll");
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(component.invalidInputSignal()).toBe(false);
-    expect(component.actions()[0].disabled).toBe(false);
+
+    expect(mockTokenService.enrollToken).not.toHaveBeenCalled();
+    expect(host.flow.sendStepRequest).not.toHaveBeenCalled();
+    expect(component.clientPartForm().touched()).toBe(true);
+    expect(component.clientPartForm().valid()).toBe(false);
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("Client part is required.");
   });
 
   it("offers only Enroll; the dialog around it offers the way out", () => {

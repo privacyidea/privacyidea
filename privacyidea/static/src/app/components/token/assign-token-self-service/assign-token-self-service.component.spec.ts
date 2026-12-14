@@ -88,9 +88,9 @@ describe("AssignTokenSelfServiceComponent (no zone.js)", () => {
     expect(TestBed.inject(ContentService).tokenSelected).toHaveBeenCalledWith(serial);
   });
 
-  it("starts with the Assign button disabled until a serial is entered", () => {
+  it("starts with assigning blocked until a serial is entered", () => {
     expect(component.canAssign()).toBe(false);
-    expect(assignButton().disabled).toBe(true);
+    expect(assignButton().disabled).toBe(false);
 
     typeInto(serialInput(), "TKN-1");
 
@@ -98,10 +98,23 @@ describe("AssignTokenSelfServiceComponent (no zone.js)", () => {
     expect(assignButton().disabled).toBe(false);
   });
 
+  it("keeps Assign enabled without a serial and focuses the serial on click", async () => {
+    expect(assignButton().disabled).toBe(false);
+
+    assignButton().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokenService.assignUser).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(serialInput());
+  });
+
   it("rejects a whitespace-only serial", () => {
     typeInto(serialInput(), "   ");
     expect(component.serialForm().valid()).toBe(false);
-    expect(assignButton().disabled).toBe(true);
+    expect(component.canAssign()).toBe(false);
   });
 
   it("does not assign without a serial and shows the serial error", () => {
@@ -120,7 +133,7 @@ describe("AssignTokenSelfServiceComponent (no zone.js)", () => {
     typeInto(repeat, "4321");
 
     expect(component.canAssign()).toBe(false);
-    expect(assignButton().disabled).toBe(true);
+    expect(assignButton().disabled).toBe(false);
 
     component.assignUserToToken();
     fixture.detectChanges();

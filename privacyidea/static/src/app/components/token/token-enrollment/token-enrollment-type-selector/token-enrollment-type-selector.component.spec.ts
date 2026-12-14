@@ -70,15 +70,15 @@ describe("TokenEnrollmentTypeSelectorComponent", () => {
       expect(selectInstance.options.length).toBe(tokenService.tokenTypeOptions().length);
     });
 
-    it("enroll button is disabled when formInvalid is true", () => {
-      fixture.componentRef.setInput("formInvalid", true);
+    it("enroll button is disabled when enrollBlocked is true", () => {
+      fixture.componentRef.setInput("enrollBlocked", true);
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
       expect(button.disabled).toBe(true);
     });
 
     it("enroll button is disabled while the enrollment request runs", () => {
-      fixture.componentRef.setInput("formInvalid", false);
+      fixture.componentRef.setInput("enrollBlocked", false);
       fixture.componentRef.setInput("enrolling", true);
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
@@ -86,7 +86,7 @@ describe("TokenEnrollmentTypeSelectorComponent", () => {
     });
 
     it("shows the reason on the enroll button while the enrollment is blocked", () => {
-      fixture.componentRef.setInput("formInvalid", true);
+      fixture.componentRef.setInput("enrollBlocked", true);
       fixture.componentRef.setInput("enrollBlockedReason", "needs privacyideaserver_read");
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
@@ -107,8 +107,8 @@ describe("TokenEnrollmentTypeSelectorComponent", () => {
       expect(tooltip.disabled).toBe(true);
     });
 
-    it("enroll button is enabled when form is valid and a token type is selected", () => {
-      fixture.componentRef.setInput("formInvalid", false);
+    it("enroll button is enabled when the enrollment is not blocked and a token type is selected", () => {
+      fixture.componentRef.setInput("enrollBlocked", false);
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
       expect(button.disabled).toBe(false);

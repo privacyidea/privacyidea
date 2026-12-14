@@ -18,7 +18,7 @@
  **/
 import { Injectable } from "@angular/core";
 import { TokenDetails } from "@services/token/token.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
 import {
   BaseApiPayloadMapper,
   TokenApiPayloadMapper,
@@ -63,7 +63,7 @@ export class SmsApiPayloadMapper extends BaseApiPayloadMapper implements TokenAp
       type: "sms",
       ...(payload["sms.identifier"] !== undefined && { smsGateway: payload["sms.identifier"] }),
       ...(payload.phone !== undefined && { phoneNumber: payload.phone }),
-      ...(payload.dynamic_phone !== undefined && { readNumberDynamically: parseBooleanValue(payload.dynamic_phone) })
+      ...(payload.dynamic_phone !== undefined && { readNumberDynamically: isTrue(payload.dynamic_phone) })
     };
   }
 
@@ -73,7 +73,7 @@ export class SmsApiPayloadMapper extends BaseApiPayloadMapper implements TokenAp
       type: "sms",
       smsGateway: details.info?.["sms.identifier"] ?? undefined,
       phoneNumber: details.info?.phone ?? "",
-      readNumberDynamically: parseBooleanValue(details.info?.dynamic_phone ?? false)
+      readNumberDynamically: isTrue(details.info?.dynamic_phone ?? false)
     };
   }
 }
