@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { assert } from "./assert";
-import { isChecked, parseBooleanValue } from "./parse-boolean-value";
+import { isTrue, parseBooleanValue, withBooleanKeys } from "./parse-boolean-value";
 
 jest.mock("./assert", () => ({
   assert: jest.fn((condition: boolean, message?: string) => {
@@ -108,21 +108,53 @@ describe("parseBooleanValue", () => {
     expect(assert).toHaveBeenCalledWith(false, errMsg);
   });
 
-  it("should evaluate isChecked correctly for various inputs", () => {
+  it("should evaluate isTrue correctly for various inputs", () => {
     // truthy
-    expect(isChecked(true)).toBe(true);
-    expect(isChecked("True")).toBe(true);
-    // Note: component treats only capital "True" as true
-    expect(isChecked("true")).toBe(false);
-    expect(isChecked("1")).toBe(true);
-    expect(isChecked(1)).toBe(true);
+    expect(isTrue(true)).toBe(true);
+    expect(isTrue("True")).toBe(true);
+    expect(isTrue("true")).toBe(true);
+    expect(isTrue("TRUE")).toBe(true);
+    expect(isTrue("1")).toBe(true);
+    expect(isTrue(1)).toBe(true);
 
     // falsy
-    expect(isChecked(false)).toBe(false);
-    expect(isChecked("False")).toBe(false);
-    expect(isChecked("0")).toBe(false);
-    expect(isChecked(0)).toBe(false);
-    expect(isChecked(undefined)).toBe(false);
-    expect(isChecked(null)).toBe(false);
+    expect(isTrue(false)).toBe(false);
+    expect(isTrue("False")).toBe(false);
+    expect(isTrue("0")).toBe(false);
+    expect(isTrue(0)).toBe(false);
+    expect(isTrue(undefined)).toBe(false);
+    expect(isTrue(null)).toBe(false);
+
+    // anything else the server does not read as true
+    expect(isTrue("")).toBe(false);
+    expect(isTrue("yes")).toBe(false);
+    expect(isTrue("tRuE")).toBe(false);
+    expect(isTrue(" true")).toBe(false);
+    expect(isTrue(2)).toBe(false);
+  });
+});
+
+describe("withBooleanKeys", () => {
+  it("should convert the selected keys with isTrue", () => {
+    const result = withBooleanKeys({ a: "False", b: "true", c: "1", d: "0" }, () => true);
+    expect(result).toEqual({ a: false, b: true, c: true, d: false });
+  });
+
+  it("should keep the keys that are not selected", () => {
+    const result = withBooleanKeys({ flag: "False", text: "False" }, (key) => key === "flag");
+    expect(result).toEqual({ flag: false, text: "False" });
+  });
+
+  it("should keep a value that is undefined", () => {
+    const result = withBooleanKeys({ flag: undefined as string | undefined }, () => true);
+    expect(result).toEqual({ flag: undefined });
+    expect(Object.keys(result)).toEqual(["flag"]);
+  });
+
+  it("should hand the key and the value to the predicate", () => {
+    const isBoolean = jest.fn().mockReturnValue(false);
+    withBooleanKeys({ a: "x", b: "y" }, isBoolean);
+    expect(isBoolean).toHaveBeenCalledWith("a", "x");
+    expect(isBoolean).toHaveBeenCalledWith("b", "y");
   });
 });

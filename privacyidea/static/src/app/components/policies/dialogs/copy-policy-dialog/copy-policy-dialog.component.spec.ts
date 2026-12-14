@@ -19,7 +19,10 @@
 
 import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { FormField } from "@angular/forms/signals";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatInputModule } from "@angular/material/input";
 import { By } from "@angular/platform-browser";
 import { DialogAction } from "@models/dialog";
 import { PolicyDetail, PolicyService } from "@services/policies/policies.service";
@@ -63,7 +66,7 @@ describe("CopyPolicyDialogComponent", () => {
     })
       .overrideComponent(CopyPolicyDialogComponent, {
         set: {
-          imports: [MockDialogWrapperComponent]
+          imports: [MockDialogWrapperComponent, FormField, MatFormFieldModule, MatInputModule]
         }
       })
       .compileComponents();
@@ -120,12 +123,13 @@ describe("CopyPolicyDialogComponent", () => {
       expect(component.nameField().valid()).toBe(false);
     });
 
-    it("should show the invalid characters error at once and disable the confirm action", () => {
+    it("should show the invalid characters error at once and keep the confirm action enabled", () => {
       component.nameSignal.set("a b");
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("invalid characters");
-      expect(component.actions()[0].disabled).toBe(true);
+      expect(component.isInvalid()).toBe(true);
+      expect(component.actions()[0].disabled).toBeFalsy();
     });
 
     it("should accept alphanumerics, dots, underscores and hyphens", () => {
@@ -221,12 +225,13 @@ describe("CopyPolicyDialogComponent", () => {
   });
 
   describe("2. UI Actions State", () => {
-    it("should disable confirm/submit action when the form is invalid", () => {
+    it("should keep the confirm/submit action enabled when the form is invalid", () => {
       component.nameSignal.set(initialPolicyName);
       fixture.detectChanges();
 
       const submitAction = component.actions().find((a) => a.value === "submit");
-      expect(submitAction?.disabled).toBe(true);
+      expect(component.isInvalid()).toBe(true);
+      expect(submitAction?.disabled).toBeFalsy();
     });
 
     it("should enable confirm/submit action when the form is valid", () => {
@@ -234,17 +239,18 @@ describe("CopyPolicyDialogComponent", () => {
       fixture.detectChanges();
 
       const submitAction = component.actions().find((a) => a.value === "submit");
-      expect(submitAction?.disabled).toBe(false);
+      expect(submitAction?.disabled).toBeFalsy();
     });
   });
 
   describe("2b. UI Actions State on collision", () => {
-    it("should disable confirm/submit action when the name is taken", () => {
+    it("should keep the confirm/submit action enabled when the name is taken", () => {
       component.nameSignal.set("Other_Policy");
       fixture.detectChanges();
 
       const submitAction = component.actions().find((a) => a.value === "submit");
-      expect(submitAction?.disabled).toBe(true);
+      expect(component.isInvalid()).toBe(true);
+      expect(submitAction?.disabled).toBeFalsy();
     });
   });
 
@@ -257,18 +263,25 @@ describe("CopyPolicyDialogComponent", () => {
       expect(dialogRef.close).toHaveBeenCalledWith(newName);
     });
 
-    it("should return null on submit if the form is invalid", () => {
+    it("keeps the dialog open and focuses the name when confirming an invalid name", async () => {
       component.nameSignal.set(initialPolicyName);
+      fixture.detectChanges();
 
       component.onAction("submit");
-      expect(dialogRef.close).toHaveBeenCalledWith(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRef.close).not.toHaveBeenCalled();
+      expect(component.nameField().touched()).toBe(true);
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector("input"));
     });
 
-    it("should return null on submit if the name is already taken", () => {
+    it("should keep the dialog open on submit if the name is already taken", () => {
       component.nameSignal.set("Other_Policy");
 
       component.onAction("submit");
-      expect(dialogRef.close).toHaveBeenCalledWith(null);
+      expect(dialogRef.close).not.toHaveBeenCalled();
     });
 
     it("should return null when action value is null (cancel/close)", () => {

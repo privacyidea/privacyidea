@@ -131,6 +131,28 @@ describe("MachineResolverLdapTabComponent", () => {
     });
   });
 
+  describe("stored boolean strings", () => {
+    it.each(["0", "False", "false"])(
+      "shows TLS_VERIFY %p as an unchecked checkbox with a disabled CA file",
+      async (stored) => {
+        await setData({ ...completeData(), TLS_VERIFY: stored } as LdapMachineResolverData);
+        expect(checkbox(0).checked).toBe(false);
+        expect(component.ldapForm.TLS_CA_FILE().disabled()).toBe(true);
+      }
+    );
+
+    it.each(["1", "True"])("shows TLS_VERIFY %p as a checked checkbox with an enabled CA file", async (stored) => {
+      await setData({ ...completeData(), TLS_VERIFY: stored } as LdapMachineResolverData);
+      expect(checkbox(0).checked).toBe(true);
+      expect(component.ldapForm.TLS_CA_FILE().disabled()).toBe(false);
+    });
+
+    it.each(["1", "true"])("shows NOREFERRALS %p as a checked checkbox", async (stored) => {
+      await setData({ ...completeData(), NOREFERRALS: stored } as unknown as LdapMachineResolverData);
+      expect(checkbox(1).checked).toBe(true);
+    });
+  });
+
   describe("validity", () => {
     it("is invalid while a required field is empty", () => {
       expect(component.isValid()).toBe(false);

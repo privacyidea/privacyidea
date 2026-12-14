@@ -36,6 +36,10 @@
 
 .not-selected {
   color: gray;
+
+  &.file-missing {
+    color: var(--mat-sys-error);
+  }
 }
 
 .file-input {

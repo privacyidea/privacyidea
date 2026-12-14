@@ -124,6 +124,24 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(assignCheckbox().checked).toBe(true);
     });
 
+    it.each(["True", 1])("the assign-to-user checkbox shows a stored user flag %p as ticked", (stored) => {
+      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: stored });
+      fixture.detectChanges();
+
+      expect(component.userAssign()).toBe(true);
+      expect(assignCheckbox().checked).toBe(true);
+      expect(component.hasCheckboxChanges()).toBe(false);
+    });
+
+    it("the assign-to-user checkbox shows a stored user flag False as unticked", () => {
+      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: "False" });
+      fixture.detectChanges();
+
+      expect(component.userAssign()).toBe(false);
+      expect(assignCheckbox().checked).toBe(false);
+      expect(component.hasCheckboxChanges()).toBe(false);
+    });
+
     it("the assign-to-user checkbox follows a new payload", () => {
       fixture.detectChanges();
       assignCheckbox().click();
@@ -324,6 +342,20 @@ describe("TemplateAddedTokenRowComponent", () => {
 
       expect(openSpy).toHaveBeenCalled();
       expect(scrollSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    });
+
+    it("touches the fields of its token type when scrolled into view as invalid", () => {
+      fixture.detectChanges();
+      (fixture.debugElement.nativeElement as HTMLElement).scrollIntoView = jest.fn();
+      const markFieldsTouched = jest.fn();
+      Object.defineProperty(component, "enrollSwitch", {
+        value: () => ({ currentStrategy: () => ({ markFieldsTouched }) }),
+        configurable: true
+      });
+
+      component.scrollIntoView();
+
+      expect(markFieldsTouched).toHaveBeenCalled();
     });
   });
 });

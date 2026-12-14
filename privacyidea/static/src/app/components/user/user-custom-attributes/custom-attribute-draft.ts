@@ -18,6 +18,8 @@
  **/
 import { computed, effect, inject, signal } from "@angular/core";
 import { form, validate } from "@angular/forms/signals";
+import { touchAll } from "@utils/form-state.utils";
+import { markRequired } from "@utils/form-rules.utils";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { firstValueFrom } from "rxjs";
 
@@ -43,6 +45,8 @@ export class CustomAttributeDraft {
   readonly keyMode = signal<"select" | "input">("select");
   // The empty row for a new attribute is shown only after the add button was clicked.
   readonly isAdding = signal(false);
+  // Set once a save of the new row was refused for a missing key or value, so the empty fields show their error.
+  readonly addAttempted = signal(false);
 
   readonly valueOptions = computed<string[]>(() => {
     const map = this.attributeSetMap();
@@ -80,9 +84,10 @@ export class CustomAttributeDraft {
     const opts = this.editValueOptions();
     return opts.includes("*") || opts.length === 0;
   });
-  readonly editValueForm = form(this.editValue, (f) =>
-    validate(f, (ctx) => (ctx.value().trim() ? [] : [{ kind: "required" }]))
-  );
+  readonly editValueForm = form(this.editValue, (f) => {
+    markRequired(f);
+    validate(f, (ctx) => (ctx.value().trim() ? [] : [{ kind: "required" }]));
+  });
   readonly canSaveEdit = computed<boolean>(() => this.editingKey() !== null && this.editValueForm().valid());
   readonly hasChanges = computed(() => this.hasInput() || this.editingKey() !== null);
   readonly hasValidChanges = computed(() =>
@@ -120,7 +125,11 @@ export class CustomAttributeDraft {
   async saveEdit(): Promise<boolean> {
     const key = this.editingKey();
     const value = this.editValue().trim();
-    if (!key || !value) return false;
+    if (!key) return false;
+    if (!value) {
+      void touchAll(this.editValueForm);
+      return false;
+    }
 
     if (!(await this.setAttribute(key, value))) return false;
     this.cancelEdit();
@@ -139,6 +148,7 @@ export class CustomAttributeDraft {
 
   clearInput() {
     this.isAdding.set(false);
+    this.addAttempted.set(false);
     this.addKeyInput.set("");
     this.addValueInput.set("");
     this.selectedKey.set(null);
@@ -159,7 +169,10 @@ export class CustomAttributeDraft {
     const key = this.key();
     const value = this.value();
 
-    if (!key || !value) return false;
+    if (!key || !value) {
+      this.addAttempted.set(true);
+      return false;
+    }
 
     if (!(await this.setAttribute(key, value))) return false;
     this.clearInput();

@@ -45,7 +45,6 @@
       </mat-form-field>
       <button
         (click)="importTokens()"
-        [disabled]="!canImport()"
         class="action-button-primary button-width-m"
         mat-stroked-button>
         <mat-icon>input</mat-icon>
@@ -164,7 +163,7 @@
   </div>
 
   <div class="margin-left-16">
-    <h4 i18n="@@token.selectFile">Select File</h4>
+    <h4><span i18n="@@token.selectFile">Select File</span><span class="required-marker" aria-hidden="true">*</span></h4>
 
     <div class="input-container file-input-container">
       @if (fileName()) {
@@ -177,6 +176,8 @@
         </button>
       } @else {
         <span
+          [attr.role]="fileMissingShown() ? 'alert' : null"
+          [class.file-missing]="fileMissingShown()"
           class="file-name not-selected"
           i18n="@@token.noFileSelected"
           >No file selected yet</span
@@ -198,10 +199,12 @@
         aria-label="Select File"
         i18n-aria-label="@@token.selectFile"
         class="file-input"
+        required
         type="file" />
 
       <div>
         <button
+          #browseButton
           (click)="fileUpload.click()"
           class="action-button-secondary text-center just-center button-width-l"
           mat-stroked-button>

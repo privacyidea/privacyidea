@@ -120,9 +120,10 @@ describe("TokenTableSelfServiceComponent", () => {
     expectsTableStateGating({ state: component.tableState });
   });
 
-  const showToken = () => {
+  const showToken = (...args: [boolean | undefined] | []) => {
+    const owns = args.length ? args[0] : true;
     authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [], role: "user" });
-    (TestBed.inject(ContainerService) as unknown as MockContainerService).containerBelongsToUser.mockReturnValue(true);
+    (TestBed.inject(ContainerService) as unknown as MockContainerService).containerBelongsToUser.mockReturnValue(owns);
     const response = MockPiResponse.fromValue<Tokens>({
       count: 1,
       current: 1,
@@ -137,6 +138,14 @@ describe("TokenTableSelfServiceComponent", () => {
     showToken();
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  });
+
+  it.each([false, undefined])("shows a container serial the user does not own as plain text (%s)", (owns) => {
+    showToken(owns);
+
+    const anchors = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("tbody a"));
+    expect(anchors.some((a) => a.textContent?.trim() === "C-1")).toBe(false);
+    expect(fixture.nativeElement.querySelector("tbody").textContent).toContain("C-1");
   });
 
   it("links the serial and the container serial to their details pages", () => {

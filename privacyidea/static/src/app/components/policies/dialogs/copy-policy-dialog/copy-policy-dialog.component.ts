@@ -27,7 +27,7 @@ import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dial
 import { DialogAction } from "@models/dialog";
 import { PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 /** Error kind of a name that equals the name of the policy being copied. */
 const NOT_CHANGED = "notChanged";
@@ -41,6 +41,7 @@ const NOT_CHANGED = "notChanged";
 })
 export class CopyPolicyDialogComponent extends AbstractDialogComponent<string, string | null> {
   private readonly policyService: PolicyServiceInterface = inject(PolicyService);
+  private readonly revealInvalid = injectRevealInvalid();
 
   readonly nameSignal = signal(this.data ?? "");
   readonly nameField = form(this.nameSignal, (f) => {
@@ -66,14 +67,13 @@ export class CopyPolicyDialogComponent extends AbstractDialogComponent<string, s
     {
       label: $localize`:@@policy.copyPolicy:Copy Policy`,
       value: "submit",
-      type: "confirm",
-      disabled: this.isInvalid()
+      type: "confirm"
     }
   ]);
 
   constructor() {
     super();
-    // Copy is disabled for an invalid name, so the reason shows while the field still has focus.
+    // An edited name shows its error while the field still has focus, not only after a click on Copy.
     effect(() => {
       if (this.nameSignal() !== this.data) {
         this.edited = true;
@@ -85,10 +85,15 @@ export class CopyPolicyDialogComponent extends AbstractDialogComponent<string, s
   }
 
   onAction(value: "submit" | null): void {
-    if (value === "submit" && !this.isInvalid()) {
-      this.close(this.nameSignal());
-    } else {
+    if (value !== "submit") {
       this.close(null);
+      return;
     }
+    // An invalid name keeps the dialog open and gets the focus, so the user can correct it.
+    if (this.isInvalid()) {
+      this.revealInvalid(this.nameField);
+      return;
+    }
+    this.close(this.nameSignal());
   }
 }

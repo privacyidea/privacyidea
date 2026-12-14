@@ -33,7 +33,6 @@ import {
 import { MatPaginator } from "@angular/material/paginator";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableDataSource } from "@angular/material/table";
-import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsActionsComponent } from "@components/container/container-details/container-details-actions/container-details-actions.component";
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
@@ -67,6 +66,7 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
 import { catchError, firstValueFrom, forkJoin, map, of } from "rxjs";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 export function formatContainerTimestamp(value: string | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
@@ -91,6 +91,7 @@ interface TokenOption {
   selector: "app-container-details",
   standalone: true,
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     DetailsInfoCardComponent,
     ContainerDetailsTokenTableComponent,
@@ -123,7 +124,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   private previousPageSize = 10;
-  private router = inject(Router);
   states = this.containerService.states;
   isEditingUser = signal(false);
   // The container details loaded when an assignment succeeded, null if none were; the form stays open until
@@ -173,6 +173,19 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.containerDetailResource.isLoading() && !this.containerDetailResource.hasValue()
   );
+  // The container does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches containers also shows the notice. The compare ignores case because the
+  // backend matches serials that way. A transient failure (network, server error) is reported by the service and
+  // keeps the page.
+  protected readonly containerNotFound = computed(() => {
+    const error = this.containerDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    if (!this.containerDetailResource.hasValue()) return false;
+    const containers = this.containerDetailResource.value()?.result?.value?.containers ?? [];
+    return containers.length !== 1 || containers[0].serial?.toLowerCase() !== this.containerSerial().toLowerCase();
+  });
   containerType = computed(() => {
     return this.containerDetails()?.type ?? "";
   });
@@ -204,16 +217,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
 
     this.previousPageSize = this.tokenService.pageSize();
     this.tokenService.pageSize.set(5);
-
-    effect(() => {
-      if (!this.containerDetailResource.hasValue()) return;
-      const res = this.containerDetailResource.value();
-      if (res && res?.result?.value?.containers.length === 0) {
-        setTimeout(() => {
-          this.router.navigateByUrl(ROUTE_PATHS.CONTAINERS);
-        });
-      }
-    });
   }
 
   protected str(value: unknown): string {
