@@ -279,6 +279,17 @@ describe("TokenDetailsAssignmentsComponent", () => {
     expect(link.getAttribute("href")).toBe("/containers/details/CONT-1");
   });
 
+  it.each([false, undefined])("shows the self-service container serial as plain text when not owned (%s)", (owns) => {
+    containerService.containerBelongsToUser.mockReturnValue(owns);
+    fixture.componentRef.setInput("selfService", true);
+    fixture.componentRef.setInput("tokenDetails", mockTokenDetails({ container_serial: "CONT-1" }));
+    fixture.detectChanges();
+
+    const row: HTMLElement = fixture.nativeElement.querySelector(".container-serial-row");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.textContent).toContain("CONT-1");
+  });
+
   describe("container input", () => {
     const input = (): HTMLInputElement | null => fixture.nativeElement.querySelector(".container-serial-row input");
 

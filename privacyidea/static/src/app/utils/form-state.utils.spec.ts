@@ -379,11 +379,13 @@ describe("form-state.utils", () => {
         expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
       });
 
-      it("names the required fields when an empty required field comes with a filled invalid one", () => {
+      it("names both when an empty required field comes with a filled invalid one", () => {
         host.reveal(host.mixedForm);
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
-        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+        expect(notification.warning).toHaveBeenCalledWith(
+          "Please fill in all required fields or correct invalid entries."
+        );
       });
 
       it("asks to correct the entries when only a filled field is invalid", () => {

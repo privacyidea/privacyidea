@@ -32,6 +32,12 @@
   min-height: 15rem;
 }
 
+// The not-found state: the same box as the loading state, so the panel keeps its size when the notice replaces the
+// spinner.
+.details-container--not-found {
+  min-height: 15rem;
+}
+
 .container-actions-bar {
   display: flex;
   flex-direction: row;

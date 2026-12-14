@@ -688,4 +688,28 @@ describe("NewCaConnectorComponent edit mode of a Microsoft connector", () => {
     expect(component.caConnectorModel().hostname).toBe("other");
     expect(component.hasChanges).toBe(false);
   });
+  describe("stored boolean strings", () => {
+    const load = async (stored: string) => {
+      caConnectorServiceMock.caConnectors.set([
+        { ...msConnector, data: { ...msConnector.data, http_proxy: stored, use_ssl: stored } }
+      ]);
+      await flush(fixture);
+    };
+
+    it.each(["False", "0", ""])("shows http_proxy and use_ssl stored as %p as unchecked", async (stored) => {
+      await load(stored);
+      expect(component.caConnectorModel().http_proxy).toBe(false);
+      expect(component.caConnectorModel().use_ssl).toBe(false);
+      expect(checkboxInput(fixture, "Use HTTP proxy").checked).toBe(false);
+      expect(checkboxInput(fixture, "Use SSL").checked).toBe(false);
+    });
+
+    it.each(["True", "1"])("shows http_proxy and use_ssl stored as %p as checked (guard)", async (stored) => {
+      await load(stored);
+      expect(component.caConnectorModel().http_proxy).toBe(true);
+      expect(component.caConnectorModel().use_ssl).toBe(true);
+      expect(checkboxInput(fixture, "Use HTTP proxy").checked).toBe(true);
+      expect(checkboxInput(fixture, "Use SSL").checked).toBe(true);
+    });
+  });
 });
