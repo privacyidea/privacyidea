@@ -111,6 +111,7 @@
     outline: 3px solid var(--mat-sys-primary);
     outline-offset: 2px;
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
   }
 
   &.resizing-invalid {
