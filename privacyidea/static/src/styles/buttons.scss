@@ -48,11 +48,13 @@ $button-low-contrast-variant: linear-gradient(
   text-decoration: none;
   padding: 10px;
   border-radius: $button-border-radius;
+  mask: var(--squircle-mask);
 }
 
 %keyword-chip {
   background-color: var(--mat-sys-surface-container-low);
   border-radius: $button-border-radius;
+  mask: var(--squircle-mask);
   height: $keyword-height;
   margin: 3px;
   box-shadow: none;
@@ -62,6 +64,7 @@ $button-low-contrast-variant: linear-gradient(
 .login-btn {
   @extend %linkish-btn;
   --mdc-extended-fab-container-shape: var(--border-radius);
+  mask: var(--squircle-mask);
   color: var(--mat-sys-on-primary);
   background: var(--mat-sys-primary);
   box-shadow: var(--elevation-3);
@@ -78,6 +81,7 @@ $button-low-contrast-variant: linear-gradient(
 .reset-btn {
   @extend %linkish-btn;
   --mdc-extended-fab-container-shape: var(--border-radius);
+  mask: var(--squircle-mask);
   color: var(--mat-sys-on-surface-variant);
   background: $grad-surface;
   box-shadow: var(--elevation-3);
@@ -184,6 +188,7 @@ $button-low-contrast-variant: linear-gradient(
   width: 48px;
   color: var(--mat-sys-on-surface);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   box-shadow: var(--elevation-5);
 }
 
@@ -203,6 +208,7 @@ $button-low-contrast-variant: linear-gradient(
     )
   );
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   padding: 8px 16px;
   border: 1px solid var(--mat-sys-outline);
   background-color: var(--mat-sys-surface);
@@ -213,6 +219,7 @@ $button-low-contrast-variant: linear-gradient(
 
 %action-button-base {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   border-style: solid;
   border-width: 1px;
   transition:
@@ -286,6 +293,7 @@ $button-low-contrast-variant: linear-gradient(
       inset: 2px;
       border: 2px solid $color;
       border-radius: var(--border-radius);
+      mask: var(--squircle-mask);
       pointer-events: none;
     }
   }
@@ -459,6 +467,7 @@ $button-low-contrast-variant: linear-gradient(
   width: 48px;
   color: var(--mat-sys-on-surface-variant);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   border: unset;
   box-shadow: var(--elevation-5);
 

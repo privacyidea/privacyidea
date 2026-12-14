@@ -44,6 +44,7 @@ $bar-gradient-end-dark: #464646;
   height: 40px;
   white-space: nowrap;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   transition: background 200ms ease,
   color 200ms ease;
   flex-shrink: 0;
@@ -149,7 +150,9 @@ $bar-gradient-end-dark: #464646;
     // it stops at the bar rather than reaching into the toolbar below.
     clip-path: inset(0 -40px 1px);
     border-top-right-radius: var(--border-radius);
+    mask: var(--squircle-mask-top);
     border-top-left-radius: var(--border-radius);
+    mask: var(--squircle-mask-top);
   }
 
   // Every tab but the first steps evenly from $nav-active-start to $nav-active-end, anchored to
@@ -205,6 +208,7 @@ $bar-gradient-end-dark: #464646;
   flex-wrap: nowrap;
   box-shadow: var(--elevation-5);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   z-index: 1;
 
   // Plain navigation links/buttons render as flat nav buttons. Action buttons

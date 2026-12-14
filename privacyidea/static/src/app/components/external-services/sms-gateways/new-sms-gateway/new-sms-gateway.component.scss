@@ -40,6 +40,7 @@
   padding: 8px;
   background-color: var(--mat-sys-surface-container);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   .key {
     flex: 1;

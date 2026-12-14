@@ -65,6 +65,7 @@
 .overflow-dropdown {
   background: var(--mat-sys-surface-container);
   border-radius: var(--border-radius, 8px);
+  mask: var(--squircle-mask);
   box-shadow: var(--elevation-3);
   min-width: 160px;
   padding: 4px 0;
@@ -138,6 +139,7 @@
 // for when Material's rules are present, so either source paints the same button. The compound
 // selector outranks those rules for the properties no token covers.
 .overflow-more-btn.mat-mdc-button {
+  mask: var(--squircle-mask);
   @include mat.button-overrides(
     (
       text-container-height: 40px,
@@ -159,6 +161,7 @@
   padding: 0 16px;
   border: none;
   border-radius: var(--border-radius, 4px);
+  mask: var(--squircle-mask);
   background: none;
   color: var(--mat-button-text-label-text-color);
   cursor: pointer;

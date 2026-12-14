@@ -22,6 +22,7 @@ $default-light-source: 16;
   box-sizing: border-box;
   padding: 16px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   box-shadow: var(--elevation-5);
   background: var(--surface-raised);
   max-width: 100cqw;

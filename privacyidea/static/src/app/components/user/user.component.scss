@@ -52,6 +52,7 @@ $margin-bottom-main: calc(16px * 8);
 
   .user-self-service-card {
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
     border: solid 3px var(--mat-sys-outline-variant);
     padding: 16px;
     background: var(--mat-sys-surface-container-lowest);
