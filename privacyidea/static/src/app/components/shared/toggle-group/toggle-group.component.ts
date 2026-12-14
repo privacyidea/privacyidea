@@ -41,6 +41,10 @@ export class ToggleGroupComponent<T> {
   // The accessible name of the group.
   readonly groupLabel = input.required<string>();
   readonly disabled = input(false);
+  // Tells screen readers that a choice is required.
+  readonly required = input(false);
+  // Shows the group in the error state, e.g. after an attempt to add without a choice.
+  readonly invalid = input(false);
   // Hides the check mark of the selected toggle, which saves 30px of label width; the selected label is bold instead.
   readonly hideSelectionIndicator = input(false);
   readonly value = model<T | undefined>();

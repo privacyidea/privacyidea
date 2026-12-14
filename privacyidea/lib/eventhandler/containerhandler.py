@@ -27,7 +27,7 @@ from privacyidea.lib.container import (get_container_classes, delete_container_b
 from privacyidea.lib.containers.container_states import ContainerStates
 from privacyidea.lib.error import ResourceNotFoundError
 from privacyidea.lib.eventhandler.base import BaseEventHandler
-from privacyidea.lib.utils import create_tag_dict, parse_time_offset_from_now
+from privacyidea.lib.utils import create_tag_dict, is_true, parse_time_offset_from_now
 from privacyidea.lib import _
 import logging
 
@@ -254,7 +254,7 @@ class ContainerEventHandler(BaseEventHandler):
                     container_states = ContainerStates.get_supported_states()
                     selected_states = []
                     for state in container_states:
-                        if handler_options.get(state):
+                        if is_true(handler_options.get(state)):
                             selected_states.append(state)
                     if len(selected_states) > 0:
                         set_container_states(container_serial, selected_states)
@@ -268,7 +268,7 @@ class ContainerEventHandler(BaseEventHandler):
                     container_states = ContainerStates.get_supported_states()
                     selected_states = []
                     for state in container_states:
-                        if handler_options.get(state):
+                        if is_true(handler_options.get(state)):
                             selected_states.append(state)
                     if len(selected_states) > 0:
                         add_container_states(container_serial, selected_states)
@@ -345,7 +345,7 @@ class ContainerEventHandler(BaseEventHandler):
                     "description": handler_options.get("description"),
                 }
                 users = []
-                if handler_options.get("user"):
+                if is_true(handler_options.get("user")):
                     users = self._get_users_from_request(request)
 
                     if len(users) > 0 and not users[0].is_empty():
@@ -361,7 +361,7 @@ class ContainerEventHandler(BaseEventHandler):
                     if container and not user.is_empty():
                         container.add_user(user)
 
-                if handler_options.get("token"):
+                if is_true(handler_options.get("token")):
                     token_serial = self._get_token_serials(request, content, g)
                     if token_serial:
                         add_token_to_container(new_serial, token_serial)

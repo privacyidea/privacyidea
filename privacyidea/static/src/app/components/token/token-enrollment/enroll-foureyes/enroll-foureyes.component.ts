@@ -109,11 +109,8 @@ export class EnrollFoureyesComponent extends EnrollTokenBase<FourEyesEnrollmentD
   }
 
   buildEnrollmentArgs(basicOptions: TokenEnrollmentData): EnrollmentArgs<FourEyesEnrollmentData> | null {
-    if (!this.separatorForm().valid()) {
+    if (!this.separatorForm().valid() || !this.requiredTokensOfRealmsForm().valid()) {
       this.separatorForm().markAsTouched();
-      return null;
-    }
-    if (!this.requiredTokensOfRealmsForm().valid()) {
       this.requiredTokensOfRealmsForm().markAsTouched();
       return null;
     }

@@ -65,6 +65,7 @@
               <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
+                [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [aria-describedby]="conditionLabelId(conditionName)"
                 [multiple]="true"
@@ -86,6 +87,7 @@
               <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
+                [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
                 [aria-describedby]="conditionLabelId(conditionName)"
                 [required]="inputRequired()"
@@ -108,6 +110,7 @@
               @case ("int") {
                 <input
                   #selectedConditionInput
+                  [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
@@ -123,6 +126,7 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
+                  [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
                   [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"

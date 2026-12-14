@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { SchemaPathTree, validate } from "@angular/forms/signals";
+import { REQUIRED, SchemaPathTree, metadata, validate } from "@angular/forms/signals";
 import { ERR } from "@utils/form-rules.utils";
 
 /** The "add key and value" row of an information card. */
@@ -44,4 +44,7 @@ export function infoEntryRules(path: SchemaPathTree<InfoEntry>, existingKeys: ()
   validate(path.value, (ctx) =>
     ctx.value().trim() === "" && ctx.valueOf(path.key).trim() !== "" ? [{ kind: ERR.required }] : []
   );
+  // Tells screen readers and the star which input is missing, while an empty row stays valid and unmarked.
+  metadata(path.key, REQUIRED, (ctx) => ctx.valueOf(path.value).trim() !== "");
+  metadata(path.value, REQUIRED, (ctx) => ctx.valueOf(path.key).trim() !== "");
 }

@@ -74,6 +74,9 @@ export class MockContainerService implements ContainerServiceInterface {
   userContainersResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
     MockPiResponse.fromValue({ containers: [], count: 0 })
   );
+  ownContainersResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
+    MockPiResponse.fromValue({ containers: [], count: 0 })
+  );
   containersForTokenTypeResource = new MockHttpResourceRef<PiResponse<ContainerDetails> | undefined>(
     MockPiResponse.fromValue({ containers: [], count: 0 })
   );
@@ -82,6 +85,7 @@ export class MockContainerService implements ContainerServiceInterface {
   );
   containerPickerFilter: WritableSignal<string | null> = signal(null);
   userContainerSerials: WritableSignal<string[]> = signal([]);
+  ownContainerSerials: WritableSignal<Set<string> | undefined> = signal<Set<string> | undefined>(undefined);
   pickableContainerDetails: WritableSignal<ContainerDetailData[]> = signal([]);
   pickableContainers: WritableSignal<string[]> = signal([]);
   selectableContainers = signal<ContainerDetailData[]>([]);

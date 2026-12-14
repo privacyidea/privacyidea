@@ -24,16 +24,13 @@
   <mat-form-field>
     <mat-label i18n="@@common.scope">Scope</mat-label>
     <mat-select
+      #scopeSelect
+      required
+      [appErrorState]="touched() && !scope()"
       [value]="scope()"
       [disabled]="disabled()"
       [panelClass]="'single-column-panel'"
       (selectionChange)="scopeChange.emit($event.value)">
-      <mat-option
-        class="select-option"
-        [value]="''"
-        i18n="@@policy.allScopes"
-        >All scopes</mat-option
-      >
       @for (scopeName of allPolicyScopes(); track scopeName) {
         <mat-option
           class="select-option"
@@ -42,8 +39,14 @@
         >
       }
     </mat-select>
-    @if (!scope()) {
-      <mat-hint i18n="@@policy.scopeRequiredHint">Choose a scope to save.</mat-hint>
+    <!-- stopPropagation, or the click falls through to the form field and opens the select again. -->
+    @if (scope() && !disabled()) {
+      <app-clear-button
+        (clearButtonClick)="scopeChange.emit(''); scopeSelect.focus(); $event.stopPropagation()"
+        i18n-toolTipText="@@common.clearInput"
+        toolTipText="Clear Input"
+        matSuffix />
     }
+    <mat-error i18n="@@policy.scopeRequired">Scope is <strong>required</strong>.</mat-error>
   </mat-form-field>
 </div>

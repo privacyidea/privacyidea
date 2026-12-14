@@ -36,11 +36,13 @@ import { TokenDetailsStatusComponent } from "./token-details-status/token-detail
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 import { TokenDetailsComponent } from "./token-details.component";
 import { VerifyEnrollmentComponent } from "./verify-enrollment/verify-enrollment.component";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 @Component({
   selector: "app-token-details-self-service",
   standalone: true,
   imports: [
+    DetailsNotFoundComponent,
     DetailsInfoCardComponent,
     TokenDetailsActionsComponent,
     VerifyEnrollmentComponent,
