@@ -138,18 +138,26 @@
                   }
                   @case ("serial-link") {
                     @if (element.serial) {
-                      @for (serial of element.serial.split(","); track $index) {
+                      @for (serial of splitSerials(element.serial); track $index) {
                         <app-copyable [copyText]="serial">
-                          <a
-                            [appTruncationTooltip]="serial"
-                            [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, serial]"
-                            class="cell-truncate">
-                            {{ serial }}
-                          </a>
-                          <app-filter-value-button
-                            column="serial"
-                            [value]="serial"
-                            (filterValue)="addFilterValue('serial', $event)" />
+                          @if (isShortenedSerial(serial)) {
+                            <span
+                              [appTruncationTooltip]="serial"
+                              class="cell-truncate"
+                              >{{ serial }}</span
+                            >
+                          } @else {
+                            <a
+                              [appTruncationTooltip]="serial"
+                              [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, serial]"
+                              class="cell-truncate">
+                              {{ serial }}
+                            </a>
+                            <app-filter-value-button
+                              column="serial"
+                              [value]="serial"
+                              (filterValue)="addFilterValue('serial', $event)" />
+                          }
                         </app-copyable>
                       }
                     }

@@ -125,19 +125,21 @@ describe("AuditComponent (unit)", () => {
     });
 
     it("filters by the column key itself when it has no API mapping", () => {
-      mockAuditService.activeFilter.set(new FilterValue({ value: "serial: OLD" }));
+      mockAuditService.activeFilter.set(new FilterValue({ value: "container_serial: OLD" }));
 
-      component.addFilterValue("serial", "HOTP1");
+      component.addFilterValue("container_serial", "CONT1");
 
-      expect(mockAuditService.activeFilter().getValueOfKey("serial")).toBe("=HOTP1");
+      expect(mockAuditService.activeFilter().getValueOfKey("container_serial")).toBe("=CONT1");
     });
 
-    it("keeps a day and a policy a partial match", () => {
+    it("keeps a day, a policy and a serial a partial match", () => {
       component.addFilterValue("startdate", "2026-09-25");
       component.addFilterValue("policies", "otp");
+      component.addFilterValue("serial", "HOTP1");
 
       expect(mockAuditService.activeFilter().getValueOfKey("startdate")).toBe("2026-09-25");
       expect(mockAuditService.activeFilter().getValueOfKey("policies")).toBe("otp");
+      expect(mockAuditService.activeFilter().getValueOfKey("serial")).toBe("HOTP1");
     });
   });
 
@@ -354,6 +356,47 @@ describe("AuditComponent (template rendering)", () => {
       expect(hrefOf(linkFixture.nativeElement, "S-1")).toBe("/tokens/details/S-1");
       expect(hrefOf(linkFixture.nativeElement, "S-2")).toBe("/tokens/details/S-2");
       expect(hrefOf(linkFixture.nativeElement, "S-1,S-2")).toBeUndefined();
+    });
+
+    it.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
+    ])("links serials listed with a space after the comma in the %s audit log", (_, componentType) => {
+      showRows([{ serial: "S-1, S-2" } as AuditData]);
+      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+      linkFixture.detectChanges();
+
+      expect(hrefOf(linkFixture.nativeElement, "S-2")).toBe("/tokens/details/S-2");
+    });
+
+    it.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
+    ])("shows a serial the %s audit log had to shorten as text, not as a link", (_, componentType) => {
+      showRows([{ serial: "S-1,S-2+" } as AuditData]);
+      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+      linkFixture.detectChanges();
+      const element: HTMLElement = linkFixture.nativeElement;
+      const cell = element.querySelector<HTMLElement>("td.mat-column-serial")!;
+
+      expect(hrefOf(element, "S-1")).toBe("/tokens/details/S-1");
+      expect(hrefOf(element, "S-2+")).toBeUndefined();
+      expect(cell.textContent).toContain("S-2+");
+      expect(cell.querySelectorAll("app-filter-value-button").length).toBe(1);
+    });
+
+    it.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
+    ])("filters the %s audit log by one of several serials as a partial match", (_, componentType) => {
+      showRows([{ serial: "S-1,S-2" } as AuditData]);
+      const linkFixture = TestBed.createComponent<AuditComponent>(componentType);
+      linkFixture.detectChanges();
+      const buttons = linkFixture.nativeElement.querySelectorAll("td.mat-column-serial .filter-value-button");
+
+      buttons[1].click();
+
+      expect(mockAuditService.activeFilter().getValueOfKey("serial")).toBe("S-2");
     });
 
     it.each([

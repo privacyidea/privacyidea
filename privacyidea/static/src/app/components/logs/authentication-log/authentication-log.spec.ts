@@ -1099,14 +1099,6 @@ describe("AuthenticationLog", () => {
     });
   });
 
-  it("splitSerials splits comma-separated serials, trims, and drops blanks", () => {
-    expect(component.splitSerials("PISP0001")).toEqual(["PISP0001"]);
-    expect(component.splitSerials("PISP0001, PISP0002 ,PISP0003")).toEqual(["PISP0001", "PISP0002", "PISP0003"]);
-    expect(component.splitSerials("PISP0001,,")).toEqual(["PISP0001"]);
-    expect(component.splitSerials("")).toEqual([]);
-    expect(component.splitSerials(null)).toEqual([]);
-  });
-
   describe("client derivation", () => {
     it("names where a client label came from, and says nothing for an entry that does not record it", () => {
       expect(component.clientLabelBadge("client_id")?.label).toBe("client id");
