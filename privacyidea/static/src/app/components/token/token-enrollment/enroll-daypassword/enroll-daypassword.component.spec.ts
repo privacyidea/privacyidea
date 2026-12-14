@@ -191,6 +191,59 @@ describe("EnrollDaypasswordComponent", () => {
     });
   });
 
+  // The rollover dialog loads the system config only once it opens, so its defaults can come after the form is filled.
+  describe("with system defaults that arrive after the form is filled", () => {
+    afterEach(clearOverlays);
+
+    const lateConfig = { [DAYPASSWORD_HASHLIB]: "sha512", [DAYPASSWORD_TIME_STEP]: "12h" };
+    const configArrives = (): void => {
+      systemService.systemConfig.set(lateConfig);
+      fixture.detectChanges();
+    };
+
+    it("takes the new defaults while nothing set the fields", () => {
+      configArrives();
+
+      expect(component.hashAlgorithm()).toBe("sha512");
+      expect(component.timeStep()).toBe("12h");
+    });
+
+    it("keeps the values of the enrollment data, even those that equal the earlier defaults", () => {
+      fixture.componentRef.setInput("enrollmentData", { type: "daypassword", hashAlgorithm: "sha1", timeStep: "24h" });
+      fixture.detectChanges();
+
+      configArrives();
+
+      expect(component.hashAlgorithm()).toBe("sha1");
+      expect(component.timeStep()).toBe("24h");
+    });
+
+    it("keeps the values the user picked and typed", async () => {
+      await pickOption(fixture, matSelectAt(fixture, 1), 1);
+      const timeStepInput = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field"))
+        .find((field) => field.querySelector("mat-label")?.textContent?.trim() === "Timestep")!
+        .querySelector("input")!;
+      timeStepInput.value = "24h";
+      timeStepInput.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      configArrives();
+
+      expect(component.hashAlgorithm()).toBe("sha256");
+      expect(component.timeStep()).toBe("24h");
+    });
+
+    it("keeps the policy values, even those that equal the earlier defaults", () => {
+      authService.rightsWithValues.set({ daypassword_hashlib: "sha1", daypassword_timestep: "24h" });
+      fixture.detectChanges();
+
+      configArrives();
+
+      expect(component.hashAlgorithm()).toBe("sha1");
+      expect(component.timeStep()).toBe("24h");
+    });
+  });
+
   describe("bound controls", () => {
     afterEach(clearOverlays);
 
