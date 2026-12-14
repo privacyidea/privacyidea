@@ -764,6 +764,13 @@ export class TokenService extends FilterableTableService implements TokenService
     if (!onAllowedRoute) {
       return undefined;
     }
+    // The container details list the tokens only to add one, the user details only to assign one.
+    if (this.contentService.onContainersDetails() && !this.authService.actionAllowed("container_add_token")) {
+      return undefined;
+    }
+    if (this.contentService.onUserDetails() && !this.authService.actionAllowed("assign")) {
+      return undefined;
+    }
     // A filter handed over by another view is applied by the token table once it exists; loading
     // before that would send one request without it.
     if (this.contentService.onTokens() && this.presetFilter()) {

@@ -1715,6 +1715,19 @@ describe("TokenService", () => {
       expect(tokenService.tokenSelection.hasSelection()).toBe(false);
     });
 
+    it.each([
+      ["container details", "onContainersDetails", "container_add_token"],
+      ["user details", "onUserDetails", "assign"]
+    ] as const)("loads on the %s only with the right to use the tokens there", (_page, route, right) => {
+      contentServiceMock[route] = signal(true);
+      TestBed.tick();
+      mockBackend.expectNone((r) => r.url === "/token/");
+
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["tokenlist", right] });
+      TestBed.tick();
+      mockBackend.expectOne((r) => r.url === "/token/").flush(MockPiResponse.fromValue({ count: 0, tokens: [] }));
+    });
+
     it("should handle error state from tokenResource", async () => {
       contentServiceMock.onTokens = signal(true);
       TestBed.tick();
