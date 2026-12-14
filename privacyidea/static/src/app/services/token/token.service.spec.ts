@@ -1632,8 +1632,15 @@ describe("TokenService", () => {
       expect(tokenService.tokenTypeOptions()).toEqual([]);
     });
 
-    it("should update tokenTypeOptions from tokenTypesResource on successful response", async () => {
+    it("does not load the enrollable token types on the token list", () => {
       contentServiceMock.onTokens = signal(true);
+      TestBed.tick();
+
+      mockBackend.expectNone((r) => r.url === "/auth/rights");
+    });
+
+    it("should update tokenTypeOptions from tokenTypesResource on successful response", async () => {
+      contentServiceMock.onTokensEnrollment = signal(true);
       TestBed.tick();
 
       const req = mockBackend.expectOne((r) => r.url === "/auth/rights");
@@ -1657,7 +1664,7 @@ describe("TokenService", () => {
     });
 
     it("should handle error state from tokenTypesResource", async () => {
-      contentServiceMock.onTokens = signal(true);
+      contentServiceMock.onTokensEnrollment = signal(true);
       TestBed.tick();
 
       const req = mockBackend.expectOne((r) => r.url === "/auth/rights");
