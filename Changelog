@@ -25,6 +25,8 @@ Version 3.14.2
     containers once and no longer wait for the container list. The token and container details pages show a notice
     if the token or container does not exist or the user may not see it, instead of an empty page or a redirect. A
     serial with a wildcard in the URL also shows the notice instead of the first matching token or container (#6277)
+  * WebUI: Realms, policies, resolvers and other configuration lists are reloaded on each page change, so they show
+    changes made in another tab or by another administrator (#6471)
 
 Version 3.14.1
 
