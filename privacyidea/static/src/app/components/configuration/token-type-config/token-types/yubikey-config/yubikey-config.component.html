@@ -60,8 +60,7 @@
             <td>
               <button
                 (click)="deleteEntry(key)"
-                aria-label="Delete"
-                i18n-aria-label="@@common.delete"
+                [attr.aria-label]="deleteLabel(key)"
                 mat-icon-button>
                 <mat-icon>delete</mat-icon>
               </button>

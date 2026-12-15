@@ -73,4 +73,12 @@ export class QuestionnaireConfigComponent {
   deleteEntry(key: string) {
     this.deleteRequest.emit(key);
   }
+
+  /** Names the delete button after its question, so the delete buttons of the list can be told apart. */
+  deleteLabel(key: string): string {
+    const question = (this.config().values[key]().value() ?? "").trim();
+    return question
+      ? $localize`:@@tokenTypeConfig.deleteNamedQuestion:Delete question ${question}:question:`
+      : $localize`:@@tokenTypeConfig.deleteQuestion:Delete question`;
+  }
 }

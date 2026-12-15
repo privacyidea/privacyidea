@@ -83,10 +83,9 @@
           </mat-form-field>
           <button
             (click)="deleteEntry(key)"
-            aria-label="Delete"
+            [attr.aria-label]="deleteLabel(key)"
             class="question-delete"
             color="warn"
-            i18n-aria-label="@@common.delete"
             mat-icon-button>
             <mat-icon>delete</mat-icon>
           </button>

@@ -79,22 +79,70 @@ describe("CopyButtonComponent", () => {
     expect(component.copied()).toBe(false);
   });
 
-  it("announces Copied in a polite live region only while copied", () => {
-    jest.useFakeTimers();
-    const status: HTMLElement = fixture.nativeElement.querySelector("[role=status]");
-    expect(status.getAttribute("aria-live")).toBe("polite");
-    expect(status.classList).toContain("copy-status");
-    expect(status.textContent?.trim()).toBe("");
+  describe("live region", () => {
+    const status = (): HTMLElement => fixture.nativeElement.querySelector("[role=status]");
+    const statusText = (): string | undefined => status().textContent?.trim();
+    const icon = (): string => fixture.nativeElement.querySelector("mat-icon").textContent.trim();
+    const advance = (ms: number) => {
+      jest.advanceTimersByTime(ms);
+      fixture.detectChanges();
+    };
+    const copy = () => {
+      component.onCopy();
+      fixture.detectChanges();
+    };
 
-    component.onCopy();
-    fixture.detectChanges();
-    expect(status.textContent?.trim()).toBe("Copied");
-    expect(fixture.nativeElement.querySelector("mat-icon").textContent.trim()).toBe("check");
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
 
-    jest.advanceTimersByTime(1600);
-    fixture.detectChanges();
-    expect(status.textContent?.trim()).toBe("");
-    expect(fixture.nativeElement.querySelector("mat-icon").textContent.trim()).toBe("content_copy");
+    it("is a visually hidden polite status, empty until a copy", () => {
+      expect(status().getAttribute("aria-live")).toBe("polite");
+      expect(status().classList).toContain("visually-hidden");
+      expect(statusText()).toBe("");
+    });
+
+    it("announces Copied shortly after a copy and empties with the reset", () => {
+      copy();
+      expect(icon()).toBe("check");
+      expect(statusText()).toBe("");
+
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      advance(1500);
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("content_copy");
+    });
+
+    it("announces a second copy before the reset afresh and resets 1600ms after the last copy", () => {
+      copy();
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      advance(500);
+      copy();
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("check");
+
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      // This wait passes the first copy's reset time; the second copy keeps the check and the text.
+      advance(1499);
+      expect(statusText()).toBe("Copied");
+      expect(icon()).toBe("check");
+
+      advance(1);
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("content_copy");
+    });
+
+    it("leaves no timer running once destroyed", () => {
+      copy();
+      fixture.destroy();
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

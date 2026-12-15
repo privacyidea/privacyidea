@@ -27,9 +27,9 @@
 </button>
 <span
   aria-live="polite"
-  class="copy-status"
+  class="visually-hidden"
   role="status">
-  @if (copied()) {
+  @if (announced()) {
     <span i18n="@@common.copied">Copied</span>
   }
 </span>

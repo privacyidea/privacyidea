@@ -167,6 +167,28 @@ describe("EditAdditionalConditionsComponent", () => {
     expect(component.availableKeys()).toEqual([]);
   });
 
+  it("names each delete button after its condition", () => {
+    const other: AdditionalCondition = ["token", "serial", "equals", "ABC", true, "condition_is_false"];
+    fixture.componentRef.setInput("policy", { name: "test", conditions: [mockCondition, other] });
+    fixture.detectChanges();
+    const names = Array.from(
+      fixture.nativeElement.querySelectorAll(".additional-condition-row button[mat-icon-button]")
+    ).map((b) => (b as HTMLElement).getAttribute("aria-label"));
+    expect(names).toEqual(["Delete condition Token serial Equals 12345", "Delete condition Token serial Equals ABC"]);
+  });
+
+  it("names the row that opens the edit form after its condition, without the delete button's name", () => {
+    const row: HTMLElement = fixture.nativeElement.querySelector(".additional-condition-row");
+    expect(row.getAttribute("aria-label")).toBe("Edit condition Token serial Equals 12345");
+  });
+
+  it("removes the condition with its delete button without starting an edit", () => {
+    const spy = jest.spyOn(component.policyEdit, "emit");
+    fixture.nativeElement.querySelector('button[aria-label="Delete condition Token serial Equals 12345"]').click();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ conditions: [] }));
+    expect(component.editIndex()).toBeNull();
+  });
+
   describe("removing a condition while another one is edited", () => {
     const first: AdditionalCondition = ["token", "serial", "equals", "A", true, "condition_is_false"];
     const second: AdditionalCondition = ["token", "serial", "equals", "B", true, "condition_is_false"];
