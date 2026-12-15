@@ -7,9 +7,11 @@
 
 .list-item-card {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   mat-expansion-panel {
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
   }
 
   mat-panel-title {
@@ -41,6 +43,7 @@
     display: flex;
     flex-direction: row;
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
     padding: 12px;
     padding-top: 0;
   }

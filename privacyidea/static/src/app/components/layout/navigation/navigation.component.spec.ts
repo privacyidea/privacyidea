@@ -19,11 +19,14 @@
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { provideLocationMocks } from "@angular/common/testing";
+import { Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { NavItem, NavigationComponent } from "@components/layout/navigation/navigation.component";
+import { UserUtilsPanelComponent } from "@components/layout/user-utils-panel/user-utils-panel.component";
+import { WidgetPaletteComponent } from "@components/dashboard/widget-palette/widget-palette.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ConfigService } from "@services/config/config.service";
 import { ContentService } from "@services/content/content.service";
@@ -55,6 +58,7 @@ import { SystemService } from "@services/system/system.service";
 import { UserSettingsService } from "@services/user-settings/user-settings.service";
 import { MockUserSettingsService } from "@testing/mock-services/mock-user-settings-service";
 import { axe } from "@testing/axe";
+import { grantRights } from "@testing/toolbar-actions";
 
 interface NavigationComponentPrivate {
   getFilteredNavItems: () => NavItem[];
@@ -62,6 +66,36 @@ interface NavigationComponentPrivate {
   itemWidths: Map<string, number>;
   moreButtonWidth: number;
 }
+
+// The navigation's own children, which bring services of their own, stand in empty so its template renders alone.
+@Component({ selector: "app-user-utils-panel", template: "" })
+class StubUserUtilsPanelComponent {}
+
+@Component({ selector: "app-widget-palette", template: "" })
+class StubWidgetPaletteComponent {}
+
+const navigationProviders = () => [
+  DashboardLayoutService,
+  provideRouter([]),
+  provideLocationMocks(),
+  provideHttpClient(),
+  provideHttpClientTesting(),
+  { provide: UserService, useClass: MockUserService },
+  { provide: ContentService, useClass: MockContentService },
+  { provide: AuthService, useClass: MockAuthService },
+  { provide: SessionTimerService, useClass: MockSessionTimerService },
+  { provide: NotificationService, useClass: MockNotificationService },
+  { provide: ConfigService, useClass: MockConfigService },
+  { provide: MatSnackBar, useValue: { open: jest.fn() } },
+  { provide: RealmService, useClass: MockRealmService },
+  { provide: DocumentationService, useClass: MockDocumentationService },
+  { provide: PeriodicTaskService, useClass: MockPeriodicTaskService },
+  { provide: EventService, useClass: MockEventService },
+  { provide: SystemService, UseClass: MockSystemService },
+  { provide: UserSettingsService, useClass: MockUserSettingsService },
+  PendingChangesService,
+  MockLocalService
+];
 
 describe("NavigationComponent (async, no RouterTestingModule, no MatSnackBar)", () => {
   let component: NavigationComponent;
@@ -90,28 +124,7 @@ describe("NavigationComponent (async, no RouterTestingModule, no MatSnackBar)", 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NavigationComponent],
-      providers: [
-        DashboardLayoutService,
-        provideRouter([]),
-        provideLocationMocks(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: UserService, useClass: MockUserService },
-        { provide: ContentService, useClass: MockContentService },
-        { provide: AuthService, useClass: MockAuthService },
-        { provide: SessionTimerService, useClass: MockSessionTimerService },
-        { provide: NotificationService, useClass: MockNotificationService },
-        { provide: ConfigService, useClass: MockConfigService },
-        { provide: MatSnackBar, useValue: { open: jest.fn() } },
-        { provide: RealmService, useClass: MockRealmService },
-        { provide: DocumentationService, useClass: MockDocumentationService },
-        { provide: PeriodicTaskService, useClass: MockPeriodicTaskService },
-        { provide: EventService, useClass: MockEventService },
-        { provide: SystemService, UseClass: MockSystemService },
-        { provide: UserSettingsService, useClass: MockUserSettingsService },
-        PendingChangesService,
-        MockLocalService
-      ]
+      providers: navigationProviders()
     })
       .overrideComponent(NavigationComponent, { set: { template: "" } })
       .compileComponents();
@@ -123,6 +136,32 @@ describe("NavigationComponent (async, no RouterTestingModule, no MatSnackBar)", 
 
   it("should create", () => {
     expect(component).toBeTruthy();
+  });
+
+  describe("with its template", () => {
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [NavigationComponent],
+        providers: navigationProviders()
+      })
+        .overrideComponent(NavigationComponent, {
+          remove: { imports: [UserUtilsPanelComponent, WidgetPaletteComponent] },
+          add: { imports: [StubUserUtilsPanelComponent, StubWidgetPaletteComponent] }
+        })
+        .compileComponents();
+      fixture = TestBed.createComponent(NavigationComponent);
+    });
+
+    it("marks the current sub-navigation page, and only that one, with aria-current", () => {
+      grantRights(["getchallenges"]);
+      (TestBed.inject(ContentService) as unknown as MockContentService).routeUrl.set(ROUTE_PATHS.TOKENS_CHALLENGES);
+      fixture.detectChanges();
+
+      const current = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[aria-current="page"]'));
+      expect(current).toHaveLength(1);
+      expect(current[0].getAttribute("href")).toBe(ROUTE_PATHS.TOKENS_CHALLENGES);
+    });
   });
 
   describe("openSupport", () => {

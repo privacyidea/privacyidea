@@ -91,11 +91,15 @@ describe("PeriodicTaskComponent", () => {
     expect(spy).toHaveBeenCalledWith(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_NEW);
   });
 
-  it("onEditTask navigates to the task-details route by name", () => {
-    const spy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const task: PeriodicTask = { ...EMPTY_PERIODIC_TASK, name: "my-task", id: 7 };
-    component.onEditTask(task);
-    expect(spy).toHaveBeenCalledWith([ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_DETAILS, "my-task"]);
+  it("links each task name to its details page", () => {
+    periodicTaskService.setPeriodicTasks([{ ...EMPTY_PERIODIC_TASK, name: "my-task", id: 7 }]);
+    grantRights(["periodictask_read"]);
+    fixture.detectChanges();
+
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "my-task"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_DETAILS + "my-task");
   });
 
   it("toggleActive enables the task when activate=true", () => {

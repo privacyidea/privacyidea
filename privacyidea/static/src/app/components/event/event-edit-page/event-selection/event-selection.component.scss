@@ -44,6 +44,7 @@
   background-color: var(--mat-sys-surface-container-low);
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 50%);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   box-sizing: border-box;
   cursor: pointer;
   display: flex;

@@ -110,6 +110,72 @@ describe("CopyButtonComponent", () => {
     });
   });
 
+  describe("live region", () => {
+    const status = (): HTMLElement => fixture.nativeElement.querySelector("[role=status]");
+    const statusText = (): string | undefined => status().textContent?.trim();
+    const icon = (): string => fixture.nativeElement.querySelector("mat-icon").textContent.trim();
+    const advance = (ms: number) => {
+      jest.advanceTimersByTime(ms);
+      fixture.detectChanges();
+    };
+    const copy = () => {
+      component.onCopy();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    it("is a visually hidden polite status, empty until a copy", () => {
+      expect(status().getAttribute("aria-live")).toBe("polite");
+      expect(status().classList).toContain("visually-hidden");
+      expect(statusText()).toBe("");
+    });
+
+    it("announces Copied shortly after a copy and empties with the reset", () => {
+      copy();
+      expect(icon()).toBe("check");
+      expect(statusText()).toBe("");
+
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      advance(1500);
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("content_copy");
+    });
+
+    it("announces a second copy before the reset afresh and resets 1600ms after the last copy", () => {
+      copy();
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      advance(500);
+      copy();
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("check");
+
+      advance(100);
+      expect(statusText()).toBe("Copied");
+
+      // This wait passes the first copy's reset time; the second copy keeps the check and the text.
+      advance(1499);
+      expect(statusText()).toBe("Copied");
+      expect(icon()).toBe("check");
+
+      advance(1);
+      expect(statusText()).toBe("");
+      expect(icon()).toBe("content_copy");
+    });
+
+    it("leaves no timer running once destroyed", () => {
+      copy();
+      fixture.destroy();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
   it("passes the axe accessibility checks", async () => {
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
   });

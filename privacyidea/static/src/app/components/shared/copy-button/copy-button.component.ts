@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { CdkCopyToClipboard } from "@angular/cdk/clipboard";
-import { Component, computed, input, output, signal } from "@angular/core";
+import { Component, computed, DestroyRef, inject, input, output, signal } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
 
 @Component({
@@ -44,10 +44,29 @@ export class CopyButtonComponent {
   });
 
   copied = signal(false);
+  /** Fills the live region. It empties on each copy and fills again a moment later, so every copy is announced. */
+  protected readonly announced = signal(false);
+  private announceTimer?: ReturnType<typeof setTimeout>;
+  private resetTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearTimers());
+  }
 
   onCopy(): void {
     this.copyClicked.emit();
+    this.clearTimers();
     this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1600);
+    this.announced.set(false);
+    this.announceTimer = setTimeout(() => this.announced.set(true), 100);
+    this.resetTimer = setTimeout(() => {
+      this.copied.set(false);
+      this.announced.set(false);
+    }, 1600);
+  }
+
+  private clearTimers(): void {
+    clearTimeout(this.announceTimer);
+    clearTimeout(this.resetTimer);
   }
 }

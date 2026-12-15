@@ -35,8 +35,6 @@
                 [appRefocusAfterReload]="machineResolverService.machineResolverResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@common.filterByNameType"
                 matInput
                 placeholder="Filter by name or type" />

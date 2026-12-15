@@ -8,6 +8,7 @@
   padding: 8px 16px;
   margin: 4px 0;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   // Half-strength, to match the selectable actions below: at full opacity the row borders read
   // as a frame around the panel rather than around each action.
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 50%);
