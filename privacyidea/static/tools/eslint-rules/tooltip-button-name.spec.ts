@@ -69,6 +69,18 @@ tester.run("tooltip-button-name", rule, {
       errors: [unnamed("a", 1)]
     },
     {
+      // the text of an aria-hidden element gives no accessible name
+      code: inline('<button matTooltip="Add"><span aria-hidden="true">add</span></button>'),
+      errors: [unnamed("button", 1)]
+    },
+    {
+      // template given as a plain string literal instead of a template literal
+      code:
+        '@Component({ selector: "app-x", template: \'<button matTooltip="Add"><mat-icon>add</mat-icon></button>\' }) ' +
+        "export class X {}",
+      errors: [unnamed("button", 1)]
+    },
+    {
       code: inline('<div>\n<button matTooltip="a"><mat-icon>a</mat-icon></button>\n<a matTooltip="b"></a>\n</div>'),
       errors: [unnamed("button", 2), unnamed("a", 3)]
     },
