@@ -65,6 +65,7 @@
 .overflow-dropdown {
   background: var(--mat-sys-surface-container);
   border-radius: var(--border-radius, 8px);
+  mask: var(--squircle-mask);
   box-shadow: var(--elevation-3);
   min-width: 160px;
   padding: 4px 0;
@@ -113,11 +114,13 @@
   }
 }
 
-// Doubled class: outranks the item's :hover rule above.
+// Doubled class: outranks the item's :hover rule above. A bar beside the current page marks it besides its
+// colour (WCAG 1.4.1), like the bar under the current item in the sub navigation.
 .overflow-menu-item.overflow-menu-item-active {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--mat-sys-primary);
 }
 
 .overflow-menu-item.overflow-menu-item-disabled {
@@ -136,6 +139,7 @@
 // for when Material's rules are present, so either source paints the same button. The compound
 // selector outranks those rules for the properties no token covers.
 .overflow-more-btn.mat-mdc-button {
+  mask: var(--squircle-mask);
   @include mat.button-overrides(
     (
       text-container-height: 40px,
@@ -157,6 +161,7 @@
   padding: 0 16px;
   border: none;
   border-radius: var(--border-radius, 4px);
+  mask: var(--squircle-mask);
   background: none;
   color: var(--mat-button-text-label-text-color);
   cursor: pointer;

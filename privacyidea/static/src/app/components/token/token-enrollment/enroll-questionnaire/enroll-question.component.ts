@@ -27,6 +27,7 @@ import {
   Signal
 } from "@angular/core";
 import { form, FormField, validate } from "@angular/forms/signals";
+import { RouterLink } from "@angular/router";
 import { MatFormField, MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
@@ -41,7 +42,6 @@ import {
 } from "@components/token/token-enrollment/enroll-token-base";
 import { QUESTION_CONFIG_PREFIX, QUESTION_NUMBER_OF_ANSWERS } from "@constants/token.constants";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { SystemService, SystemServiceInterface } from "@services/system/system.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { ERR } from "@utils/form-rules.utils";
@@ -63,7 +63,7 @@ export interface QuestionEnrollmentOptions extends TokenEnrollmentData {
 @Component({
   selector: "app-enroll-question",
   standalone: true,
-  imports: [FormField, MatFormField, MatInput, MatLabel],
+  imports: [FormField, MatFormField, MatInput, MatLabel, RouterLink],
   templateUrl: "./enroll-question.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
@@ -74,7 +74,6 @@ export class EnrollQuestionComponent extends EnrollTokenBase<QuestionEnrollmentD
   protected readonly enrollmentMapper: QuestionApiPayloadMapper = inject(QuestionApiPayloadMapper);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly systemService: SystemServiceInterface = inject(SystemService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly requirementId = `questionnaire-requirement-${nextId++}`;
 
@@ -134,13 +133,5 @@ export class EnrollQuestionComponent extends EnrollTokenBase<QuestionEnrollmentD
     };
   }
 
-  goToQuestionConfig() {
-    this.contentService.router.navigate([ROUTE_PATHS.CONFIGURATION_TOKENTYPES], { fragment: "questionnaire" });
-  }
-
-  onQuestionConfigKeydown(event: KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      this.goToQuestionConfig();
-    }
-  }
+  protected readonly tokenTypesLink = [ROUTE_PATHS.CONFIGURATION_TOKENTYPES];
 }

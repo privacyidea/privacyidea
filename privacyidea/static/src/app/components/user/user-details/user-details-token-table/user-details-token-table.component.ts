@@ -58,7 +58,6 @@ import {
   ContainerService,
   ContainerServiceInterface
 } from "@services/container/container.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import {
@@ -74,6 +73,8 @@ import { catchError, forkJoin, map, Observable, of, switchMap } from "rxjs";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
 import { TokenActiveToggleComponent } from "@components/token/token-active-toggle/token-active-toggle.component";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 interface BulkActionResult {
   serial: string;
@@ -97,6 +98,7 @@ type BulkAction = "unassign" | "toggleActive" | "resetFailCount" | "addToContain
   selector: "app-user-details-token-table",
   imports: [
     FocusAfterRowRemovalDirective,
+    RouterLink,
     TokenActiveToggleComponent,
     ScrollFocusableDirective,
     SortByLabelPipe,
@@ -124,6 +126,7 @@ type BulkAction = "unassign" | "toggleActive" | "resetFailCount" | "addToContain
   styleUrl: "./user-details-token-table.component.scss"
 })
 export class UserDetailsTokenTableComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   /**
    * The two ways out of the empty state. They are passed as templates rather than projected content
    * because this component renders them in a different place depending on the table's state, and a
@@ -133,7 +136,6 @@ export class UserDetailsTokenTableComponent {
   readonly assignAction = input<TemplateRef<unknown> | undefined>(undefined);
 
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
