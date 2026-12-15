@@ -153,6 +153,8 @@
                               class="cell-truncate">
                               {{ serial }}
                             </a>
+                          }
+                          @if (!isShortenedSerial(serial)) {
                             <app-filter-value-button
                               column="serial"
                               [value]="serial"
