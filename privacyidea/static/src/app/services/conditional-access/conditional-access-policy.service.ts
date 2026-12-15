@@ -25,6 +25,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom, Observable } from "rxjs";
 
 // The backend serves the full event/action type lists at runtime (see eventTypesResource /
@@ -685,6 +686,7 @@ export class ConditionalAccessPolicyService implements ConditionalAccessPolicySe
   }
 
   constructor() {
+    reloadOnNavigation(this.policiesResource, this.conditionTypesResource);
     effect(() => {
       this.notificationService.handleResourceError(this.policiesResource.error(), "conditional-access policies");
     });
