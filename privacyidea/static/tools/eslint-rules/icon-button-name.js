@@ -43,10 +43,10 @@ const nameAttributeNames = (node) => [
   ...(node.inputs ?? []).map((a) => String(a.name).toLowerCase()).filter((name) => NAME_ATTRIBUTES.has(name))
 ];
 
-// A static hidden attribute removes the element from the accessibility tree, like aria-hidden="true".
+// A static hidden attribute removes the element from the accessibility tree, like aria-hidden="true". A bound
+// aria-hidden can be false at runtime, so it does not hide the text here.
 const isHidden = (node) =>
-  (node.attributes ?? []).some((a) => (a.name === "aria-hidden" && a.value === "true") || a.name === "hidden") ||
-  (node.inputs ?? []).some((a) => a.name === "aria-hidden");
+  (node.attributes ?? []).some((a) => (a.name === "aria-hidden" && a.value === "true") || a.name === "hidden");
 
 /** Whether a template subtree holds content a screen reader reads as the button's name. */
 const hasNameContent = (node) => {

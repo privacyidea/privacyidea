@@ -38,6 +38,8 @@ ruleTester.run("icon-button-name", plugin.rules["icon-button-name"], {
     `<button mat-icon-button [attr.aria-label]="label"><mat-icon>delete</mat-icon></button>`,
     `<button mat-icon-button aria-label="Delete" aria-labelledby=""><mat-icon>delete</mat-icon></button>`,
     `<button mat-icon-button><mat-icon>delete</mat-icon><span [hidden]="x">Delete</span></button>`,
+    `<button mat-icon-button><mat-icon>delete</mat-icon><span [aria-hidden]="false">Delete</span></button>`,
+    `<button mat-icon-button><mat-icon>delete</mat-icon><span [attr.aria-hidden]="hidden">Delete</span></button>`,
     `<button mat-icon-button><ng-content /></button>`,
     `<button mat-flat-button><mat-icon>add</mat-icon></button>`,
     `<button mat-icon-button>Close</button>`
