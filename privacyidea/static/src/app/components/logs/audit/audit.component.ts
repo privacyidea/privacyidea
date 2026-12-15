@@ -60,6 +60,7 @@ import { TableState } from "@core/models/table_state/table-state";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { exactMatch } from "@utils/filter.utils";
+import { StringUtils } from "@utils/string.utils";
 import { FilterValueButtonComponent } from "@components/shared/filter-value-button/filter-value-button.component";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -99,8 +100,8 @@ const cellRenderTypeByKey: Record<string, AuditCellRenderType> = {
 };
 
 // A clicked cell value names one entry, so it is matched in full - except a day, which only begins the timestamp it
-// is compared with, and a policy, which is one of several the column lists.
-const PARTIAL_MATCH_CELL_FILTER_KEYS = new Set(["startdate", "date", "policies"]);
+// is compared with, and a policy or serial, which can be one of several the column lists.
+const PARTIAL_MATCH_CELL_FILTER_KEYS = new Set(["startdate", "date", "policies", "serial"]);
 
 // width: the col-width-* tier (see --column-width-* in styles.scss) each column's cell is fixed
 // to. Columns left without a "width" stay flexible (long free text or a list that can overflow);
@@ -285,6 +286,15 @@ export class AuditComponent {
   // info is free prose that practically never repeats, so filtering on one entry's value finds only that entry.
   showInlineCellFilter(columnKey: string): boolean {
     return columnKey !== "info";
+  }
+
+  splitSerials(value: string | null | undefined): string[] {
+    return StringUtils.splitCommaList(value);
+  }
+
+  // The audit store marks a serial it had to shorten to fit the column with a trailing "+".
+  isShortenedSerial(serial: string): boolean {
+    return serial.endsWith("+");
   }
 
   // Inline "filter by this value" action on a cell: replaces whatever the column was filtered by with this value.

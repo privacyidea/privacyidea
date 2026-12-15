@@ -32,7 +32,9 @@ export class MockRealmService implements RealmServiceInterface {
     return data ? (Object.keys(data)[0] ?? "") : "";
   });
 
-  defaultRealmResolved: Signal<boolean> = computed(() => !this.defaultRealmResource.isLoading());
+  defaultRealmResolved: Signal<boolean> = computed(
+    () => this.defaultRealmResource.hasValue() || !this.defaultRealmResource.isLoading()
+  );
 
   noRealm = signal(false);
 
