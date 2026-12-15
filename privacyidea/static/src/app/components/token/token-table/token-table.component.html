@@ -131,7 +131,7 @@
                       } @else if (apiFilterKeyMap[column.key] === "type") {
                         <app-multi-select-filter
                           [label]="column.label"
-                          [options]="tokenTypeFilterOptions()"
+                          [options]="tokenTypeFilterOptions"
                           [selected]="selectedFilterValues('type')"
                           (selectionChange)="setFilterValues('type', $event)" />
                       } @else if (apiFilterKeyMap[column.key] === "realm") {

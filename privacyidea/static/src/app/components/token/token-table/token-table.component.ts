@@ -73,6 +73,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { filterColumnHint, filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { withDefaultRealm, withUser } from "@utils/filter.utils";
 import { StringUtils } from "@utils/string.utils";
+import { displayOnlyTokenTypeKeys, tokenTypes } from "@utils/token.utils";
 import { ROLLOUT_STATE_VALUES, valueDisplayLabel } from "@utils/value-label.utils";
 import { TokenTableActionsComponent } from "./token-table-actions/token-table-actions.component";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
@@ -171,7 +172,7 @@ export class TokenTableComponent implements OnDestroy {
       (key) => this.tokenService.exactMatchKeys.has(key)
     )
   );
-  readonly tokenTypeFilterOptions = computed(() => this.tokenService.tokenTypeOptions().map((type) => type.key));
+  readonly tokenTypeFilterOptions = [...tokenTypes.map((type) => type.key), ...displayOnlyTokenTypeKeys];
   readonly rolloutStateFilterOptions = ROLLOUT_STATE_VALUES.map((value) => ({
     value,
     label: valueDisplayLabel(value, ROLLOUT_STATE_VALUES, { vocabulary: true })
