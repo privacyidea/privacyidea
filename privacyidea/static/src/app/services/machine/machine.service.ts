@@ -31,6 +31,7 @@ import { FilterableTableService, FilterableTableServiceInterface } from "@servic
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { buildFilterParams, filterParamsEqual } from "@utils/filter.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, Observable, shareReplay, throwError } from "rxjs";
 
 export type TokenApplications = TokenApplication[];
@@ -259,6 +260,11 @@ export class MachineService extends FilterableTableService implements MachineSer
       }
     };
   });
+
+  constructor() {
+    super();
+    reloadOnNavigation(this.machinesResource);
+  }
 
   readonly canListTokenApplications = computed<boolean>(() => this.authService.actionAllowed("manage_machine_tokens"));
 

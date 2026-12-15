@@ -40,6 +40,14 @@ export class StringUtils {
       .filter((entry) => StringUtils.validFilterValue(entry));
   }
 
+  // Splits a comma-separated list into its trimmed, non-empty entries
+  static splitCommaList(value: string | null | undefined): string[] {
+    return (value ?? "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+  }
+
   static splitOnce(str: string, delimiter: string): { head: string; tail: string } {
     /*
      * Splits the string at the first occurrence of the delimiter.
