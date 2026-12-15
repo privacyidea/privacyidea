@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 export interface RadiusServer {
@@ -70,6 +71,10 @@ export class RadiusServerService implements RadiusServerServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.radiusServerResource);
+  }
 
   radiusServers: WritableSignal<RadiusServer[]> = linkedSignal({
     source: () => ({
