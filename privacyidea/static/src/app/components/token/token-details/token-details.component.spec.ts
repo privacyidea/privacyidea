@@ -57,12 +57,8 @@ import {
 } from "@testing/mock-services";
 import { MockHttpResourceRef } from "@testing/mock-services/mock-utils";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
-import {
-  DetailsInfoCardComponent
-} from "@components/shared/details-shared/details-info-card/details-info-card.component";
-import {
-  DetailsUserCardComponent
-} from "@components/shared/details-shared/details-user-card/details-user-card.component";
+import { DetailsInfoCardComponent } from "@components/shared/details-shared/details-info-card/details-info-card.component";
+import { DetailsUserCardComponent } from "@components/shared/details-shared/details-user-card/details-user-card.component";
 import { TokenDetailsComponent } from "./token-details.component";
 import { By } from "@angular/platform-browser";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";

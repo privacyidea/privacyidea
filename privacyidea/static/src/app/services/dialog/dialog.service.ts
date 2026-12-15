@@ -20,9 +20,7 @@ import { ComponentType } from "@angular/cdk/overlay";
 import { EnvironmentInjector, inject, Injectable } from "@angular/core";
 import { MatDialog, MatDialogConfig, MatDialogRef } from "@angular/material/dialog";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
-import {
-  SimpleConfirmationDialogComponent
-} from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
+import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { lastValueFrom, Observable, take } from "rxjs";
 
 export interface DialogServiceInterface {

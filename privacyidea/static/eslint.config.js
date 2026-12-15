@@ -47,7 +47,9 @@ module.exports = defineConfig([
         {
           code: 120,
           ignoreUrls: true,
-          ignorePattern: "\\$localize`"
+          // $localize texts must stay one literal for extraction;
+          // Prettier keeps single-name imports on one line however long
+          ignorePattern: "\\$localize`|^import \\{ [\\w$]+ \\} from "
         }
       ]
     }

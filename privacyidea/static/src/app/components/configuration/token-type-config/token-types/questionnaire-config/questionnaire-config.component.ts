@@ -27,9 +27,7 @@ import {
   panelCompleteness,
   TokenTypeConfigForm
 } from "@components/configuration/token-type-config/token-type-config.form";
-import {
-  PanelIncompleteComponent
-} from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
+import { PanelIncompleteComponent } from "@components/configuration/token-type-config/token-types/panel-incomplete/panel-incomplete.component";
 import { QUESTION_NUMBER_OF_ANSWERS } from "@constants/token.constants";
 import { ERR } from "@utils/form-rules.utils";
 import { hasError } from "@utils/form-state.utils";
