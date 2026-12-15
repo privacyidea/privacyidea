@@ -12,6 +12,7 @@
   flex-direction: row;
   padding: 0 16px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   mat-form-field {
     flex: 1;

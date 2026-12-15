@@ -17,6 +17,7 @@
 .progress-bar {
   margin-bottom: 24px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .enrollment-data {

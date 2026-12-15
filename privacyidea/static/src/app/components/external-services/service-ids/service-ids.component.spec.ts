@@ -111,14 +111,13 @@ describe("ServiceIdsComponent", () => {
     expect(component.serviceIdDataSource().filter).toBe("service1");
   });
 
-  it("should navigate to edit page when editing a service ID", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const serviceId = serviceIdServiceMock.serviceIds()[0];
-    component.onEditServiceId(serviceId);
-    expect(router.navigate).toHaveBeenCalledWith([
-      ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS,
-      serviceId.servicename
-    ]);
+  it("links each service ID name to its details page", () => {
+    setRights(fixture, ["serviceid_list"]);
+    const item = serviceIdServiceMock.serviceIds()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.servicename
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS + item.servicename);
   });
 
   it("should navigate to create page", () => {

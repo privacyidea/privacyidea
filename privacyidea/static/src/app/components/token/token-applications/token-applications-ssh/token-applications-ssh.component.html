@@ -48,8 +48,6 @@
                 [appRefocusAfterReload]="machineService.tokenApplicationResource.isLoading()"
                 (input)="machineService.handleFilterInput($event)"
                 [value]="machineService.filterDraft().filterString"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@token.exampleQueryService"
                 id="ssh-filter-input"
                 matInput
@@ -122,12 +120,7 @@
                   @case ("serial") {
                     @if (element.serial) {
                       <app-copyable [copyText]="element.serial">
-                        <a
-                          (click)="contentService.tokenSelected(element.serial)"
-                          (keydown.enter)="contentService.tokenSelected(element.serial)"
-                          (keydown.space)="$event.preventDefault(); contentService.tokenSelected(element.serial)"
-                          role="button"
-                          tabindex="0">
+                        <a [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]">
                           {{ element[column.key] }}
                         </a>
                         <app-filter-value-button
@@ -140,13 +133,8 @@
                   @case ("user") {
                     @if (element[column.key]) {
                       <a
-                        (click)="contentService.userSelected(element[column.key], element['user_realm'])"
-                        (keydown.enter)="contentService.userSelected(element[column.key], element['user_realm'])"
-                        (keydown.space)="
-                          $event.preventDefault(); contentService.userSelected(element[column.key], element['user_realm'])
-                        "
-                        role="button"
-                        tabindex="0">
+                        [queryParams]="{ realm: element['user_realm'] ?? '' }"
+                        [routerLink]="[ROUTE_PATHS.USERS_DETAILS, element[column.key]]">
                         {{ element[column.key] }}
                       </a>
                     }

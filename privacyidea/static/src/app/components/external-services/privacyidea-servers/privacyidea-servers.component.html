@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="privacyideaServerService.remoteServerResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@piServer.filterByIdentifier"
               matInput
               placeholder="Filter by identifier or URL" />
@@ -112,10 +110,7 @@
             mat-cell>
             <app-copyable [copyText]="server.identifier">
               <a
-                role="button"
-                tabindex="0"
-                (click)="openEditDialog(server)"
-                (keydown.enter)="openEditDialog(server)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS, server.identifier]"
                 class="flex ali-center">
                 {{ server.identifier }}
               </a>

@@ -20,7 +20,7 @@
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import { MachineService } from "@services/machine/machine.service";
@@ -96,14 +96,11 @@ describe("MachinesComponent", () => {
     expect(filteredIds()).toEqual([1]);
   });
 
-  it("should navigate to details page", () => {
-    const router = TestBed.inject(Router);
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const machine = machineServiceMock.machines()[0];
-    component.openDetailsDialog(machine);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.CONFIGURATION_MACHINES_DETAILS, machine.id], {
-      queryParams: { resolver: machine.resolver_name }
-    });
+  it("links each hostname to its machine's details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "host1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.CONFIGURATION_MACHINES_DETAILS + "1?resolver=res1");
   });
 
   it("should initialize paginator page size to the second page size option", () => {
