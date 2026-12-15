@@ -115,13 +115,10 @@
             @if (element.keyMap.key === userKey() && element.value) {
               <app-copyable [copyText]="element.value">
                 <a
-                  (click)="contentService.userSelected(element.value, userRealm())"
-                  (keydown.enter)="contentService.userSelected(element.value, userRealm())"
-                  (keydown.space)="$event.preventDefault(); contentService.userSelected(element.value, userRealm())"
                   [appTruncationTooltip]="element.value"
-                  class="cell-truncate"
-                  role="button"
-                  tabindex="0">
+                  [queryParams]="{ realm: userRealm() }"
+                  [routerLink]="[ROUTE_PATHS.USERS_DETAILS, element.value]"
+                  class="cell-truncate">
                   {{ element.value }}
                 </a>
               </app-copyable>

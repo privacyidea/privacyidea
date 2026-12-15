@@ -149,10 +149,11 @@ describe("ConditionalAccessComponent", () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_NEW);
   });
 
-  it("should navigate to the edit page for a policy", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    component.onEditPolicy(samplePolicy);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_DETAILS, samplePolicy.id]);
+  it("links each policy name to its details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === samplePolicy.name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_DETAILS + samplePolicy.id);
   });
 
   it("should disable an enabled policy on toggle", () => {
