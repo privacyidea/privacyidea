@@ -25,3 +25,11 @@
   type="button">
   <mat-icon class="copy-icon">{{ copied() ? "check" : "content_copy" }}</mat-icon>
 </button>
+<span
+  aria-live="polite"
+  class="visually-hidden"
+  role="status">
+  @if (announced()) {
+    <span i18n="@@common.copied">Copied</span>
+  }
+</span>

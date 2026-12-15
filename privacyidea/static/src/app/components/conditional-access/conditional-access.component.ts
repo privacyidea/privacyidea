@@ -38,7 +38,7 @@ import { MatSort, MatSortModule } from "@angular/material/sort";
 import { MatSlideToggle, MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
@@ -70,6 +70,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-conditional-access",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -576,10 +577,6 @@ export class ConditionalAccessComponent implements OnDestroy {
   onCreatePolicy(): void {
     this.exitReorderMode();
     this.router.navigateByUrl(ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_NEW);
-  }
-
-  onEditPolicy(policy: ConditionalAccessPolicy): void {
-    this.router.navigate([ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_DETAILS, policy.id]);
   }
 
   onToggleEnabled(policy: ConditionalAccessPolicy): void {

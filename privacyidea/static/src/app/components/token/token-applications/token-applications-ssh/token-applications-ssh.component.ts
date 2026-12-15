@@ -36,7 +36,6 @@ import { TableStateComponent } from "@components/shared/table-state/table-state.
 import { TableState } from "@core/models/table_state/table-state";
 import { TokenApplicationsActionsComponent } from "@components/token/token-applications/token-applications-actions/token-applications-actions.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { MachineService, MachineServiceInterface, TokenApplication } from "@services/machine/machine.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
@@ -46,11 +45,14 @@ import { RefocusAfterReloadDirective } from "@components/shared/directives/refoc
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 @Component({
   selector: "app-token-applications-ssh",
   standalone: true,
   imports: [
+    RouterLink,
     ScrollFocusableDirective,
     FilterByLabelPipe,
     SortByLabelPipe,
@@ -79,10 +81,10 @@ import { ScrollFocusableDirective } from "@components/shared/directives/scroll-f
   styleUrls: ["./token-applications-ssh.component.scss"]
 })
 export class TokenApplicationsSshComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "service_id", "user");

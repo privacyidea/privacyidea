@@ -23,12 +23,10 @@
       class="inline-warning"
       >For E-Mail tokens to work properly you need to set the
       <a
-        role="button"
-        tabindex="0"
         aria-label="Go to Email token configuration"
         i18n-aria-label="@@token.goEmailTokenConfiguration"
-        (click)="goToEmailConfig()"
-        (keydown)="onEmailConfigKeydown($event)">
+        [routerLink]="tokenTypesLink"
+        [queryParams]="{ expanded: 'email' }">
         Email Token Configuration </a
       >!</span
     >

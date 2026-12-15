@@ -54,7 +54,8 @@ describe("EnrollmentSecretComponent", () => {
 
   it("gives screen readers a word instead of the mask", () => {
     const code = () => fixture.nativeElement.querySelector("code") as HTMLElement;
-    const hiddenText = () => fixture.nativeElement.querySelector(".visually-hidden") as HTMLElement | null;
+    const hiddenText = () =>
+      fixture.nativeElement.querySelector(".enrollment-secret__value > .visually-hidden") as HTMLElement | null;
 
     expect(code().getAttribute("aria-hidden")).toBe("true");
     expect(hiddenText()?.textContent).toBe("hidden");

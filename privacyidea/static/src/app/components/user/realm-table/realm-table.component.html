@@ -19,8 +19,6 @@
                 [appRefocusAfterReload]="realmService.realmResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@common.filterAcrossAll"
                 matInput
                 placeholder="Filter across all columns." />
@@ -185,11 +183,8 @@
                                 @for (res of group.resolvers; track res.name + res.type + res.priority) {
                                   <li class="resolver-item">
                                     <a
-                                      (click)="onClickResolver(res.name); $event.preventDefault()"
-                                      (keydown.enter)="onClickResolver(res.name); $event.preventDefault()"
-                                      class="resolver-name"
-                                      role="button"
-                                      tabindex="0">
+                                      [routerLink]="[ROUTE_PATHS.USERS_RESOLVERS_DETAILS, res.name]"
+                                      class="resolver-name">
                                       {{ res.name }}
                                     </a>
                                     @if (res.priority !== null && res.priority !== undefined) {

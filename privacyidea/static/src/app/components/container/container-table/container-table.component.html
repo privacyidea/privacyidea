@@ -37,8 +37,6 @@
               (input)="onFilterInput($event)"
               (keyup.enter)="containerService.applyFilterInput($event)"
               [value]="containerService.filterDraft().filterString"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@container.exampleQueryType"
               id="container-filter-input"
               matInput
