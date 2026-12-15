@@ -147,7 +147,7 @@ describe("UserService", () => {
 
   it("selectedUserRealm switches to the default realm when it resolves after the realm options", () => {
     contentServiceMock.routeUrl.set(ROUTE_PATHS.USERS);
-    realmService.defaultRealmResource.set(MockPiResponse.fromValue<Realms>({}));
+    realmService.defaultRealmResource.value.set(undefined);
     realmService.defaultRealmResource.isLoading.set(true);
     realmService.realmOptions.set(["aRealm", "zRealm"]);
     expect(userService.selectedUserRealm()).toBe("aRealm");
@@ -210,6 +210,20 @@ describe("UserService", () => {
     tokenService.selectedTokenType.update((type) => ({ ...type, key: "totp" }));
 
     expect(userService.selectedUserRealm()).toBe("realm1");
+  });
+
+  it("keeps a realm picked on the users page when the realm list and the default realm reload", () => {
+    realmService.realmOptions.set(["realm1", "realm2", "realm3"]);
+    contentServiceMock.routeUrl.set(ROUTE_PATHS.USERS);
+    expect(userService.selectedUserRealm()).toBe("realm1");
+    userService.selectedUserRealm.set("realm2");
+
+    realmService.defaultRealmResource.isLoading.set(true);
+    realmService.realmOptions.set(["realm1", "realm2", "realm3"]);
+    expect(userService.selectedUserRealm()).toBe("realm2");
+    realmService.setDefaultRealm("realm3");
+
+    expect(userService.selectedUserRealm()).toBe("realm2");
   });
 
   describe("a realm picked on the enrollment page", () => {

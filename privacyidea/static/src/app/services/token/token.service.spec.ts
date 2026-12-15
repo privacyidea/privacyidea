@@ -809,7 +809,7 @@ describe("TokenService", () => {
       expect(tokenService.selectedTokenType().key).toBe("hotp");
     });
 
-    it("still resets the picked type when the user moves to another page", () => {
+    it("still resets the picked type when the route URL changes", () => {
       selectTotp();
 
       contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT + "?again");
