@@ -74,6 +74,11 @@
   height: min(var(--dialog-height-fixed), calc(100vh - 2 * 32px));
 }
 
+// Keeps its width while the content changes; the height follows the content.
+.pi-dialog.pi-dialog-fixed-width {
+  width: min(var(--pi-dialog-width), calc(100vw - 2 * 32px));
+}
+
 .cancel-button-host {
   display: inline-flex;
 

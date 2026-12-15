@@ -31,7 +31,7 @@ import {
   ViewChild,
   WritableSignal
 } from "@angular/core";
-import { MatIconButton } from "@angular/material/button";
+import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
@@ -48,6 +48,7 @@ import {
   MatTableModule
 } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { ContainerAddTokensDialogComponent } from "@components/container/container-details/container-add-tokens-dialog/container-add-tokens-dialog.component";
 import { ContainerDetailsTokenActionsComponent } from "@components/container/container-details/container-details-token-actions/container-details-token-actions.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
@@ -98,6 +99,7 @@ interface ContainerDetailTokenData {
     MatRow,
     MatTable,
     MatTableModule,
+    MatButton,
     MatIconButton,
     CopyableComponent,
     MatPaginatorModule,
@@ -297,6 +299,30 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     this.dataSource().filter = "";
 
     this.containerTokenData().filter = "";
+  }
+
+  async openAddTokensDialog(): Promise<void> {
+    const serials = await this.dialogService.openDialogAsync<unknown, string[]>({
+      component: ContainerAddTokensDialogComponent
+    });
+    if (!serials?.length) {
+      return;
+    }
+    const containerSerial = this.containerSerial();
+    this.containerService.addTokensToContainer(containerSerial, serials).subscribe({
+      next: (response) => {
+        const added = response.result?.value ?? {};
+        const failed = serials.filter((serial) => added[serial] !== true);
+        if (failed.length > 0) {
+          const failedSerials = failed.join(", ");
+          this.notificationService.error(
+            $localize`:@@container.tokensNotAdded:These tokens could not be added: ${failedSerials}:SERIALS:`
+          );
+        }
+        this.containerService.containerDetailsResource.reload();
+        this.tokenService.tokenResource.reload();
+      }
+    });
   }
 
   removeTokenFromContainer(containerSerial: string, tokenSerial: string) {

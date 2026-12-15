@@ -45,6 +45,8 @@ export class DialogWrapperComponent<R = unknown> implements OnInit {
   scrollBody = input<boolean>(false);
   // Keeps width and height while the content changes, see the enrollment dialog. Implies scrollBody.
   fixedSize = input<boolean>(false);
+  // Keeps its width while the content changes, but takes the height of its content.
+  fixedWidth = input<boolean>(false);
   showCloseButton = input<boolean>(true);
   // Empty by default so the template falls back to the translated <div i18n>Cancel</div>.
   // A hardcoded "Cancel" here would bypass i18n and always render in English.

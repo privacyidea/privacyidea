@@ -242,6 +242,78 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(header().querySelector("app-container-details-token-actions")).toBeNull();
   });
 
+  describe("adding tokens", () => {
+    const addButton = (): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".details-card-actions button")).find(
+        (button) => button.textContent?.includes("Add Tokens")
+      );
+    const grant = (rights: string[]) => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights
+      });
+      fixture.detectChanges();
+    };
+
+    it.each<{ rights: string[]; shown: boolean }>([
+      { rights: ["container_list", "container_add_token"], shown: true },
+      { rights: ["container_list"], shown: false }
+    ])("offers Add Tokens with the rights $rights: $shown", ({ rights, shown }) => {
+      grant(rights);
+
+      expect(addButton() !== undefined).toBe(shown);
+    });
+
+    it("offers Add Tokens while the container holds no token", () => {
+      grant(["container_list", "container_add_token"]);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+
+      expect(component.tableState.showTable()).toBe(false);
+      expect(addButton()).toBeDefined();
+    });
+
+    it("adds the chosen tokens in one request and reloads the container and the token list", async () => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1", "T-2"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(
+        of(MockPiResponse.fromValue({ "T-1": true, "T-2": true }))
+      );
+      const containerReload = jest.spyOn(containerServiceMock.containerDetailsResource, "reload");
+      const tokenReload = jest.spyOn(tokenServiceMock.tokenResource, "reload");
+
+      await component.openAddTokensDialog();
+
+      expect(containerServiceMock.addTokensToContainer).toHaveBeenCalledWith("CONT-1", ["T-1", "T-2"]);
+      expect(containerReload).toHaveBeenCalled();
+      expect(tokenReload).toHaveBeenCalled();
+      expect(TestBed.inject(NotificationService).error).not.toHaveBeenCalled();
+    });
+
+    it("names the tokens the server did not add", async () => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1", "T-2", "T-3"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(
+        of(MockPiResponse.fromValue({ "T-1": true, "T-2": false }))
+      );
+
+      await component.openAddTokensDialog();
+
+      expect(TestBed.inject(NotificationService).error).toHaveBeenCalledWith(
+        "These tokens could not be added: T-2, T-3"
+      );
+    });
+
+    it.each<{ name: string; result: string[] | undefined }>([
+      { name: "cancelled", result: undefined },
+      { name: "empty", result: [] }
+    ])("sends nothing when the dialog is $name", async ({ result }) => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(result);
+
+      await component.openAddTokensDialog();
+
+      expect(containerServiceMock.addTokensToContainer).not.toHaveBeenCalled();
+    });
+  });
+
   it("gates the table on its read right, row count and filter", () => {
     expectsTableStateGating({
       state: component.tableState,

@@ -134,15 +134,9 @@
         [blockEditing]="isAnyEditing()"
         [save]="saveDescription" />
 
-      <div class="token-pair">
-        <app-details-card class="details-card--add-token">
-          <app-container-add-token (addToken)="addTokenToContainer($event)"></app-container-add-token>
-        </app-details-card>
-
-        <app-container-details-token-table
-          class="details-card--tokens"
-          [containerTokenData]="containerTokenData()" />
-      </div>
+      <app-container-details-token-table
+        class="details-card--tokens"
+        [containerTokenData]="containerTokenData()" />
 
       <app-details-info-card
         class="details-info-area"

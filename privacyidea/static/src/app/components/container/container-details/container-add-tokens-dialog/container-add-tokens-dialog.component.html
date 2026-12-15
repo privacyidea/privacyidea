@@ -1,0 +1,222 @@
+<!--
+ (c) NetKnights GmbH 2026,  https://netknights.it
+
+ This code is free software; you can redistribute it and/or
+ modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ as published by the Free Software Foundation; either
+ version 3 of the License, or any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+
+ You should have received a copy of the GNU Affero General Public
+ License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+ SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<app-dialog-wrapper
+  [actions]="confirmActions()"
+  [fixedWidth]="true"
+  [scrollBody]="true"
+  [title]="title"
+  width="xl"
+  (actionTriggered)="onAction($event)">
+  <div class="add-tokens-scope">
+    <mat-checkbox
+      [aria-describedby]="includeTokensInContainer() ? moveHintId : ''"
+      [checked]="includeTokensInContainer()"
+      (change)="includeTokensInContainer.set($event.checked)">
+      <span i18n="@@container.includeTokens">Include tokens that are in a container</span>
+    </mat-checkbox>
+    @if (includeTokensInContainer()) {
+      <p
+        [id]="moveHintId"
+        class="checkbox-hint below-checkbox"
+        i18n="@@container.addingTokenRemoves">
+        Adding a token removes it from its previous container
+      </p>
+    }
+  </div>
+
+  <!-- Filter row and table header stay while the list is empty or failed: the filter is what brings rows back. -->
+  <div class="add-tokens-list">
+    <div class="add-tokens-filter-row">
+      <mat-form-field class="add-tokens-filter">
+        <mat-label i18n="@@container.filterToken">Filter Token</mat-label>
+        <app-clearable-input
+          (clearButtonClick)="tokenService.clearFilter()"
+          [showClearButton]="tokenService.filterDraft().isNotEmpty">
+          <input
+            #filterInput
+            (input)="columnFilter.onFilterInput($event)"
+            (keyup.enter)="tokenService.applyFilterInput($event)"
+            [value]="tokenService.filterDraft().filterString"
+            appAutofocus
+            i18n-placeholder="@@common.exampleQueryType"
+            matInput
+            placeholder="Example query: 'type: hotp serial: 123'" />
+        </app-clearable-input>
+        @if (columnFilter.waitsForEnter()) {
+          <mat-hint
+            align="end"
+            i18n="@@common.pressEnterApply"
+            >Press enter to apply the filter</mat-hint
+          >
+        }
+      </mat-form-field>
+      <mat-paginator
+        (page)="onPageEvent($event)"
+        [hidePageSize]="true"
+        [length]="total()"
+        [pageIndex]="tokenService.pageIndex()"
+        [pageSize]="tokenService.pageSize()" />
+    </div>
+
+    <table
+      [dataSource]="rows()"
+      aria-label="Tokens to add"
+      class="add-tokens-table"
+      i18n-aria-label="@@container.tokensToAdd"
+      mat-table>
+      <ng-container matColumnDef="select">
+        <th
+          *matHeaderCellDef
+          class="table-checkbox"
+          mat-header-cell>
+          <mat-checkbox
+            (change)="$event.checked ? selection.selectAllRows() : selection.deselectAllRows()"
+            aria-label="Select all tokens"
+            i18n-aria-label="@@token.selectAllTokens"
+            [checked]="selection.allRowsSelected()"
+            [disabled]="!selection.hasVisibleRows()"
+            [indeterminate]="selection.someRowsSelected()" />
+        </th>
+        <td
+          *matCellDef="let token"
+          class="table-checkbox"
+          mat-cell>
+          <mat-checkbox
+            (change)="selection.setRowSelected(token, $event.checked)"
+            [aria-label]="selectRowLabel(token.serial)"
+            [checked]="selection.isRowSelected(token)"
+            [disabled]="isInThisContainer(token)" />
+        </td>
+      </ng-container>
+
+      @for (column of columns(); track column.key) {
+        <ng-container [matColumnDef]="column.key">
+          <th
+            *matHeaderCellDef
+            mat-header-cell>
+            <div class="flex ali-center">
+              {{ column.label }}
+              @switch (apiFilterKeyMap[column.key]) {
+                @case ("type") {
+                  <app-multi-select-filter
+                    [label]="column.label"
+                    [options]="tokenTypeFilterOptions()"
+                    [selected]="columnFilter.selectedValues('type')"
+                    (selectionChange)="columnFilter.setValues('type', $event)" />
+                }
+                @case ("realm") {
+                  <button
+                    [attr.aria-label]="column.label | filterByLabel"
+                    [matMenuTriggerFor]="realmMenu"
+                    class="filter-button"
+                    mat-icon-button>
+                    <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                  </button>
+                }
+                @default {
+                  <button
+                    (click)="onKeywordClick(apiFilterKeyMap[column.key])"
+                    [attr.aria-label]="column.label | filterByLabel"
+                    class="filter-button"
+                    mat-icon-button>
+                    <mat-icon class="keyword-button-icon margin-left-0">
+                      {{ columnFilter.iconName(apiFilterKeyMap[column.key]) }}
+                    </mat-icon>
+                  </button>
+                }
+              }
+              @if (sortableColumns.has(column.key)) {
+                <button
+                  (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
+                  [attr.aria-label]="column.label | sortByLabel"
+                  class="sort-button"
+                  mat-icon-button
+                  type="button">
+                  <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
+                </button>
+              }
+            </div>
+          </th>
+          <td
+            *matCellDef="let token"
+            mat-cell>
+            @switch (column.key) {
+              @case ("active") {
+                <span [class]="token.active ? 'highlight-true' : 'highlight-false'">
+                  @if (token.active) {
+                    <ng-container i18n="@@common.activeState">active</ng-container>
+                  } @else {
+                    <ng-container i18n="@@common.deactivated">deactivated</ng-container>
+                  }
+                </span>
+              }
+              @case ("container_serial") {
+                @if (isInThisContainer(token)) {
+                  <span i18n="@@container.inThisContainer">In this container</span>
+                } @else {
+                  {{ token.container_serial }}
+                }
+              }
+              @default {
+                {{ token[column.key] }}
+              }
+            }
+          </td>
+        </ng-container>
+      }
+
+      <tr
+        *matHeaderRowDef="displayedColumns()"
+        mat-header-row></tr>
+      <tr
+        *matRowDef="let row; columns: displayedColumns()"
+        mat-row></tr>
+      <tr *matNoDataRow>
+        <td [attr.colspan]="displayedColumns().length">
+          <app-table-state
+            [hint]="emptyHint()"
+            [status]="tableState.rowStatus()"
+            [table]="tableState"
+            heading="No tokens to add"
+            i18n-heading="@@container.noTokensToAdd"
+            icon="shield" />
+        </td>
+      </tr>
+    </table>
+  </div>
+</app-dialog-wrapper>
+
+<mat-menu #realmMenu="matMenu">
+  <ng-template matMenuContent>
+    <button
+      (click)="onItemSelected('realm', '')"
+      mat-menu-item>
+      <mat-icon>filter_alt_off</mat-icon>
+      <span i18n="@@common.clearFilter">Clear Filter</span>
+    </button>
+    <mat-divider />
+    @for (realm of realmService.realmOptions(); track realm) {
+      <button
+        (click)="onItemSelected('realm', realm)"
+        mat-menu-item>
+        {{ realm }}
+      </button>
+    }
+  </ng-template>
+</mat-menu>

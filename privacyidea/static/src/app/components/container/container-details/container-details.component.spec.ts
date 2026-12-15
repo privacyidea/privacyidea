@@ -153,19 +153,6 @@ describe("ContainerDetailsComponent", () => {
     expect(fixture.nativeElement.querySelector("app-details-user-card") !== null).toBe(shown);
   });
 
-  it("addTokenToContainer calls service with correct params", () => {
-    component.containerSerial = signal("container1");
-
-    component.addTokenToContainer({
-      serial: "Mock Serial",
-      tokentype: "hotp",
-      active: true,
-      username: "username"
-    });
-
-    expect(containerService.addTokenToContainer).toHaveBeenCalledWith("container1", "Mock Serial");
-  });
-
   it("saveInfo sends one request per entry and reloads the container", () => {
     const saveSpy = jest.spyOn(containerService, "setContainerInfos").mockReturnValue([of({}), of({})] as never);
     const reloadSpy = jest.spyOn(containerService.containerDetailsResource, "reload");
@@ -538,13 +525,6 @@ describe("ContainerDetailsComponent", () => {
       } as unknown as ContainerDetailData);
 
       expect(component["registrationStateDisplay"]()).toBe("");
-    });
-  });
-
-  describe("constructor effects", () => {
-    it("sets tokenService pageSize to 5", () => {
-      const tokenService = TestBed.inject(TokenService);
-      expect(tokenService.pageSize()).toBe(5);
     });
   });
 

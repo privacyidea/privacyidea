@@ -38,7 +38,6 @@ import { ContainerDetailsActionsComponent } from "@components/container/containe
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
-import { ContainerAddTokenComponent } from "@components/shared/container-add-token/container-add-token.component";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
@@ -80,13 +79,6 @@ const containerUserDetailsKeyMap = [
   { key: "user_id", label: $localize`:@@common.userId:User ID` }
 ];
 
-interface TokenOption {
-  serial: string;
-  tokentype: string;
-  active: boolean;
-  username: string;
-}
-
 @Component({
   selector: "app-container-details",
   standalone: true,
@@ -104,7 +96,6 @@ interface TokenOption {
     ContainerDetailsRealmsComponent,
     DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
-    ContainerAddTokenComponent,
     MatProgressSpinner
   ],
   providers: [DetailsEditRegistry],
@@ -123,7 +114,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
-  private previousPageSize = 10;
   states = this.containerService.states;
   isEditingUser = signal(false);
   // The container details loaded when an assignment succeeded, null if none were; the form stays open until
@@ -214,9 +204,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
         this.isEditingUser.set(false);
       });
     });
-
-    this.previousPageSize = this.tokenService.pageSize();
-    this.tokenService.pageSize.set(5);
   }
 
   protected str(value: unknown): string {
@@ -377,15 +364,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  addTokenToContainer(option: TokenOption) {
-    this.containerService.addTokenToContainer(this.containerSerial(), option["serial"]).subscribe({
-      next: () => {
-        this.containerDetailResource.reload();
-        this.tokenService.tokenResource.reload();
-      }
-    });
-  }
-
   @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
   @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
@@ -421,7 +399,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.tokenService.pageSize.set(this.previousPageSize);
     this.pendingChangesService.clearAllRegistrations();
   }
 
