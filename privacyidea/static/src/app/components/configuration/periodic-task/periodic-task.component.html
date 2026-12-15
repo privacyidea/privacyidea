@@ -35,8 +35,6 @@
               [appRefocusAfterReload]="periodicTaskService.periodicTasksResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               matInput />
           </app-clearable-input>
         </mat-form-field>
@@ -105,12 +103,8 @@
             mat-cell>
             <app-copyable [copyText]="task.name">
               <a
-                (click)="onEditTask(task)"
-                (keydown.enter)="onEditTask(task)"
-                (keydown.space)="onEditTask(task); $event.preventDefault()"
-                class="flex ali-center"
-                role="button"
-                tabindex="0">
+                [routerLink]="[ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_DETAILS, task.name]"
+                class="flex ali-center">
                 {{ task.name }}
               </a>
             </app-copyable>

@@ -17,6 +17,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { DatePipe } from "@angular/common";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { Component, computed, inject, input, linkedSignal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
@@ -32,7 +34,6 @@ import { TableState } from "@core/models/table_state/table-state";
 import { ApiClientService, ApiClientServiceInterface, RememberedDevice } from "@services/api-client/api-client.service";
 import { RememberedDevicesList } from "@services/api-client/remembered-devices-list";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
@@ -41,6 +42,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
   selector: "app-api-client-remembered-devices",
   standalone: true,
   imports: [
+    RouterLink,
     FormField,
     TooltipAriaLabelDirective,
     MatTableModule,
@@ -59,7 +61,6 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
 export class ApiClientRememberedDevicesComponent {
   protected readonly apiClientService: ApiClientServiceInterface = inject(ApiClientService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
 
@@ -105,9 +106,12 @@ export class ApiClientRememberedDevicesComponent {
     return $localize`:@@apiClient.revokeAllUserDevices:Revoke all of this user's remembered devices on this client`;
   }
 
-  goToUser(device: RememberedDevice): void {
-    if (!device.user) return;
-    this.contentService.userSelected(device.user, device.realm);
+  userLink(user: string): string[] {
+    return [ROUTE_PATHS.USERS_DETAILS, user];
+  }
+
+  userQueryParams(device: RememberedDevice): { realm: string } {
+    return { realm: device.realm ?? "" };
   }
 
   onPage(event: PageEvent): void {

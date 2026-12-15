@@ -10,6 +10,7 @@
   }
 
   mat-card {
+    mask: var(--squircle-mask);
     @include mat.card-overrides(
       (
         elevated-container-shape: var(--border-radius),

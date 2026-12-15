@@ -131,9 +131,7 @@ describe("EventComponent", () => {
     expect(component.highlightTerm()).toBe("token_init");
   });
 
-  it("onEditEventHandler should navigate to edit event handler route", () => {
-    const router = TestBed.inject(Router);
-    const spy = jest.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+  it("links each event handler name to its details page", () => {
     const handler = {
       id: 1,
       name: "foo",
@@ -147,8 +145,13 @@ describe("EventComponent", () => {
       ordering: 1,
       abort_on_error: false
     };
-    component.onEditEventHandler(handler);
-    expect(spy).toHaveBeenCalled();
+    mockEventService.eventHandlers.set([handler]);
+    setRights(fixture, ["eventhandling_read", "eventhandling_write"]);
+
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === handler.name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EVENTS_DETAILS + handler.id);
   });
 
   it("should navigate to create new event handler route", () => {

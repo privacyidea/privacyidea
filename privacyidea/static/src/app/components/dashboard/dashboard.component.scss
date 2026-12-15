@@ -28,6 +28,7 @@
 .dashboard-page {
   border: 0;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--mat-sys-surface-variant);
   display: flex;
   flex-direction: column;
@@ -82,6 +83,7 @@
   box-sizing: border-box;
   border: 2px dashed var(--mat-sys-primary);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
   pointer-events: none;
 
@@ -104,6 +106,7 @@
     outline: 2px solid var(--mat-sys-error);
     outline-offset: -2px;
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
   }
 }
 

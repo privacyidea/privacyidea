@@ -367,6 +367,8 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       this.renderer.addClass(menuItem, "overflow-menu-item");
       if (isActive(btn)) {
         this.renderer.addClass(menuItem, "overflow-menu-item-active");
+        // The menu copy stands in for the current page's link, so it carries its aria-current as well.
+        this.renderer.setAttribute(menuItem, "aria-current", btn.getAttribute("aria-current") || "page");
       }
       this.menuItemSources.set(menuItem, btn);
       this.applyDisabledState(menuItem, btn);
