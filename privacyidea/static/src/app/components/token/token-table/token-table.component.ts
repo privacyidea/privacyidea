@@ -61,12 +61,11 @@ import { PaginatorCompactRangeDirective } from "@components/shared/directives/pa
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { TableState } from "@core/models/table_state/table-state";
-import { FilterValue } from "@core/models/filter_value/filter_value";
 import { MultiSelectFilterComponent } from "@components/shared/multi-select-filter/multi-select-filter.component";
+import { injectTokenColumnFilter } from "@services/token/token-column-filter";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { filterColumnHint, filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
-import { withDefaultRealm, withUser } from "@utils/filter.utils";
-import { StringUtils } from "@utils/string.utils";
+import { withUser } from "@utils/filter.utils";
 import { ROLLOUT_STATE_VALUES, valueDisplayLabel } from "@utils/value-label.utils";
 import { TokenTableActionsComponent } from "./token-table-actions/token-table-actions.component";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
@@ -150,6 +149,7 @@ export class TokenTableComponent implements OnDestroy {
   readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = columnKeysMap.map((column) => column.key);
   readonly apiFilterKeyMap = this.tokenService.apiFilterKeyMap;
+  protected readonly columnFilter = injectTokenColumnFilter();
   readonly advancedApiFilterKeys = this.tokenService.advancedApiFilterKeys;
   readonly filterKeywords = [...this.tokenService.apiFilterKeys, ...this.tokenService.advancedApiFilterKeys].filter(
     (keyword) => !keyword.includes(" ")
@@ -195,21 +195,6 @@ export class TokenTableComponent implements OnDestroy {
       }
     });
   }
-  protected readonly filterInputValue = linkedSignal({
-    source: () => this.tokenService.activeFilter().filterString,
-    computation: (v) => v
-  });
-  protected readonly showFilterHint = computed(() => {
-    const current = this.filterInputValue().trim().toLowerCase();
-    const applied = this.tokenService.activeFilter().filterString.trim().toLowerCase();
-
-    if (current !== applied) {
-      const hasUser = /(^|\s)user:/.test(current);
-      const hasRealm = /(^|\s)realm:/.test(current);
-      return hasUser || hasRealm;
-    }
-    return false;
-  });
   tokenDataSource: WritableSignal<MatTableDataSource<TokenDetails>> = linkedSignal({
     source: () => ({ value: this.tokenService.tokenResourceValue(), error: this.tokenResource.error() }),
     computation: (src, previous) => {
@@ -283,61 +268,12 @@ export class TokenTableComponent implements OnDestroy {
     this.pageIndex.set(event.pageIndex);
   }
 
-  onFilterInput($event: Event) {
-    const input = $event.target as HTMLInputElement;
-    this.filterInputValue.set(input.value);
-    const value = input.value.toLowerCase();
-    const hasUser = /(^|\s)user:/.test(value);
-    const hasRealm = /(^|\s)realm:/.test(value);
-    if (!hasUser && !hasRealm) {
-      this.tokenService.handleFilterInput($event);
-    }
-  }
-
-  toggleFilter(filterKeyword: string): void {
-    this.tokenService.updateFilter((current) => {
-      let newValue =
-        filterKeyword === "active" || filterKeyword === "assigned"
-          ? this.tableUtilsService.toggleBooleanInFilter({
-              keyword: filterKeyword,
-              currentValue: current
-            })
-          : this.tableUtilsService.toggleKeywordInFilter({
-              keyword: filterKeyword,
-              currentValue: current
-            });
-
-      if (filterKeyword === "user") {
-        newValue = withDefaultRealm(newValue, this.realmService.defaultRealm());
-      }
-
-      return newValue;
-    });
-  }
-
-  isFilterSelected(filter: string, inputValue: FilterValue): boolean {
-    return inputValue.hasKey(filter);
-  }
-
   filterColumnTooltip(label: string, keyword: string): string {
     return filterColumnHint(label, {
       exactMatch: this.tokenService.exactMatchKeys.has(keyword),
       isBoolean: this.tokenService.booleanKeys.has(keyword),
       caseNote: this.tokenService.caseNotes[keyword]
     });
-  }
-
-  getFilterIconName(keyword: string): string {
-    if (keyword === "active" || keyword === "assigned") {
-      const value = this.tokenService.activeFilter().booleanValueOfKey(keyword);
-      if (value === undefined) {
-        return "filter_alt";
-      }
-      return value ? "screen_rotation_alt" : "filter_alt_off";
-    } else {
-      const isSelected = this.isFilterSelected(keyword, this.tokenService.activeFilter());
-      return isSelected ? "filter_alt_off" : "filter_alt";
-    }
   }
 
   addFilterValue(columnKey: string, value: string): void {
@@ -350,37 +286,12 @@ export class TokenTableComponent implements OnDestroy {
   }
 
   onKeywordClick(filterKeyword: string): void {
-    this.toggleFilter(filterKeyword);
-    const inputElement = this.filterInput?.nativeElement;
-    if (inputElement) {
-      inputElement.focus();
-      if (filterKeyword === "user" && this.tokenService.activeFilter().hasKey("user")) {
-        setTimeout(() => {
-          const filterString = inputElement.value;
-          const userIndex = filterString.indexOf("user:");
-          if (userIndex !== -1) {
-            const focusIndex = userIndex + "user: ".length;
-            inputElement.setSelectionRange(focusIndex, focusIndex);
-          }
-        });
-      }
-    }
-  }
-
-  selectedFilterValues(keyword: string): string[] {
-    return StringUtils.splitFilterList(this.tokenService.filterDraft().getValueOfKey(keyword));
-  }
-
-  setFilterValues(keyword: string, values: string[]): void {
-    this.tokenService.updateFilter((current) =>
-      values.length ? current.addEntry(keyword, values.join(",")) : current.removeKey(keyword)
-    );
+    this.columnFilter.toggle(filterKeyword);
+    this.columnFilter.focusInput(this.filterInput?.nativeElement, filterKeyword);
   }
 
   onItemSelected(keyword: string, value: string): void {
-    this.tokenService.updateFilter((current) =>
-      value ? current.addEntry(keyword, value) : current.removeKey(keyword)
-    );
+    this.columnFilter.setValue(keyword, value);
     this.filterInput?.nativeElement.focus();
   }
 }
