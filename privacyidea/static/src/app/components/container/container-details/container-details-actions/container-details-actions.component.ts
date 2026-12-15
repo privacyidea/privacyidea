@@ -115,11 +115,6 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
     this.containerService.stopPolling();
   }
 
-  enrollTokenInContainer() {
-    this.containerService.selectedContainerSerial.set(this.containerSerial());
-    this.router.navigateByUrl(ROUTE_PATHS.TOKENS_ENROLLMENT);
-  }
-
   deleteContainer() {
     this.dialogService
       .openDialog({

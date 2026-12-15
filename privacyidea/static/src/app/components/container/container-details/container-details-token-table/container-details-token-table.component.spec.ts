@@ -21,7 +21,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatTableDataSource } from "@angular/material/table";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerDetails, ContainerDetailToken, ContainerService } from "@services/container/container.service";
@@ -45,6 +45,7 @@ import {
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { Subject, of } from "rxjs";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsTokenTableComponent } from "./container-details-token-table.component";
 import { axe } from "@testing/axe";
 import { By } from "@angular/platform-browser";
@@ -240,6 +241,33 @@ describe("ContainerDetailsTokenTableComponent", () => {
     fixture.detectChanges();
 
     expect(header().querySelector("app-container-details-token-actions")).toBeNull();
+  });
+
+  describe("enrolling a token", () => {
+    const enrollButton = (): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".details-card-actions button")).find(
+        (button) => button.textContent?.includes("Enroll Token")
+      );
+
+    it.each<{ allowed: boolean }>([{ allowed: true }, { allowed: false }])(
+      "offers Enroll Token in the card header when enrolling is allowed: $allowed",
+      ({ allowed }) => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).tokenEnrollmentAllowed.mockReturnValue(allowed);
+        fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+        fixture.detectChanges();
+
+        expect(enrollButton() !== undefined).toBe(allowed);
+      }
+    );
+
+    it("opens the enrollment with this container selected", () => {
+      const navigate = jest.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+
+      enrollButton()!.click();
+
+      expect(containerServiceMock.selectedContainerSerial()).toBe("CONT-1");
+      expect(navigate).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS_ENROLLMENT);
+    });
   });
 
   describe("adding tokens", () => {

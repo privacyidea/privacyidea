@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { RouterLink } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { NgClass } from "@angular/common";
 import {
   AfterViewInit,
@@ -36,7 +36,6 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
 import { MatFormField, MatLabel } from "@angular/material/select";
-import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { Sort } from "@angular/material/sort";
 import {
   MatCell,
@@ -109,8 +108,7 @@ interface ContainerDetailTokenData {
     MatInput,
     ClearableInputComponent,
     ContainerDetailsTokenActionsComponent,
-    TableStateComponent,
-    PaginatorCompactRangeDirective
+    TableStateComponent
   ],
   templateUrl: "./container-details-token-table.component.html",
   styleUrl: "./container-details-token-table.component.scss"
@@ -123,6 +121,7 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
+  private readonly router = inject(Router);
 
   readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "tokentype", "active", "username");
   // Width tier of each data column (see the col-width-* classes in styles.scss). In this table the stylesheet narrows
@@ -299,6 +298,11 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     this.dataSource().filter = "";
 
     this.containerTokenData().filter = "";
+  }
+
+  enrollTokenInContainer(): void {
+    this.containerService.selectedContainerSerial.set(this.containerSerial());
+    this.router.navigateByUrl(ROUTE_PATHS.TOKENS_ENROLLMENT);
   }
 
   async openAddTokensDialog(): Promise<void> {
