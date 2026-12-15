@@ -81,34 +81,33 @@ describe("ClientsService", () => {
     expect(clientService.clientsResource.value()).toBeDefined();
   });
 
-  it("triggers a request on a non-CLIENTS route after requestClientsForAutocomplete is called", async () => {
-    contentService.routeUrl.update(() => ROUTE_PATHS.TOKENS);
+  it.each([
+    { name: "the clients page", url: ROUTE_PATHS.CLIENTS },
+    { name: "the authentication log", url: ROUTE_PATHS.AUTHENTICATION_LOG },
+    { name: "the new policy page", url: ROUTE_PATHS.POLICIES_NEW },
+    { name: "a policy details page", url: `${ROUTE_PATHS.POLICIES_DETAILS}live-check-policy` }
+  ])("loads the clients on $name", async ({ url }) => {
     const mockBackend = TestBed.inject(HttpTestingController);
-    TestBed.tick();
-    mockBackend.expectNone(environment.proxyUrl + "/client/");
-
-    clientService.requestClientsForAutocomplete();
+    contentService.routeUrl.set(url);
     TestBed.tick();
 
-    const req = mockBackend.expectOne(environment.proxyUrl + "/client/");
-    req.flush({ result: { value: {} } });
+    const requests = mockBackend.match(environment.proxyUrl + "/client/");
+    expect(requests).toHaveLength(1);
+    requests[0].flush({ result: { value: {} } });
     await Promise.resolve();
 
     expect(clientService.clientsResource.value()).toBeDefined();
   });
 
-  it("is idempotent: calling requestClientsForAutocomplete twice only triggers one request", async () => {
-    contentService.routeUrl.update(() => ROUTE_PATHS.TOKENS);
+  it.each([
+    { name: "the policy table", url: ROUTE_PATHS.POLICIES },
+    { name: "the conditional access policies", url: ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS },
+    { name: "the tokens page", url: ROUTE_PATHS.TOKENS }
+  ])("does not load the clients on $name", ({ url }) => {
     const mockBackend = TestBed.inject(HttpTestingController);
+    contentService.routeUrl.set(url);
     TestBed.tick();
 
-    clientService.requestClientsForAutocomplete();
-    clientService.requestClientsForAutocomplete();
-    TestBed.tick();
-
-    const req = mockBackend.expectOne(environment.proxyUrl + "/client/");
-    req.flush({ result: { value: {} } });
-    await Promise.resolve();
-    mockBackend.verify();
+    expect(mockBackend.match(environment.proxyUrl + "/client/")).toHaveLength(0);
   });
 });

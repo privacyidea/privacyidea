@@ -818,10 +818,6 @@ describe("AuthenticationLog", () => {
     expect(component.clientLabelOptions().every((o) => o.label && o.value)).toBe(true);
   });
 
-  it("requests known clients on init for the source-IP options", () => {
-    expect(clientsService.requestClientsForAutocomplete).toHaveBeenCalled();
-  });
-
   it("derives unique sorted source-IP options from known clients; menu hidden when none", () => {
     expect(component.sourceIpOptions()).toEqual([]);
     expect(component.showSourceIpMenu()).toBe(false);
