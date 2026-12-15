@@ -119,6 +119,13 @@
   gap: 4px;
 }
 
+.new-attribute-row .value-content,
+.edit-value-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .new-attribute-field {
   flex: 1 1 auto;
   min-width: 0;

@@ -25,6 +25,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatInputModule } from "@angular/material/input";
 import { MatSelect, MatSelectModule } from "@angular/material/select";
 import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { HighlightPipe } from "@components/shared/pipes/highlight.pipe";
 import { ToggleGroupComponent } from "@components/shared/toggle-group/toggle-group.component";
 import {
@@ -41,6 +42,7 @@ import {
   valueDisplayLabels,
   ValueLabelOptions
 } from "@utils/value-label.utils";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 import { actionValueRule } from "../../action-value.rule";
 
 export interface SelectableAction {
@@ -49,6 +51,8 @@ export interface SelectableAction {
   scope: string;
   detail: PolicyActionDetail;
 }
+
+let nextId = 0;
 
 @Component({
   selector: "app-policy-action-item-new",
@@ -62,20 +66,24 @@ export interface SelectableAction {
     MatSelectModule,
     MatAutocompleteModule,
     MultiSelectOnlyComponent,
-    HighlightPipe
+    HighlightPipe,
+    ErrorStateDirective
   ],
   templateUrl: "./policy-action-item-new.component.html",
   styleUrls: ["./policy-action-item-new.component.scss"]
 })
 export class PolicyActionItemComponent {
   readonly policyService: PolicyServiceInterface = inject(PolicyService);
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   readonly selectableAction = input.required<SelectableAction>();
   readonly highlight = input<string>("");
   readonly actionValue = input<string | number>();
 
-  // Names the value controls and the add button after the action they belong to.
+  // Names the toggle group after the action it belongs to.
   readonly valueLabel = computed(() => this.selectableAction().label);
+  // Describes the value controls with their action. Their name stays the visible label "Value".
+  protected readonly actionLabelId = `policy-action-label-${nextId++}`;
   readonly addLabel = computed(() => {
     const action = this.selectableAction().label;
     return $localize`:@@policy.addAction:Add ${action}:ACTION:`;
@@ -103,6 +111,8 @@ export class PolicyActionItemComponent {
 
   // The text and the textarea write strings, so they bind the value form as a text field.
   readonly textField = this.valueForm as unknown as FieldTree<string>;
+  /** True once an add attempt revealed that the value is missing or invalid. */
+  readonly showInvalid = computed(() => this.valueForm().touched() && this.valueForm().invalid());
 
   readonly currentAction = computed(() => ({ name: this.selectableAction().actionName, value: this.valueModel() }));
   readonly valueHasComma = computed(() => hasUnescapedComma(this.currentAction()?.value));
@@ -135,7 +145,13 @@ export class PolicyActionItemComponent {
     return valueList as (string | number)[];
   });
 
+  /** Adds the action. While the value does not suit the action, it adds nothing and shows the value's error. */
   addAction(value?: string | number | boolean) {
+    if (!this.valueForm().valid()) {
+      this.revealInvalid(this.valueForm);
+      this.selectorComponent()?.focus();
+      return;
+    }
     const name = this.selectableAction().actionName;
     const finalValue = value !== undefined ? value : this.currentAction().value;
     this.actionAdd.emit({ name, value: finalValue });
@@ -150,9 +166,6 @@ export class PolicyActionItemComponent {
   }
 
   onEnter(): void {
-    if (!this.valueForm().valid()) {
-      return;
-    }
     this.addAction();
   }
 

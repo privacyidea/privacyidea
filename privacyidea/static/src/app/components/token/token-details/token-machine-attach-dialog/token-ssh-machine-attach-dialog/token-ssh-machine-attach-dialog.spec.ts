@@ -145,6 +145,21 @@ describe("TokenSshMachineAssignDialogComponent", () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
+  it("focuses the first empty field when Assign is clicked", async () => {
+    const assign = fixture.nativeElement.querySelector(".pi-dialog-footer .action-button-primary") as HTMLButtonElement;
+    const machineInput = fixture.nativeElement.querySelector("input") as HTMLInputElement;
+    machineInput.blur();
+
+    assign.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(component.selectedMachineForm().touched()).toBe(true);
+    expect(document.activeElement).toBe(machineInput);
+  });
+
   it("onAssign: aborts if selectedMachine is a string", () => {
     component.selectedMachineValue.set("just-a-string");
     component.selectedServiceIdValue.set("svc-1");

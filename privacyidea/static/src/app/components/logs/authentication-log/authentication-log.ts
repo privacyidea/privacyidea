@@ -104,6 +104,7 @@ import { IntegrationsService, IntegrationsServiceInterface } from "@services/int
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { toFilterDisplay } from "@utils/date-format.utils";
+import { StringUtils } from "@utils/string.utils";
 import { USER_ROLE_CONFIG, UserRoleBadge, userRoleBadge as roleBadgeFor } from "../user-roles";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
@@ -988,7 +989,7 @@ export class AuthenticationLog {
   // Predefined-value filters (event_type, realm) hold one or more comma-separated values the API splits as CSV.
   // The shared multi-select-filter component renders these and emits the full next selection.
   selectedFilterValues(keyword: string): string[] {
-    return this.splitCsv(this.authenticationLogService.authenticationLogFilter().getValueOfKey(keyword));
+    return StringUtils.splitCommaList(this.authenticationLogService.authenticationLogFilter().getValueOfKey(keyword));
   }
 
   setFilterValues(keyword: string, values: string[]): void {
@@ -1086,15 +1087,6 @@ export class AuthenticationLog {
 
   // The serial column may hold several comma-separated serials; render each as its own token link.
   splitSerials(value: string | null | undefined): string[] {
-    return this.splitCsv(value);
-  }
-
-  private splitCsv(value: string | null | undefined): string[] {
-    return value
-      ? value
-          .split(",")
-          .map((entry) => entry.trim())
-          .filter((entry) => entry.length > 0)
-      : [];
+    return StringUtils.splitCommaList(value);
   }
 }

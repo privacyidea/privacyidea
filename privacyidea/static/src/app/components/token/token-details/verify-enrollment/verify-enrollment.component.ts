@@ -21,14 +21,16 @@ import { Component, inject, signal } from "@angular/core";
 import { form, FormField, required } from "@angular/forms/signals";
 import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
-import { MatFormField, MatInput, MatLabel } from "@angular/material/input";
+import { MatError, MatFormField, MatInput, MatLabel } from "@angular/material/input";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
+import { ERR } from "@utils/form-rules.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-verify-enrollment",
-  imports: [DetailsCardComponent, MatFormField, MatInput, MatLabel, MatButton, MatIcon, FormField],
+  imports: [DetailsCardComponent, MatFormField, MatError, MatInput, MatLabel, MatButton, MatIcon, FormField],
   templateUrl: "./verify-enrollment.component.html",
   styleUrl: "./verify-enrollment.component.scss"
 })
@@ -36,12 +38,20 @@ export class VerifyEnrollmentComponent {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
 
+  private readonly revealInvalid = injectRevealInvalid();
+  protected readonly ERR = ERR;
+  protected readonly hasError = hasError;
+
   otpValue = signal("");
   otpForm = form(this.otpValue, (f) => {
     required(f);
   });
 
   verifyOTP() {
+    if (!this.otpForm().valid()) {
+      this.revealInvalid(this.otpForm);
+      return;
+    }
     this.tokenService.verifyToken(this.tokenService.tokenSerial(), this.otpValue()).subscribe({
       next: (response) => {
         this.tokenService.tokenDetailResource.reload();

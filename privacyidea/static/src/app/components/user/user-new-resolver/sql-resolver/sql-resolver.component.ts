@@ -26,7 +26,7 @@ import { MatOption, MatSelect } from "@angular/material/select";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ResolverService, SQLResolverData } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
 
 interface SqlPreset {
@@ -169,6 +169,7 @@ export class SqlResolverComponent {
   }
 
   isValid = () => this.sqlForm().valid();
+  readonly touchAll = () => touchAll(this.sqlForm);
   isDirty = () => this.sqlForm().dirty();
   getValue = () => this.model();
 

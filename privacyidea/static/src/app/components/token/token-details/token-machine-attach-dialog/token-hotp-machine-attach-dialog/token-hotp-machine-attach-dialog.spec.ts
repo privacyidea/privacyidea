@@ -129,6 +129,23 @@ describe("TokenHotpMachineAssignDialogComponent", () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
+  it("touches and focuses the invalid count when Assign is clicked", async () => {
+    component.countValue.set("0");
+    fixture.detectChanges();
+    const inputs = fixture.nativeElement.querySelectorAll("input") as NodeListOf<HTMLInputElement>;
+    const assign = fixture.nativeElement.querySelector(".pi-dialog-footer .action-button-primary") as HTMLButtonElement;
+    expect(component.countForm().touched()).toBe(false);
+
+    assign.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(machineService.postAssignMachineToToken).not.toHaveBeenCalled();
+    expect(component.countForm().touched()).toBe(true);
+    expect(document.activeElement).toBe(inputs[0]);
+  });
+
   it("onAssign: posts payload, reloads the token applications and closes with true", () => {
     component.countValue.set("123");
     component.roundsValue.set("4567");

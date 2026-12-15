@@ -702,7 +702,6 @@ export class TokenService extends FilterableTableService implements TokenService
   tokenTypesResource = httpResource<PiResponse<Record<string, string>>>(() => {
     // Only load token types on routes with a tokentype list or selection.
     const onAllowedRoute =
-      this.contentService.onTokens() ||
       this.contentService.onTokensEnrollment() ||
       this.contentService.onTokensGetSerial() ||
       this.contentService.onContainersCreate() ||

@@ -29,6 +29,15 @@ describe("ContainerRegistrationInitDialogComponent", () => {
   let fixture: ComponentFixture<ContainerRegistrationInitDialogComponent>;
   let mockRegisterContainer: jest.Mock;
 
+  const repeatInput = (): HTMLInputElement => {
+    const field = (Array.from(fixture.nativeElement.querySelectorAll("mat-form-field")) as HTMLElement[]).find((el) =>
+      el.querySelector("mat-label")?.textContent?.includes("Repeat Passphrase Response")
+    )!;
+    return field.querySelector("input") as HTMLInputElement;
+  };
+  const primaryButton = (): HTMLButtonElement =>
+    fixture.debugElement.query(By.css(".pi-dialog-footer .action-button-primary")).nativeElement as HTMLButtonElement;
+
   describe("Registration", () => {
     const mockData = {
       rollover: false,
@@ -78,13 +87,31 @@ describe("ContainerRegistrationInitDialogComponent", () => {
     });
 
     it("should enable Register button for an empty registration", () => {
-      expect(component.getAction().disabled).toBe(false);
+      expect(component.getAction().disabled).toBeFalsy();
     });
 
-    it("should disable Register button when the passphrases do not match", () => {
+    it("should not register when the passphrases do not match", () => {
       component.registration.set({ prompt: "prompt", response: "foo", repeat: "bar", store: false });
       fixture.detectChanges();
-      expect(component.getAction().disabled).toBe(true);
+      expect(component.form().valid()).toBe(false);
+      expect(component.getAction().disabled).toBeFalsy();
+      component.onAction("register");
+      expect(mockRegisterContainer).not.toHaveBeenCalled();
+    });
+
+    it("keeps Register enabled on mismatching passphrases and focuses the repeat field on click", async () => {
+      component.registration.set({ prompt: "prompt", response: "foo", repeat: "bar", store: false });
+      fixture.detectChanges();
+
+      expect(primaryButton().disabled).toBe(false);
+      primaryButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockRegisterContainer).not.toHaveBeenCalled();
+      expect(component.form.repeat().touched()).toBe(true);
+      expect(document.activeElement).toBe(repeatInput());
     });
 
     it("should not register and should touch the fields when the registration is invalid", () => {
@@ -171,10 +198,27 @@ describe("ContainerRegistrationInitDialogComponent", () => {
       expect(mockRegisterContainer).toHaveBeenCalledWith(false, "prompt", "response", true);
     });
 
-    it("should disable Rollover button when the registration is invalid", () => {
+    it("keeps Rollover enabled on mismatching passphrases and focuses the repeat field on click", async () => {
+      component.registration.set({ prompt: "prompt", response: "foo", repeat: "bar", store: false });
+      fixture.detectChanges();
+
+      expect(primaryButton().disabled).toBe(false);
+      primaryButton().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockRegisterContainer).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(repeatInput());
+    });
+
+    it("should not roll over when the registration is invalid", () => {
       component.registration.set({ prompt: "prompt", response: "", repeat: "", store: false });
       fixture.detectChanges();
-      expect(component.getAction().disabled).toBe(true);
+      expect(component.form().valid()).toBe(false);
+      expect(component.getAction().disabled).toBeFalsy();
+      component.onAction("rollover");
+      expect(mockRegisterContainer).not.toHaveBeenCalled();
     });
   });
 });

@@ -343,5 +343,19 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(openSpy).toHaveBeenCalled();
       expect(scrollSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
     });
+
+    it("touches the fields of its token type when scrolled into view as invalid", () => {
+      fixture.detectChanges();
+      (fixture.debugElement.nativeElement as HTMLElement).scrollIntoView = jest.fn();
+      const markFieldsTouched = jest.fn();
+      Object.defineProperty(component, "enrollSwitch", {
+        value: () => ({ currentStrategy: () => ({ markFieldsTouched }) }),
+        configurable: true
+      });
+
+      component.scrollIntoView();
+
+      expect(markFieldsTouched).toHaveBeenCalled();
+    });
   });
 });

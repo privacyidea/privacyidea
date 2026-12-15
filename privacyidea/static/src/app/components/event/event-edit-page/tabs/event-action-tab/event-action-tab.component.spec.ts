@@ -368,11 +368,33 @@ describe("EventActionTabComponent", () => {
       expect(component.optionNames()).toEqual(["flag", "amount", "label", "note", "mode", "extra"]);
     });
 
-    it("should report a required option without value per key", () => {
-      expect(kinds("flag")).toEqual(["required"]);
-      expect(kinds("amount")).toEqual([]);
-      expect(kinds("label")).toEqual([]);
+    it("should report a required non-bool option without value per key", () => {
+      component.selectedOptions.update((current) => ({ ...current, amount: "", label: "" }));
+      expect(kinds("amount")).toEqual(["required"]);
+      expect(kinds("label")).toEqual(["required"]);
       expect(kinds("note")).toEqual([]);
+      expect(component.optionsForm().valid()).toBe(false);
+    });
+
+    it("should accept a required bool option that was left untouched and keep its value empty", () => {
+      const emitted: boolean[] = [];
+      component.optionsValid = {
+        emit: (value: boolean) => emitted.push(value)
+      } as unknown as typeof component.optionsValid;
+      component.selectedOptions.update((current) => ({ ...current }));
+      fixture.detectChanges();
+
+      expect(component.selectedOptions()["flag"]).toBe("");
+      expect(kinds("flag")).toEqual([]);
+      expect(component.optionsForm().valid()).toBe(true);
+      expect(emitted.at(-1)).toBe(true);
+    });
+
+    it("should still mark the whole options as invalid while a required non-bool option is empty next to an untouched bool", () => {
+      component.selectedOptions.update((current) => ({ ...current, label: "" }));
+      fixture.detectChanges();
+
+      expect(kinds("flag")).toEqual([]);
       expect(component.optionsForm().valid()).toBe(false);
     });
 
@@ -578,14 +600,14 @@ describe("EventActionTabComponent", () => {
         expect(control("mat-checkbox input").checked).toBe(false);
       });
 
-      it("should keep a required checkbox option with a stored empty string invalid", () => {
+      it("should keep a required checkbox option with a stored empty string valid", () => {
         const emitted: boolean[] = [];
         component.optionsValid = {
           emit: (value: boolean) => emitted.push(value)
         } as unknown as typeof component.optionsValid;
         setStored("");
-        expect(kinds("flag")).toEqual(["required"]);
-        expect(emitted.at(-1)).toBe(false);
+        expect(kinds("flag")).toEqual([]);
+        expect(emitted.at(-1)).toBe(true);
       });
 
       it("should emit a stored False as the boolean false", () => {

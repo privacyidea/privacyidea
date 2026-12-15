@@ -194,8 +194,8 @@ def _evaluate_rejection(user: User) -> "Rejection | None":
     Reads clear an expired row as they go, so a lock that has run out is not treated as one.
 
     The conditional-access connection is released on the way out: this is the only read the pre-check
-    does, and holding it for the rest of a request it let through occupies a second connection out of
-    ``db.session``'s pool (see :func:`~privacyidea.lib.conditional_access.session.release_ca_connection`).
+    does, and holding it for the rest of a request it let through occupies a connection of the secondary pool
+    (see :func:`~privacyidea.lib.conditional_access.session.release_ca_connection`).
     """
     try:
         # Resolved once per request and kept on the context, which is the single place it lives: this pre-check is
@@ -645,7 +645,7 @@ def reject_locked_fallback_user(user: User) -> None:
         lock = get_user_lock(user, clear_expired=True)
     finally:
         # Released for the reason the pre-check documents: this read is the only conditional-access work left
-        # before the request goes on, so its transaction must not hold a second connection for the duration.
+        # before the request goes on, so its transaction must not hold a connection for the duration.
         release_ca_connection()
     if lock is None:
         return

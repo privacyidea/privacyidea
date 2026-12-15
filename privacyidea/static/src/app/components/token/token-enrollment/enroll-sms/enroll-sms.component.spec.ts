@@ -281,6 +281,17 @@ describe("EnrollSmsComponent", () => {
     });
   });
 
+  it("marks both the gateway and the phone number as touched when both are empty", () => {
+    component.smsGateway.set("");
+    component.readNumberDynamically.set(false);
+    component.phoneNumber.set("");
+
+    component.markFieldsTouched(basicOptions);
+
+    expect(component.smsGatewayForm().touched()).toBe(true);
+    expect(component.phoneNumberForm().touched()).toBe(true);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 
