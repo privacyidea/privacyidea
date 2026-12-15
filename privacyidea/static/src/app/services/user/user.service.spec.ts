@@ -212,6 +212,56 @@ describe("UserService", () => {
     expect(userService.selectedUserRealm()).toBe("realm1");
   });
 
+  describe("a realm picked on the enrollment page", () => {
+    const tokenService = () => TestBed.inject(TokenService) as unknown as MockTokenService;
+
+    beforeEach(() => {
+      realmService.realmOptions.set(["realm1", "realm2", "realm3"]);
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
+      expect(userService.selectedUserRealm()).toBe("realm1");
+    });
+
+    it("is kept when the realm list and the default realm reload", () => {
+      userService.selectedUserRealm.set("realm2");
+
+      realmService.realmOptions.set(["realm1", "realm2", "realm3"]);
+      realmService.setDefaultRealm("realm3");
+
+      expect(userService.selectedUserRealm()).toBe("realm2");
+    });
+
+    it("is kept when the token type changes", () => {
+      userService.selectedUserRealm.set("realm2");
+
+      tokenService().selectedTokenType.update((type) => ({ ...type, key: "totp" }));
+
+      expect(userService.selectedUserRealm()).toBe("realm2");
+    });
+
+    it("falls back to the default realm when the reloaded realm list no longer holds it", () => {
+      userService.selectedUserRealm.set("realm2");
+
+      realmService.realmOptions.set(["realm1", "realm3"]);
+
+      expect(userService.selectedUserRealm()).toBe("realm1");
+    });
+
+    it("is reset to the default realm when the user moves to another page", () => {
+      userService.selectedUserRealm.set("realm2");
+
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS_CREATE);
+
+      expect(userService.selectedUserRealm()).toBe("realm1");
+    });
+
+    it("follows a changed default realm while the user has not picked one", () => {
+      realmService.realmOptions.set(["realm1", "realm2", "realm3"]);
+      realmService.setDefaultRealm("realm3");
+
+      expect(userService.selectedUserRealm()).toBe("realm3");
+    });
+  });
+
   it("selectedUserRealm uses the own realm of a self service user", () => {
     realmService.realmOptions.set(["realm1", "defrealm"]);
     authServiceMock.role.set("user");
