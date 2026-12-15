@@ -29,14 +29,13 @@ import { MatSelectModule } from "@angular/material/select";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { injectRevealInvalid } from "@utils/form-state.utils";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { ROUTE_PARAMS, ROUTE_PATHS } from "@app/route_paths";
 import { CopyButtonComponent } from "@components/shared/copy-button/copy-button.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { ApplicationService, ApplicationServiceInterface } from "@services/application/application.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import {
   Machine,
@@ -55,6 +54,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
   selector: "app-machine-details",
   standalone: true,
   imports: [
+    RouterLink,
     TooltipAriaLabelDirective,
     CommonModule,
     MatFormFieldModule,
@@ -79,7 +79,6 @@ export class MachineDetailsComponent implements OnInit, OnDestroy {
   private readonly machineService: MachineServiceInterface = inject(MachineService);
   private readonly applicationService: ApplicationServiceInterface = inject(ApplicationService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
-  private readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly revealInvalid = injectRevealInvalid();
@@ -235,11 +234,11 @@ export class MachineDetailsComponent implements OnInit, OnDestroy {
     this.pendingChangesService.clearAllRegistrations();
   }
 
-  onTokenClick(serial: string): void {
-    this.contentService.tokenSelected(serial);
+  tokenLink(serial: string): string[] {
+    return [ROUTE_PATHS.TOKENS_DETAILS, serial];
   }
 
-  onMachineResolverClick(resolverName: string): void {
-    this.contentService.machineResolverSelected(resolverName);
+  machineResolverLink(resolverName: string): string[] {
+    return [ROUTE_PATHS.MACHINE_RESOLVER_DETAILS, resolverName];
   }
 }

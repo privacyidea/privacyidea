@@ -17,6 +17,7 @@
   flex-direction: row;
   padding: 0 16px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   mat-form-field {
     flex: 1;
@@ -86,6 +87,7 @@
   flex-direction: row;
   padding: 0 16px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   mat-form-field {
     flex: 1;
@@ -122,6 +124,7 @@
   flex-direction: row;
   padding: 0 16px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   mat-form-field {
     flex: 1;
@@ -150,6 +153,7 @@ mat-card-title {
 }
 
 mat-card {
+  mask: var(--squircle-mask);
   @include mat.card-overrides(
     (
       elevated-container-shape: var(--border-radius),

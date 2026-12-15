@@ -18,6 +18,7 @@ mat-form-field {
 
 mat-card {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background-color: var(--mat-sys-surface-container-low);
 
   mat-card-content {

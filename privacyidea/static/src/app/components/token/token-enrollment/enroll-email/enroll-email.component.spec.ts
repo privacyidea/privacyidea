@@ -16,6 +16,9 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { provideRouter } from "@angular/router";
+import { AuthService } from "@services/auth/auth.service";
+import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { provideHttpClient } from "@angular/common/http";
@@ -36,6 +39,7 @@ describe("EnrollEmailComponent", () => {
     await TestBed.configureTestingModule({
       imports: [EnrollEmailComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SystemService, useClass: MockSystemService },
@@ -46,6 +50,16 @@ describe("EnrollEmailComponent", () => {
     fixture = TestBed.createComponent(EnrollEmailComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it("links to the token type configuration", () => {
+    TestBed.inject(AuthService).authData.set(MockAuthService.MOCK_AUTH_DATA);
+    fixture.detectChanges();
+    const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector(
+      'a[aria-label="Go to Email token configuration"]'
+    );
+    expect(link?.getAttribute("href")).toBe("/configuration/tokens?expanded=email");
+    expect(link?.hasAttribute("role")).toBe(false);
   });
 
   it("should create", () => {

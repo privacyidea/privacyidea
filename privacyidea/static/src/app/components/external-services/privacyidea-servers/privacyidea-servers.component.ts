@@ -23,7 +23,7 @@ import { NgClass } from "@angular/common";
 import { Component, computed, ElementRef, inject, signal, ViewChild, viewChild, WritableSignal } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import {
@@ -54,6 +54,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-privacyidea-servers",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -78,6 +79,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   styleUrl: "./privacyidea-servers.component.scss"
 })
 export class PrivacyideaServersComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly privacyideaServerService: PrivacyideaServerServiceInterface = inject(PrivacyideaServerService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
@@ -158,12 +160,8 @@ export class PrivacyideaServersComponent {
     }
   ]);
 
-  openEditDialog(server?: PrivacyideaServer): void {
-    if (server) {
-      this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS, server.identifier]);
-    } else {
-      this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW);
-    }
+  openEditDialog(): void {
+    this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW);
   }
 
   deleteSelected(): void {

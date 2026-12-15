@@ -28,7 +28,7 @@ import { MatPaginator } from "@angular/material/paginator";
 import { MatSort, MatSortModule } from "@angular/material/sort";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ApiClientIssuedKeyBannerComponent } from "@components/policies/api-clients/api-client-issued-key-banner/api-client-issued-key-banner.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
@@ -52,6 +52,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
   selector: "app-api-clients",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     TooltipAriaLabelDirective,
@@ -155,10 +156,6 @@ export class ApiClientsComponent {
 
   onCreateNewApiClient(): void {
     this.router.navigateByUrl(ROUTE_PATHS.POLICIES_API_CLIENTS_NEW);
-  }
-
-  onEditApiClient(client: ApiClient): void {
-    this.router.navigate([ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS, client.id]);
   }
 
   rotateKey(client: ApiClient): void {
