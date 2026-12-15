@@ -75,6 +75,7 @@
 .alert {
   padding: 8px 12px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   margin-bottom: 1rem;
   font-weight: 500;
   color: var(--status-ink);

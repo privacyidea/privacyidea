@@ -13,6 +13,7 @@
   background-color: var(--mat-sys-surface-container-low);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   color: inherit;
   cursor: pointer;
   display: flex;

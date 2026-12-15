@@ -24,7 +24,7 @@ import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
 import { MatSort, MatSortModule } from "@angular/material/sort";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { exactMatch, matchesFilterTerm, splitExactMatch } from "@utils/filter.utils";
-import { Router } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
@@ -39,7 +39,7 @@ import { TableStateComponent } from "@components/shared/table-state/table-state.
 import { TableState } from "@core/models/table_state/table-state";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
-import { Machine, MachineService, MachineServiceInterface } from "@services/machine/machine.service";
+import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 
@@ -47,6 +47,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-machines",
   standalone: true,
   imports: [
+    RouterLink,
     RefocusAfterReloadDirective,
     MatTableModule,
     MatPaginatorModule,
@@ -67,8 +68,8 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   styleUrl: "./machines.component.scss"
 })
 export class MachinesComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
-  protected readonly router = inject(Router);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
@@ -107,12 +108,6 @@ export class MachinesComponent {
         : searchAllFields(machine, filter);
     return dataSource;
   });
-
-  openDetailsDialog(machine: Machine): void {
-    this.router.navigate([ROUTE_PATHS.CONFIGURATION_MACHINES_DETAILS, machine.id], {
-      queryParams: { resolver: machine.resolver_name }
-    });
-  }
 
   onFilterInput(value: string): void {
     const trimmed = (value ?? "").trim();

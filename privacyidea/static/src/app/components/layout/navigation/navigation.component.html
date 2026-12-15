@@ -221,6 +221,7 @@
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (authService.adminDashboard()) {
       <a
+        [attr.aria-current]="contentService.onDashboard() ? 'page' : null"
         [ngClass]="contentService.onDashboard() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.DASHBOARD]">
         <mat-icon>dashboard</mat-icon>
@@ -229,6 +230,7 @@
     }
     @if (authService.rssAge() > 0) {
       <a
+        [attr.aria-current]="contentService.onNews() ? 'page' : null"
         [ngClass]="contentService.onNews() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.NEWS]">
         <mat-icon>campaign</mat-icon>
@@ -285,6 +287,7 @@
     appOverflowNav>
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <a
+      [attr.aria-current]="contentService.onTokens() ? 'page' : null"
       [ngClass]="contentService.onTokens() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.TOKENS]">
       <mat-icon class="ms--shield-list"></mat-icon>
@@ -292,6 +295,7 @@
     </a>
     @if (authService.anyContainerActionAllowed()) {
       <a
+        [attr.aria-current]="contentService.onContainers() ? 'page' : null"
         [ngClass]="contentService.onContainers() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CONTAINERS]">
         <mat-icon class="mdi--folder-list"></mat-icon>
@@ -299,7 +303,9 @@
       </a>
     }
     @if (contentService.onContainersDetails()) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="padding-right-4">folder</mat-icon>
           <mat-icon class="icon-badge-overlay">settings</mat-icon>
@@ -308,7 +314,9 @@
       </a>
     }
     @if (contentService.onTokenDetails()) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="padding-right-4">shield</mat-icon>
           <mat-icon class="icon-badge-overlay">settings</mat-icon>
@@ -317,7 +325,9 @@
       </a>
     }
     @if (contentService.onTokensEnrollment()) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="icon-badge-pad-6">shield</mat-icon>
           <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
@@ -327,6 +337,7 @@
     }
     @if (authService.actionAllowed("importtokens")) {
       <a
+        [attr.aria-current]="contentService.onTokensImport() ? 'page' : null"
         [ngClass]="contentService.onTokensImport() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.TOKENS_IMPORT]">
         <mat-icon>input</mat-icon>
@@ -335,6 +346,7 @@
     }
     @if (authService.actionAllowed("getchallenges")) {
       <a
+        [attr.aria-current]="contentService.onTokensChallenges() ? 'page' : null"
         [ngClass]="contentService.onTokensChallenges() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.TOKENS_CHALLENGES]">
         <mat-icon>cached</mat-icon>
@@ -343,6 +355,7 @@
     }
     @if (authService.actionsAllowed(["machinelist", "manage_machine_tokens"])) {
       <a
+        [attr.aria-current]="contentService.onTokensApplications() ? 'page' : null"
         [ngClass]="contentService.onTokensApplications() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.TOKENS_APPLICATIONS]">
         <mat-icon>now_widgets</mat-icon>
@@ -350,13 +363,16 @@
       </a>
     }
     <a
+      [attr.aria-current]="contentService.onTokensGetSerial() ? 'page' : null"
       [ngClass]="contentService.onTokensGetSerial() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.TOKENS_GET_SERIAL]">
       <mat-icon>policy</mat-icon>
       <span i18n="@@nav.findToken">Find Token</span>
     </a>
     @if (contentService.routePath() === ROUTE_PATHS.CONTAINERS_CREATE) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="icon-badge-pad-6">folder</mat-icon>
           <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
@@ -366,6 +382,7 @@
     }
     @if (authService.oneActionAllowed(["container_template_list", "container_template_create"])) {
       <a
+        [attr.aria-current]="contentService.onContainersTemplates() ? 'page' : null"
         [ngClass]="contentService.onContainersTemplates() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CONTAINERS_TEMPLATES]">
         <mat-icon>plagiarism</mat-icon>
@@ -373,13 +390,17 @@
       </a>
     }
     @if (contentService.onContainersTemplatesDetails()) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <mat-icon>plagiarism</mat-icon>
         <span i18n="@@nav.templateDetails">Template Details</span>
       </a>
     }
     @if (contentService.onContainersTemplatesCreate()) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <mat-icon>note_add</mat-icon>
         <span i18n="@@common.createTemplate">Create Template</span>
       </a>
@@ -394,6 +415,7 @@
     appOverflowNav>
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <a
+      [attr.aria-current]="contentService.onUsers() ? 'page' : null"
       [ngClass]="contentService.onUsers() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.USERS]">
       <mat-icon class="ms--person-list"></mat-icon>
@@ -401,7 +423,7 @@
     </a>
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.USERS_DETAILS)) {
       <a
-        href="javascript:void(0)"
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -413,6 +435,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.USERS_NEW)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -423,6 +446,7 @@
       </a>
     }
     <a
+      [attr.aria-current]="contentService.onUsersResolvers() ? 'page' : null"
       [ngClass]="contentService.onUsersResolvers() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.USERS_RESOLVERS]">
       <mat-icon class="ms--database"></mat-icon>
@@ -430,6 +454,7 @@
     </a>
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.USERS_RESOLVERS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -441,6 +466,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.USERS_RESOLVERS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -451,6 +477,7 @@
       </a>
     }
     <a
+      [attr.aria-current]="contentService.onUserRealms() ? 'page' : null"
       [ngClass]="contentService.onUserRealms() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.USERS_REALMS]">
       <mat-icon>public</mat-icon>
@@ -466,13 +493,16 @@
     appOverflowNav>
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <a
+      [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.POLICIES ? 'page' : null"
       [ngClass]="contentService.routePath() === ROUTE_PATHS.POLICIES ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.POLICIES]">
       <mat-icon>gavel</mat-icon>
       <span i18n="@@nav.policyOverview">Policy Overview</span>
     </a>
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.POLICIES_DETAILS)) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="padding-right-4">gavel</mat-icon>
           <mat-icon class="icon-badge-overlay">settings</mat-icon>
@@ -481,7 +511,9 @@
       </a>
     }
     @if (contentService.routePath() === ROUTE_PATHS.POLICIES_NEW) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="icon-badge-pad-6">gavel</mat-icon>
           <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
@@ -490,13 +522,16 @@
       </a>
     }
     <a
+      [attr.aria-current]="contentService.routeUrl() === ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS ? 'page' : null"
       [ngClass]="contentService.routeUrl() === ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS]">
       <mat-icon>security</mat-icon>
       <span i18n="@@nav.conditionalAccess">Conditional Access</span>
     </a>
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_DETAILS)) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="padding-right-4">security</mat-icon>
           <mat-icon class="icon-badge-overlay">settings</mat-icon>
@@ -505,7 +540,9 @@
       </a>
     }
     @if (contentService.routeUrl() === ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_NEW) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="icon-badge-pad-6">security</mat-icon>
           <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
@@ -515,6 +552,7 @@
     }
     @if (authService.actionAllowed("api_client_list")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.POLICIES_API_CLIENTS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.POLICIES_API_CLIENTS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.POLICIES_API_CLIENTS]">
         <mat-icon>vpn_key</mat-icon>
@@ -522,7 +560,9 @@
       </a>
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS)) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="padding-right-4">vpn_key</mat-icon>
           <mat-icon class="icon-badge-overlay">settings</mat-icon>
@@ -531,7 +571,9 @@
       </a>
     }
     @if (contentService.routePath() === ROUTE_PATHS.POLICIES_API_CLIENTS_NEW) {
-      <a class="sub-nav-active">
+      <a
+        aria-current="page"
+        class="sub-nav-active">
         <span class="icon-badge">
           <mat-icon class="icon-badge-pad-6">vpn_key</mat-icon>
           <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
@@ -541,6 +583,7 @@
     }
     @if (authService.actionAllowed("eventhandling_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EVENTS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EVENTS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EVENTS]">
         <mat-icon>flag</mat-icon>
@@ -549,6 +592,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EVENTS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -560,6 +604,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EVENTS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -579,6 +624,7 @@
     appOverflowNav>
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     <a
+      [attr.aria-current]="contentService.onSubscription() ? 'page' : null"
       [ngClass]="contentService.onSubscription() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.SUBSCRIPTION]">
       <mat-icon>event_repeat</mat-icon>
@@ -595,6 +641,7 @@
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (authService.actionAllowed("auditlog")) {
       <a
+        [attr.aria-current]="contentService.onAudit() ? 'page' : null"
         [ngClass]="contentService.onAudit() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.AUDIT]">
         <mat-icon>list_alt</mat-icon>
@@ -603,6 +650,7 @@
     }
     @if (authService.actionAllowed("authentication_log_read")) {
       <a
+        [attr.aria-current]="contentService.routeUrl() === ROUTE_PATHS.AUTHENTICATION_LOG ? 'page' : null"
         [ngClass]="contentService.routeUrl() === ROUTE_PATHS.AUTHENTICATION_LOG ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.AUTHENTICATION_LOG]">
         <mat-icon class="mdi--list-lock"></mat-icon>
@@ -611,6 +659,7 @@
     }
     @if (authService.actionAllowed("clienttype")) {
       <a
+        [attr.aria-current]="contentService.onClients() ? 'page' : null"
         [ngClass]="contentService.onClients() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CLIENTS]">
         <mat-icon>recent_actors</mat-icon>
@@ -619,6 +668,7 @@
     }
     @if (authService.actionAllowed("user_lock_read")) {
       <a
+        [attr.aria-current]="contentService.routeUrl() === ROUTE_PATHS.LOCKED_USERS ? 'page' : null"
         [ngClass]="contentService.routeUrl() === ROUTE_PATHS.LOCKED_USERS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.LOCKED_USERS]">
         <mat-icon>lock_person</mat-icon>
@@ -627,6 +677,7 @@
     }
     @if (authService.actionAllowed("blocklist_read")) {
       <a
+        [attr.aria-current]="contentService.routeUrl() === ROUTE_PATHS.BLOCKLIST ? 'page' : null"
         [ngClass]="contentService.routeUrl() === ROUTE_PATHS.BLOCKLIST ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.BLOCKLIST]">
         <span class="icon-block-ip">
@@ -651,6 +702,7 @@
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (authService.actionAllowed("configread")) {
       <a
+        [attr.aria-current]="contentService.onConfigurationSystem() ? 'page' : null"
         [ngClass]="contentService.onConfigurationSystem() ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CONFIGURATION_SYSTEM]">
         <mat-icon>build</mat-icon>
@@ -658,6 +710,7 @@
       </a>
     }
     <a
+      [attr.aria-current]="contentService.onConfigurationTokenTypes() ? 'page' : null"
       [ngClass]="contentService.onConfigurationTokenTypes() ? 'sub-nav-active' : ''"
       [routerLink]="[ROUTE_PATHS.CONFIGURATION_TOKENTYPES]">
       <mat-icon>safety_check</mat-icon>
@@ -665,6 +718,7 @@
     </a>
     @if (authService.actionAllowed("machinelist")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.CONFIGURATION_MACHINES ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.CONFIGURATION_MACHINES ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CONFIGURATION_MACHINES]">
         <mat-icon>point_of_sale</mat-icon>
@@ -673,6 +727,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.CONFIGURATION_MACHINES_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -684,6 +739,7 @@
     }
     @if (authService.actionAllowed("mresolverread")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.MACHINE_RESOLVER ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.MACHINE_RESOLVER ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.MACHINE_RESOLVER]">
         <mat-icon>lan</mat-icon>
@@ -692,6 +748,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.MACHINE_RESOLVER_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -703,6 +760,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.MACHINE_RESOLVER_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -714,6 +772,7 @@
     }
     @if (authService.actionAllowed("periodictask_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS]">
         <mat-icon>event_repeat</mat-icon>
@@ -722,6 +781,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -733,6 +793,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -744,6 +805,7 @@
     }
     @if (contentService.routeUrl() === ROUTE_PATHS.SETTINGS) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         [routerLink]="[ROUTE_PATHS.SETTINGS]">
         <mat-icon>settings</mat-icon>
@@ -761,6 +823,7 @@
     <ng-container *ngTemplateOutlet="footerText"></ng-container>
     @if (authService.actionAllowed("smtpserver_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMTP ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMTP ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SMTP]">
         <mat-icon>email</mat-icon>
@@ -769,6 +832,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -780,6 +844,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -791,6 +856,7 @@
     }
     @if (authService.actionAllowed("radiusserver_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS]">
         <mat-icon>vpn_lock</mat-icon>
@@ -799,6 +865,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -810,6 +877,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -821,6 +889,7 @@
     }
     @if (authService.actionAllowed("smtpserver_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SMS]">
         <mat-icon>sms</mat-icon>
@@ -829,6 +898,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -840,6 +910,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SMS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -851,6 +922,7 @@
     }
     @if (authService.actionAllowed("caconnectorread")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS]">
         <mat-icon>assured_workload</mat-icon>
@@ -859,6 +931,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -870,6 +943,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -881,6 +955,7 @@
     }
     @if (authService.actionAllowed("privacyideaserver_read")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA]">
         <mat-icon class="mdi--pi-logo"></mat-icon>
@@ -889,6 +964,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -900,6 +976,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -911,6 +988,7 @@
     }
     @if (authService.actionAllowed("tokengroup_list")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS]">
         <mat-icon>local_police</mat-icon>
@@ -919,6 +997,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -930,6 +1009,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -941,6 +1021,7 @@
     }
     @if (authService.actionAllowed("serviceid_list")) {
       <a
+        [attr.aria-current]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS ? 'page' : null"
         [ngClass]="contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS ? 'sub-nav-active' : ''"
         [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS]">
         <mat-icon>storage</mat-icon>
@@ -949,6 +1030,7 @@
     }
     @if (contentService.routeUrl().startsWith(ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS)) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">
@@ -960,6 +1042,7 @@
     }
     @if (contentService.routePath() === ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_NEW) {
       <a
+        aria-current="page"
         class="sub-nav-active"
         data-overflow-child>
         <span class="icon-badge">

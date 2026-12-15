@@ -57,7 +57,6 @@ import {
   ContainerService,
   ContainerServiceInterface
 } from "@services/container/container.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { RowSelector } from "@services/table-utils/row-selector";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
@@ -65,10 +64,13 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { forkJoin } from "rxjs";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 @Component({
   selector: "app-user-details-container-table",
   imports: [
+    RouterLink,
     ScrollFocusableDirective,
     SortByLabelPipe,
     CopyableComponent,
@@ -96,6 +98,7 @@ import { ScrollFocusableDirective } from "@components/shared/directives/scroll-f
   styleUrl: "./user-details-container-table.component.scss"
 })
 export class UserDetailsContainerTableComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   /**
    * The way out of the empty state. Passed as a template rather than projected content because this
    * component renders it in a different place depending on the table's state, and a single
@@ -105,7 +108,6 @@ export class UserDetailsContainerTableComponent {
 
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly userService: UserServiceInterface = inject(UserService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
