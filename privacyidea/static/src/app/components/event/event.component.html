@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="eventService.allEventsResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.exampleQueryUsername"
               matInput
               placeholder="Example query: 'username: root'" />
@@ -104,12 +102,8 @@
                     [ngClass]="detailedView() ? 'break-words' : 'event-table-cell'">
                     @if (authService.actionAllowed("eventhandling_write")) {
                       <a
-                        (click)="onEditEventHandler(element)"
-                        (keydown.enter)="onEditEventHandler(element)"
-                        (keydown.space)="onEditEventHandler(element); $event.preventDefault()"
                         [innerHTML]="element.name | highlight: highlightTerm()"
-                        role="button"
-                        tabindex="0"></a>
+                        [routerLink]="[ROUTE_PATHS.EVENTS_DETAILS, element.id]"></a>
                     } @else {
                       <span [innerHTML]="element.name | highlight: highlightTerm()"></span>
                     }

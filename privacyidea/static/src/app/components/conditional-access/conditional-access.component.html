@@ -36,8 +36,6 @@
               [appRefocusAfterReload]="policyService.policiesResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@conditionalAccess.filterNameTrackedEvent"
               matInput
               placeholder="Filter by name or tracked event type"
@@ -127,10 +125,7 @@
             } @else {
               <div class="ca-name-cell">
                 <a
-                  role="button"
-                  tabindex="0"
-                  (click)="onEditPolicy(policy)"
-                  (keydown.enter)="onEditPolicy(policy)"
+                  [routerLink]="[ROUTE_PATHS.POLICIES_CONDITIONAL_ACCESS_DETAILS, policy.id]"
                   class="flex ali-center">
                   {{ policy.name }}
                 </a>
