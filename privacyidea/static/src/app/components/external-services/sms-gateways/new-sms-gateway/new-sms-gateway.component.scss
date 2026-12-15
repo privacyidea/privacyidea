@@ -1,5 +1,5 @@
 @use "styles-api" as styles;
-@use "@angular/material" as mat;
+@use "table";
 
 .sms-gateway-page-layout {
   display: flex;
@@ -15,6 +15,7 @@
 
 .sms-gateway-content {
   width: var(--config-form-width);
+  @include table.base-table-structure(".sms-gateway-table");
 }
 
 .parameters-form {
@@ -26,51 +27,22 @@
   max-width: 616px;
 }
 
-.custom-list {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.custom-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px;
-  background-color: var(--mat-sys-surface-container);
-  border-radius: var(--border-radius);
-  mask: var(--squircle-mask);
-
-  .key {
-    flex: 1;
-  }
-
-  .value {
-    flex: 2;
-  }
-}
-
-.add-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 8px;
-
-  mat-form-field {
-    flex: 1;
-  }
-}
-
 .table-wrapper {
-  @include styles.card-recessed(3);
   margin-top: 8px;
   overflow: auto;
+  // Room for the header fill's 1px side overhang (table-global.scss), which would otherwise scroll by a pixel.
+  padding-inline: 1px;
 }
 
-.actions-cell {
+// Takes the width the Name and the narrow columns leave, so the table fits the form width.
+.value-column {
+  overflow-wrap: anywhere;
+}
+
+// Shrinks to its content: the checkbox or button and the header label.
+.fit-column {
+  width: 1%;
   white-space: nowrap;
-  text-align: right;
 }
 
 .add-footer-row td {
@@ -82,14 +54,17 @@
   vertical-align: top;
 }
 
-// The add-row inputs fill their column's col-width-* tier.
+// The add-row inputs fill their column.
 .add-footer-field {
   width: 100%;
 }
 
-.add-button {
+.icon-button-cell {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.add-footer-row .icon-button-cell {
   margin-top: -8px;
 }

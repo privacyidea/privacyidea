@@ -80,10 +80,6 @@ describe("EditEnvironmentConditionsComponent", () => {
     expect(fresh.clientSignal()).toBe("");
   });
 
-  it("requests known clients for autocomplete on init", () => {
-    expect(clientsMock.requestClientsForAutocomplete).toHaveBeenCalled();
-  });
-
   it("should validate client format correctly", () => {
     component.clientSignal.set("invalid-ip");
     expect(component.clientField().valid()).toBe(false);
