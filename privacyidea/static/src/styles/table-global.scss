@@ -94,6 +94,12 @@ table.column-striped-explicit {
 // "unstriped" needs no rules of its own: excluded from the default mode above, its cells keep
 // whatever background the table itself gives them.
 
+// Material renders a tbody even without rows. Firefox then drops the collapsed side and bottom borders of the rows
+// after it (e.g. an add row in the tfoot); without the empty row group it draws them.
+table.mat-mdc-table > tbody:empty {
+  display: none;
+}
+
 // The table itself is transparent so it blends with the ancestor card's gradient (see the
 // table-bg variable in table.scss), but a sticky header cell scrolls over the rows beneath it
 // and can't stay see-through. The opaque fill lives on a ::before that overhangs the cell rather
