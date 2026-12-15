@@ -43,6 +43,8 @@ import { of } from "rxjs";
 import { UserDetailsContainerTableComponent } from "./user-details-container-table.component";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { axe } from "@testing/axe";
+import { provideRouter } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 describe("UserDetailsContainerTableComponent", () => {
   let fixture: ComponentFixture<UserDetailsContainerTableComponent>;
@@ -58,6 +60,7 @@ describe("UserDetailsContainerTableComponent", () => {
     await TestBed.configureTestingModule({
       imports: [UserDetailsContainerTableComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ContainerService, useClass: MockContainerService },
@@ -156,6 +159,22 @@ describe("UserDetailsContainerTableComponent", () => {
     fixture.detectChanges();
     component.selector.deselectAllRows();
   };
+
+  it("links each serial to its container's details page", () => {
+    const containers: ContainerDetailData[] = [
+      { serial: "CONT-LINKED", type: "generic", states: [], realms: [], tokens: [], users: [] }
+    ];
+    containerServiceMock.userContainersResource.value.set(
+      MockPiResponse.fromValue({ containers, count: 1 }) as unknown as PiResponse<ContainerDetails>
+    );
+    fixture.detectChanges();
+
+    const serial = "CONT-LINKED";
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === serial
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.CONTAINERS_DETAILS + serial);
+  });
 
   describe("selection", () => {
     it("has nothing to select when the resource has no value", () => {

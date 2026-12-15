@@ -23,12 +23,10 @@
       class="inline-warning"
       >To enable questionnaire token enrollment, you need to set up the
       <a
-        role="button"
-        tabindex="0"
         aria-label="Go to Questionnaire token configuration"
         i18n-aria-label="@@token.goQuestionnaire"
-        (click)="goToQuestionConfig()"
-        (keydown)="onQuestionConfigKeydown($event)">
+        [routerLink]="tokenTypesLink"
+        fragment="questionnaire">
         Questionnaire Token Configuration </a
       >!</span
     >

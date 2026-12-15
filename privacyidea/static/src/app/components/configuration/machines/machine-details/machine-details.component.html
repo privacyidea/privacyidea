@@ -67,10 +67,7 @@
         >
         <app-copyable [copyText]="machine.resolver_name">
           <a
-            role="button"
-            tabindex="0"
-            (click)="onMachineResolverClick(machine.resolver_name)"
-            (keydown.enter)="onMachineResolverClick(machine.resolver_name)"
+            [routerLink]="machineResolverLink(machine.resolver_name)"
             class="value"
             >{{ machine.resolver_name }}
           </a>
@@ -117,11 +114,8 @@
             mat-cell>
             <div class="flex-row flex-nowrap ali-center">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onTokenClick(token.serial)"
-                (keydown.enter)="onTokenClick(token.serial)"
-                class="flex ali-center clickable">
+                [routerLink]="tokenLink(token.serial)"
+                class="flex ali-center">
                 {{ token.serial }}
               </a>
               <app-copy-button [copyText]="token.serial" />

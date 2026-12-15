@@ -156,6 +156,7 @@ $description-width: 18rem;
         padding: 8px 16px;
         background: var(--mat-sys-surface-container);
         border-radius: var(--border-radius);
+        mask: var(--squircle-mask);
       }
     }
   }
@@ -179,6 +180,7 @@ $description-width: 18rem;
       overflow-wrap: anywhere;
       background: var(--mat-sys-surface-container);
       border-radius: var(--border-radius);
+      mask: var(--squircle-mask);
     }
 
     button {

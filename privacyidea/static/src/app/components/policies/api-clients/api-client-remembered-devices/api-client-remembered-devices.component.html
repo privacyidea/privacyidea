@@ -75,11 +75,8 @@
             mat-cell>
             @if (device.user) {
               <a
-                role="button"
-                tabindex="0"
-                (click)="goToUser(device)"
-                (keydown.enter)="goToUser(device)"
-                (keydown.space)="$event.preventDefault(); goToUser(device)">
+                [routerLink]="userLink(device.user)"
+                [queryParams]="userQueryParams(device)">
                 {{ device.user }}@{{ device.realm }}
               </a>
             } @else {

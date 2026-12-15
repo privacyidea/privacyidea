@@ -1,5 +1,6 @@
 @mixin compact-badge-base {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   flex-shrink: 0;
   font-size: 13px;
   line-height: 1.4;
