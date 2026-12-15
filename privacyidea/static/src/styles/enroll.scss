@@ -79,6 +79,7 @@
   background: var(--inline-hint-bg);
   padding: 8px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .inline-warning,
@@ -87,6 +88,7 @@
   color: var(--status-ink);
   padding: 8px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   // Links and icon buttons take the ink of the fill they sit on, not the page's link and icon colors.
   --copy-icon-color: var(--status-ink);
   --mat-icon-button-icon-color: var(--status-ink);
@@ -111,6 +113,7 @@
   background-color: var(--mat-sys-surface-container-lowest);
   border: 1px solid transparent;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .inline-callout-error {

@@ -423,6 +423,10 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
     )
   );
 
+  .mat-mdc-dialog-surface {
+    mask: var(--squircle-mask);
+  }
+
   max-height: calc(100vh - 2 * 32px);
 }
 
@@ -641,11 +645,13 @@ mat-chip.mat-mdc-chip {
 .mat-datepicker-content:has(.mat-calendar.auth-log-datepicker) {
   background-color: var(--mat-sys-surface-container-lowest);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   border: 1px solid var(--mat-sys-surface-container-highest);
 }
 
 .mat-calendar.auth-log-datepicker {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .mat-drawer-backdrop {

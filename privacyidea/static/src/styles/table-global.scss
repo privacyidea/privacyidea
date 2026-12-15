@@ -350,6 +350,7 @@ table.mat-mdc-table.column-striped-explicit .mat-mdc-header-cell.col-stripe::bef
 .highlight-false-clickable,
 .highlight-disabled {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   padding: table.$highlight-padding;
   color: var(--status-ink);
   display: inline-block;
@@ -492,6 +493,7 @@ table.mat-mdc-table {
   min-width: 0;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--mat-sys-surface-container-lowest);
   padding: 8px 12px 12px;
 }
@@ -686,12 +688,14 @@ app-details-card .details-header {
   background: var(--mat-sys-surface-container-low);
   margin: 0 1px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .token-option-span {
   background: var(--mat-sys-surface-container-lowest);
   padding: 6px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   margin-right: 8px;
 }
 

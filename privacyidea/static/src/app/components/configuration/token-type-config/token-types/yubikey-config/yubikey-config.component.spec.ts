@@ -217,6 +217,15 @@ describe("YubikeyConfigComponent", () => {
     });
   });
 
+  it("names each delete button after the client ID of its row", async () => {
+    await create();
+
+    const names = Array.from(fixture.nativeElement.querySelectorAll("tbody tr button") as NodeListOf<HTMLElement>).map(
+      (button) => button.getAttribute("aria-label")
+    );
+    expect(names).toEqual(["Delete API key 1", "Delete API key 2", "Delete API key 3"]);
+  });
+
   it("passes the axe accessibility checks", async () => {
     await create();
     fixture.detectChanges();
