@@ -19,7 +19,7 @@
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
 import { computed, effect, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from "@angular/core";
 import { Sort } from "@angular/material/sort";
-import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
+import { AuthRole, AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface, DetailsUser } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
@@ -61,6 +61,14 @@ export interface UserData {
   username: string;
 
   [key: string]: unknown; // Allow additional custom properties
+}
+
+// The inputs that decide the realm preselected for a page.
+interface DefaultRealmSource {
+  defaultRealm: string;
+  realmOptions: string[];
+  authRole: AuthRole;
+  authRealm: string;
 }
 
 /** Partial-failure report the /user/ endpoint attaches when a resolver of the realm could not be queried. */
@@ -355,7 +363,7 @@ export class UserService extends FilterableTableService implements UserServiceIn
       // known when it was picked, otherwise it may be a provisional first option.
       const previousRealm = previous?.source.defaultRealmResolved ? previous.value : "";
       const routeChanged = source.routeUrl !== previous?.source.routeUrl;
-      const fallbackRealm = previousRealm || this.defaultRealm();
+      const fallbackRealm = previousRealm || UserService.defaultRealmFor(source);
       // On user details the realm of the opened user is the source of truth
       if (this.contentService.onUserDetails()) {
         return source.detailsUserRealm || fallbackRealm;
@@ -363,26 +371,29 @@ export class UserService extends FilterableTableService implements UserServiceIn
       if (source.queryRealm) {
         const realm = routeChanged ? source.queryRealm : fallbackRealm;
         if (source.realmOptions.length > 0 && !source.realmOptions.includes(realm)) {
-          return this.defaultRealm();
+          return UserService.defaultRealmFor(source);
         }
         return realm;
       }
       if (source.routeUrl.startsWith(ROUTE_PATHS.USERS)) {
         return fallbackRealm;
       }
-      return this.defaultRealm();
+      // A realm the user picked differs from the default the previous sources gave. It survives later source
+      // changes on the same page (reloaded realm lists, another token type) while it can still be chosen.
+      const picked =
+        previous !== undefined &&
+        !routeChanged &&
+        previous.value !== UserService.defaultRealmFor(previous.source) &&
+        source.realmOptions.includes(previous.value);
+      return picked ? previous.value : UserService.defaultRealmFor(source);
     }
   });
 
-  private defaultRealm(): string {
-    const options = this.realmService.realmOptions();
-    let defaultRealm = this.realmService.defaultRealm();
-    if (!options.includes(defaultRealm)) {
-      // user is not allowed to see the default realm
-      defaultRealm = "";
-    }
-    const realm = this.authService.role() === "user" ? this.authService.realm() : defaultRealm;
-    return realm || options[0] || "";
+  private static defaultRealmFor(source: DefaultRealmSource): string {
+    // user is not allowed to see the default realm
+    const defaultRealm = source.realmOptions.includes(source.defaultRealm) ? source.defaultRealm : "";
+    const realm = source.authRole === "user" ? source.authRealm : defaultRealm;
+    return realm || source.realmOptions[0] || "";
   }
 
   selectionFilter = linkedSignal<{ realm: string; routeUrl: string; queryUser: string }, UserData | string>({

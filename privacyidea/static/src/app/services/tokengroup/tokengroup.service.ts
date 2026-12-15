@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 type Tokengroups = Record<string, _Tokengroup>;
@@ -84,6 +85,7 @@ export class TokengroupService implements TokengroupServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.tokengroupResource);
     effect(() => {
       this.notificationService.handleResourceError(this.tokengroupResource.error(), "tokengroups");
     });

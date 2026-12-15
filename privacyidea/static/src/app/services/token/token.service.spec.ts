@@ -776,6 +776,48 @@ describe("TokenService", () => {
     });
   });
 
+  describe("selectedTokenType across a reload of the token types", () => {
+    const rights = { hotp: "HOTP: event based", totp: "TOTP: time based", spass: "SPass: simple pass" };
+    const flushRights = async (value: Record<string, string>) => {
+      TestBed.tick();
+      mockBackend.expectOne((r) => r.url.endsWith("/auth/rights")).flush(MockPiResponse.fromValue(value));
+      await Promise.resolve();
+    };
+    const selectTotp = () =>
+      tokenService.selectedTokenType.set(tokenService.tokenTypeOptions().find((type) => type.key === "totp")!);
+
+    beforeEach(async () => {
+      contentServiceMock.onTokensEnrollment = signal(true);
+      await flushRights(rights);
+    });
+
+    it("keeps the type picked while the token types reload", async () => {
+      selectTotp();
+
+      tokenService.tokenTypesResource.reload();
+      await flushRights(rights);
+
+      expect(tokenService.selectedTokenType().key).toBe("totp");
+    });
+
+    it("falls back to the default when the picked type is gone after the reload", async () => {
+      selectTotp();
+
+      tokenService.tokenTypesResource.reload();
+      await flushRights({ hotp: rights.hotp, spass: rights.spass });
+
+      expect(tokenService.selectedTokenType().key).toBe("hotp");
+    });
+
+    it("still resets the picked type when the route URL changes", () => {
+      selectTotp();
+
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT + "?again");
+
+      expect(tokenService.selectedTokenType().key).toBe("hotp");
+    });
+  });
+
   describe("showOnlyTokenInContainer -> token container filter", () => {
     const containerRoute = ROUTE_PATHS.CONTAINERS_DETAILS + "/CONT0001";
     const hasContainerFilter = () => tokenService.activeFilter().hiddenFilterMap.has("container_serial");
@@ -1632,8 +1674,15 @@ describe("TokenService", () => {
       expect(tokenService.tokenTypeOptions()).toEqual([]);
     });
 
-    it("should update tokenTypeOptions from tokenTypesResource on successful response", async () => {
+    it("does not load the enrollable token types on the token list", () => {
       contentServiceMock.onTokens = signal(true);
+      TestBed.tick();
+
+      mockBackend.expectNone((r) => r.url === "/auth/rights");
+    });
+
+    it("should update tokenTypeOptions from tokenTypesResource on successful response", async () => {
+      contentServiceMock.onTokensEnrollment = signal(true);
       TestBed.tick();
 
       const req = mockBackend.expectOne((r) => r.url === "/auth/rights");
@@ -1657,7 +1706,7 @@ describe("TokenService", () => {
     });
 
     it("should handle error state from tokenTypesResource", async () => {
-      contentServiceMock.onTokens = signal(true);
+      contentServiceMock.onTokensEnrollment = signal(true);
       TestBed.tick();
 
       const req = mockBackend.expectOne((r) => r.url === "/auth/rights");
