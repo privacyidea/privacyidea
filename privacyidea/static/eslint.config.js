@@ -4,6 +4,7 @@ const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 const stylistic = require("@stylistic/eslint-plugin");
+const tooltipButtonName = require("./tools/eslint-rules/tooltip-button-name.cjs");
 
 module.exports = defineConfig([
   {
@@ -14,9 +15,10 @@ module.exports = defineConfig([
       tseslint.configs.stylistic,
       angular.configs.tsRecommended
     ],
-    plugins: { "@stylistic": stylistic },
+    plugins: { "@stylistic": stylistic, local: { rules: { "tooltip-button-name": tooltipButtonName } } },
     processor: angular.processInlineTemplates,
     rules: {
+      "local/tooltip-button-name": "error",
       "@angular-eslint/directive-selector": [
         "error",
         {
