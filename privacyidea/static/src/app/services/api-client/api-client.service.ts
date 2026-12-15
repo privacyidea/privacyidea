@@ -24,6 +24,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { pluralize } from "@utils/i18n.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 export type ApiClientStatus = "active" | "suspended";
@@ -122,6 +123,10 @@ export class ApiClientService implements ApiClientServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.apiClientResource);
+  }
 
   apiClients: WritableSignal<ApiClient[]> = linkedSignal({
     source: () => ({
