@@ -60,6 +60,28 @@ export class StateAnnouncerService {
     this.announce($localize`:@@token.failCountReset:Fail counter of token ${serial}:SERIAL: reset.`);
   }
 
+  tokensActiveToggled(count: number): void {
+    this.announce(
+      pluralize(this.localeId, count, {
+        one: $localize`:@@token.bulkActiveToggledOne:The active state of 1 token was toggled.`,
+        few: $localize`:@@token.bulkActiveToggledFew:The active state of ${count}:COUNT: tokens was toggled.`,
+        many: $localize`:@@token.bulkActiveToggledMany:The active state of ${count}:COUNT: tokens was toggled.`,
+        other: $localize`:@@token.bulkActiveToggledOther:The active state of ${count}:COUNT: tokens was toggled.`
+      })
+    );
+  }
+
+  tokensFailCountReset(count: number): void {
+    this.announce(
+      pluralize(this.localeId, count, {
+        one: $localize`:@@token.bulkFailCountResetOne:The fail counter of 1 token was reset.`,
+        few: $localize`:@@token.bulkFailCountResetFew:The fail counters of ${count}:COUNT: tokens were reset.`,
+        many: $localize`:@@token.bulkFailCountResetMany:The fail counters of ${count}:COUNT: tokens were reset.`,
+        other: $localize`:@@token.bulkFailCountResetOther:The fail counters of ${count}:COUNT: tokens were reset.`
+      })
+    );
+  }
+
   private announce(message: string): void {
     void this.liveAnnouncer.announce(message, "polite");
   }

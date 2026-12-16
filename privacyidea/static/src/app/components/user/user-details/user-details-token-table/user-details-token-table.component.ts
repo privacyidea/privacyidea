@@ -325,6 +325,13 @@ export class UserDetailsTokenTableComponent {
 
   private finishBulkAction(action: BulkAction, results: BulkActionResult[]): void {
     this.tokenService.userTokenResource.reload();
+    // A successful bulk change only updates the status cells, so its result is announced to screen readers.
+    const succeeded = results.filter((r) => r.ok).length;
+    if (succeeded > 0 && action === "toggleActive") {
+      this.stateAnnouncer.tokensActiveToggled(succeeded);
+    } else if (succeeded > 0 && action === "resetFailCount") {
+      this.stateAnnouncer.tokensFailCountReset(succeeded);
+    }
     const failed = results.filter((r) => !r.ok).map((r) => r.serial);
     if (failed.length > 0) {
       this.notificationService.error(this.bulkFailureMessage(action, failed, results.length));

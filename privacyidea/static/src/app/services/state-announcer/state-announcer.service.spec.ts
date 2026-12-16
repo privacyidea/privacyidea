@@ -52,4 +52,14 @@ describe("StateAnnouncerService", () => {
     service.containersActiveToggled(count);
     expect(announce).toHaveBeenCalledWith(message, "polite");
   });
+
+  it.each([
+    ["tokensActiveToggled", 1, "The active state of 1 token was toggled."],
+    ["tokensActiveToggled", 3, "The active state of 3 tokens was toggled."],
+    ["tokensFailCountReset", 1, "The fail counter of 1 token was reset."],
+    ["tokensFailCountReset", 3, "The fail counters of 3 tokens were reset."]
+  ] as const)("%s(%i) announces the bulk result", (method, count, message) => {
+    service[method](count);
+    expect(announce).toHaveBeenCalledWith(message, "polite");
+  });
 });

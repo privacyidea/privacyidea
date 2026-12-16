@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { of, throwError } from "rxjs";
 
@@ -472,6 +473,43 @@ describe("UserDetailsTokenTableComponent", () => {
 
     expect(tokenServiceMock.userTokenResource.reload).toHaveBeenCalledTimes(1);
     expect(notificationServiceMock.error).toHaveBeenCalledWith("1/2 reset fail count failed: A");
+  });
+
+  it("toggleActiveSelected announces how many tokens were toggled", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens(
+      { serial: "A", active: true } as unknown as ContainerDetailToken,
+      { serial: "B", active: false } as unknown as ContainerDetailToken
+    );
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith("The active state of 2 tokens was toggled.", "polite");
+  });
+
+  it("resetFailcountSelected announces only the tokens whose fail counter was reset", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens({ serial: "A" } as unknown as ContainerDetailToken, { serial: "B" } as unknown as ContainerDetailToken);
+    component.selector.selectAllRows();
+    tokenServiceMock.resetFailCount.mockImplementation((serial: string) =>
+      serial === "A" ? throwError(() => new Error("failed")) : of(null)
+    );
+
+    component.resetFailcountSelected();
+
+    expect(announce).toHaveBeenCalledWith("The fail counter of 1 token was reset.", "polite");
+  });
+
+  it("announces nothing when every bulk request fails", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens({ serial: "A", active: true } as unknown as ContainerDetailToken);
+    component.selector.selectAllRows();
+    tokenServiceMock.toggleActive.mockReturnValue(throwError(() => new Error("failed")));
+
+    component.toggleActiveSelected();
+
+    expect(announce).not.toHaveBeenCalled();
   });
 
   describe("addToContainerSelected", () => {
