@@ -42,6 +42,8 @@ interface ShownNotification {
   lines: WritableSignal<NotificationSnackbarLine[]>;
   // The highest severity of the entries, which picks the panel class.
   severity: NotificationSeverity;
+  // How long its timed messages stay on screen.
+  duration: number;
 }
 
 export interface NotificationOptions {
@@ -175,16 +177,29 @@ export class NotificationService implements NotificationServiceInterface {
     // replaces it. A timed message merged into that snackbar is kept only when it is reported again, so it does not
     // outlive its cause.
     const same = (a: QueuedNotification, b: QueuedNotification) => a.severity === b.severity && a.message === b.message;
-    const shown = this._persistent?.entries ?? [];
+    const current = this._persistent;
+    const shown = current?.entries ?? [];
     const kept = shown.filter((m) => m.persistent || queue.some((q) => same(q, m)));
     // The same message reported more than once within the batch is listed once.
     const added: QueuedNotification[] = [];
     for (const m of queue) {
       if (!shown.some((s) => same(s, m)) && !added.some((a) => same(a, m))) added.push(m);
     }
-    // Every queued message is already on screen: reopening the same text would animate and announce it again.
-    if (added.length === 0) return;
+    // Every queued message is already on screen: reopening the same text would animate and announce it again. A timed
+    // message among them that is reported again stays for its full time from now on.
+    if (added.length === 0) {
+      if (current && shown.some((m) => !m.persistent && queue.some((q) => same(q, m)))) this._restartCountdown(current);
+      return;
+    }
     this._show([...kept, ...added]);
+  }
+
+  /** Starts the countdown of the timed messages of the snackbar over, or once the pointer and focus leave it. */
+  private _restartCountdown(shown: ShownNotification): void {
+    this.remainingTime = shown.duration;
+    if (this._holds.size > 0) return;
+    this.startTime = Date.now();
+    this._startTimer(shown.ref);
   }
 
   /** Opens one snackbar that lists the given messages, grouped by severity when there is more than one. */
@@ -256,7 +271,11 @@ export class NotificationService implements NotificationServiceInterface {
     });
   }
 
-  private _open(entries: QueuedNotification[], initialLines: NotificationSnackbarLine[], duration?: number): void {
+  private _open(
+    entries: QueuedNotification[],
+    initialLines: NotificationSnackbarLine[],
+    duration: number = this._totalDuration
+  ): void {
     // Stays until closed while any of its messages is persistent. Its timed messages still run out: they are then
     // removed from it.
     const persistent = entries.some((m) => m.persistent);
@@ -275,7 +294,7 @@ export class NotificationService implements NotificationServiceInterface {
 
     this._clearTimer();
     this._holds.clear();
-    this._persistent = persistent ? { ref: snackBarRef, entries, lines, severity } : undefined;
+    this._persistent = persistent ? { ref: snackBarRef, entries, lines, severity, duration } : undefined;
     this.activeRef = snackBarRef;
     // The close action drops the persistent entries at once: a flush that runs while the exit animation is still
     // playing must not reuse them and reopen the message the user just closed.
@@ -294,7 +313,7 @@ export class NotificationService implements NotificationServiceInterface {
     });
 
     if (timed) {
-      this.remainingTime = duration ?? this._totalDuration;
+      this.remainingTime = duration;
       this.startTime = Date.now();
       this._startTimer(snackBarRef);
     }

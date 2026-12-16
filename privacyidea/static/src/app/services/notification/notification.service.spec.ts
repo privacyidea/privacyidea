@@ -593,6 +593,46 @@ describe("NotificationService", () => {
       expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps a merged timed warning for its full time again when it is reported again", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      const duration = service.remainingTime;
+      jest.advanceTimersByTime(duration - 1000);
+
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      jest.advanceTimersByTime(duration - 1);
+      expect(snackBar.call(1).message).toContain("• Fill in the required fields");
+
+      jest.advanceTimersByTime(1);
+      expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+    });
+
+    it("starts the countdown of a merged timed warning reported again once the focus leaves", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      const duration = service.remainingTime;
+      snackBar.emitAfterOpened();
+      jest.advanceTimersByTime(duration - 1000);
+      snackBar.trigger("focusin");
+
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.call(1).message).toContain("• Fill in the required fields");
+
+      snackBar.trigger("focusout");
+      jest.advanceTimersByTime(duration - 1);
+      expect(snackBar.call(1).message).toContain("• Fill in the required fields");
+      jest.advanceTimersByTime(1);
+      expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
+    });
+
     it("keeps a merged timed warning that is reported again together with a new message", () => {
       service.error("Could not save");
       flushDebounce();
