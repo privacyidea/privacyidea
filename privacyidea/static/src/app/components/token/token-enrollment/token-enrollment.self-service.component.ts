@@ -29,6 +29,7 @@ import { MatOption } from "@angular/material/select";
 import { ContainerCreateDialogData } from "@components/container/container-create-dialog/container-create-dialog.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
+import { AuthenticatorAppQrCodesComponent } from "@components/shared/authenticator-app-qr-codes/authenticator-app-qr-codes.component";
 import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { EnrollmentPinComponent } from "@components/shared/enrollment-pin/enrollment-pin.component";
 import {
@@ -65,6 +66,7 @@ import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-se
     ClearableInputComponent,
     ScrollToTopDirective,
     EnrollTokenTypeSwitchComponent,
+    AuthenticatorAppQrCodesComponent,
     EnrollmentPinComponent,
     TokenEnrollmentTypeSelectorComponent
   ],

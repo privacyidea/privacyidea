@@ -57,6 +57,7 @@ import {
   ContainerCreateDialogComponent,
   ContainerCreateDialogData
 } from "@components/container/container-create-dialog/container-create-dialog.component";
+import { AuthenticatorAppQrCodesComponent } from "@components/shared/authenticator-app-qr-codes/authenticator-app-qr-codes.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
@@ -81,6 +82,7 @@ import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { lastValueFrom, Observable } from "rxjs";
 import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 import {
+  AUTHENTICATOR_APP_TOKEN_TYPES,
   CUSTOM_TOOLTIP_OPTIONS,
   ENROLL_FORM_FIELD_OPTIONS,
   NO_PIN_TOKEN_TYPES,
@@ -159,6 +161,7 @@ export class CustomDateAdapter extends NativeDateAdapter {
     ScrollToTopDirective,
     UserAssignmentComponent,
     EnrollTokenTypeSwitchComponent,
+    AuthenticatorAppQrCodesComponent,
     EnrollmentPinComponent,
     MatError,
     MatIcon,
@@ -207,6 +210,10 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   isUserRequired = computed(() => USER_REQUIRED_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? ""));
   protected readonly showOnlyAddToRealm = computed(
     () => !NO_REALM_ONLY_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? "")
+  );
+  // The QR codes of the authenticator app, shown at the end of the enrollment page. The wizard does not show them.
+  protected readonly showAuthenticatorApps = computed(() =>
+    AUTHENTICATOR_APP_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? "")
   );
   protected readonly showPinFields = computed(
     () => !NO_PIN_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? "")

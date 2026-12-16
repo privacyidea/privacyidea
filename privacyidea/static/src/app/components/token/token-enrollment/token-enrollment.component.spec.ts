@@ -33,7 +33,7 @@ import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollm
 import { TokenVerifyEnrollmentComponent } from "@components/token/token-enrollment/token-verify-enrollment/token-verify-enrollment.component";
 import { environment } from "@env/environment";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
-import { AuthService } from "@services/auth/auth.service";
+import { AuthData, AuthService } from "@services/auth/auth.service";
 import { ContainerService } from "@services/container/container.service";
 import { ContentService } from "@services/content/content.service";
 import { DialogService } from "@services/dialog/dialog.service";
@@ -42,7 +42,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
 import { SystemService } from "@services/system/system.service";
-import { EnrollTokenArguments, TokenService, TokenType } from "@services/token/token.service";
+import { EnrollTokenArguments, TokenService, TokenType, TokenTypeKey } from "@services/token/token.service";
 import { UserData, UserService } from "@services/user/user.service";
 import { VersioningService } from "@services/version/version.service";
 import {
@@ -1110,6 +1110,100 @@ describe("TokenEnrollmentComponent", () => {
       fixture.detectChanges();
 
       expect(containers.selectedContainerSerial()).toBe("CONT-42");
+    });
+  });
+
+  describe("authenticator app QR codes", () => {
+    const withQrCode = () =>
+      authServiceMock.authData.set({
+        ...authServiceMock.authData(),
+        qr_image_android: "data:image/png;base64,AAA",
+        qr_url_android: "https://example.com/android"
+      } as AuthData);
+    const select = (key: TokenTypeKey) => tokenService.selectedTokenType.set({ key, name: key, info: "", text: key });
+    const codes = (root: HTMLElement) => root.querySelector("app-authenticator-app-qr-codes");
+
+    it.each<TokenTypeKey>(["hotp", "totp", "daypassword", "push"])(
+      "shows them on the enrollment page for %s",
+      (key) => {
+        withQrCode();
+        select(key);
+        fixture.detectChanges();
+
+        expect(codes(fixture.nativeElement)).not.toBeNull();
+        expect(codes(fixture.nativeElement)!.querySelector("figcaption a")!.getAttribute("href")).toBe(
+          "https://example.com/android"
+        );
+      }
+    );
+
+    // The codes are the last block of the form content, after every section of the page.
+    const expectAtTheEnd = (root: HTMLElement) => {
+      const content = codes(root)!.parentElement!;
+      expect(content.classList).toContain("enroll-sections");
+      expect(content.lastElementChild).toBe(codes(root));
+      expect(content.querySelectorAll(":scope > *").length).toBeGreaterThan(2);
+    };
+
+    it("puts them after the last section of the admin page", () => {
+      withQrCode();
+      select("totp");
+      fixture.detectChanges();
+
+      expectAtTheEnd(fixture.nativeElement);
+      const accordion = fixture.nativeElement.querySelector("mat-accordion");
+      expect(
+        accordion.compareDocumentPosition(codes(fixture.nativeElement)!) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("puts them after the last section of the self-service page", () => {
+      withQrCode();
+      select("totp");
+      const selfFixture = TestBed.createComponent(TokenEnrollmentSelfServiceComponent);
+      selfFixture.detectChanges();
+
+      expectAtTheEnd(selfFixture.nativeElement);
+      const description = selfFixture.nativeElement.querySelector("textarea");
+      expect(
+        description.compareDocumentPosition(codes(selfFixture.nativeElement)!) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("shows them on the self-service enrollment page", () => {
+      withQrCode();
+      select("totp");
+      const selfFixture = TestBed.createComponent(TokenEnrollmentSelfServiceComponent);
+      selfFixture.detectChanges();
+
+      expect(codes(selfFixture.nativeElement)).not.toBeNull();
+    });
+
+    it("leaves them out for other token types", () => {
+      withQrCode();
+      select("spass");
+      fixture.detectChanges();
+
+      expect(codes(fixture.nativeElement)).toBeNull();
+    });
+
+    it("leaves them out when no image is configured", () => {
+      select("hotp");
+      fixture.detectChanges();
+
+      expect(codes(fixture.nativeElement)?.querySelector("figure") ?? null).toBeNull();
+    });
+
+    it.each(["hotp", "push"])("shows none in the wizard for the default token type %s", (defaultType) => {
+      withQrCode();
+      select("hotp");
+      authServiceMock.authData.set({ ...authServiceMock.authData(), default_tokentype: defaultType } as AuthData);
+      const wizardFixture = TestBed.createComponent(TokenEnrollmentWizardComponent);
+      wizardFixture.detectChanges();
+      httpTestingController.match(() => true).forEach((request) => request.flush(""));
+
+      expect(wizardFixture.nativeElement.querySelector("app-enroll-token-type-switch")).not.toBeNull();
+      expect(codes(wizardFixture.nativeElement)).toBeNull();
     });
   });
 
