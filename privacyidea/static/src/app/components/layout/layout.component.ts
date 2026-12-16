@@ -24,6 +24,7 @@ import { DebugNoticeComponent } from "@components/layout/debug-notice/debug-noti
 import { NavigationSelfServiceComponent } from "@components/layout/navigation-self-service/navigation-self-service.component";
 import { NavigationSelfServiceWizardComponent } from "@components/layout/navigation-self-service/navigation-self-service.wizard.component";
 import { NavigationComponent } from "@components/layout/navigation/navigation.component";
+import { PageHeadingComponent } from "@components/shared/page-heading/page-heading.component";
 import { SubscriptionExpiredNoticeComponent } from "@components/layout/subscription-expired-notice/subscription-expired-notice.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
@@ -42,6 +43,7 @@ import { UiPreferencesService, UiPreferencesServiceInterface } from "@services/u
     NavigationSelfServiceComponent,
     NavigationSelfServiceWizardComponent,
     DebugNoticeComponent,
+    PageHeadingComponent,
     SubscriptionExpiredNoticeComponent
   ],
   styleUrl: "./layout.component.scss"
@@ -66,6 +68,12 @@ export class LayoutComponent implements OnInit, OnDestroy {
       this.contentService.routeUrl();
       this.updateBodyClasses();
     });
+  }
+
+  // Moves focus to the main landmark. The hash link would otherwise be handled by the router.
+  protected focusMain(event: Event): void {
+    event.preventDefault();
+    this.document.getElementById("main-content")?.focus();
   }
 
   updateBodyClasses() {
