@@ -19,7 +19,7 @@
 @if (authService.oneActionAllowed(["assign", "unassign", "enable", "disable", "container_remove_token", "delete"])) {
   <button
     mat-stroked-button
-    class="action-button-secondary"
+    class="action-button-secondary button-width-l"
     [matMenuTriggerFor]="tokenActionsMenu"
     aria-label="Token Actions"
     i18n-aria-label="@@container.tokenActions">

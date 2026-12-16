@@ -33,6 +33,7 @@ import {
 } from "@angular/core";
 import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
+import { MatMenuModule } from "@angular/material/menu";
 import { MatInput } from "@angular/material/input";
 import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
 import { MatFormField, MatLabel } from "@angular/material/select";
@@ -83,6 +84,7 @@ interface ContainerDetailTokenData {
 @Component({
   selector: "app-container-details-token-table",
   imports: [
+    MatMenuModule,
     NgTemplateOutlet,
     DetailsCardComponent,
     TruncationTooltipDirective,

@@ -30,6 +30,49 @@
     max-width: 118px;
   }
 
+  // A size container, so the buttons can tell whether the row has room for them.
+  .container-token-actions-row {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+
+    // Without any allowed action the row would only leave its margin behind.
+    &:not(:has(button)) {
+      display: none;
+    }
+  }
+
+  .container-token-add-buttons {
+    display: flex;
+    gap: 8px;
+
+    &:not(:has(button)) {
+      display: none;
+    }
+  }
+
+  // Shown only where the two buttons do not fit beside the actions menu: three l buttons and their gaps.
+  .container-token-add-menu {
+    display: none;
+  }
+
+  @container (max-width: 735.98px) {
+    .container-token-add-buttons:has(+ .container-token-add-menu) {
+      display: none;
+    }
+
+    .container-token-add-menu {
+      display: inline-flex;
+    }
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
   // The data columns share what the actions column leaves. Below the width of an l card they would get too narrow, so
   // the table keeps that width and scrolls sideways in a narrower card.
   .container-details-token-table {

@@ -225,22 +225,22 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.tableState.status()).toBe("ready");
   });
 
-  it("shows its title and the token actions in the card header, the actions only with rows", () => {
+  it("shows the actions on the tokens in the action row only while the container holds tokens", () => {
     (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
       ...MockAuthService.MOCK_AUTH_DATA,
       rights: ["container_list", "enable"]
     });
-    const header = (): HTMLElement => fixture.nativeElement.querySelector(".details-card-header");
+    const tokenActions = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector(".container-token-actions-row app-container-details-token-actions");
     fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
     fixture.detectChanges();
 
-    expect(header().querySelector(".details-card-title")!.textContent).toContain("Tokens in Container");
-    expect(header().querySelector(".details-card-actions app-container-details-token-actions")).not.toBeNull();
+    expect(tokenActions()).not.toBeNull();
 
     fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
     fixture.detectChanges();
 
-    expect(header().querySelector("app-container-details-token-actions")).toBeNull();
+    expect(tokenActions()).toBeNull();
   });
 
   describe("getting tokens into the container", () => {
@@ -259,21 +259,66 @@ describe("ContainerDetailsTokenTableComponent", () => {
       );
     const panel = (): HTMLElement => fixture.nativeElement.querySelector("app-table-state");
 
-    it("offers Enroll Token and Add Tokens in the card header while the container holds tokens", () => {
+    it("offers Enroll Token and Add Tokens in the action row while the container holds tokens", () => {
       grant(["container_list", "container_add_token"], true);
       showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
 
-      expect(buttonLabels(".details-card-actions")).toEqual(
+      expect(buttonLabels(".container-token-actions-row")).toEqual(
         expect.arrayContaining([expect.stringContaining("Enroll Token"), expect.stringContaining("Add Tokens")])
       );
       expect(panel()).toBeNull();
     });
 
-    it("offers Enroll Token and Add Tokens in the empty panel, not in the card header, without tokens", () => {
+    describe("Add menu for a narrow row", () => {
+      const addMenuTrigger = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector(".container-token-add-menu");
+      const openAddMenu = (): HTMLButtonElement[] => {
+        addMenuTrigger()!.click();
+        fixture.detectChanges();
+        return Array.from(document.querySelectorAll<HTMLButtonElement>(".mat-mdc-menu-panel button[mat-menu-item]"));
+      };
+
+      it.each<{ name: string; rights: string[]; canEnroll: boolean; offered: boolean }>([
+        { name: "enroll and add", rights: ["container_list", "container_add_token"], canEnroll: true, offered: true },
+        { name: "only enroll", rights: ["container_list"], canEnroll: true, offered: false },
+        { name: "only add", rights: ["container_list", "container_add_token"], canEnroll: false, offered: false }
+      ])("is offered only for both enroll and add: $name", ({ rights, canEnroll, offered }) => {
+        grant(rights, canEnroll);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+
+        expect(addMenuTrigger() !== null).toBe(offered);
+      });
+
+      it("enrolls a token in this container from its first entry", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        const enroll = jest.spyOn(component, "enrollTokenInContainer").mockImplementation(() => undefined);
+
+        const [enrollItem] = openAddMenu();
+        expect(enrollItem.textContent).toContain("Enroll Token");
+        enrollItem.click();
+
+        expect(enroll).toHaveBeenCalled();
+      });
+
+      it("opens the Add Tokens dialog from its second entry", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        const openDialog = jest.spyOn(component, "openAddTokensDialog").mockResolvedValue();
+
+        const [, addItem] = openAddMenu();
+        expect(addItem.textContent).toContain("Add Tokens");
+        addItem.click();
+
+        expect(openDialog).toHaveBeenCalled();
+      });
+    });
+
+    it("offers Enroll Token and Add Tokens in the empty panel, not in the action row, without tokens", () => {
       grant(["container_list", "container_add_token"], true);
       showTokens([]);
 
-      expect(buttonLabels(".details-card-actions")).toEqual([]);
+      expect(buttonLabels(".container-token-actions-row")).toEqual([]);
       expect(buttonLabels(".table-state-actions")).toEqual([
         expect.stringContaining("Enroll Token"),
         expect.stringContaining("Add Tokens")

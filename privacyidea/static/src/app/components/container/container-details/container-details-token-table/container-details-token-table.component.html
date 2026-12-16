@@ -20,7 +20,7 @@
   @if (authService.tokenEnrollmentAllowed()) {
     <button
       (click)="enrollTokenInContainer()"
-      class="action-button-primary"
+      class="action-button-primary button-width-l"
       mat-stroked-button>
       <mat-icon>add_moderator</mat-icon>
       <span i18n="@@common.enrollToken">Enroll Token</span>
@@ -32,7 +32,7 @@
   @if (authService.actionAllowed("container_add_token")) {
     <button
       (click)="openAddTokensDialog()"
-      class="action-button-secondary"
+      class="action-button-secondary button-width-l"
       mat-stroked-button>
       <mat-icon>add_circle_outline</mat-icon>
       <span i18n="@@container.addTokens">Add Tokens</span>
@@ -43,19 +43,46 @@
 <app-details-card
   title="Tokens in Container"
   i18n-title="@@container.tokensContainer">
-  <ng-container ngProjectAs="[cardActions]">
-    <!-- Without rows the state panel offers enroll and add, so they show once; the actions menu operates on
-         existing tokens. -->
-    @if (tableState.showTable()) {
-      <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
-      <ng-container *ngTemplateOutlet="addAction"></ng-container>
-      <app-container-details-token-actions
-        [containerSerial]="containerSerial()"
-        [user]="assignedUser()"
-        [tokenData]="containerTokenData()" />
-    }
-  </ng-container>
   <div class="container-details-token-table-layout">
+    <!-- Without rows the state panel offers enroll and add, so they show once. Where the row is too narrow for both
+         buttons beside the actions menu, they give way to one Add menu (container query in the stylesheet). -->
+    @if (tableState.showTable()) {
+      <div class="container-token-actions-row">
+        <div class="container-token-add-buttons">
+          <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
+          <ng-container *ngTemplateOutlet="addAction"></ng-container>
+        </div>
+        @if (authService.tokenEnrollmentAllowed() && authService.actionAllowed("container_add_token")) {
+          <button
+            [matMenuTriggerFor]="addMenu"
+            class="action-button-secondary button-width-l container-token-add-menu"
+            mat-stroked-button>
+            <mat-icon>add</mat-icon>
+            <span i18n="@@common.add">Add</span>
+            <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+          <mat-menu #addMenu="matMenu">
+            <button
+              (click)="enrollTokenInContainer()"
+              mat-menu-item>
+              <mat-icon>add_moderator</mat-icon>
+              <span i18n="@@common.enrollToken">Enroll Token</span>
+            </button>
+            <button
+              (click)="openAddTokensDialog()"
+              mat-menu-item>
+              <mat-icon>add_circle_outline</mat-icon>
+              <span i18n="@@container.addTokens">Add Tokens</span>
+            </button>
+          </mat-menu>
+        }
+        <span class="spacer"></span>
+        <app-container-details-token-actions
+          [containerSerial]="containerSerial()"
+          [user]="assignedUser()"
+          [tokenData]="containerTokenData()" />
+      </div>
+    }
     <div class="flex-column">
       @if (tableState.showTable()) {
         <div class="flex-row filter-paginator-container ali-center margin-top-16">
