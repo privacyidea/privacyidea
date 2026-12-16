@@ -179,7 +179,11 @@ def test_answer_with_an_unknown_transaction_is_rejected(api, hotp_token, challen
 
 def test_registration_code_answers_the_challenge(api, make_token, make_policy, cornelius):
     make_policy(SCOPE.AUTH, {PolicyAction.CHALLENGERESPONSE: "registration"})
-    token = make_token("registration", serial="REG1", otpkey=None, pin=PIN, user=cornelius)
+    # Letters and digits only: the default contents allow special characters, and the server URL-decodes form values
+    # a second time, so a code containing e.g. "%4a" would be rejected. make_token bypasses the enrollment prepolicy,
+    # so the value goes in as the init parameter the prepolicy would set.
+    token = make_token("registration", serial="REG1", otpkey=None, pin=PIN, user=cornelius,
+                       **{PolicyAction.REGISTRATIONCODE_CONTENTS: "-s"})
     transaction_id = trigger_challenge(api, {"user": "cornelius", "pass": PIN})
 
     response = answer(api, transaction_id, token.get_init_detail()["registrationcode"])
