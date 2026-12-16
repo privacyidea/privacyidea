@@ -425,7 +425,8 @@ export class OverflowNavDirective implements AfterViewInit, OnDestroy {
       iconClasses,
       active: isActive(btn),
       disabled: isDisabled(btn),
-      ariaCurrent: btn.getAttribute("aria-current"),
+      // The menu copy stands in for the current page's link, so it carries its aria-current as well.
+      ariaCurrent: btn.getAttribute("aria-current") || (isActive(btn) ? "page" : null),
       element: btn
     };
   }

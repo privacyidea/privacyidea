@@ -50,6 +50,24 @@ describe("StringUtils", () => {
     });
   });
 
+  describe("splitCommaList", () => {
+    it("splits comma-separated entries, trims them and drops blanks", () => {
+      expect(StringUtils.splitCommaList("PISP0001")).toEqual(["PISP0001"]);
+      expect(StringUtils.splitCommaList("PISP0001, PISP0002 ,PISP0003")).toEqual(["PISP0001", "PISP0002", "PISP0003"]);
+      expect(StringUtils.splitCommaList("PISP0001,,  ,")).toEqual(["PISP0001"]);
+    });
+
+    it("keeps asterisks, which are part of the entry", () => {
+      expect(StringUtils.splitCommaList("*,PISP*")).toEqual(["*", "PISP*"]);
+    });
+
+    it("returns an empty array for empty, null or undefined input", () => {
+      expect(StringUtils.splitCommaList("")).toEqual([]);
+      expect(StringUtils.splitCommaList(null)).toEqual([]);
+      expect(StringUtils.splitCommaList(undefined)).toEqual([]);
+    });
+  });
+
   describe("splitOnce", () => {
     it("should split at the first occurrence of the delimiter", () => {
       const result = StringUtils.splitOnce("foo:bar:baz", ":");

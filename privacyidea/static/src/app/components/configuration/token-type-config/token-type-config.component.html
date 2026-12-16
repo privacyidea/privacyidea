@@ -28,14 +28,6 @@
         i18n="@@tokenTypeConfig.tokenTypeConfiguration"
         >Token Type Configuration</h3
       >
-      @if (!configForm().valid()) {
-        <p
-          class="save-blocked-hint"
-          role="status"
-          i18n="@@tokenTypeConfig.saveBlockedByIncomplete"
-          >Save is disabled: complete the panels marked Incomplete.</p
-        >
-      }
       <div class="flex-row ali-center gap-8">
         <button
           (click)="toggleAllPanels()"
@@ -47,7 +39,7 @@
         </button>
         <button
           (click)="save()"
-          [disabled]="!authService.actionAllowed('configwrite') || !hasChanges() || !configForm().valid()"
+          [disabled]="!authService.actionAllowed('configwrite') || !hasChanges()"
           class="action-button-primary button-width-m"
           mat-stroked-button>
           <mat-icon>save</mat-icon>
@@ -61,6 +53,7 @@
       [config]="configForm"
       [hashLibs]="hashLibs()"></app-hotp-config>
     <app-totp-config
+      [refusedSaves]="refusedSaves()"
       [config]="configForm"
       [hashLibs]="hashLibs()"
       [totpSteps]="totpSteps()"></app-totp-config>
@@ -73,25 +66,30 @@
       [expanded]="expandedPanel === 'radius'"></app-radius-config>
     <app-remote-config [config]="configForm"></app-remote-config>
     <app-sms-config
+      [refusedSaves]="refusedSaves()"
       [config]="configForm"
       [smsGateways]="smsGatewayNames()"
       [smsGatewaysListable]="smsGatewayService.canListSmsGateways()"
       [expanded]="expandedPanel === 'sms'"></app-sms-config>
     <app-tiqr-config
+      [refusedSaves]="refusedSaves()"
       [config]="configForm"
       [expanded]="expandedPanel === 'tiqr'"></app-tiqr-config>
     <app-email-config
+      [refusedSaves]="refusedSaves()"
       [config]="configForm"
       [smtpServers]="smtpServerIdentifiers()"
       [smtpServersListable]="smtpService.canListSmtpServers()"
       [expanded]="expandEmail()"></app-email-config>
     <app-questionnaire-config
+      [refusedSaves]="refusedSaves()"
       (addQuestionRequest)="addQuestion()"
       (deleteRequest)="deleteQuestion($event)"
       [config]="configForm"
       [questionKeys]="questionKeys()"
       [expanded]="expandedPanel === 'questionnaire'"></app-questionnaire-config>
     <app-yubico-config
+      [refusedSaves]="refusedSaves()"
       [config]="configForm"
       [expanded]="expandedPanel === 'yubico'"></app-yubico-config>
     <app-yubikey-config

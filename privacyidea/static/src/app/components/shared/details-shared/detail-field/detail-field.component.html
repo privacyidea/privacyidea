@@ -17,6 +17,7 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <app-detail-field-row
+  #row="appDetailFieldRow"
   [label]="label()"
   [isEditing]="field.isEditing()">
   <ng-container fieldValue>
@@ -24,6 +25,7 @@
       [(value)]="draft"
       [isEditing]="field.isEditing()"
       [isNumber]="number()"
+      [labelledBy]="row.labelId"
       [divClass]="divClass()"
       [spanClass]="spanClass()"
       [displayText]="displayText()" />

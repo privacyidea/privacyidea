@@ -123,7 +123,7 @@
                 }
               </mat-autocomplete>
               @if (hasError(containerForm, ERR.required)) {
-                <mat-error i18n="@@token.containerSerialRequired">Container serial is required.</mat-error>
+                <mat-error i18n="@@token.containerSerialRequired">Container serial is <strong>required</strong>.</mat-error>
               }
             </mat-form-field>
             @if (!selfService()) {

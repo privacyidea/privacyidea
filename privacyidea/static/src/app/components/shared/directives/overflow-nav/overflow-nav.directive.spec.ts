@@ -19,7 +19,7 @@
 import { Component, ElementRef, ViewChild } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { OverflowNavDirective } from "./overflow-nav.directive";
+import { OverflowNavDirective, OverflowNavItem } from "./overflow-nav.directive";
 import { MatIcon } from "@angular/material/icon";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -747,6 +747,33 @@ describe("OverflowNavDirective", () => {
           .filter((item) => item.active);
         expect(active.map((item) => item.element)).toEqual([btn2]);
       }
+      fixture.destroy();
+    });
+  });
+
+  describe("menu copy of the current page's item", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ActiveHostComponent]
+      }).compileComponents();
+    });
+
+    it("carries aria-current like the item it stands in for", async () => {
+      const { navEl, fixture } = await setup(ActiveHostComponent, 2000, 100);
+      const active = navEl.querySelector("#btn2") as HTMLElement;
+      active.setAttribute("aria-current", "page");
+      const directive = fixture.debugElement
+        .query(By.directive(OverflowNavDirective))
+        .injector.get(OverflowNavDirective);
+
+      const toItem = (btn: HTMLElement) =>
+        (directive as unknown as { toItem(btn: HTMLElement): OverflowNavItem }).toItem(btn);
+
+      expect(toItem(active).ariaCurrent).toBe("page");
+      expect(toItem(navEl.querySelector("#btn1") as HTMLElement).ariaCurrent).toBeNull();
+      // An active item without its own aria-current still marks the current page.
+      active.removeAttribute("aria-current");
+      expect(toItem(active).ariaCurrent).toBe("page");
       fixture.destroy();
     });
   });

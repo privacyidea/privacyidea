@@ -26,6 +26,33 @@ import { PageFocusService } from "./page-focus";
 @Component({ selector: "app-test-page", template: "" })
 class TestPageComponent {}
 
+// jest.setup.ts replaces MutationObserver by an inert mock. This stand-in keeps the callback, so a spec delivers the
+// DOM change itself, after it has made it; a disconnected observer is told nothing.
+class RecordingMutationObserver {
+  static instances: RecordingMutationObserver[] = [];
+  private connected = true;
+
+  constructor(private readonly callback: () => void) {
+    RecordingMutationObserver.instances.push(this);
+  }
+
+  observe = jest.fn();
+
+  disconnect(): void {
+    this.connected = false;
+  }
+
+  takeRecords(): MutationRecord[] {
+    return [];
+  }
+
+  static notifyAll(): void {
+    RecordingMutationObserver.instances
+      .filter((observer) => observer.connected)
+      .forEach((observer) => observer.callback());
+  }
+}
+
 describe("PageFocusService", () => {
   let router: Router;
   let heading: HTMLHeadingElement;
@@ -112,5 +139,84 @@ describe("PageFocusService", () => {
     filter.focus();
     await navigate("/policies");
     expect(document.activeElement).toBe(filter);
+  });
+
+  describe("a heading that the page renders once its record has loaded", () => {
+    const mockedMutationObserver = globalThis.MutationObserver;
+
+    beforeEach(() => {
+      RecordingMutationObserver.instances = [];
+      globalThis.MutationObserver = RecordingMutationObserver as unknown as typeof MutationObserver;
+    });
+
+    afterEach(() => {
+      globalThis.MutationObserver = mockedMutationObserver;
+    });
+
+    const mutationsDelivered = async () => RecordingMutationObserver.notifyAll();
+
+    it("is focused when it appears", async () => {
+      await navigate("/tokens");
+      heading.remove();
+      await navigate("/policies");
+
+      document.body.append(heading);
+      await mutationsDelivered();
+
+      expect(document.activeElement).toBe(heading);
+    });
+
+    it("is not focused when focus has moved before it appears", async () => {
+      await navigate("/tokens");
+      heading.remove();
+      await navigate("/policies");
+
+      filter.focus();
+      document.body.append(heading);
+      await mutationsDelivered();
+
+      expect(document.activeElement).toBe(filter);
+    });
+
+    it("is not focused while a dialog is open", async () => {
+      await navigate("/tokens");
+      heading.remove();
+      await navigate("/policies");
+
+      dialog.openDialogs = [dialogIn(MatDialogState.OPEN)];
+      document.body.append(heading);
+      await mutationsDelivered();
+
+      expect(document.activeElement).not.toBe(heading);
+    });
+
+    it("is no longer waited for after the next navigation", async () => {
+      await navigate("/tokens");
+      heading.remove();
+      await navigate("/policies");
+      await navigate("/policies?page=2");
+
+      document.body.append(heading);
+      await mutationsDelivered();
+
+      expect(document.activeElement).not.toBe(heading);
+    });
+
+    it("is no longer waited for after ten seconds", async () => {
+      jest.useFakeTimers();
+      try {
+        await navigate("/tokens");
+        heading.remove();
+        await navigate("/policies");
+        jest.advanceTimersByTime(10000);
+      } finally {
+        jest.useRealTimers();
+      }
+
+      document.body.append(heading);
+      await mutationsDelivered();
+
+      expect(document.activeElement).not.toBe(heading);
+    });
   });
 });

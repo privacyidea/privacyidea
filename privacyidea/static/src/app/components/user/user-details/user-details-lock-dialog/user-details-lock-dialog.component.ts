@@ -35,7 +35,7 @@ import {
   selectedDurationSeconds
 } from "@utils/duration-unit.utils";
 import { ERR } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface UserDetailsLockDialogData {
   username: string;
@@ -76,6 +76,7 @@ export class UserDetailsLockDialogComponent extends AbstractDialogComponent<
   readonly durationUnits = DURATION_UNITS;
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly POSITIVE_INTEGER_ERROR = POSITIVE_INTEGER_ERROR;
 
   readonly dialogActions = computed((): DialogAction<string>[] => [
@@ -83,13 +84,16 @@ export class UserDetailsLockDialogComponent extends AbstractDialogComponent<
       label: $localize`:@@user.lock:Lock`,
       value: "confirm",
       type: "confirm",
-      disabled: !this.lockForm().valid(),
       primary: true
     }
   ]);
 
   onAction(actionValue: string): void {
-    if (actionValue !== "confirm" || !this.lockForm().valid()) {
+    if (actionValue !== "confirm") {
+      return;
+    }
+    if (!this.lockForm().valid()) {
+      this.revealInvalid(this.lockForm);
       return;
     }
     this.dialogRef.close({ durationSeconds: selectedDurationSeconds(this.lockModel()) });

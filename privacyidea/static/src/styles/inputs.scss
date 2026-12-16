@@ -67,6 +67,7 @@ $input-focus-outline: theme.$focus-outline;
     background-color: var(--mat-sys-surface-container-highest);
     border: 1px solid var(--mat-sys-outline-variant);
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
     color: var(--mat-sys-on-surface-variant);
     font-size: var(--mat-sys-body-small-size);
     line-height: var(--mat-sys-body-small-line-height);
@@ -100,6 +101,11 @@ $input-focus-outline: theme.$focus-outline;
 // The counterpart of mat-error for text outside a form field, e.g. below a checkbox.
 .checkbox-error {
   color: var(--mat-form-field-error-text-color, var(--mat-sys-error));
+}
+
+// An error that belongs to a whole list, not to one field: body-size text without the field indent.
+.list-error {
+  color: var(--mat-sys-error, #b3261e);
 }
 
 // Places the text directly below the label of the mat-checkbox above it: the label starts after the state layer of

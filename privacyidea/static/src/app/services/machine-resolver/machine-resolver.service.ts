@@ -24,6 +24,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 export type MachineResolvers = Record<string, MachineResolver>;
@@ -52,8 +53,8 @@ export interface HostsMachineResolver extends MachineResolver {
 export interface LdapMachineResolverData extends MachineResolverData {
   type: "ldap";
   AUTHTYPE?: string;
-  TLS_VERIFY?: boolean;
-  START_TLS?: boolean;
+  TLS_VERIFY?: boolean | string;
+  START_TLS?: boolean | string;
   LDAPURI?: string;
   TLS_CA_FILE?: string;
   LDAPBASE?: string;
@@ -96,6 +97,7 @@ export class MachineResolverService implements MachineResolverServiceInterface {
   readonly machineResolverBaseUrl = environment.proxyUrl + "/machineresolver/";
 
   constructor() {
+    reloadOnNavigation(this.machineResolverResource);
     effect(() => {
       this.notificationService.handleResourceError(this.machineResolverResource.error(), "machine resolvers");
     });

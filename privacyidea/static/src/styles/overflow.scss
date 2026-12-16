@@ -64,10 +64,13 @@
 
 // The More menu of app-overflow-more-menu (a mat-menu with this panel class): the item of the current page stands
 // out like the active link it stands for. Doubled class: outranks Material's hover and focus rules for the item.
+// A bar beside the current page marks it besides its colour (WCAG 1.4.1), like the bar under the current item in the
+// sub navigation.
 .overflow-more-panel .mat-mdc-menu-item.overflow-menu-item-active {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--mat-sys-primary);
 }
 
 // The "More" trigger of app-overflow-more-menu is a plain button, like the other composite icons, so no Material state
@@ -95,6 +98,7 @@
   padding: 0 16px;
   border: none;
   border-radius: var(--border-radius, 4px);
+  mask: var(--squircle-mask);
   background: none;
   color: var(--mat-button-text-label-text-color);
   cursor: pointer;

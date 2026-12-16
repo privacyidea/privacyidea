@@ -61,6 +61,8 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { of } from "rxjs";
+import { EnrollHotpComponent } from "./enroll-hotp/enroll-hotp.component";
+import { EnrollMotpComponent } from "./enroll-motp/enroll-motp.component";
 import { TokenEnrollmentComponent } from "./token-enrollment.component";
 import {
   NO_QR_CODE_TOKEN_TYPES,
@@ -224,7 +226,7 @@ describe("TokenEnrollmentComponent", () => {
       expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.");
     });
 
-    it("snacks when user is required but missing", async () => {
+    it("snacks once when user is required but missing", async () => {
       tokenService.selectedTokenType.set({ key: "webauthn", name: "Webauthn", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -235,12 +237,13 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
         "Please fill in all required fields or correct invalid entries."
       );
     });
 
-    it("snacks when form is invalid (e.g., PIN mismatch)", async () => {
+    it("snacks once when form is invalid (e.g., PIN mismatch)", async () => {
       tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -249,6 +252,7 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
         "Please fill in all required fields or correct invalid entries."
       );
@@ -358,7 +362,7 @@ describe("TokenEnrollmentComponent", () => {
 
       const selector = blockedFixture.debugElement.query(By.directive(TokenEnrollmentTypeSelectorComponent));
       expect(selector.componentInstance.enrollBlockedReason()).toBe("no right");
-      expect(selector.componentInstance.formInvalid()).toBe(true);
+      expect(selector.componentInstance.enrollBlocked()).toBe(true);
     });
 
     it("Setting validity dates works", () => {
@@ -640,12 +644,13 @@ describe("TokenEnrollmentComponent", () => {
         expect(pendingChangesService.clearAllRegistrations).not.toHaveBeenCalled();
       });
 
-      it("warns when the strategy cannot build the enrollment arguments", async () => {
+      it("warns once when the strategy cannot build the enrollment arguments", async () => {
         tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
         installStrategy(component, { buildEnrollmentArgs: jest.fn().mockReturnValue(null) });
 
         await expect(component.enrollToken()).resolves.toBe(false);
 
+        expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
         expect(notificationServiceMock.warning).toHaveBeenCalledWith(
           "Please fill in all required fields or correct invalid entries."
         );
@@ -1268,6 +1273,125 @@ describe("TokenEnrollmentComponent", () => {
         });
         wizardFixture.detectChanges();
         expect(wizardFixture.nativeElement.querySelector("mat-form-field.description-form")).toBeNull();
+      });
+
+      it("shows the description error when the enabled Enroll button is clicked and enrolls nothing", async () => {
+        authServiceMock.authData.set({
+          ...authServiceMock.authData()!,
+          require_description: ["hotp"],
+          token_wizard: true,
+          default_tokentype: "hotp"
+        });
+        wizardFixture.detectChanges();
+
+        const button: HTMLButtonElement = wizardFixture.nativeElement.querySelector("button[type='submit']");
+        expect(button.disabled).toBe(false);
+        expect(wizardFixture.nativeElement.textContent).not.toContain("Description is required.");
+        tokenService.enrollToken.mockClear();
+
+        // The click on the enabled button reveals the errors instead of enrolling.
+        button.click();
+        await wizardFixture.whenStable();
+        wizardFixture.detectChanges();
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+
+        expect(wizardComponent.descriptionForm().touched()).toBe(true);
+        expect(wizardFixture.nativeElement.textContent).toContain("Description is required.");
+      });
+    });
+  });
+
+  describe("Enroll with invalid fields", () => {
+    const variants: [string, typeof TokenEnrollmentComponent][] = [
+      ["admin", TokenEnrollmentComponent],
+      ["self-service", TokenEnrollmentSelfServiceComponent]
+    ];
+
+    describe.each(variants)("%s", (_variant, componentType) => {
+      const renderWithMissingDescription = () => {
+        authServiceMock.authData.set({ ...authServiceMock.authData()!, require_description: ["hotp"] });
+        const freshFixture = TestBed.createComponent(componentType);
+        freshFixture.detectChanges();
+        const button: HTMLButtonElement = freshFixture.nativeElement.querySelector("button[type='submit']");
+        return { freshFixture, button };
+      };
+
+      it("keeps Enroll enabled while only fields are invalid", () => {
+        const { freshFixture, button } = renderWithMissingDescription();
+
+        expect(freshFixture.componentInstance.isFormInvalid()).toBe(true);
+        expect(freshFixture.componentInstance.enrollmentBlockedReason()).toBeNull();
+        expect(button.disabled).toBe(false);
+      });
+
+      it("focuses the first invalid field when Enroll is clicked on an invalid form", async () => {
+        const { freshFixture, button } = renderWithMissingDescription();
+        tokenService.enrollToken.mockClear();
+        button.focus();
+
+        button.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+        await freshFixture.whenStable();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        const active = document.activeElement as HTMLElement;
+        expect(active).not.toBe(button);
+        expect(active.closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+      });
+
+      it("reveals the description and the HOTP key with one click on Enroll and focuses the first of them", async () => {
+        tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
+        const { freshFixture, button } = renderWithMissingDescription();
+        const hotp = freshFixture.debugElement.query(By.directive(EnrollHotpComponent))
+          .componentInstance as EnrollHotpComponent;
+        hotp.generateOnServer.set(false);
+        freshFixture.detectChanges();
+        tokenService.enrollToken.mockClear();
+        const root: HTMLElement = freshFixture.nativeElement;
+        const description = root.querySelector("textarea")!.closest("mat-form-field")!;
+        const key = root.querySelector("input[placeholder='Enter OTP key']")!.closest("mat-form-field")!;
+
+        button.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+        await freshFixture.whenStable();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        expect({
+          description: description.classList.contains("mat-form-field-invalid"),
+          key: key.classList.contains("mat-form-field-invalid")
+        }).toEqual({ description: true, key: true });
+        const first = description.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING ? description : key;
+        expect(first.contains(document.activeElement)).toBe(true);
+      });
+
+      it.each([
+        [true, { key: false, pin: true, repeat: true }],
+        [false, { key: true, pin: true, repeat: true }]
+      ])("mOTP with generate on server %s: one click on Enroll renders every empty field red", async (gen, red) => {
+        tokenService.selectedTokenType.set({ key: "motp", name: "mOTP", info: "", text: "" });
+        const freshFixture = TestBed.createComponent(componentType);
+        freshFixture.detectChanges();
+        const motp = freshFixture.debugElement.query(By.directive(EnrollMotpComponent))
+          .componentInstance as EnrollMotpComponent;
+        motp.generateOnServer.set(gen);
+        freshFixture.detectChanges();
+        tokenService.enrollToken.mockClear();
+        const root: HTMLElement = freshFixture.nativeElement;
+        const isRed = (selector: string) =>
+          root.querySelector(selector)!.closest("mat-form-field")!.classList.contains("mat-form-field-invalid");
+
+        root.querySelector<HTMLButtonElement>("button[type='submit']")!.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        expect({
+          key: isRed("app-enroll-motp input[placeholder='Enter OTP key']"),
+          pin: isRed("app-enroll-motp app-masked-input:not([placeholder]) input"),
+          repeat: isRed("app-enroll-motp input[placeholder='Repeat Password']")
+        }).toEqual(red);
       });
     });
   });

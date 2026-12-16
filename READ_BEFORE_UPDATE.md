@@ -1,5 +1,12 @@
 # Update Notes
 
+## Update from 3.14.1 to 3.14.2
+
+* **Up to twice as many database connections per process** — A second pool with the same `SQLALCHEMY_ENGINE_OPTIONS`
+  serves the authentication log, the conditional access state and the metrics: 30 connections per process with the
+  default values instead of 15, plus the SQL audit pool. **Check that `max_connections` of the database server allows
+  this for all processes on all nodes.**
+
 ## Update from 3.14 to 3.14.1
 
 If you update from 3.13 to 3.14.1, you can read [UPDATE_FROM_3.13_TO_3.14.1.md](UPDATE_FROM_3.13_TO_3.14.1.md)
