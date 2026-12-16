@@ -199,11 +199,12 @@ export class ApiClientRememberedDevicesComponent {
     // A filter the backend answers with a rejection matches no device: an invalid parameter, like a realm that does not
     // exist, or a realm the admin may not see, which the policy check refuses. The service's notification says why,
     // and the table shows its empty state for the filter. Every other error, like an unreachable user store, is a
-    // failed load.
+    // failed load, and so is a rejection of a request without a filter, like a list right revoked after login.
     load: ({ clientId, query }, page) =>
       this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }).catch((error: unknown) => {
         const code = error instanceof RememberedDevicesLoadError ? error.code : undefined;
-        if (code !== undefined && FILTER_REJECTION_CODES.has(code)) {
+        const filtered = [query.realm, query.username, query.ipAddress, query.userAgent].some(Boolean);
+        if (filtered && code !== undefined && FILTER_REJECTION_CODES.has(code)) {
           return { devices: [], count: 0, prev: null, next: null };
         }
         throw error;

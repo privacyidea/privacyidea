@@ -716,6 +716,20 @@ describe("ApiClientRememberedDevicesComponent", () => {
     });
 
     it.each([
+      ["an invalid parameter", 400, 905],
+      ["a list right the admin no longer has", 403, 303]
+    ])("should show a failed load for a rejected request without a filter: %s", async (_, status, code) => {
+      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(status, code));
+      component.sort.set({ active: "created_at", direction: "asc" });
+      await settle();
+
+      expect(lastQuery()).toEqual(
+        expect.objectContaining({ realm: undefined, username: undefined, ipAddress: undefined, userAgent: undefined })
+      );
+      expect(component.tableState.status()).toBe("error");
+    });
+
+    it.each([
       ["another error the backend answers with 400, like an unreachable user store", 400, 907],
       ["a server error", 500, undefined]
     ])("should show a failed load for %s", async (_, status, code) => {
