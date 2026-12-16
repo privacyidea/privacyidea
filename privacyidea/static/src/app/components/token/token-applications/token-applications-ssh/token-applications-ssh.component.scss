@@ -8,6 +8,8 @@
   // Room for the paginator's full range label beside the filter, as wide as the columns' tiers.
   @include table.paginator-range-floor(table.table-width(m, m, m));
 
+  padding: 16px;
+
   .application-table-filter {
     width: 32.7rem;
   }
