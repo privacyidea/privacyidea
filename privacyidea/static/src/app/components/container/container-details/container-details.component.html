@@ -63,12 +63,25 @@
     </div>
     <div class="details-grid">
       <app-details-card
-        class="details-card--group"
         title="Status"
         i18n-title="@@common.status">
         <div class="details-field-list">
+          <app-detail-field
+            label="Type"
+            i18n-label="@@common.type"
+            [displayText]="str(containerDetails().type)" />
           <app-container-details-states
             [states]="selectedStates()"
+            [blockEditing]="isAnyEditing()" />
+          @if (registrationStateDisplay()) {
+            <app-detail-field
+              label="Registration State"
+              i18n-label="@@container.registrationState"
+              [displayText]="registrationStateDisplay()" />
+          }
+          <app-container-details-realms
+            [realms]="selectedRealms()"
+            [userRealm]="userRealm()"
             [blockEditing]="isAnyEditing()" />
           @if (lastAuthenticationDisplay()) {
             <app-detail-field
@@ -82,32 +95,10 @@
               i18n-label="@@container.lastSynchronization"
               [displayText]="lastSynchronizationDisplay()" />
           }
-          @if (registrationStateDisplay()) {
-            <app-detail-field
-              label="Registration State"
-              i18n-label="@@container.registrationState"
-              [displayText]="registrationStateDisplay()" />
-          }
-        </div>
-      </app-details-card>
-
-      <app-details-card
-        class="details-card--group"
-        title="Container"
-        i18n-title="@@common.container">
-        <div class="details-field-list">
-          <app-detail-field
-            label="Type"
-            i18n-label="@@common.type"
-            [displayText]="str(containerDetails().type)" />
           <app-detail-field
             label="Template"
             i18n-label="@@container.template"
             [displayText]="str(containerDetails().template)" />
-          <app-container-details-realms
-            [realms]="selectedRealms()"
-            [userRealm]="userRealm()"
-            [blockEditing]="isAnyEditing()" />
         </div>
       </app-details-card>
 

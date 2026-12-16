@@ -57,11 +57,6 @@
   @include table.card-width(m);
 }
 
-// The Status and Container cards: a pair of compact fact groups, narrower than the description and table cards.
-.details-grid > .details-card--group {
-  @include table.card-width(s);
-}
-
 // Scoped under .details-grid so this beats the grid's `> *` flex rule (which,
 // after view-encapsulation attributes, is more specific than a lone class).
 // Wide enough for the user input and its save and cancel buttons in one row.
