@@ -27,6 +27,9 @@ Version 3.14.2
     serial with a wildcard in the URL also shows the notice instead of the first matching token or container (#6277)
   * WebUI: Realms, policies, resolvers and other configuration lists are reloaded on each page change, so they show
     changes made in another tab or by another administrator (#6471)
+  * WebUI: The WebUI sends its name privacyIDEA-WebUI in the header X-PI-Client. Policies with the user agent
+    privacyIDEA-WebUI, the audit log, the authentication log and the known clients recognize the current and the
+    previous WebUI in every browser, and Chrome no longer logs an error on each request (#5849)
 
 Version 3.14.1
 
