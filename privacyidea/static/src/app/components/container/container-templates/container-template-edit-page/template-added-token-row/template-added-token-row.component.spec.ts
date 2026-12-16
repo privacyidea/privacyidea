@@ -226,7 +226,11 @@ describe("TemplateAddedTokenRowComponent", () => {
     });
 
     it("shows only the token type in the header while the flags are set", () => {
-      fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", user: true, change_pin_on_first_use: true });
+      fixture.componentRef.setInput("tokenEnrollmentPayload", {
+        type: "hotp",
+        user: true,
+        change_pin_on_first_use: true
+      });
       fixture.detectChanges();
 
       const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");

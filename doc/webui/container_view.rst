@@ -243,6 +243,8 @@ template; *Copy* and *Delete* act on the selected templates.
 
    *Container Template List*
 
+.. _container_template_details:
+
 Template Details
 ................
 
@@ -262,8 +264,10 @@ In this section, all tokens of the template are listed by their token type. Expa
 the top are the checkboxes *Assign to user* and *Change PIN on first use* and the delete button, below them the token
 type specific enroll options. The checkbox *Assign to user* assigns the token to the user of the container.
 It is only relevant for admins. Users are always assigned to the tokens they enroll. *Change PIN on first use* requires
-the user to change the PIN of the token on first use, see :ref:`container_templates`. A token is removed from the
-template with its delete button; the change is stored when the template is saved.
+the user to change the PIN of the token on first use. If it is not selected, the policy
+:ref:`policy_change_pin_first_use` still applies when an administrator creates the container, see
+:ref:`container_templates`. A token is removed from the template with its delete button; the change is stored when the
+template is saved.
 
 .. figure:: images/container_template_details_tokens.png
    :width: 500
@@ -303,9 +307,8 @@ With *Set as default template*, the template can be selected as the default for 
 container type, one template can be the default. Setting the template as default removes the default setting of the
 previous default template.
 
-Finally, the tokens have to be added to the template. Expanding a token shows the checkboxes *Assign to user* and
-*Change PIN on first use*, the delete button and the enroll options for the token. Check *Assign to user* to assign the
-token to the user of the container.
+Finally, the tokens have to be added to the template by clicking their token type under *Tokens*. Expanding a token
+shows its settings, which are described in :ref:`container_template_details`.
 
 .. figure:: images/container_template_create.png
    :width: 500
