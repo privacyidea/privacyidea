@@ -84,7 +84,7 @@
         <ng-container matColumnDef="user">
           <th
             *matHeaderCellDef
-            class="col-width-l"
+            class="col-width-m"
             mat-header-cell>
             <div class="flex ali-center">
               <span i18n="@@common.user">User</span>
@@ -100,7 +100,7 @@
           </th>
           <td
             *matCellDef="let device"
-            class="col-width-l"
+            class="col-width-m"
             mat-cell>
             @if (device.user) {
               <div class="flex-row flex-nowrap ali-center">
@@ -201,7 +201,7 @@
           <th
             *matHeaderCellDef
             [attr.aria-sort]="ariaSort('user_agent')"
-            class="col-width-xl"
+            class="col-width-l"
             mat-header-cell>
             <div class="flex ali-center">
               <span i18n="@@common.userAgent">User Agent</span>
@@ -227,7 +227,7 @@
           </th>
           <td
             *matCellDef="let device"
-            class="col-width-xl"
+            class="col-width-l"
             mat-cell>
             {{ device.user_agent || "-" }}
           </td>
