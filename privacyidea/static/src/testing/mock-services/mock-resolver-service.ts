@@ -37,7 +37,9 @@ export class MockResolverService implements ResolverServiceInterface {
   editableResolvers = signal<string[]>([]);
   userAttributes = signal<string[]>([]);
 
-  postResolverTest = jest.fn(() => of(MockPiResponse.fromValue<boolean, { description: string }>(true, { description: "ok" })));
+  postResolverTest = jest.fn(() =>
+    of(MockPiResponse.fromValue<boolean, { description: string }>(true, { description: "ok" }))
+  );
   listResolvers = jest.fn().mockReturnValue(of(MockPiResponse.fromValue<Resolvers>({})));
   postResolver = jest.fn(() => of(MockPiResponse.fromValue<number>(1)));
   deleteResolver = jest.fn(() => of(MockPiResponse.fromValue<number>(1)));

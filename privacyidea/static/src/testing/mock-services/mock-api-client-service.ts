@@ -21,6 +21,7 @@ import { PiResponse } from "@app/app.component";
 import {
   ApiClient,
   ApiClientServiceInterface,
+  ClientRememberedDevicesQuery,
   IssuedApiKey,
   RememberedDevicesPage
 } from "@services/api-client/api-client.service";
@@ -48,7 +49,7 @@ export class MockApiClientService implements ApiClientServiceInterface {
   rotateClient = jest.fn(async (): Promise<void> => Promise.resolve());
   deleteClient = jest.fn(async (): Promise<void> => Promise.resolve());
 
-  getRememberedDevices = jest.fn(async (): Promise<RememberedDevicesPage> =>
+  getRememberedDevices = jest.fn<Promise<RememberedDevicesPage>, [string, ClientRememberedDevicesQuery?]>(async () =>
     Promise.resolve({ devices: [], count: 0, prev: null, next: null })
   );
   getUserRememberedDevices = jest.fn(async (): Promise<RememberedDevicesPage> =>

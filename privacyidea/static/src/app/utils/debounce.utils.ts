@@ -28,7 +28,8 @@ export class Debouncer<T> {
   /**
    * The value the user sees: the not yet applied input while typing, the applied
    * value otherwise. Read it wherever the input is displayed, so that the view
-   * stays live during the delay.
+   * stays live during the delay. Input based on a value that something else has
+   * replaced since, like a route change resetting it, is no longer shown.
    */
   readonly draft: Signal<T>;
   private timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -38,13 +39,25 @@ export class Debouncer<T> {
     private readonly target: WritableSignal<T>,
     private readonly delayMs: number = DEBOUNCE_MS
   ) {
-    this.draft = computed(() => this.pending()?.value ?? this.target());
+    this.draft = computed(() => {
+      const pending = this.pending();
+      return pending && this.target() === pending.base ? pending.value : this.target();
+    });
   }
 
   schedule(value: T): void {
     this.cancel();
     this.pending.set({ value, base: this.target() });
     this.timeoutId = setTimeout(() => this.commit(), this.delayMs);
+  }
+
+  /**
+   * Shows typed input that is only applied on enter, without ever writing it. It also
+   * drops a scheduled value, which would otherwise write older input after the delay.
+   */
+  hold(value: T): void {
+    this.cancel();
+    this.pending.set({ value, base: this.target() });
   }
 
   set(value: T): void {
