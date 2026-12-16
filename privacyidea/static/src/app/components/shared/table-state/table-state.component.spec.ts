@@ -106,6 +106,36 @@ describe("TableStateComponent", () => {
     expect(text()).toContain("Create one to get started.");
   });
 
+  describe("heading level", () => {
+    const heading = (): HTMLElement => fixture.nativeElement.querySelector(".table-state-heading");
+
+    it("is an h2 by default", () => {
+      render(buildState());
+
+      expect(heading().tagName).toBe("H2");
+      expect(heading().textContent?.trim()).toBe("No entries yet");
+    });
+
+    it("is an h3 inside a section with its own h2, in every state", () => {
+      render(buildState());
+      fixture.componentRef.setInput("headingLevel", 3);
+      fixture.detectChanges();
+      expect(heading().tagName).toBe("H3");
+      expect(heading().textContent?.trim()).toBe("No entries yet");
+
+      filterActive.set(true);
+      fixture.detectChanges();
+      expect(heading().tagName).toBe("H3");
+      expect(heading().textContent?.trim()).toBe("No entries match the filter");
+
+      error.set(new Error("boom"));
+      fixture.detectChanges();
+      expect(heading().tagName).toBe("H3");
+      expect(heading().textContent?.trim()).toBe("The data could not be loaded");
+      expect(fixture.nativeElement.querySelectorAll("h1, h2, h3, h4, h5, h6")).toHaveLength(1);
+    });
+  });
+
   it("offers the filter as the way out when a filter hides every row", () => {
     filterActive.set(true);
     const state = buildState();

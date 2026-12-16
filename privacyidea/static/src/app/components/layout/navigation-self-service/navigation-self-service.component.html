@@ -16,7 +16,10 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<div class="navigation-self-service-column">
+<nav
+  class="navigation-self-service-column"
+  aria-label="Main navigation"
+  i18n-aria-label="@@nav.mainNavigation">
   @if (contentService.onUserDetailsSelfService() || !authService.actionAllowed("userlist")) {
     <div class="username-button disabled">
       <mat-icon>account_circle</mat-icon>
@@ -107,4 +110,4 @@
         title="News" />
     }
   }
-</div>
+</nav>
