@@ -32,12 +32,13 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, delete, false, func, or_, select, ColumnElement
 
 from privacyidea.lib.conditional_access.authentication_event_types import AuthLogUserRole, RestrictionCause
-from privacyidea.lib.conditional_access.authentication_log import excluded_accounts_condition, match_condition
+from privacyidea.lib.conditional_access.authentication_log import excluded_accounts_condition
 from privacyidea.lib.conditional_access.engine import (LockSubject, canonical_block_identifier, get_user_lock,
                                                        is_ip_never_block)
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.log import log_with
+from privacyidea.lib.sqlutils import match_condition
 from privacyidea.lib.user import User
 from privacyidea.models.conditional_access_policy import BlockList, UserLockState
 from privacyidea.models.utils import utc_now

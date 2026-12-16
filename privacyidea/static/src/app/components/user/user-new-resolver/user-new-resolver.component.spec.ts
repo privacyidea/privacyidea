@@ -937,13 +937,13 @@ describe("UserNewResolverComponent", () => {
 
     describe("test buttons with incomplete type fields", () => {
       it.each(["Quick Resolver Test", "Test Connection"])(
-        "keeps Test Connection and Quick Test enabled with incomplete LDAP fields and touches them instead of testing (%s)",
+        "keeps %s enabled with incomplete LDAP fields and touches them instead of testing",
         async (label) => {
           setResolverType("ldapresolver");
           await detectChangesStable();
-          const button = (Array.from(fixture.nativeElement.querySelectorAll(".sticky-controls button")) as HTMLButtonElement[]).find(
-            (b) => b.textContent?.includes(label)
-          )!;
+          const button = (
+            Array.from(fixture.nativeElement.querySelectorAll(".sticky-controls button")) as HTMLButtonElement[]
+          ).find((b) => b.textContent?.includes(label))!;
           resolverService.postResolverTest.mockClear();
 
           expect(component.isAdditionalFieldsInvalid).toBe(true);

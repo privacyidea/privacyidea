@@ -708,7 +708,7 @@ describe("ContainerService", () => {
     expect(authHeader).toMatch(/^Bearer /);
   });
 
-  it("addTokenToContainer/ removeTokenFromContainer / assignUser / unassignUser error paths surface snackbar", async () => {
+  it("addTokenToContainer/removeTokenFromContainer/assignUser/unassignUser errors surface a snackbar", async () => {
     jest
       .spyOn(http, "post")
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
@@ -1076,7 +1076,7 @@ describe("ContainerService", () => {
       expect(containerService["compatibleTypes"]()).toEqual(["typeA", "typeB"]);
     });
 
-    it("sends the full list of compatible types as a comma-separated `type_list` param and returns the serials the backend returned", async () => {
+    it("sends all compatible types as a comma-separated `type_list` and returns the backend's serials", async () => {
       TestBed.tick();
 
       const req = httpMock.expectOne(
