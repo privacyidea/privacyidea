@@ -744,7 +744,7 @@ describe("EventEditPageComponent — create new mode", () => {
     expect(emptyFixture.componentInstance.canSave()).toBe(false);
   });
 
-  it("should offer the handler module for selection and write the picked module to the model and the service", async () => {
+  it("should offer the handler module and write the picked module to the model and the service", async () => {
     const select = fixture.debugElement.queryAll(By.directive(MatSelect))[0].componentInstance as MatSelect;
     expect(select.disabled).toBe(false);
     expect(select.value).toBe("mockModule");

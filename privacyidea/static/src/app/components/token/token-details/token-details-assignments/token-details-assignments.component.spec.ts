@@ -234,7 +234,7 @@ describe("TokenDetailsAssignmentsComponent", () => {
     expect(internals.tokengroupField.isEditing()).toBe(false);
   });
 
-  it("tokengroupField.commit() persists the selected tokengroup by token serial and reloads the token details", async () => {
+  it("tokengroupField.commit() persists the selected tokengroup by serial and reloads the token details", async () => {
     const tokenDetails = mockTokenDetails({ tokengroup: ["group1"] as unknown as TokenGroup[], serial: "TOK-2" });
     fixture.componentRef.setInput("tokenDetails", tokenDetails);
     fixture.detectChanges();
@@ -494,7 +494,7 @@ describe("TokenDetailsAssignmentsComponent", () => {
     expect(internals.containerInput()).toBe("CONT-NEW");
   });
 
-  it("openContainerCreateDialog() passes no user when the token is unassigned and keeps the selection on cancel", () => {
+  it("openContainerCreateDialog() passes no user for an unassigned token and keeps the selection on cancel", () => {
     containerService.selectedContainerSerial.set("CONT-OLD");
 
     internals.openContainerCreateDialog();
