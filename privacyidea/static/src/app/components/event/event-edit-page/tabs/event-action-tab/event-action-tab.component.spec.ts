@@ -390,7 +390,7 @@ describe("EventActionTabComponent", () => {
       expect(emitted.at(-1)).toBe(true);
     });
 
-    it("should still mark the whole options as invalid while a required non-bool option is empty next to an untouched bool", () => {
+    it("should mark all options invalid while a required non-bool option is empty next to an untouched bool", () => {
       component.selectedOptions.update((current) => ({ ...current, label: "" }));
       fixture.detectChanges();
 

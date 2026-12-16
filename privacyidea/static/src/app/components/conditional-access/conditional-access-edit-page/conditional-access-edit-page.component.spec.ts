@@ -1627,7 +1627,7 @@ describe("ConditionalAccessEditPageComponent — new mode", () => {
         button.textContent?.includes("Save")
       );
 
-    it("should let Save be clicked on a fresh invalid policy and show every required error instead of saving", async () => {
+    it("should allow Save on a fresh invalid policy and show every required error instead of saving", async () => {
       policyServiceMock.savePolicy.mockClear();
       expect(saveButton()!.disabled).toBe(false);
 

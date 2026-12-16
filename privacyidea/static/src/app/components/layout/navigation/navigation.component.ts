@@ -17,7 +17,19 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { NgClass, NgOptimizedImage, NgTemplateOutlet } from "@angular/common";
-import { AfterViewInit, Component, computed, ElementRef, inject, OnDestroy, signal, ViewChild } from "@angular/core";
+import {
+  afterNextRender,
+  AfterViewInit,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnDestroy,
+  signal,
+  viewChild,
+  ViewChild
+} from "@angular/core";
 import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatIcon, MatIconModule } from "@angular/material/icon";
 import { MatMenuModule } from "@angular/material/menu";
@@ -49,6 +61,7 @@ import { UiPreferencesService, UiPreferencesServiceInterface } from "@services/u
 import { ROUTE_PATHS } from "@app/route_paths";
 import { LANDING_PAGE_ROUTES } from "@core/landing-page";
 import { OverflowNavDirective } from "../../shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "../../shared/overflow-more-menu/overflow-more-menu.component";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
 export interface NavItem {
@@ -86,6 +99,7 @@ export interface SubNavSection {
     NgTemplateOutlet,
     MatMenuModule,
     OverflowNavDirective,
+    OverflowMoreMenuComponent,
     MatButton,
     WidgetPaletteComponent
   ],
@@ -121,6 +135,11 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
   // username/realm text, not at some independently-tuned width of its own - a plain media query
   // drifted out of sync with this signal's actual breakpoint and made the two rows misalign.
   @ViewChild(UserUtilsPanelComponent) userUtilsPanel!: UserUtilsPanelComponent;
+  // The buttons that take the focus when the dashboard edit mode starts or ends, so it does not drop to the body
+  // with the button that was pressed.
+  private readonly saveDashboardButton = viewChild("saveDashboardButton", { read: ElementRef });
+  private readonly editDashboardButton = viewChild("editDashboardButton", { read: ElementRef });
+  private readonly injector = inject(Injector);
   primaryNavItems: NavItem[] = [
     {
       icon: "dashboard",
@@ -186,6 +205,45 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
     if (url.startsWith(ROUTE_PATHS.TOKENS) || url.startsWith(ROUTE_PATHS.CONTAINERS)) return "token";
     return "token";
   });
+  // Names the sub navigation landmark of the secondary toolbar. Looked up in the unfiltered list, so
+  // the label is there even when the section itself is not in the main navigation.
+  activeSectionLabel = computed(
+    () => this.primaryNavItems.find((item) => item.section === this.activeSection())?.label ?? ""
+  );
+  // The sub navigation of a section is only rendered while at least one of its links is.
+  hasLogsLinks = computed(() =>
+    this.authService.oneActionAllowed([
+      "auditlog",
+      "authentication_log_read",
+      "clienttype",
+      "user_lock_read",
+      "blocklist_read"
+    ])
+  );
+  // The detail and create pages keep the sub navigation even without the right to list.
+  hasExternalServicesLinks = computed(
+    () =>
+      this.authService.oneActionAllowed([
+        "smtpserver_read",
+        "radiusserver_read",
+        "caconnectorread",
+        "privacyideaserver_read",
+        "tokengroup_list",
+        "serviceid_list"
+      ]) ||
+      [
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SMTP_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SMS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_CA_CONNECTORS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_TOKENGROUPS_NEW],
+        [ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS, ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_NEW]
+      ].some(
+        ([details, create]) =>
+          this.contentService.routeUrl().startsWith(details) || this.contentService.routePath() === create
+      )
+  );
   isOverflowSectionActive = computed(() => {
     return this.overflowNavItems.some((item) => item.section === this.activeSection());
   });
@@ -242,16 +300,24 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
       this.dashboardLayoutService.saveEdit();
       return Promise.resolve(true);
     });
+    this.focusAfterRender(this.saveDashboardButton);
   }
 
   protected saveDashboard(): void {
     this.dashboardLayoutService.saveEdit();
     this.pendingChanges.clearAllRegistrations();
+    this.focusAfterRender(this.editDashboardButton);
   }
 
   protected cancelDashboard(): void {
     this.dashboardLayoutService.cancelEdit();
     this.pendingChanges.clearAllRegistrations();
+    this.focusAfterRender(this.editDashboardButton);
+  }
+
+  // Focuses the button once the toolbar shows the new mode: the pressed button is gone by then.
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   openSupport(): void {
@@ -281,13 +347,7 @@ export class NavigationComponent implements AfterViewInit, OnDestroy {
         case "subscription":
           return this.authService.actionAllowed("managesubscription");
         case "logs":
-          return this.authService.oneActionAllowed([
-            "auditlog",
-            "authentication_log_read",
-            "clienttype",
-            "user_lock_read",
-            "blocklist_read"
-          ]);
+          return this.hasLogsLinks();
         case "external_services":
           return this.authService.oneActionAllowed([
             "smtpserver_read",

@@ -24,6 +24,7 @@ import { MatMenu, MatMenuModule, MatMenuPanel } from "@angular/material/menu";
 import { MatSlideToggleModule } from "@angular/material/slide-toggle";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { OverflowNavDirective } from "../directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "../overflow-more-menu/overflow-more-menu.component";
 
 export type TableActionTone = "primary" | "secondary" | "delete-primary" | "delete-secondary";
 
@@ -88,7 +89,8 @@ export interface TableAction {
     MatSlideToggleModule,
     MatTooltipModule,
     NgTemplateOutlet,
-    OverflowNavDirective
+    OverflowNavDirective,
+    OverflowMoreMenuComponent
   ],
   templateUrl: "./table-actions.component.html",
   styleUrl: "./table-actions.component.scss"
