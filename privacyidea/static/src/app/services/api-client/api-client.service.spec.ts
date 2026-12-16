@@ -256,12 +256,12 @@ describe("ApiClientService", () => {
     const req = httpMock.expectOne(
       (r) => r.url === `${environment.proxyUrl}/clients/abc/remembered_devices` && r.method === "GET"
     );
-    req.flush(MockPiResponse.fromError({ message: "Something went wrong" }), {
+    req.flush(MockPiResponse.fromError({ code: 905, message: "Something went wrong" }), {
       status: 400,
       statusText: "Bad Request"
     });
 
-    await expect(promise).rejects.toEqual(expect.objectContaining({ status: 400 }));
+    await expect(promise).rejects.toEqual(expect.objectContaining({ status: 400, code: 905 }));
     await expect(promise).rejects.toThrow("remembered-devices-load-failed");
     expect(notifyMock.error).toHaveBeenCalledWith("Failed to load remembered devices. Something went wrong");
   });

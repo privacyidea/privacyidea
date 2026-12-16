@@ -325,7 +325,8 @@ describe("ApiClientRememberedDevicesComponent", () => {
   it("links a resolved user to their details page in the device's realm", () => {
     const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"));
     expect(links.map((anchor) => anchor.getAttribute("href"))).toEqual(["/users/details/alice?realm=realm1"]);
-    expect(links[0].textContent?.trim()).toBe("alice@realm1");
+    // The realm has its own column, so the link names only the login
+    expect(links[0].textContent?.trim()).toBe("alice");
     expect(links[0].hasAttribute("role")).toBe(false);
   });
   it("should report a failed load as a failure, not as an empty client", async () => {
@@ -699,8 +700,11 @@ describe("ApiClientRememberedDevicesComponent", () => {
       });
     });
 
-    it("should show the empty state for a filter the backend rejects, like a realm that does not exist", async () => {
-      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(400));
+    it.each([
+      ["a realm that does not exist", 400, 905],
+      ["a realm the admin may not see", 403, 303]
+    ])("should show the empty state for a filter the backend rejects: %s", async (_, status, code) => {
+      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(status, code));
       component.applyFilterInput(inputEvent("realm: nosuchrealm"));
       await settle();
 
@@ -711,9 +715,12 @@ describe("ApiClientRememberedDevicesComponent", () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain("No entries match the filter");
     });
 
-    it("should still show a failed load for other errors", async () => {
-      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(500));
-      component.applyFilterInput(inputEvent("realm: realm1"));
+    it.each([
+      ["another error the backend answers with 400, like an unreachable user store", 400, 907],
+      ["a server error", 500, undefined]
+    ])("should show a failed load for %s", async (_, status, code) => {
+      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(status, code));
+      component.applyFilterInput(inputEvent("user: alice realm: realm1"));
       await settle();
 
       expect(component.tableState.status()).toBe("error");

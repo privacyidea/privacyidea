@@ -61,9 +61,18 @@ export interface IssuedApiKey {
   apiKey: string;
 }
 
+/** The code of the backend's PolicyError, a request the admin's policies do not allow */
+export const POLICY_ERROR_CODE = 303;
+/** The code of the backend's ParameterError, a request the backend understood but rejects as invalid */
+export const PARAMETER_ERROR_CODE = 905;
+
 /** A failed listing of remembered devices, after the service has notified the user of it */
 export class RememberedDevicesLoadError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    // The privacyIDEA error code from the response, undefined when the response carries none
+    readonly code?: number
+  ) {
     super("remembered-devices-load-failed");
   }
 }
@@ -317,7 +326,7 @@ export class ApiClientService implements ApiClientServiceInterface {
         this.notificationService.error(
           $localize`:@@apiClient.failedToLoadRememberedDevices:Failed to load remembered devices. ${message}:MESSAGE:`
         );
-        throw new RememberedDevicesLoadError(error.status);
+        throw new RememberedDevicesLoadError(error.status, error.error?.result?.error?.code);
       });
   }
 

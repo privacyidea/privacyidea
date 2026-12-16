@@ -46,6 +46,8 @@ import {
   ClientRememberedDevicesQuery,
   RememberedDevice,
   RememberedDeviceSortColumn,
+  PARAMETER_ERROR_CODE,
+  POLICY_ERROR_CODE,
   RememberedDevicesLoadError
 } from "@services/api-client/api-client.service";
 import { RememberedDevicesList } from "@services/api-client/remembered-devices-list";
@@ -65,6 +67,8 @@ const EXACT_FILTER_KEYS = new Set(["user", "realm"]);
 const REVOKE_ALL_KEYS = new Set(["realm", "user"]);
 // The order the backend lists the devices in when no sort is sent
 const DEFAULT_SORT: Sort = { active: "created_at", direction: "desc" };
+// The error codes the backend answers a filter with that matches nothing: an invalid parameter, a realm out of scope
+const FILTER_REJECTION_CODES = new Set([PARAMETER_ERROR_CODE, POLICY_ERROR_CODE]);
 // The keys whose values are looked up, so a change to them is applied with enter only
 const ENTER_ONLY_KEYS = ["user", "realm"];
 
@@ -73,7 +77,6 @@ const ENTER_ONLY_KEYS = ["user", "realm"];
   standalone: true,
   imports: [
     RouterLink,
-    FormField,
     TooltipAriaLabelDirective,
     MatTableModule,
     MatButtonModule,
@@ -191,11 +194,14 @@ export class ApiClientRememberedDevicesComponent {
       query.sortDir = sort.direction === "asc" ? "asc" : "desc";
       return { clientId: this.clientId(), query };
     },
-    // A filter the backend rejects, like a realm that does not exist, matches no device. The service's notification
-    // says why, and the table shows its empty state for the filter instead of a failed load.
+    // A filter the backend answers with a rejection matches no device: an invalid parameter, like a realm that does not
+    // exist, or a realm the admin may not see, which the policy check refuses. The service's notification says why,
+    // and the table shows its empty state for the filter. Every other error, like an unreachable user store, is a
+    // failed load.
     load: ({ clientId, query }, page) =>
       this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }).catch((error: unknown) => {
-        if (error instanceof RememberedDevicesLoadError && error.status === 400) {
+        const code = error instanceof RememberedDevicesLoadError ? error.code : undefined;
+        if (code !== undefined && FILTER_REJECTION_CODES.has(code)) {
           return { devices: [], count: 0, prev: null, next: null };
         }
         throw error;
