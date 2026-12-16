@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="serviceIdService.serviceIdResource.isLoading()"
               (input)="onFilterInput(filterHTMLInputElement.value)"
               [value]="filterString()"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@common.filterByNameDescription"
               matInput
               placeholder="Filter by name or description" />
@@ -136,10 +134,7 @@
             mat-cell>
             <app-copyable [copyText]="service.servicename">
               <a
-                role="button"
-                tabindex="0"
-                (click)="onEditServiceId(service)"
-                (keydown.enter)="onEditServiceId(service)"
+                [routerLink]="[ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS, service.servicename]"
                 class="flex ali-center">
                 {{ service.servicename }}
               </a>

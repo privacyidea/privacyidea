@@ -17,12 +17,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { httpResource, HttpResourceRef } from "@angular/common/http";
-import { effect, inject, Injectable, signal } from "@angular/core";
+import { effect, inject, Injectable } from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 
 export interface ClientData {
   hostname?: string | null;
@@ -35,8 +36,6 @@ export type ClientsDict = Record<string, ClientData[]>;
 
 export interface ClientsServiceInterface {
   clientsResource: HttpResourceRef<PiResponse<ClientsDict> | undefined>;
-
-  requestClientsForAutocomplete(): void;
 }
 
 @Injectable()
@@ -47,12 +46,15 @@ export class ClientsService implements ClientsServiceInterface {
 
   private clientsBaseUrl = environment.proxyUrl + "/client/";
 
-  private autocompleteRequested = signal(false);
   clientsResource = httpResource<PiResponse<ClientsDict>>(() => {
     if (!this.authService.actionAllowed("clienttype")) {
       return undefined;
     }
-    if (!this.autocompleteRequested() && !this.contentService.onClients()) {
+    if (
+      !this.contentService.onClients() &&
+      !this.contentService.onAuthenticationLog() &&
+      !this.contentService.onPolicyEdit()
+    ) {
       return undefined;
     }
     return {
@@ -64,16 +66,9 @@ export class ClientsService implements ClientsServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.clientsResource);
     effect(() => {
       this.notificationService.handleResourceError(this.clientsResource.error(), "clients");
     });
   }
-
-  requestClientsForAutocomplete(): void {
-    if (!this.autocompleteRequested()) {
-      this.autocompleteRequested.set(true);
-    }
-  }
-
-
 }

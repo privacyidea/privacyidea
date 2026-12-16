@@ -23,7 +23,7 @@ from sqlalchemy.orm.session import close_all_sessions
 from privacyidea.app import create_app
 from privacyidea.models import db
 from privacyidea.lib.lifecycle import call_finalizers
-from ..base import _reset_database
+from ..base import _reset_database, dispose_engines
 
 
 class CliTestCase(unittest.TestCase):
@@ -49,5 +49,5 @@ class CliTestCase(unittest.TestCase):
     def tearDownClass(cls):
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
         cls.app_context.pop()

@@ -106,9 +106,9 @@ describe("DetailsInfoCardComponent", () => {
   describe("editing", () => {
     beforeEach(startEditing);
 
-    it("names each field by its key and each delete button by the entry it removes", () => {
-      const keyLabel = Array.from(fixture.nativeElement.querySelectorAll("dt") as HTMLElement[]).find(
-        (dt) => dt.textContent?.trim() === "a:"
+    it("names each field by its key, without the colon, and each delete button by the entry it removes", () => {
+      const keyLabel = Array.from(fixture.nativeElement.querySelectorAll("dt span") as HTMLElement[]).find(
+        (span) => span.textContent === "a"
       )!;
       const field = valueOf("a").querySelector("textarea")!;
 
@@ -116,6 +116,24 @@ describe("DetailsInfoCardComponent", () => {
       expect(field.getAttribute("aria-labelledby")).toBe(keyLabel.id);
       expect(valueOf("a").querySelector("button")!.getAttribute("aria-label")).toBe("Delete a");
       expect(valueOf("settable").querySelector("textarea")!.getAttribute("aria-labelledby")).not.toBe(keyLabel.id);
+    });
+
+    it("names the add field Key or Info in its required error", () => {
+      const errorTexts = (): string[] =>
+        Array.from(fixture.nativeElement.querySelectorAll(".info-add-row mat-error") as HTMLElement[]).map((error) =>
+          (error.textContent ?? "").trim()
+        );
+
+      type(newKeyField(), "b");
+      component.saveInfo();
+      fixture.detectChanges();
+      expect(errorTexts()).toEqual(["Info is required."]);
+
+      type(newKeyField(), "");
+      type(newValueField(), "x");
+      component.saveInfo();
+      fixture.detectChanges();
+      expect(errorTexts()).toEqual(["Key is required."]);
     });
 
     it("offers a field for a normal entry, with its value, and a delete button", () => {

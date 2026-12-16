@@ -82,6 +82,55 @@ describe("UserCustomAttributesComponent", () => {
       expect(editButtons().length).toBe(0);
     });
 
+    // Text of an element as a screen reader reads it: aria-hidden parts such as the required asterisk are left out.
+    const readText = (el: Element | null): string => {
+      const clone = el!.cloneNode(true) as Element;
+      clone.querySelectorAll("[aria-hidden='true']").forEach((hidden) => hidden.remove());
+      return clone.textContent!.trim();
+    };
+    const textsOf = (ids: string | null): string[] =>
+      (ids ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .map((id) => readText(fixture.nativeElement.querySelector(`[id="${id}"]`)));
+    const accessibleName = (control: HTMLElement): string => {
+      if (control.hasAttribute("aria-labelledby")) {
+        return textsOf(control.getAttribute("aria-labelledby")).join(" ");
+      }
+      if (control.hasAttribute("aria-label")) {
+        return control.getAttribute("aria-label")!;
+      }
+      return readText(fixture.nativeElement.querySelector(`label[for="${control.id}"]`));
+    };
+
+    it("names the edit input by its visible Attribute Value label and describes it with the key of its row", () => {
+      (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
+      (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });
+      fixture.detectChanges();
+
+      editButtons()[1].click();
+      fixture.detectChanges();
+
+      const rowInput = fixture.nativeElement.querySelector("app-detail-field-row input") as HTMLInputElement;
+      expect(accessibleName(rowInput)).toBe("Attribute Value");
+      expect(textsOf(rowInput.getAttribute("aria-describedby"))).toContain("legacy-key");
+    });
+
+    it("names the edit select by its visible Attribute Value label and describes it with the key of its row", () => {
+      (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({
+        department: ["sales", "finance"]
+      });
+      (userServiceMock.keyOptions as WritableSignal<string[]>).set(["department"]);
+      fixture.detectChanges();
+
+      editButtons()[0].click();
+      fixture.detectChanges();
+
+      const rowSelect = fixture.nativeElement.querySelector("app-detail-field-row mat-select") as HTMLElement;
+      expect(accessibleName(rowSelect)).toBe("Attribute Value");
+      expect(textsOf(rowSelect.getAttribute("aria-describedby"))).toContain("department");
+    });
+
     it("saves the edited value under the same key and closes the row", async () => {
       (userServiceMock.hasWildcardKey as WritableSignal<boolean>).set(true);
       (userServiceMock.attributeSetMap as WritableSignal<Record<string, string[]>>).set({ "*": ["*"] });

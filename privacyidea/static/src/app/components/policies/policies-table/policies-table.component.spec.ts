@@ -19,9 +19,8 @@
 
 import { Component, Input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { MatDialogRef } from "@angular/material/dialog";
 import { By } from "@angular/platform-browser";
-import { Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { PoliciesTableComponent } from "@components/policies/policies-table/policies-table.component";
 import { PolicyFilterComponent } from "@components/policies/policies-table/policy-filter/policy-filter.component";
@@ -37,13 +36,12 @@ import {
   MockDialogService,
   MockIntegrationsService,
   MockPolicyService,
-  MockRouter,
   MockTableUtilsService
 } from "@testing/mock-services";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
-import { of } from "rxjs";
 import { axe } from "@testing/axe";
+import { setRights } from "@testing/toolbar-actions";
 
 @Component({ selector: "app-policy-filter", template: "", standalone: true })
 class MockPolicyFilterComponent {
@@ -58,8 +56,6 @@ describe("PoliciesTableComponent", () => {
   let component: PoliciesTableComponent;
   let fixture: ComponentFixture<PoliciesTableComponent>;
   let mockPolicyService: MockPolicyService;
-  let mockDialogService: MockDialogService;
-  let router: MockRouter;
 
   const mockPolicies: PolicyDetail[] = [
     { name: "Policy-C", priority: 30, scope: "admin", active: true } as PolicyDetail,
@@ -77,7 +73,7 @@ describe("PoliciesTableComponent", () => {
         { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: PolicyFilterComponent, useClass: MockPolicyFilterComponent },
         { provide: ContentService, useClass: MockContentService },
-        { provide: Router, useClass: MockRouter },
+        provideRouter([]),
         { provide: IntegrationsService, useClass: MockIntegrationsService }
       ]
     })
@@ -88,8 +84,6 @@ describe("PoliciesTableComponent", () => {
       .compileComponents();
 
     mockPolicyService = TestBed.inject(PolicyService) as unknown as MockPolicyService;
-    mockDialogService = TestBed.inject(DialogService) as unknown as MockDialogService;
-    router = TestBed.inject(Router) as unknown as MockRouter;
 
     const mockAuthService = TestBed.inject(AuthService) as unknown as MockAuthService;
     // Through the rights signal rather than by pinning actionAllowed: a constant answer reads no
@@ -161,18 +155,12 @@ describe("PoliciesTableComponent", () => {
     expect(component.selector.allRowsSelected()).toBe(true);
   });
 
-  it("should open edit dialog only if row is not a skeleton row", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    jest.spyOn(mockDialogService, "openDialog").mockReturnValue({
-      afterClosed: () => of(null)
-    } as unknown as MatDialogRef<never, never>);
-
-    component.editPolicy(mockPolicies[0]);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.POLICIES_DETAILS, mockPolicies[0].name]);
-
-    jest.clearAllMocks();
-    component.editPolicy({ name: "" } as PolicyDetail);
-    expect(router.navigate).not.toHaveBeenCalled();
+  it("links each policy name to its details page", () => {
+    setRights(fixture, ["policyread", "policywrite"]);
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === mockPolicies[0].name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.POLICIES_DETAILS + mockPolicies[0].name);
   });
 
   it("should filter items", () => {

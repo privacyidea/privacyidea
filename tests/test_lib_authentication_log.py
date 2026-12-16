@@ -50,6 +50,7 @@ from privacyidea.lib.conditional_access.session import get_ca_session
 from privacyidea.lib.error import ParameterError
 from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, ConditionalAccessOutcome, db,
                                 authentication_log_column_length)
+from privacyidea.models.db import get_secondary_engine
 from privacyidea.models.utils import utc_now
 
 from .base import MyTestCase
@@ -57,18 +58,24 @@ from .base import MyTestCase
 
 @contextmanager
 def statements_against(table: str):
-    """Collect the SQL statements executed against *table* while the block runs."""
+    """
+    Collect the SQL statements executed against *table* while the block runs, on the engine of ``db.session`` and on
+    the secondary engine of the conditional-access session.
+    """
     seen: list[str] = []
 
     def listener(conn, cursor, statement, parameters, context, executemany):
         if table in statement:
             seen.append(statement)
 
-    event.listen(db.engine, "before_cursor_execute", listener)
+    engines = {db.engine, get_secondary_engine()}
+    for engine in engines:
+        event.listen(engine, "before_cursor_execute", listener)
     try:
         yield seen
     finally:
-        event.remove(db.engine, "before_cursor_execute", listener)
+        for engine in engines:
+            event.remove(engine, "before_cursor_execute", listener)
 
 
 class AuthenticationLogTestCase(MyTestCase):

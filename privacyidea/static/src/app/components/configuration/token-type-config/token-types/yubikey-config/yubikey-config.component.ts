@@ -82,4 +82,10 @@ export class YubikeyConfigComponent {
   deleteEntry(key: string) {
     this.deleteRequest.emit(key);
   }
+
+  /** Names the delete button after the client ID of its row, so the delete buttons of the list can be told apart. */
+  deleteLabel(key: string): string {
+    const clientId = key.replace(/^yubikey\.apiid\./, "");
+    return $localize`:@@tokenTypeConfig.deleteNamedApiKey:Delete API key ${clientId}:clientId:`;
+  }
 }

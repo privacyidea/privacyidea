@@ -711,6 +711,41 @@ describe("TokenTypeConfigComponent", () => {
       });
     });
 
+    describe("a reload of the system config", () => {
+      const editOcraSuite = async () => {
+        component.configForm.values[TIQR_OCRASUITE]().controlValue.set("OCRA-edited");
+        await flush();
+      };
+
+      it("keeps an edited entry when the reloaded config is unchanged", async () => {
+        await editOcraSuite();
+
+        systemService.systemConfig.set({ ...systemService.systemConfig() });
+        await flush();
+
+        expect(component.formData().values[TIQR_OCRASUITE]).toBe("OCRA-edited");
+        expect(component.hasChanges()).toBe(true);
+      });
+
+      it("takes the new values when the reloaded config changed", async () => {
+        await editOcraSuite();
+
+        systemService.systemConfig.set({ ...systemService.systemConfig(), [TIQR_OCRASUITE]: "OCRA-backend" });
+        await flush();
+
+        expect(component.formData().values[TIQR_OCRASUITE]).toBe("OCRA-backend");
+      });
+
+      it("keeps a pending deletion when the reloaded config is unchanged", async () => {
+        component.pendingDeletes.set(new Set(["question.question.9"]));
+
+        systemService.systemConfig.set({ ...systemService.systemConfig() });
+        await flush();
+
+        expect(component.pendingDeletes()).toEqual(new Set(["question.question.9"]));
+      });
+    });
+
     describe("after a save", () => {
       it("clears the touched state of the form", async () => {
         component.configForm.values[TIQR_OCRASUITE]().markAsTouched();

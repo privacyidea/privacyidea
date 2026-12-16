@@ -24,6 +24,8 @@
 export interface PageRoute {
   name: string;
   path: string;
+  // The page draws its own visible h1 in place of the hidden one (route data `ownHeading`).
+  ownHeading?: boolean;
 }
 
 // Pages built around a filterable, paginated table (.table-scroll-region + .filter-paginator-container).
@@ -61,7 +63,7 @@ export const OTHER_PAGES: PageRoute[] = [
   { name: "dashboard", path: "dashboard" },
   { name: "token enrollment", path: "tokens/enrollment" },
   { name: "token applications", path: "tokens/applications" },
-  { name: "token get serial", path: "tokens/get-serial" },
+  { name: "token get serial", path: "tokens/get-serial", ownHeading: true },
   { name: "token import", path: "tokens/import" },
   { name: "container create", path: "containers/create" },
   { name: "container template create", path: "containers/templates/create" },

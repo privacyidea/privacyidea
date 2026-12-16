@@ -198,6 +198,8 @@
               <mat-select
                 (selectionChange)="onPrivacyIdeaAttrChanged(i, $event.value)"
                 [value]="row.privacyideaAttr"
+                aria-label="PrivacyIDEA Attribute"
+                i18n-aria-label="@@resolver.privacyideaAttribute"
                 i18n-placeholder="@@resolver.selectPrivacyidea"
                 placeholder="Select PrivacyIDEA Attribute">
                 @for (attr of availableAttributes()[i]; track attr) {
@@ -225,6 +227,8 @@
                 <input
                   (input)="setCustomAttr(i, $any($event.target).value)"
                   [value]="row.privacyideaAttr"
+                  aria-label="PrivacyIDEA Attribute"
+                  i18n-aria-label="@@resolver.privacyideaAttribute"
                   i18n-placeholder="@@resolver.enterCustomAttribute"
                   matInput
                   placeholder="Enter custom attribute" />
@@ -255,6 +259,8 @@
               <input
                 (input)="row.userStoreAttr = $any($event.target).value; onMappingChanged()"
                 [value]="row.userStoreAttr"
+                aria-label="User Store Attribute"
+                i18n-aria-label="@@resolver.userStoreAttribute"
                 i18n-placeholder="@@resolver.eGGivenname"
                 matInput
                 placeholder="e.g. givenname" />

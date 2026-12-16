@@ -265,6 +265,40 @@ describe("UserDetailsComponent", () => {
     expect(authenticationLogServiceMock.authenticationLogFilter().getValueOfKey("realm")).toBe("realm1");
   });
 
+  describe("page heading", () => {
+    beforeEach(() => {
+      userServiceMock.detailsUser.set({ username: "Alice", realm: "realm1" });
+      userServiceMock.selectedUserRealm.set("realm1");
+      fixture.detectChanges();
+    });
+
+    const copyButtons = (scope: Element): Element[] => Array.from(scope.querySelectorAll("app-copy-button button"));
+
+    it("names the user in the page's one h1, with no button inside it", () => {
+      const pageHeader: HTMLElement = fixture.nativeElement.querySelector(".details-container > .details-header");
+      const headings = pageHeader.querySelectorAll("h1, h2, h3, h4, h5, h6");
+
+      expect(headings).toHaveLength(1);
+      expect(headings[0].tagName).toBe("H1");
+      expect(headings[0].textContent.replace(/\s+/g, " ").trim()).toBe("Details for User: Alice");
+      expect(headings[0].querySelector("button")).toBeNull();
+    });
+
+    it("continues the header line with the realm as plain text, each copy button right after its value", () => {
+      const header: HTMLElement = fixture.nativeElement.querySelector(".details-container > .details-header");
+      const copyables = Array.from(header.querySelectorAll("app-copyable"));
+
+      expect(copyables).toHaveLength(2);
+      expect(copyables[0].querySelector("h1")).not.toBeNull();
+      expect(copyButtons(copyables[0])).toHaveLength(1);
+      expect(copyables[1].querySelector(".user-details-realm-text")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+        "in Realm: realm1"
+      );
+      expect(copyables[1].querySelector(".user-details-realm-text")?.closest("h1, h2, h3, h4, h5, h6")).toBeNull();
+      expect(copyButtons(copyables[1])).toHaveLength(1);
+    });
+  });
+
   it("shows the auth-log header link only when authentication_log_read is allowed", () => {
     expect(fixture.nativeElement.querySelector(".details-header mat-icon.mdi--list-lock")).toBeNull();
 

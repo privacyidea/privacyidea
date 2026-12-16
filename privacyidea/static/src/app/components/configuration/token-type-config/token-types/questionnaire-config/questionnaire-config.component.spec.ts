@@ -223,6 +223,29 @@ describe("QuestionnaireConfigComponent", () => {
     });
   });
 
+  describe("delete button names", () => {
+    const deleteNames = () =>
+      Array.from(fixture.nativeElement.querySelectorAll("button.question-delete") as NodeListOf<HTMLElement>).map(
+        (button) => button.getAttribute("aria-label")
+      );
+
+    it("names each delete button after its question", async () => {
+      await create();
+
+      expect(deleteNames()).toEqual(["Delete question Q1", "Delete question Q2", "Delete question Q3"]);
+    });
+
+    it("follows the typed question and names a blank one Delete question", async () => {
+      await create();
+
+      await type(questionInputs()[1], "Favourite colour?");
+      expect(deleteNames()[1]).toBe("Delete question Favourite colour?");
+
+      await type(questionInputs()[1], "  ");
+      expect(deleteNames()[1]).toBe("Delete question");
+    });
+  });
+
   it("passes the axe accessibility checks", async () => {
     await create();
     fixture.detectChanges();

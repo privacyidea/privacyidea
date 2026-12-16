@@ -52,6 +52,7 @@
   .additional-condition-badge {
     background: var(--mat-sys-secondary-container);
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
     color: var(--mat-sys-on-secondary-container);
     font-size: 10px;
     padding: 1px 6px;

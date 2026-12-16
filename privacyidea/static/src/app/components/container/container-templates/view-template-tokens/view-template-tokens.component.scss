@@ -27,6 +27,7 @@
     background-color: var(--mat-sys-surface-container-low);
     padding: 2px 6px;
     border-radius: var(--border-radius);
+    mask: var(--squircle-mask);
     margin: 0 2px;
 
     .bracket {
