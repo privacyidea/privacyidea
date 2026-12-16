@@ -1128,10 +1128,10 @@ class LastUsedTokenTypeWriteTestCase(MyApiTestCase):
         self.user.delete_internal_attribute(InternalUserAttributes.LAST_USED_TOKEN)
         super().tearDown()
 
-    def _login_and_read_last_used(self) -> dict | None:
+    def _login_and_read_last_used(self, headers: dict | None = None) -> dict | None:
         with self.app.test_request_context("/validate/check", method="POST",
                                            data={"user": "cornelius", "realm": self.realm1, "pass": "pin20"},
-                                           headers={"User-Agent": "privacyidea-cp/2.0"}):
+                                           headers=headers or {"User-Agent": "privacyidea-cp/2.0"}):
             response = self.app.full_dispatch_request()
             self.assertTrue(response.json["result"]["value"], response.json)
         return User("cornelius", self.realm1).internal_attributes.get(InternalUserAttributes.LAST_USED_TOKEN)
@@ -1144,3 +1144,12 @@ class LastUsedTokenTypeWriteTestCase(MyApiTestCase):
         set_policy("client_mode_per_user", scope=SCOPE.AUTH, action=PolicyAction.CLIENT_MODE_PER_USER)
         self.addCleanup(delete_policy, "client_mode_per_user")
         self.assertEqual({"privacyidea-cp": "spass"}, self._login_and_read_last_used())
+
+    def test_03_stored_under_client_header_name(self):
+        set_policy("client_mode_per_user", scope=SCOPE.AUTH, action=PolicyAction.CLIENT_MODE_PER_USER)
+        self.addCleanup(delete_policy, "client_mode_per_user")
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        self.assertEqual({"privacyIDEA-WebUI": "spass"},
+                         self._login_and_read_last_used({"User-Agent": chrome, "X-PI-Client": "privacyIDEA-WebUI"}))
+

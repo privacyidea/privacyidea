@@ -1944,6 +1944,40 @@ class PostPolicyDecoratorTestCase(MyApiTestCase):
 
         delete_policy("user_client_mode")
 
+    def test_21b_preferred_client_mode_from_client_header(self):
+        """
+        The last used token type is read under the name from the client header.
+        """
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        builder = EnvironBuilder(method="POST", data={},
+                                 headers=Headers({"User-Agent": chrome, "X-PI-Client": "privacyIDEA-WebUI"}))
+        request = Request(builder.get_environ())
+        request.all_data = {}
+        self.setUp_user_realms()
+        user = User("hans", self.realm1)
+        request.User = user
+        g.policy_object = PolicyClass()
+        set_policy("user_client_mode", scope=SCOPE.AUTH, action=PolicyAction.CLIENT_MODE_PER_USER)
+        user.set_internal_attribute(InternalUserAttributes.LAST_USED_TOKEN, {"privacyIDEA-WebUI": "webauthn"})
+        response_data = {"jsonrpc": "2.0",
+                         "result": {"status": True, "value": True},
+                         "version": "privacyIDEA test",
+                         "detail": {"multi_challenge": [
+                             {"client_mode": "interactive", "type": "hotp", "transaction_id": "", "serial": "",
+                              "message": ""},
+                             {"client_mode": "poll", "type": "push", "transaction_id": "", "serial": "",
+                              "message": ""},
+                             {"client_mode": "webauthn", "type": "webauthn", "transaction_id": "", "serial": "",
+                              "message": ""}]}}
+        try:
+            response = jsonify(response_data)
+            preferred_client_mode(request, response)
+            self.assertEqual("webauthn", response.json["detail"].get("preferred_client_mode"))
+        finally:
+            delete_policy("user_client_mode")
+            user.delete_internal_attribute(InternalUserAttributes.LAST_USED_TOKEN)
+
     def test_22_preferred_client_mode_for_user_denied(self):
         """
         Tests the preferred_client_mode function when the policy client_mode_per_user is not activated.

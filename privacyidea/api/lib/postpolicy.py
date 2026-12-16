@@ -83,7 +83,7 @@ from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.tokens.passkeytoken import PasskeyTokenClass
 from privacyidea.lib.user import User
 from privacyidea.lib.utils import (create_img, get_version, AUTH_RESPONSE,
-                                   get_plugin_info_from_useragent, is_true, is_utf8_encodable)
+                                   get_useragent_name, is_true, is_utf8_encodable)
 from .policyhelper import get_remember_device_duration, name_conflicting_action
 from .prepolicy import check_max_token_user, check_max_token_realm, fido2_enroll, rss_age, container_registration_config
 from ...lib.challenge import get_challenges
@@ -584,7 +584,7 @@ def preferred_client_mode(request, response):
                                           user_object=user).enforced()
     last_used_token_type = None
     if client_mode_per_user_pol:
-        user_agent, __, __ = get_plugin_info_from_useragent(request.user_agent.string)
+        user_agent = get_useragent_name(request)
         last_used_map = user.internal_attributes.get(InternalUserAttributes.LAST_USED_TOKEN) or {}
         last_used_token_type = last_used_map.get(user_agent)
 

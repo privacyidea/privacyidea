@@ -51,7 +51,7 @@ from privacyidea.lib.event import event
 from privacyidea.lib.policy import PolicyAction, SCOPE, Match
 from privacyidea.lib.tokens.pushtoken import PUSH_AUTH_EVENT, PUSH_AUTH_REASON, PUSH_AUTH_TRANSACTION_ID
 from privacyidea.lib.user import get_user_from_param
-from privacyidea.lib.utils import get_plugin_info_from_useragent
+from privacyidea.lib.utils import get_plugin_info_from_useragent, get_user_agent_string
 from ..lib.framework import get_app_config_value
 from ..lib.log import log_with
 from ..lib.tokens.push_types import PushAction
@@ -73,7 +73,8 @@ def before_request():
     privacyidea_server = get_app_config_value("PI_AUDIT_SERVERNAME", get_privacyidea_node(request.host))
     get_before_request_config()
     g.serial = get_optional(request.all_data, "serial", default=None)
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    client = get_user_agent_string(request)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(client)
     g.user_agent = ua_name
     g.audit_object.log({"success": False,
                         "action_detail": "",
@@ -90,7 +91,7 @@ def before_request():
     # on every poll.
     if request.method == "POST":
         # default IP if the request carries none, matching save_client_application_type
-        save_clientapplication(g.client_ip or "0.0.0.0", f"{request.user_agent!s}" or "unknown")  # nosec B104
+        save_clientapplication(g.client_ip or "0.0.0.0", client or "unknown")  # nosec B104
 
 
 @ttype_blueprint.route('/<ttype>', methods=['POST', 'GET'])

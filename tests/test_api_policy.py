@@ -14,7 +14,7 @@ from privacyidea.lib.policy import (set_policy, SCOPE, delete_policy,
 from privacyidea.lib.token import init_token, remove_token
 from privacyidea.lib.user import User
 from privacyidea.lib.utils.compare import PrimaryComparators
-from privacyidea.models import db, NodeName
+from privacyidea.models import db, NodeName, Audit
 from .base import MyApiTestCase
 
 
@@ -1177,6 +1177,56 @@ class APIPolicyConditionTestCase(MyApiTestCase):
             self.assertEqual(1, len(challenges))
             challenge_serials = {c.get("serial") for c in challenges}
             self.assertSetEqual({daypassword.get_serial()}, challenge_serials, challenge_serials)
+
+    def test_08b_user_agent_from_client_header(self):
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        set_policy(name="policy-webui", scope=SCOPE.AUTH, action=f"{PolicyAction.CHALLENGERESPONSE}=hotp",
+                   user_agents=["privacyIDEA-WebUI"])
+        user = User("selfservice", self.realm1)
+        # other tests leave tokens of this user behind, the challenge set must only hold the token of this test
+        remove_token(user=user)
+        hotp = init_token({"type": "hotp", "genkey": True, "pin": "1234"}, user=user)
+        try:
+            with self.app.test_request_context('/validate/check',
+                                               method='POST',
+                                               data={"user": user.login, "pass": "1234"},
+                                               headers={"User-Agent": chrome,
+                                                        "X-PI-Client": "privacyIDEA-WebUI"}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(200, res.status_code, res.json)
+                result = res.json.get("result")
+                self.assertEqual("CHALLENGE", result.get("authentication"), res.json)
+                challenges = res.json.get("detail").get("multi_challenge")
+                self.assertEqual({hotp.get_serial()}, {c.get("serial") for c in challenges})
+            entry = Audit.query.filter(Audit.action == "POST /validate/check").order_by(Audit.id.desc()).first()
+            self.assertEqual("privacyIDEA-WebUI", entry.user_agent)
+        finally:
+            delete_policy("policy-webui")
+            remove_token(hotp.get_serial())
+
+    def test_08c_admin_user_agent_from_client_header(self):
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        set_policy(name="admin-webui", scope=SCOPE.ADMIN, action=PolicyAction.AUDIT,
+                   user_agents=["privacyIDEA-WebUI"])
+        try:
+            with self.app.test_request_context('/audit/',
+                                               method='GET',
+                                               headers={"Authorization": self.at, "User-Agent": chrome,
+                                                        "X-PI-Client": "privacyIDEA-WebUI"}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(200, res.status_code, res.data)
+            entry = Audit.query.filter(Audit.action == "GET /audit/").order_by(Audit.id.desc()).first()
+            self.assertEqual("privacyIDEA-WebUI", entry.user_agent)
+            # Without the client header the browser is just "Mozilla" and the policy does not match
+            with self.app.test_request_context('/audit/',
+                                               method='GET',
+                                               headers={"Authorization": self.at, "User-Agent": chrome}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(403, res.status_code, res.data)
+        finally:
+            delete_policy("admin-webui")
 
     def test_09_challenge_text(self):
         """

@@ -63,8 +63,9 @@ DEFAULT_PAGE_SIZE = 15
 class ClientLabelSource(str, Enum):
     """
     Where a row's ``client_label`` came from: the ``client_id`` request parameter the client chose for itself, or
-    the User-Agent header it sent. Recorded because the two are worth very different amounts - one is a name an
-    integration deliberately gives itself, the other is a string any browser sends.
+    the client header it sent (``X-PI-Client`` if present, else User-Agent). Recorded because the two are worth very
+    different amounts - one is a name an integration
+    deliberately gives itself, the other is a string any browser sends.
 
     ``str``/``Enum`` (not ``StrEnum``) for Python 3.10, like
     :class:`~privacyidea.lib.conditional_access.authentication_event_types.AuthLogUserRole`.

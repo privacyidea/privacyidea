@@ -860,8 +860,8 @@ The text can contain the following tags, that will be filled:
   * {date} the current server date in the format YYYY-MM-DD.
   * {client_ip} the IP address of the client that triggered the challenge.
   * {ua_browser} the name of the application that triggered the challenge, taken from its
-    user agent, like *privacyidea-keycloak*. Browsers report *Mozilla* here, use
-    {ua_string} to get the complete user agent of a browser.
+    user agent, like *privacyidea-keycloak*. The privacyIDEA WebUI reports *privacyIDEA-WebUI*,
+    other browsers report *Mozilla*. Use {ua_string} to get the complete user agent of a browser.
   * {ua_string} the complete user agent of the client that triggered the challenge.
   * {action} the endpoint that triggered the challenge, like */validate/check*.
   * {url} the base URL of the privacyIDEA server. This requires ``PI_BASE_URL`` to be

@@ -737,6 +737,26 @@ class AuthApiTestCase(MyApiTestCase):
         delete_realm(self.realm2)
         delete_resolver(self.resolvername1)
 
+    def test_auth_rights_from_client_header(self):
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        set_policy(name="admin-webui", scope=SCOPE.ADMIN, action=PolicyAction.AUDIT,
+                   user_agents=["privacyIDEA-WebUI"])
+        try:
+            with self.app.test_request_context('/auth',
+                                               method='POST',
+                                               data={"username": self.testadmin, "password": self.testadminpw},
+                                               headers={"User-Agent": chrome, "X-PI-Client": "privacyIDEA-WebUI"}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(200, res.status_code, res)
+                value = res.json.get("result").get("value")
+                self.assertEqual("admin", value.get("role"), value)
+                self.assertIn(PolicyAction.AUDIT, value.get("rights"), value)
+            entry = Audit.query.filter(Audit.action == "POST /auth").order_by(Audit.id.desc()).first()
+            self.assertEqual("privacyIDEA-WebUI", entry.user_agent)
+        finally:
+            delete_policy("admin-webui")
+
     def test_09_auth_disabled_token_types(self):
         self.setUp_user_realms()
         serial = "SPASS1"

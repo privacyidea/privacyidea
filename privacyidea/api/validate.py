@@ -156,7 +156,8 @@ from privacyidea.lib.tokens.webauthntoken import (WebAuthnTokenClass, require_fi
                                                  require_fido2_registration)
 from privacyidea.lib.user import log_used_user, User, split_user
 from privacyidea.models import Challenge
-from privacyidea.lib.utils import get_plugin_info_from_useragent, AUTH_RESPONSE
+from privacyidea.lib.utils import (get_plugin_info_from_useragent, get_user_agent_string, get_useragent_name,
+                                   AUTH_RESPONSE)
 from privacyidea.lib.utils import is_true, get_computer_name_from_user_agent
 from .lib.policyhelper import (check_last_auth_policy, get_realm_for_authentication, get_request_identity,
                                get_remember_device_duration, name_conflicting_action, check_token_action_allowed,
@@ -207,7 +208,7 @@ def before_request():
     privacyidea_server = get_app_config_value("PI_AUDIT_SERVERNAME", get_privacyidea_node(request.host))
     get_before_request_config()
     g.serial = get_optional(request.all_data, "serial", default=None)
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(get_user_agent_string(request))
     g.user_agent = ua_name
 
     # Log the request before the user is resolved. Resolving raises if the requested realm
@@ -1393,7 +1394,7 @@ def _finalize_auth_response(context):
                           user_object=user).enforced():
                 token = get_one_token(serial=serial, silent_fail=True)
                 if token:
-                    user_agent, __, __ = get_plugin_info_from_useragent(request.user_agent.string)
+                    user_agent = get_useragent_name(request)
                     if user.exist():
                         # Read-modify-write on a per-user dict. Concurrent auths from
                         # different user-agents can race here and lose one update.

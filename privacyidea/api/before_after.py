@@ -86,7 +86,7 @@ from privacyidea.api.lib.postpolicy import postrequest, sign_response, hide_vers
 from ..lib.error import (PrivacyIDEAError,
                          AuthError, UserError,
                          PolicyError, ResourceNotFoundError, ResolverError)
-from privacyidea.lib.utils import get_plugin_info_from_useragent, AUTH_RESPONSE
+from privacyidea.lib.utils import get_plugin_info_from_useragent, get_user_agent_string, AUTH_RESPONSE
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
 from privacyidea.lib.conditional_access.authentication_event_types import (AuthEventOutcome, AuthEventType,
                                                                            outcome_of)
@@ -269,7 +269,7 @@ def before_create_user_request():
     audit_resolver = get_optional(request.all_data, "resolver")
     audit_username = get_optional(request.all_data, "user")
 
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(get_user_agent_string(request))
     g.user_agent = ua_name
     g.audit_object.log({"success": False,
                         "user": audit_username,
@@ -403,7 +403,7 @@ def before_container_request():
         audit_resolver = get_optional(request.all_data, "resolver")
         audit_username = get_optional(request.all_data, "user")
 
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(get_user_agent_string(request))
     g.user_agent = ua_name
     g.audit_object.log({"success": False,
                         "user": audit_username,
@@ -532,7 +532,7 @@ def before_request():
         audit_resolver = get_optional(request.all_data, "resolver")
         audit_username = get_optional(request.all_data, "user")
 
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(get_user_agent_string(request))
     g.user_agent = ua_name
     g.audit_object.log({"success": False,
                         "serial": serial,

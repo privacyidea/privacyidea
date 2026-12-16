@@ -7,6 +7,19 @@
   default values instead of 15, plus the SQL audit pool. **Check that `max_connections` of the database server allows
   this for all processes on all nodes.**
 
+* **The WebUI is recognized as `privacyIDEA-WebUI` in every browser.** The current and the previous WebUI send their
+  name `privacyIDEA-WebUI` without a version in the header `X-PI-Client`, because Chromium refuses to change the
+  `User-Agent`. Policies with the user agent `privacyIDEA-WebUI` now match in every browser, and the audit log and
+  *Known Clients* show `privacyIDEA-WebUI`. The placeholder `{ua_browser}` and the client description in the
+  authentication log show it as well. **Before updating, check your policies with the user agent `Mozilla`**, they no
+  longer match requests of the WebUI. Firefox sent `privacyIDEA-WebUI/<version>` as `User-Agent` before, so
+  `user_agent_version` in the audit log is now empty for Firefox too, and *Known Clients* lists `privacyIDEA-WebUI`
+  without a version while older entries `privacyIDEA-WebUI/<version>` stay. With the policy `client_mode_per_user`,
+  users of Chrome and Edge get the default client mode once after the update, because their last used token type was
+  stored under the user agent `Mozilla`. It heals with their next successful login. A reverse proxy that filters
+  headers must pass `X-PI-Client`. If the WebUI is served from another origin through CORS, add `X-PI-Client` to
+  `Access-Control-Allow-Headers` of the proxy.
+
 ## Update from 3.14 to 3.14.1
 
 If you update from 3.13 to 3.14.1, you can read [UPDATE_FROM_3.13_TO_3.14.1.md](UPDATE_FROM_3.13_TO_3.14.1.md)

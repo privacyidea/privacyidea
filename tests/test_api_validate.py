@@ -140,6 +140,30 @@ class ValidateAPITestCase(MyApiTestCase):
             res = self.app.full_dispatch_request()
             self.assertEqual(404, res.status_code)
 
+    def test_client_header_is_stored_as_client_type(self):
+        from privacyidea.lib.clientapplication import get_clientapplication
+        from privacyidea.models import ClientApplication
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        self.setUp_user_realms()
+        serial = "SPASS_CLIENT_HDR"
+        init_token({"type": "spass", "serial": serial, "pin": "1234"}, user=User("cornelius", self.realm1))
+        ClientApplication.query.delete()
+        try:
+            with self.app.test_request_context("/validate/check",
+                                               method="POST",
+                                               data={"user": "cornelius", "realm": self.realm1, "pass": "1234"},
+                                               headers={"User-Agent": chrome, "X-PI-Client": "privacyIDEA-WebUI"}):
+                res = self.app.full_dispatch_request()
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertTrue(res.json["result"]["value"], res.json)
+            clients = get_clientapplication()
+            self.assertIn("privacyIDEA-WebUI", clients)
+            self.assertNotIn(chrome, clients)
+        finally:
+            remove_token(serial)
+            ClientApplication.query.delete()
+
     def test_03_check_user(self):
         # get the original counter
         tokenobject_list = get_tokens(serial=self.serials[0])

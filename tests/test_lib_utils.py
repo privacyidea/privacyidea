@@ -8,6 +8,7 @@ from datetime import timedelta, datetime
 import segno
 from dateutil.tz import tzlocal, tzoffset, gettz
 from netaddr import IPAddress, IPNetwork, AddrFormatError
+from flask import request as flask_request
 from unittest import mock
 from werkzeug.user_agent import UserAgent
 
@@ -36,6 +37,7 @@ from privacyidea.lib.utils import (parse_timelimit,
                                    to_list, parse_string_to_dict, convert_imagefile_to_dataimage,
                                    get_plugin_info_from_useragent, get_computer_name_from_user_agent,
                                    get_useragent_name,
+                                   get_user_agent_string,
                                    redacted_email, redacted_phone_number,
                                    convert_wildcard_to_sql_like, SQL_LIKE_ESCAPE, reload_db,
                                    get_version, get_version_number, validate_path_identifier,
@@ -1197,6 +1199,7 @@ class UtilsTestCase(MyTestCase):
 
         class RequestMock():
             user_agent = UserAgentMock()
+            headers = {}
             path = "/validate/check"
             # A spoofed Host header must never end up in the {url} tag (CWE-640).
             url_root = "http://attacker.example/"
@@ -1207,6 +1210,7 @@ class UtilsTestCase(MyTestCase):
 
         class PluginRequestMock:
             user_agent = PluginUserAgentMock()
+            headers = {}
             path = "/validate/check"
             url_root = "http://pi.example.com/"
 
@@ -1253,6 +1257,7 @@ class UtilsTestCase(MyTestCase):
         class RequestMock:
             def __init__(self, useragent):
                 self.user_agent = UserAgent(useragent)
+                self.headers = {}
 
         # A plugin, the app and a script send their own name
         self.assertEqual("privacyidea-keycloak", get_useragent_name(RequestMock("privacyidea-keycloak/1.2.3")))
@@ -1267,6 +1272,44 @@ class UtilsTestCase(MyTestCase):
         # No user agent and no request at all
         self.assertEqual("", get_useragent_name(RequestMock("")))
         self.assertEqual("", get_useragent_name(None))
+
+    def test_31b_get_user_agent_string(self):
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        # The client header wins over the user agent
+        with self.app.test_request_context("/", headers={"User-Agent": chrome,
+                                                         "X-PI-Client": "privacyIDEA-WebUI/3.14.2"}):
+            self.assertEqual("privacyIDEA-WebUI/3.14.2", get_user_agent_string(flask_request))
+        # An empty or blank header falls back to the user agent
+        for value in ("", "   "):
+            with self.app.test_request_context("/", headers={"User-Agent": chrome, "X-PI-Client": value}):
+                self.assertEqual(chrome, get_user_agent_string(flask_request))
+        # No header: the user agent
+        with self.app.test_request_context("/", headers={"User-Agent": chrome}):
+            self.assertEqual(chrome, get_user_agent_string(flask_request))
+        # No request at all
+        self.assertEqual("", get_user_agent_string(None))
+        # A header that cannot be parsed does not fall back to the user agent
+        with self.app.test_request_context("/", headers={"User-Agent": chrome, "X-PI-Client": "@x"}):
+            client = get_user_agent_string(flask_request)
+            self.assertEqual("@x", client)
+            self.assertEqual("", get_plugin_info_from_useragent(client)[0])
+
+    def test_31c_get_useragent_name_prefers_client_header(self):
+        class RequestMock:
+            def __init__(self, useragent, headers):
+                self.user_agent = UserAgent(useragent)
+                self.headers = headers
+                self.path = "/validate/check"
+                self.url_root = "http://pi.example.com/"
+
+        chrome = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/142.0.0.0 Safari/537.36")
+        request = RequestMock(chrome, {"X-PI-Client": "privacyIDEA-WebUI/3.14.2"})
+        self.assertEqual("privacyIDEA-WebUI", get_useragent_name(request))
+        tags = create_tag_dict(request=request)
+        self.assertEqual("privacyIDEA-WebUI", tags["ua_browser"])
+        self.assertEqual(chrome, tags["ua_string"])
 
     def test_32_allowed_serial_numbers(self):
         self.assertTrue(check_serial_valid("TOTP12345"))

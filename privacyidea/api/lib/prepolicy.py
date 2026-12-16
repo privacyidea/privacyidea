@@ -130,7 +130,8 @@ from privacyidea.lib.user import (get_user_from_param, get_default_realm,
 from privacyidea.lib.utils import (parse_timedelta, is_true,
                                    generate_charlists_from_pin_policy,
                                    get_module_class, check_module_allowed,
-                                   determine_logged_in_userparams, parse_string_to_dict, refuse_unencodable_pin)
+                                   determine_logged_in_userparams, parse_string_to_dict, refuse_unencodable_pin,
+                                   get_user_agent_string)
 from privacyidea.lib.pinhandling.base import PIN_HANDLERS
 from privacyidea.config import ConfigKey
 
@@ -2452,8 +2453,8 @@ def is_remote_user_allowed(req, write_to_audit_log=True):
 
 def save_client_application_type(request, action):
     """
-    This decorator is used to write the client IP and the HTTP user agent (
-    clienttype) to the database.
+    This decorator is used to write the client IP and the client string from the X-PI-Client header, else the
+    HTTP user agent (clienttype) to the database.
 
     In fact this is not a **policy** decorator, as it checks no policy. In
     fact, we could however one day
@@ -2464,8 +2465,7 @@ def save_client_application_type(request, action):
     # retrieve the IP. This will also be the mapped IP!
     client_ip = g.client_ip or "0.0.0.0"  # nosec B104 # default IP if no IP in request
     # ...and the user agent.
-    ua = request.user_agent
-    save_clientapplication(client_ip, f"{ua!s}" or "unknown")
+    save_clientapplication(client_ip, get_user_agent_string(request) or "unknown")
     return True
 
 

@@ -124,6 +124,22 @@ class _AuthLogContractTests(_ContractHost):
         self.assertEqual("pytest-UA", logs[0].client_label)
         self.assertEqual("user_agent", logs[0].client_label_source)
 
+    def test_client_label_prefers_client_header(self):
+        # The client header of the WebUI wins over the User-Agent as client label.
+        self._authenticate(f"{self.pin}755224", headers={"User-Agent": "pytest-UA",
+                                                          "X-PI-Client": "privacyIDEA-WebUI"})
+        logs = get_authentication_logs()
+        self.assertEqual(1, len(logs), logs)
+        self.assertEqual("privacyIDEA-WebUI", logs[0].client_label)
+        self.assertEqual("user_agent", logs[0].client_label_source)
+
+    def test_client_label_uses_client_header_without_user_agent(self):
+        self._authenticate(f"{self.pin}755224", headers={"User-Agent": "", "X-PI-Client": "privacyIDEA-WebUI"})
+        logs = get_authentication_logs()
+        self.assertEqual(1, len(logs), logs)
+        self.assertEqual("privacyIDEA-WebUI", logs[0].client_label)
+        self.assertEqual("user_agent", logs[0].client_label_source)
+
     def test_client_id_sets_client_label(self):
         # An explicit client_id is recorded as the client label on the log row.
         self._assert_succeeded(self._authenticate(f"{self.pin}755224", client_id="myapp"))

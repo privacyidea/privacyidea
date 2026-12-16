@@ -89,7 +89,8 @@ class AuthenticationLog(MethodsMixin, db.Model):
     * ``ip_chain`` is the whole path that was considered, recorded even when no override is configured and the
       ``X-Forwarded-For`` header is therefore ignored - recording what a request claimed is not trusting it.
       Everything past ``peer_ip`` is client-supplied and must never gate a decision.
-    * ``client_label`` is the ``client_id`` parameter or the User-Agent, and ``client_label_source`` says which.
+    * ``client_label`` is the ``client_id`` parameter or the client header (``X-PI-Client``, else ``User-Agent``),
+      and ``client_label_source`` says which.
 
     **NULL in any of the four provenance columns means the row predates them**, and nothing may be inferred
     from it - in particular a NULL ``source_ip_source`` must never be rendered as "direct connection".

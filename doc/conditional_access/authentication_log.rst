@@ -26,7 +26,8 @@ Each entry holds
   the role (user, internal or external administrator),
 * the event type and, for a failed one, the reasons behind it, see below,
 * the source IP, the client description and the endpoint the request
-  authenticated against,
+  authenticated against. The client description is the ``client_id`` parameter, else the
+  ``X-PI-Client`` header, else the ``User-Agent`` header. For the WebUI it is ``privacyIDEA-WebUI``,
 * the token serial, the transaction ID and the attempt ID,
 * what conditional access did to this request, if anything,
 * additional details, such as the part of an over-long value that did not fit

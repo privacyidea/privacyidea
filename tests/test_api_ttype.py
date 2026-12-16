@@ -504,6 +504,22 @@ class TtypePushAPITestCase(MyApiTestCase):
             self.app.full_dispatch_request()
         self.assertEqual(0, len(get_clientapplication()))
 
+    def test_05b_ttype_post_records_client_header(self):
+        from privacyidea.lib.clientapplication import get_clientapplication
+        from privacyidea.models import ClientApplication
+        ClientApplication.query.delete()
+
+        # The client header wins over the User-Agent as the recorded client application
+        with self.app.test_request_context('/ttype/push',
+                                           method='POST',
+                                           data={"serial": "PIPU-unknown"},
+                                           headers={"User-Agent": "privacyIDEA-Authenticator/4.5",
+                                                    "X-PI-Client": "privacyIDEA-WebUI"}):
+            self.app.full_dispatch_request()
+        clients = get_clientapplication()
+        self.assertIn("privacyIDEA-WebUI", clients)
+        self.assertNotIn("privacyIDEA-Authenticator/4.5", clients)
+
     def test_poll_policy_condition_on_request_header(self):
         set_policy("deny_polling_header", scope=SCOPE.AUTH, action=f"{PushAction.ALLOW_POLLING}=deny",
                    conditions=[(ConditionSection.HTTP_REQUEST_HEADER, "User-Agent", PrimaryComparators.STRING_CONTAINS,

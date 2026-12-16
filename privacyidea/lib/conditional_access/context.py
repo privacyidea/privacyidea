@@ -95,7 +95,7 @@ class CAContext:
         not computed.
 
     Note what is deliberately *absent*: the authentication log's ``client_label``
-    (the ``client_id`` parameter, falling back to the User-Agent header). It
+    (the ``client_id`` parameter, falling back to the X-PI-Client or User-Agent header). It
     identifies the calling application well enough to be worth recording
     forensically, but a client picks it itself, so it must not gate a security
     decision - a policy scoped to it would be bypassed by editing a header. The

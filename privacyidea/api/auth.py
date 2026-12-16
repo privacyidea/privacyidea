@@ -118,7 +118,7 @@ from privacyidea.lib.token import get_tokens
 from privacyidea.lib.token.auth import check_token_state
 from privacyidea.lib.user import User, split_user, log_used_user, get_user_from_param
 from privacyidea.lib.utils import (get_client_ip_info, hexlify_and_unicode, to_unicode, get_plugin_info_from_useragent,
-                                   AUTH_RESPONSE)
+                                   get_user_agent_string, AUTH_RESPONSE)
 
 log = logging.getLogger(__name__)
 
@@ -168,7 +168,7 @@ def before_request():
     # Save the HTTP header in the localproxy object
     g.request_headers = request.headers
     g.serial = get_optional(request.all_data, "serial")
-    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
+    ua_name, ua_version, _ua_comment = get_plugin_info_from_useragent(get_user_agent_string(request))
     g.user_agent = ua_name
     g.audit_object.log({"success": False,
                         "client": g.client_ip,

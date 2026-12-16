@@ -2030,6 +2030,8 @@ def convert_imagefile_to_dataimage(imagepath):
 # The name of the client application at the start of a user agent string. The policy check on save uses the same
 # pattern, so that a user agent in a policy can match the name that is read from a request.
 USER_AGENT_NAME_PATTERN = r"[a-zA-Z0-9_-]+"
+# The header in which a client names itself where it cannot set the User-Agent header, like the privacyIDEA WebUI.
+CLIENT_HEADER = "X-PI-Client"
 ua_re = re.compile(rf'^(?P<agent>{USER_AGENT_NAME_PATTERN})(/(?P<version>\d+[\d.]*))?(\s(?P<comment>.*))?')
 
 
@@ -2055,20 +2057,37 @@ def get_plugin_info_from_useragent(useragent):
         return "", None, None
 
 
+def get_user_agent_string(request) -> str:
+    """
+    Return the client string of a request: the value of the ``X-PI-Client`` header if it is set, otherwise the
+    ``User-Agent`` header. A browser does not let a web page change its ``User-Agent``, so the privacyIDEA WebUI
+    names itself in ``X-PI-Client``. A header that is set but cannot be parsed does not fall back to the user agent.
+
+    :param request: The HTTP request object or None
+    :return: The client string of the request, "" if there is no request
+    """
+    if not request:
+        return ""
+    client = (request.headers.get(CLIENT_HEADER) or "").strip()
+    return client or request.user_agent.string
+
+
 def get_useragent_name(request) -> str:
     """
     Return the name of the client application that sent the request.
 
     This is the name from the user agent string, the same value that is used for the policy
     condition on user agents and for the audit log. Clients like the privacyIDEA plugins send
-    their own name, browsers report "Mozilla".
+    their own name, the privacyIDEA WebUI sends "privacyIDEA-WebUI" in the X-PI-Client header,
+    other browser requests report "Mozilla".
 
     :param request: The HTTP request object or None
     :return: The name of the client application, "" if there is no user agent
     """
-    if not request or not request.user_agent.string:
+    client = get_user_agent_string(request)
+    if not client:
         return ""
-    return get_plugin_info_from_useragent(request.user_agent.string)[0]
+    return get_plugin_info_from_useragent(client)[0]
 
 
 def get_computer_name_from_user_agent(user_agent: str) -> str | None:

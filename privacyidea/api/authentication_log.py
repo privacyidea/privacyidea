@@ -173,7 +173,8 @@ def get_authentication_log():
     may not map any further, ``X_FORWARDED_FOR`` or ``CLIENT_PARAM``), and ``ip_chain`` is the whole path that was
     considered, peer first, with the chosen hop marked ``"effective": true``. The chain is recorded even when no
     override is configured and the header is therefore ignored. ``client_label_source`` says whether the label is
-    the ``client_id`` the client chose (``client_id``) or its User-Agent (``user_agent``).
+    the ``client_id`` the client chose (``client_id``) or its client header, ``X-PI-Client`` if sent, else the
+    User-Agent (``user_agent``).
 
     ``null`` in any of these means the entry predates the recording, and nothing may be inferred from it - in
     particular a null ``source_ip_source`` does not mean "direct connection".

@@ -55,7 +55,9 @@ from privacyidea.lib.audit import getAudit
 from privacyidea.lib.config import get_from_config, SYSCONF
 from privacyidea.lib.event import EventConfiguration
 from privacyidea.lib.utils import (prepare_result, get_version, to_unicode,
-                                   get_client_ip_info, get_plugin_info_from_useragent, AUTH_RESPONSE)
+                                   get_client_ip_info, get_plugin_info_from_useragent, get_user_agent_string,
+                                   get_useragent_name,
+                                   AUTH_RESPONSE)
 # Re-exported from privacyidea.lib.params for backwards-compatibility with
 # callers that import these names from privacyidea.api.lib.utils.
 from privacyidea.lib.params import (  # noqa: F401
@@ -422,7 +424,7 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
     This is the single API-layer persistence point: the lib layer classifies
     the outcome and the views call this to record it. ``source_ip`` uses the
     same client-IP resolution as the audit log; ``client_label`` is the
-    ``client_id`` parameter if supplied, otherwise the User-Agent header;
+    ``client_id`` parameter if supplied, otherwise the client header (``X-PI-Client``, else ``User-Agent``);
     ``endpoint`` is the request path that authenticated (``/auth``,
     ``/validate/check``, ``/ttype/push``, ...).
 
@@ -475,7 +477,8 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
 
     Both are recorded together with their derivation, taken off the ``ClientIpInfo`` ``before_request`` published:
     the TCP peer, which hop the effective address came from, the whole path that was considered, and whether the
-    label is a ``client_id`` the client chose or its User-Agent. The engine still evaluates ``source_ip`` alone -
+    label is a ``client_id`` the client chose or its client header (``X-PI-Client``, else ``User-Agent``). The engine
+    still evaluates ``source_ip`` alone -
     the rest is the forensic record of how that address was arrived at.
 
     ``user_role`` records whether the principal is a regular user or an admin (see :class:`AuthLogUserRole`). Pass
@@ -514,8 +517,8 @@ def log_authentication(event_type: AuthEventType | None, request: Request | None
             client_id = get_optional(request.all_data, "client_id")
             if client_id:
                 client_label, client_label_source = client_id, str(ClientLabelSource.CLIENT_ID)
-            elif request.user_agent.string:
-                client_label, client_label_source = request.user_agent.string, str(ClientLabelSource.USER_AGENT)
+            elif client := get_user_agent_string(request):
+                client_label, client_label_source = client, str(ClientLabelSource.USER_AGENT)
             endpoint = request_endpoint()
     # TODO: replace by user function (after related PR is merged)
     resolved = bool(user and user.resolver)
@@ -1023,8 +1026,7 @@ def _complete_policy_context(g, request) -> None:
     if not hasattr(g, "serial"):
         g.serial = None
     if not g.get("user_agent"):
-        ua_name, _ua_version, _ua_comment = get_plugin_info_from_useragent(request.user_agent.string)
-        g.user_agent = ua_name
+        g.user_agent = get_useragent_name(request)
 
 
 def _is_authentication_endpoint(request) -> bool:

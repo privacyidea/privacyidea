@@ -323,13 +323,17 @@ kind of request has, and which actions have special rules.
   depending on the plugin. Multiple plugins can be selected from the drop-down list. But you can also add custom
   user agents. The matching is applied to the name, but not to the version. It is case-insensitive.
 
-  The name is the first part of the ``User-Agent`` header of the request. It contains only
+  The name is the first part of the ``X-PI-Client`` header of the request, or of the ``User-Agent``
+  header if there is no ``X-PI-Client`` header. It contains only
   letters, digits, ``_`` and ``-``. It ends at the first other character, like ``/``, a
   space or a dot. Thus ``PAM.module/1.0`` has the name ``PAM``. The privacyIDEA
-  plugins send their own name, for example ``privacyIDEA-Keycloak``. Browsers send
+  plugins send their own name, for example ``privacyIDEA-Keycloak``. The current and the previous
+  WebUI send ``privacyIDEA-WebUI`` without a version in ``X-PI-Client``, because browsers do not
+  let a page change its ``User-Agent``. Other requests from a browser send
   ``Mozilla``. For an authentication through a plugin, the user agent is the plugin, not
   the browser of the user. A request without a user agent only matches policies without a
-  user agent. A header that starts with another character counts as no user agent.
+  user agent. A header that starts with another character counts as no user agent. This also
+  applies to an ``X-PI-Client`` header, even if a valid ``User-Agent`` header comes with it.
 
   A user agent in a policy must be such a name, like ``privacyidea-cp``. A version
   (``privacyidea-cp/1.0``), a space, ``*`` or ``!`` never matches and is rejected when you
