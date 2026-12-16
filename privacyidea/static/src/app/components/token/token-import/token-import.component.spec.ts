@@ -178,9 +178,9 @@ describe("TokenImportComponent", () => {
 
     expect(spy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector(".file-name.not-selected").getAttribute("role")).toBe("alert");
-    const browse = (Array.from(fixture.nativeElement.querySelectorAll(".drag-and-drop-zone button")) as HTMLElement[]).find(
-      (b) => b.textContent?.includes("Browse Files")
-    );
+    const browse = (
+      Array.from(fixture.nativeElement.querySelectorAll(".drag-and-drop-zone button")) as HTMLElement[]
+    ).find((b) => b.textContent?.includes("Browse Files"));
     expect(document.activeElement).toBe(browse);
   });
 

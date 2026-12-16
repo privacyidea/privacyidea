@@ -182,7 +182,8 @@ export class FilterValue {
    */
   public setFromMap(map: Map<string, string>): void {
     const needsQuoting = (v: string) => /[\s"':]/.test(v);
-    const quoteAndEscape = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`; // double-quote strategy
+    // double-quote strategy
+    const quoteAndEscape = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 
     const entries: string[] = [];
     map.forEach((value, key) => {
@@ -216,6 +217,7 @@ export class FilterValue {
   }
 }
 
+// eslint-disable-next-line @stylistic/max-len
 const PAIR_RE_SRC = String.raw`(?<=^|\s)([A-Za-z0-9_]+):\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|(.*?))(?=\s*(?:[A-Za-z0-9_]+:|$))`;
 
 function escapeRe(s: string): string {
