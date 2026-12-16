@@ -20,10 +20,10 @@
   <app-copyable
     class="flex-row flex-nowrap ali-center"
     [copyText]="serial()">
-    <h3 class="margin-8">
+    <h1 class="details-title margin-8">
       <span i18n="@@common.detailsFor">Details for {{ entityLabel() }}</span
       >&ngsp;<span class="h3-color">{{ serial() }}</span>
-    </h3>
+    </h1>
   </app-copyable>
   <ng-content select="[headerExtra]"></ng-content>
   @if (showAuditButton()) {
