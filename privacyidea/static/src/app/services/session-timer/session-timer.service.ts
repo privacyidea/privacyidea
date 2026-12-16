@@ -91,7 +91,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   private readonly activityExtendsSession = computed(() => {
     const logoutTime = this.logoutTimeMs();
     const jwtLogoutTime = this.jwtLogoutTimeMs();
-    return logoutTime !== null && (jwtLogoutTime === null || jwtLogoutTime - logoutTime > EXPIRY_WARNING_MS);
+    return logoutTime !== null && (jwtLogoutTime === null || logoutTime < jwtLogoutTime);
   });
   remainingTime = computed(() => {
     if (this.jwtLogoutTimeMs() == null && this.logoutTimeMs() == null) return;

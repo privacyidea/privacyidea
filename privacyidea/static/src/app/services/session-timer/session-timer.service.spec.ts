@@ -190,16 +190,23 @@ describe("SessionTimerService", () => {
       expect(dialogData().extendable).toBe(false);
     });
 
-    it.each([
-      ["at the same moment", 30.5],
-      ["shortly after", 50]
-    ])("does not offer more time when the session limit ends %s", (_, jwtLogoutTimeS) => {
+    it("does not offer more time when the session limit ends at the same moment", () => {
       authService.logoutTimeS.set(30.5);
-      authService.jwtLogoutTimeS.set(jwtLogoutTimeS);
+      authService.jwtLogoutTimeS.set(30.5);
 
       warnAt30Seconds();
 
       expect(dialogData().extendable).toBe(false);
+    });
+
+    it("offers to stay signed in when inactivity ends the session shortly before the session limit", () => {
+      authService.logoutTimeS.set(30.5);
+      authService.jwtLogoutTimeS.set(50);
+
+      warnAt30Seconds();
+
+      expect(dialogData().extendable).toBe(true);
+      expect(dialogData().endsAt.getTime()).toBe(Date.now() + 30_500);
     });
 
     it("warns when the time steps from exactly 31 s to exactly 30 s", () => {
@@ -331,22 +338,32 @@ describe("SessionTimerService", () => {
       expect(dialogs.openDialog).toHaveBeenCalledTimes(1);
     });
 
-    it("warns about the session limit once staying signed in no longer extends the session", () => {
+    it("warns about the session limit after staying signed in shortly before it", () => {
       authService.logoutTimeS.set(60.5);
       authService.jwtLogoutTimeS.set(100);
+      const loginTime = Date.now();
       service.initialTimerStart();
       // After 30 s the inactivity timeout is 30.5 s away and the session limit 70 s.
       jest.advanceTimersByTime(30_000);
       TestBed.tick();
       expect(dialogData().extendable).toBe(true);
 
-      // The restarted inactivity timeout ends 9.5 s before the session limit, so the limit ends the session next.
+      // The restarted inactivity timeout ends 9.5 s before the session limit, so it still ends the session first.
       openedDialog().close(true);
       jest.advanceTimersByTime(30_000);
       TestBed.tick();
-
       expect(dialogs.openDialog).toHaveBeenCalledTimes(2);
-      expect(dialogs.openDialog.mock.calls[1][0].data.extendable).toBe(false);
+      expect(dialogs.openDialog.mock.calls[1][0].data.extendable).toBe(true);
+      expect(dialogs.openDialog.mock.calls[1][0].data.endsAt.getTime()).toBe(Date.now() + 30_500);
+
+      // Staying signed in again moves the end to the session limit, which gets its own warning.
+      (dialogs.openDialog.mock.results[1].value as MockMatDialogRef<unknown, boolean>).close(true);
+      jest.advanceTimersByTime(9_000);
+      TestBed.tick();
+
+      expect(dialogs.openDialog).toHaveBeenCalledTimes(3);
+      expect(dialogs.openDialog.mock.calls[2][0].data.extendable).toBe(false);
+      expect(dialogs.openDialog.mock.calls[2][0].data.endsAt.getTime()).toBe(loginTime + 100_000);
     });
 
     it("closes the dialog when the session times out", () => {
