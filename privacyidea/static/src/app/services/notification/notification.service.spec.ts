@@ -485,6 +485,33 @@ describe("NotificationService", () => {
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
+    it("is not opened and announced again when a timed warning merged into it is reported again", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps a merged timed warning that is reported again together with a new message", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      service.success("Saved");
+      flushDebounce();
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
+      const { message } = snackBar.call(2);
+      expect(message).toContain("• Could not save");
+      expect(message.match(/Fill in the required fields/g)).toHaveLength(1);
+      expect(message).toContain("• Saved");
+    });
+
     it("does not keep a timed warning merged into it for later notifications", () => {
       service.error("Could not save");
       flushDebounce();

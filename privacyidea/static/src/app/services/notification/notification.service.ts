@@ -159,18 +159,19 @@ export class NotificationService implements NotificationServiceInterface {
     this._queue = [];
 
     // A persistent message that is still on screen and that nobody closed yet is kept, so a later notification never
-    // replaces it. A timed message merged into that snackbar is not kept, so it does not outlive its cause.
+    // replaces it. A timed message merged into that snackbar is kept only when it is reported again, so it does not
+    // outlive its cause.
+    const same = (a: QueuedNotification, b: QueuedNotification) => a.severity === b.severity && a.message === b.message;
     const shown = this._persistent?.entries ?? [];
-    const open = shown.filter((m) => m.persistent);
-    const isOpen = (m: QueuedNotification) => open.some((o) => o.severity === m.severity && o.message === m.message);
+    const kept = shown.filter((m) => m.persistent || queue.some((q) => same(q, m)));
     // The same message reported more than once within the batch is listed once.
     const added: QueuedNotification[] = [];
     for (const m of queue) {
-      if (!isOpen(m) && !added.some((a) => a.severity === m.severity && a.message === m.message)) added.push(m);
+      if (!shown.some((s) => same(s, m)) && !added.some((a) => same(a, m))) added.push(m);
     }
     // Every queued message is already on screen: reopening the same text would animate and announce it again.
     if (added.length === 0) return;
-    this._show([...open, ...added]);
+    this._show([...kept, ...added]);
   }
 
   /** Opens one snackbar that lists the given messages, grouped by severity when there is more than one. */
