@@ -18,9 +18,11 @@
 -->
 <div class="user-details-remembered-devices-layout">
   <div class="details-header">
-    <h4 i18n="@@user.rememberedDevicesOfUser">Remembered Devices of User</h4>
-    <h4 class="username-header">&nbsp;{{ userService.detailsUser().username }}</h4>
-    <h4>:</h4>
+    <h2 class="details-section-title">
+      <span i18n="@@user.rememberedDevicesOfUser">Remembered Devices of User</span>&ngsp;<span class="username-header">{{
+        userService.detailsUser().username
+      }}</span>:
+    </h2>
   </div>
 
   @if (tableState.showTable()) {
@@ -188,6 +190,7 @@
         <tr *matNoDataRow>
           <td [attr.colspan]="displayedColumns.length">
             <app-table-state
+              [headingLevel]="3"
               [status]="tableState.rowStatus()"
               [table]="tableState" />
           </td>
@@ -207,6 +210,7 @@
     }
   } @else {
     <app-table-state
+      [headingLevel]="3"
       [table]="tableState"
       heading="No remembered devices"
       hint="Devices this user has had remembered at a login through an API client will be listed here."

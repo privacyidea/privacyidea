@@ -52,9 +52,7 @@
     }
     @switch (currentStatus()) {
       @case ("empty") {
-        <h2 class="table-state-heading">
-          {{ heading() }}
-        </h2>
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: heading() }" />
         @if (hint()) {
           <p class="table-state-hint">
             {{ hint() }}
@@ -62,11 +60,7 @@
         }
       }
       @case ("filtered") {
-        <h2
-          class="table-state-heading"
-          i18n="@@common.noEntriesMatchTheFilter"
-          >No entries match the filter</h2
-        >
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.filtered }" />
         <p
           class="table-state-hint"
           i18n="@@common.adjustTheFilterOrReset"
@@ -83,11 +77,7 @@
         }
       }
       @case ("error") {
-        <h2
-          class="table-state-heading"
-          i18n="@@common.theDataCouldNotBe"
-          >The data could not be loaded</h2
-        >
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.error }" />
         <p
           class="table-state-hint"
           i18n="@@common.theRequestFailedCheckThe"
@@ -115,11 +105,7 @@
         </div>
       }
       @case ("cancelled") {
-        <h2
-          class="table-state-heading"
-          i18n="@@common.loadingCancelled">
-          Loading cancelled
-        </h2>
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.cancelled }" />
         <p
           class="table-state-hint"
           i18n="@@common.requestStoppedBeforeServer">
@@ -136,11 +122,7 @@
         </div>
       }
       @case ("denied") {
-        <h2
-          class="table-state-heading"
-          i18n="@@common.notAllowed"
-          >Not allowed</h2
-        >
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.denied }" />
         <p
           class="table-state-hint"
           i18n="@@common.youDoNotHaveThe"
@@ -153,3 +135,15 @@
     }
   }
 </div>
+
+<!-- The panel's heading ranks below the heading of the section that holds the table: an h2 under a page's h1, an h3
+     inside a section that has its own h2. -->
+<ng-template
+  #stateHeading
+  let-text>
+  @if (headingLevel() === 3) {
+    <h3 class="table-state-heading">{{ text }}</h3>
+  } @else {
+    <h2 class="table-state-heading">{{ text }}</h2>
+  }
+</ng-template>

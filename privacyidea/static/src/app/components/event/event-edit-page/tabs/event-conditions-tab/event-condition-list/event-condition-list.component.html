@@ -23,7 +23,10 @@
     <div class="action-card-row-grid gap-16">
       <div>
         <div class="condition-name-container">
-          <span class="action-label">{{ conditionName }}</span>
+          <span
+            [id]="conditionLabelId(conditionName)"
+            class="action-label"
+            >{{ conditionName }}</span>
           @if (showDescription[conditionName]) {
             <button
               (click)="disableShowDescription(conditionName)"
@@ -68,6 +71,7 @@
                 #selectedConditionInput
                 [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [multiple]="true"
                 [required]="inputRequired()"
                 [value]="multiValueConditions()[conditionName] || []"
@@ -89,6 +93,7 @@
                 #selectedConditionInput
                 [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [required]="inputRequired()"
                 [value]="editConditions()[conditionName]"
                 i18n-placeholder="@@event.selectOneOption"
@@ -111,6 +116,7 @@
                   #selectedConditionInput
                   [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"
@@ -126,6 +132,7 @@
                   #selectedConditionInput
                   [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"
