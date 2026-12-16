@@ -56,6 +56,7 @@ import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.s
 import { IntegrationsService, IntegrationsServiceInterface } from "@services/integrations/integrations.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { Debouncer } from "@utils/debounce.utils";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { buildFilterParams, filterParamsEqual, withUser } from "@utils/filter.utils";
@@ -94,7 +95,8 @@ const ENTER_ONLY_KEYS = ["user", "realm"];
     MatDividerModule,
     MatMenuModule,
     FilterByLabelPipe,
-    SortByLabelPipe
+    SortByLabelPipe,
+    PaginatorCompactRangeDirective
   ],
   templateUrl: "./api-client-remembered-devices.component.html",
   styleUrl: "./api-client-remembered-devices.component.scss"
