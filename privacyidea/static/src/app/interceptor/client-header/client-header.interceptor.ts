@@ -18,16 +18,12 @@
  **/
 
 import { HttpInterceptorFn } from "@angular/common/http";
-import { inject } from "@angular/core";
-import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 
-export const userAgentInterceptor: HttpInterceptorFn = (req, next) => {
-  const versioningService: VersioningServiceInterface = inject(VersioningService);
-  const userAgentReq = req.clone({
-    // TODO: include the original user-agent
+export const clientHeaderInterceptor: HttpInterceptorFn = (req, next) => {
+  const clientReq = req.clone({
     setHeaders: {
-      "User-Agent": "privacyIDEA-WebUI/" + versioningService.rawVersion()
+      "X-PI-Client": "privacyIDEA-WebUI"
     }
   });
-  return next(userAgentReq);
+  return next(clientReq);
 };

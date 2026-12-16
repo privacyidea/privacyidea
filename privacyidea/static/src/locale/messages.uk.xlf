@@ -22295,8 +22295,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="authLog.userAgentHeaderClient" datatype="html">
-        <source>The User-Agent header the client sent; it names no particular integration.</source>
-        <target state="new">The User-Agent header the client sent; it names no particular integration.</target>
+        <source>The X-PI-Client or User-Agent header the client sent. It names no particular integration.</source>
+        <target state="new">The X-PI-Client or User-Agent header the client sent. It names no particular integration.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/components/logs/authentication-log/authentication-log.ts</context>
           <context context-type="linenumber">282</context>

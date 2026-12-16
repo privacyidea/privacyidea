@@ -35,7 +35,7 @@ import { routes } from "./app.routes";
 import { acceptLanguageInterceptor } from "./interceptor/accept-language/accept-language.interceptor";
 import { loadingInterceptor } from "./interceptor/loading/loading.interceptor";
 import { unauthorizedInterceptor } from "./interceptor/unauthorized/unauthorized.interceptor";
-import { userAgentInterceptor } from "./interceptor/user-agent/user-agent.interceptor";
+import { clientHeaderInterceptor } from "./interceptor/client-header/client-header.interceptor";
 import { createPaginatorIntl } from "./paginator-intl";
 import { AppearanceService } from "./services/appearance/appearance.service";
 import { AuthService } from "./services/auth/auth.service";
@@ -76,7 +76,12 @@ export const appConfig: ApplicationConfig = {
     { provide: MatPaginatorIntl, useFactory: createPaginatorIntl },
     { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: "outline" } },
     provideHttpClient(
-      withInterceptors([loadingInterceptor, userAgentInterceptor, acceptLanguageInterceptor, unauthorizedInterceptor])
+      withInterceptors([
+        loadingInterceptor,
+        clientHeaderInterceptor,
+        acceptLanguageInterceptor,
+        unauthorizedInterceptor
+      ])
     ),
     provideAppInitializer(() => {
       const themeService = inject(ThemeService);

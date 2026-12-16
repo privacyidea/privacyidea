@@ -134,8 +134,7 @@ myApp.config(['$httpProvider', function ($httpProvider, inform, gettext) {
     $httpProvider.interceptors.push(function ($rootScope, $q, inform, gettext) {
         return {
             request: function (config) {
-                // TODO: include the original user-agent
-                config.headers["User-Agent"] = "privacyIDEA-WebUI/" + ($rootScope.privacyideaVersionNumber || "");
+                config.headers["X-PI-Client"] = "privacyIDEA-WebUI";
                 $rootScope.$broadcast('spinnerEvent', {
                     action: 'increment'
                 });

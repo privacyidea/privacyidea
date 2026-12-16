@@ -280,7 +280,7 @@ const CLIENT_LABEL_SOURCE_META: Record<string, { label: string; tooltip: string 
   },
   user_agent: {
     label: $localize`:@@authLog.userAgent:user agent`,
-    tooltip: $localize`:@@authLog.userAgentHeaderClient:The User-Agent header the client sent; it names no particular integration.`
+    tooltip: $localize`:@@authLog.userAgentHeaderClient:The X-PI-Client or User-Agent header the client sent. It names no particular integration.`
   }
 };
 
@@ -373,7 +373,8 @@ export class AuthenticationLog {
   // Cells whose content can grow tall (stacked serials, long JSON) get a capped, scrollable cell.
   readonly scrollableColumnKeys = ["serial", ...INFO_COLUMN_KEYS];
   // Client filter: shows the integration's label but filters by its user-agent prefix, since client_label stores
-  // the full user-agent string including the version; the multi-select component appends the trailing "*". REVIEW: once
+  // the client string (the X-PI-Client header, else User-Agent). The WebUI sends just `privacyIDEA-WebUI`, other
+  // clients may add a version. The multi-select component appends the trailing "*". REVIEW: once
   // selected, the shared filter input displays the raw stored value (e.g. `client_label: privacyIDEA-Keycloak*`) not
   // the label the user picked; consider mapping it back for display.
   readonly clientLabelOptions = computed<MultiSelectFilterOption[]>(() =>
@@ -1011,7 +1012,7 @@ export class AuthenticationLog {
 
   // What the Client column's badge says about where the label came from, or null when the entry predates the
   // recording. The two are worth very different amounts: a client_id is a name an integration gave itself, a
-  // User-Agent is a string any browser sends.
+  // client header (X-PI-Client or User-Agent) is a string any client can send.
   clientLabelBadge(source: string | null | undefined): { label: string; tooltip: string } | null {
     return source ? (CLIENT_LABEL_SOURCE_META[source] ?? null) : null;
   }

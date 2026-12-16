@@ -19,32 +19,22 @@
 
 import { HttpHandlerFn, HttpHeaders, HttpRequest } from "@angular/common/http";
 import { TestBed } from "@angular/core/testing";
-import { VersioningService } from "@services/version/version.service";
-import { MockVersioningService } from "@testing/mock-services";
 import { EMPTY } from "rxjs";
-import { userAgentInterceptor } from "./user-agent.interceptor";
+import { clientHeaderInterceptor } from "./client-header.interceptor";
 
-describe("userAgentInterceptor", () => {
+describe("clientHeaderInterceptor", () => {
   const run = (req: HttpRequest<unknown>, next: HttpHandlerFn) =>
-    TestBed.runInInjectionContext(() => userAgentInterceptor(req, next));
-  let versioningService: MockVersioningService;
+    TestBed.runInInjectionContext(() => clientHeaderInterceptor(req, next));
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [{ provide: VersioningService, useClass: MockVersioningService }]
-    });
-
-    versioningService = TestBed.inject(VersioningService) as MockVersioningService;
-    versioningService.rawVersion.set("1.2.3.dev224");
-    versioningService.version.set("1.2.3");
-    versioningService.getVersion = jest.fn().mockReturnValue("1.2.3");
   });
 
-  it("should add the User-Agent header with the correct version", (done) => {
+  it("should send the X-PI-Client header without a version", (done) => {
     const req = new HttpRequest("GET", "/test");
     const next: HttpHandlerFn = (request) => {
-      expect(request.headers.get("User-Agent")).toBe("privacyIDEA-WebUI/1.2.3.dev224");
+      expect(request.headers.get("X-PI-Client")).toBe("privacyIDEA-WebUI");
+      expect(request.headers.has("User-Agent")).toBe(false);
       done();
       return EMPTY;
     };
@@ -57,7 +47,8 @@ describe("userAgentInterceptor", () => {
     });
     const next: HttpHandlerFn = (request) => {
       expect(request.headers.get("PI-Authorization")).toBe("abc");
-      expect(request.headers.get("User-Agent")).toBe("privacyIDEA-WebUI/1.2.3.dev224");
+      expect(request.headers.get("X-PI-Client")).toBe("privacyIDEA-WebUI");
+      expect(request.headers.has("User-Agent")).toBe(false);
       done();
       return EMPTY;
     };
