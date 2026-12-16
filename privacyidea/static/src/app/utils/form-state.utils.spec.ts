@@ -261,7 +261,7 @@ describe("form-state.utils", () => {
     });
 
     describe("focusFirstInvalid", () => {
-      it("focusFirstInvalid focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
+      it("focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
         host.model.set({ first: "ok", second: "", third: "" });
         await touchAll(host.form);
         await render();
@@ -295,7 +295,7 @@ describe("form-state.utils", () => {
         }
       });
 
-      it("does not skip a control in a closed expansion panel, whose content is inert only until the panel opens", () => {
+      it("does not skip a control in a closed expansion panel, whose content is inert only until it opens", () => {
         const panel = document.createElement("div");
         panel.className = "mat-expansion-panel";
         panel.innerHTML =

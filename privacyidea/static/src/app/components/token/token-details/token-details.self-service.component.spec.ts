@@ -346,7 +346,12 @@ describe("TokenDetailsSelfServiceComponent", () => {
     });
 
     it("shows no card when hide_tokeninfo removed the certificate and the PKCS#12 file", () => {
-      component.tokenDetails.set({ ...component.tokenDetails(), tokentype: "certificate", rollout_state: "enrolled", info: {} });
+      component.tokenDetails.set({
+        ...component.tokenDetails(),
+        tokentype: "certificate",
+        rollout_state: "enrolled",
+        info: {}
+      });
       fixture.detectChanges();
 
       expect(certificateCard()).toBeNull();

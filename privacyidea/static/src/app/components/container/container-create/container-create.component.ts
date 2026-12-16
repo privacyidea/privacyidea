@@ -50,15 +50,18 @@ import {
 import {
   ContainerRegistrationCompletedDialogComponent,
   ContainerRegistrationCompletedDialogData
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-create/container-registration-completed-dialog/container-registration-completed-dialog.component";
 import {
   ContainerTokensEnrolledDialogComponent,
   ContainerTokensEnrolledDialogData
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-create/container-tokens-enrolled-dialog/container-tokens-enrolled-dialog.component";
 import {
   ContainerRegistrationModel,
   emptyRegistration,
   registrationRules
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
 import { ContainerCreateFormComponent } from "@components/shared/container-create-form/container-create-form.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";

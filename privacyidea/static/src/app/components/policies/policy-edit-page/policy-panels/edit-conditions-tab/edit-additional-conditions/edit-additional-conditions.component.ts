@@ -274,7 +274,9 @@ export class EditAdditionalConditionsComponent {
   }
 
   conditionLabel(condition: AdditionalCondition): string {
-    return `${this.getSectionLabel(condition[0])} ${condition[1]} ${this.getComparatorLabel(condition[2])} ${condition[3]}`;
+    const section = this.getSectionLabel(condition[0]);
+    const comparator = this.getComparatorLabel(condition[2]);
+    return `${section} ${condition[1]} ${comparator} ${condition[3]}`;
   }
 
   editLabel(condition: AdditionalCondition): string {
