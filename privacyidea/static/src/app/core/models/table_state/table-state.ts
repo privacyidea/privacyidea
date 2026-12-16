@@ -65,6 +65,16 @@ export class TableState {
     computation: (sourceCount, previous) => sourceCount ?? previous?.value
   });
 
+  /**
+   * Whether a filter was active when the rows last arrived, frozen across a reload like the count. Read live, clearing
+   * the filter of an empty filtered list would turn it into the empty list while the unfiltered rows load, swapping the
+   * filter, paginator and table for the empty panel until they arrive.
+   */
+  private readonly lastKnownFilterActive: Signal<boolean> = linkedSignal({
+    source: () => (this.options.resource.hasValue() ? (this.options.filterActive?.() ?? false) : undefined),
+    computation: (sourceActive, previous) => sourceActive ?? previous?.value ?? false
+  });
+
   constructor(private readonly options: TableStateOptions) {
     this.status = computed(() => {
       if (this.options.allowed?.() === false) {
@@ -73,17 +83,18 @@ export class TableState {
       if (this.options.resource.error() != null) {
         return "error";
       }
-      // Read unconditionally, not just when hasValue() is false: linkedSignal only snapshots a
+      // Both read unconditionally, not just when hasValue() is false: linkedSignal only snapshots a
       // value when it is actually read, so skipping this while hasValue() is true would leave it
       // with nothing to fall back to the moment a reload clears hasValue() again.
       const count = this.lastKnownCount();
+      const filterActive = this.lastKnownFilterActive();
       if (count === undefined) {
         return this.cancelled() ? "cancelled" : "loading";
       }
       if (count > 0) {
         return "ready";
       }
-      return this.options.filterActive?.() ? "filtered" : "empty";
+      return filterActive ? "filtered" : "empty";
     });
     this.rowStatus = computed(() => (this.status() === "ready" ? "filtered" : this.status()));
     this.isFiltered = computed(() => this.options.filterActive?.() ?? false);
