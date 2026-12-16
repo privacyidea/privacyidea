@@ -66,7 +66,11 @@ import {
   ContainerPickerResult
 } from "@components/shared/dialog/container-picker-dialog/container-picker-dialog.component";
 import { RowSelector } from "@services/table-utils/row-selector";
-import { TableUtilsService, TableUtilsServiceInterface, trackBySerial } from "@services/table-utils/table-utils.service";
+import {
+  TableUtilsService,
+  TableUtilsServiceInterface,
+  trackBySerial
+} from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { catchError, forkJoin, map, Observable, of, switchMap } from "rxjs";
