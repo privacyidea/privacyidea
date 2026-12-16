@@ -68,6 +68,11 @@ describe("DetailFieldRowComponent", () => {
     expect(rowEl.classList.contains("detail-field--editing")).toBe(false);
   });
 
+  it("gives the label element a unique id", () => {
+    const label = fixture.nativeElement.querySelector(".detail-field-label") as HTMLElement;
+    expect(label.id).toMatch(/^detail-field-label-\d+$/);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 
