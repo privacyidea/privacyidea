@@ -3,6 +3,7 @@ from unittest import mock
 from .base import MyApiTestCase, PWFILE
 
 from privacyidea.lib.clients import hash_api_key, create_client
+from privacyidea.lib.config import get_from_config, set_privacyidea_config, SYSCONF
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.conditional_access.authentication_log import get_authentication_logs
 from privacyidea.lib.remembered_device import create_remembered_device, user_identity
@@ -10,6 +11,7 @@ from privacyidea.lib.policy import set_policy, delete_policy, SCOPE
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.params import MAX_PAGE_SIZE
 from privacyidea.lib.realm import set_realm, delete_realm
+from privacyidea.lib.resolver import save_resolver, delete_resolver
 from privacyidea.lib.user import User
 from privacyidea.models import Client, RememberedDevice
 
@@ -589,6 +591,37 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
                 res = self._list_client_devices_response(client.id, **params)
                 self.assertEqual(400, res.status_code, res.json)
                 self.assertIn(message, res.json["result"]["error"]["message"])
+
+    def test_01i_list_devices_username_resolved_as_the_revoke_resolves_user(self):
+        # hans is in the realm's first resolver, hans@corp in the second, so the login names a different user depending
+        # on whether SplitAtSign splits off the realm
+        save_resolver({"resolver": "suffixres", "type": "passwdresolver",
+                       "fileName": "tests/testdata/passwd-login-with-realm-suffix"})
+        self.addCleanup(delete_resolver, "suffixres")
+        set_realm("corp", [{"name": self.resolvername1}, {"name": "suffixres"}])
+        self.addCleanup(delete_realm, "corp")
+        split_at_sign = get_from_config(SYSCONF.SPLITATSIGN, return_bool=True)
+        self.addCleanup(set_privacyidea_config, SYSCONF.SPLITATSIGN, split_at_sign)
+
+        def assert_list_and_revoke_act_on(owner: str, split: bool) -> None:
+            set_privacyidea_config(SYSCONF.SPLITATSIGN, split)
+            client, _key = create_client(f"split {split} client", "privacyidea-cp")
+            devices = {}
+            for login, resolver in [("hans", self.resolvername1), ("hans@corp", "suffixres")]:
+                identity = user_identity(User(login=login, realm="corp", resolver=resolver))
+                device, _cookie = create_remembered_device(identity, client.id)
+                devices[login] = device.device_id
+
+            self.assertSetEqual({devices[owner]},
+                                self._list_client_devices(client.id, username="hans@corp", realm="corp"))
+            res = self._revoke_all(client.id, user="hans@corp", realm="corp")
+            self.assertEqual(200, res.status_code, res.json)
+            remaining = {login for login, device_id in devices.items()
+                         if RememberedDevice.query.filter_by(device_id=device_id).first()}
+            self.assertSetEqual({"hans", "hans@corp"} - {owner}, remaining)
+
+        assert_list_and_revoke_act_on("hans", split=True)
+        assert_list_and_revoke_act_on("hans@corp", split=False)
 
     def test_02_revoke_device(self):
         client, _key = create_client("revoke client", "privacyidea-cp")

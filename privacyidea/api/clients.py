@@ -326,7 +326,9 @@ def list_client_remembered_devices_api(client_id):
     :query realm: optional realm name to narrow the listing to.
     :query username: optional login to narrow the listing to; requires ``realm``, in whose
         user store it is looked up. It is matched exactly, and a login that does not
-        resolve matches no device.
+        resolve matches no device. It is resolved as the ``user`` parameter of the revoke
+        endpoints: with SplitAtSign on, a realm at the end of the login is split off, and
+        ``realm`` takes its place if the two differ.
     :query ip_address: optional IP address to narrow the listing to; ``*`` is a wildcard.
         The match ignores case.
     :query user_agent: optional user agent to narrow the listing to; ``*`` is a wildcard.

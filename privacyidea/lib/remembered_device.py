@@ -735,15 +735,21 @@ def find_user_identity(login: str, realm: str) -> UserIdentity | None:
     looked up in the user store of the realm (an LDAP round trip for LDAP
     resolvers). It is matched exactly, without a wildcard.
 
+    The login is resolved as a ``user`` parameter is everywhere else (see
+    :func:`~privacyidea.lib.user.get_user_from_param`), so a listing filtered by a
+    login names the same user a revoke for that login acts on: with SplitAtSign
+    on, ``alex@staff`` is the login ``alex`` if ``staff`` is a realm, and *realm*
+    takes the place of the realm in the login.
+
     :param login: the login to resolve
     :param realm: the name of the realm to resolve the login in
     :return: the identity of the account the login names, or ``None`` if it names none
     """
     # Imported lazily: privacyidea.lib.user pulls in a large part of the library.
     from privacyidea.lib.error import UserError
-    from privacyidea.lib.user import User
+    from privacyidea.lib.user import get_user_from_param
     try:
-        return user_identity(User(login=login, realm=realm))
+        return user_identity(get_user_from_param({"user": login, "realm": realm}))
     except UserError as error:
         log.debug(f"The login does not resolve in realm {realm!r}: {error}")
         return None
