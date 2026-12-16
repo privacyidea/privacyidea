@@ -37,8 +37,6 @@
               (input)="onFilterInput($event)"
               (keyup.enter)="tokenService.applyFilterInput($event)"
               [value]="tokenService.filterDraft().filterString"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@token.exampleQueryType"
               id="token-filter-input"
               matInput
@@ -128,7 +126,7 @@
                       } @else if (apiFilterKeyMap[column.key] === "type") {
                         <app-multi-select-filter
                           [label]="column.label"
-                          [options]="tokenTypeFilterOptions()"
+                          [options]="tokenTypeFilterOptions"
                           [selected]="selectedFilterValues('type')"
                           (selectionChange)="setFilterValues('type', $event)" />
                       } @else if (apiFilterKeyMap[column.key] === "realm") {

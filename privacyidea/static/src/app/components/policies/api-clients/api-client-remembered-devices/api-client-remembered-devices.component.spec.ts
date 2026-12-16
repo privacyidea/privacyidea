@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { provideRouter } from "@angular/router";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ApiClientService, RememberedDevicesLoadError } from "@services/api-client/api-client.service";
 import { AuthService } from "@services/auth/auth.service";
@@ -78,6 +79,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
     await TestBed.configureTestingModule({
       imports: [ApiClientRememberedDevicesComponent],
       providers: [
+        provideRouter([]),
         { provide: ApiClientService, useClass: MockApiClientService },
         { provide: AuthService, useClass: MockAuthService },
         { provide: ContentService, useClass: MockContentService },
@@ -320,16 +322,11 @@ describe("ApiClientRememberedDevicesComponent", () => {
     expect(apiClientServiceMock.revokeAllForClient).toHaveBeenCalledWith("client1", { realm: "realm1" });
   });
 
-  it("should navigate to the resolved user's details", () => {
-    const contentService = TestBed.inject(ContentService) as unknown as MockContentService;
-    component.goToUser(device1);
-    expect(contentService.userSelected).toHaveBeenCalledWith("alice", "realm1");
-  });
-
-  it("should do nothing when the account no longer resolves", () => {
-    const contentService = TestBed.inject(ContentService) as unknown as MockContentService;
-    component.goToUser(device2);
-    expect(contentService.userSelected).not.toHaveBeenCalled();
+  it("links a resolved user to their details page in the device's realm", () => {
+    const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]"));
+    expect(links.map((anchor) => anchor.getAttribute("href"))).toEqual(["/users/details/alice?realm=realm1"]);
+    expect(links[0].textContent?.trim()).toBe("alice@realm1");
+    expect(links[0].hasAttribute("role")).toBe(false);
   });
   it("should report a failed load as a failure, not as an empty client", async () => {
     // Regression: the service used to swallow the error into an empty page, so the table

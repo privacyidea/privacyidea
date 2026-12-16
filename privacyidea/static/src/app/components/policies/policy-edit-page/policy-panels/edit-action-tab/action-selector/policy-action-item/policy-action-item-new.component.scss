@@ -8,6 +8,7 @@
   padding: 8px 16px;
   margin: 4px 0;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 50%);
   background-color: var(--mat-sys-surface-container-low);
   box-sizing: border-box;
@@ -22,7 +23,19 @@
   gap: 4px;
 }
 
+.detail-title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.detail-value .required-marker {
+  flex: none;
+}
+
 .detail-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -20,7 +20,7 @@ import { Component, computed, forwardRef, inject, input, OnInit, signal } from "
 import { MatCheckbox } from "@angular/material/checkbox";
 import { MatError, MatFormField, MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
-import { Router } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { disabled, form, FormField, pattern, required } from "@angular/forms/signals";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import {
@@ -44,7 +44,7 @@ export interface EmailEnrollmentOptions extends TokenEnrollmentData {
 @Component({
   selector: "app-enroll-email",
   standalone: true,
-  imports: [MatCheckbox, MatFormField, MatInput, MatLabel, MatError, FormField],
+  imports: [MatCheckbox, MatFormField, MatInput, MatLabel, MatError, FormField, RouterLink],
   templateUrl: "./enroll-email.component.html",
   providers: [{ provide: EnrollTokenBase, useExisting: forwardRef(() => EnrollEmailComponent) }]
 })
@@ -56,7 +56,6 @@ export class EnrollEmailComponent extends EnrollTokenBase<EmailEnrollmentData> i
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
-  private router = inject(Router);
 
   enrollmentData = input<EmailEnrollmentData>();
   disabled = input<boolean>(false);
@@ -103,14 +102,5 @@ export class EnrollEmailComponent extends EnrollTokenBase<EmailEnrollmentData> i
     };
   }
 
-  goToEmailConfig() {
-    this.router.navigate([ROUTE_PATHS.CONFIGURATION_TOKENTYPES], { queryParams: { expanded: "email" } });
-    return false;
-  }
-
-  onEmailConfigKeydown(event: KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      this.goToEmailConfig();
-    }
-  }
+  protected readonly tokenTypesLink = [ROUTE_PATHS.CONFIGURATION_TOKENTYPES];
 }

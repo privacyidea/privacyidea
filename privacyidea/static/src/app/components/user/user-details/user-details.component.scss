@@ -90,6 +90,7 @@
   font: inherit;
   font-size: 0.85em;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 
   &:hover {
     background: var(--mat-sys-surface-container-highest);
@@ -116,6 +117,13 @@
 // The empty top row of the custom attributes: the key field fills the label cell, beside the button
 // that returns from a free-text key to the key list.
 .new-attribute-row .detail-field-label {
+  gap: 4px;
+}
+
+.new-attribute-row .value-content,
+.edit-value-field {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 

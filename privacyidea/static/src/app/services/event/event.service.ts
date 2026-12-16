@@ -26,6 +26,8 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
+import { withBooleanKeys } from "@utils/parse-boolean-value";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom, Observable, of, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 
@@ -134,6 +136,14 @@ export function toEventHandlerSaveParams(handler: EventHandler): EventHandlerSav
     params["option." + optionKey] = optionValue;
   }
   return params;
+}
+
+/** Bool options as booleans, the server stores them as strings. An empty or missing value stays as it is. */
+export function withBooleanOptions<T>(
+  options: Record<string, T>,
+  definitions: ActionOptions
+): Record<string, T | boolean> {
+  return withBooleanKeys(options, (name, value) => definitions[name]?.type === "bool" && value !== "");
 }
 
 export function toEventHandlerOrderingParams(handler: EventHandler, ordering: number): EventHandlerSaveParams {
@@ -345,6 +355,7 @@ export class EventService implements EventServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.allEventsResource);
     effect(() => {
       this.notificationService.handleResourceError(this.allEventsResource.error(), "event handlers");
     });

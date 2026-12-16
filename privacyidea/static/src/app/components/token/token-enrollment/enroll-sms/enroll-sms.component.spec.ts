@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { provideRouter } from "@angular/router";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { HttpResourceRef, provideHttpClient } from "@angular/common/http";
@@ -52,6 +53,7 @@ describe("EnrollSmsComponent", () => {
     await TestBed.configureTestingModule({
       imports: [EnrollSmsComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SystemService, useClass: MockSystemService },
@@ -67,6 +69,16 @@ describe("EnrollSmsComponent", () => {
     smsGatewayServiceMock = TestBed.inject(SmsGatewayService) as unknown as MockSmsGatewayService;
     systemServiceMock = TestBed.inject(SystemService) as unknown as MockSystemService;
     fixture.detectChanges();
+  });
+
+  it("links to the token type configuration", () => {
+    TestBed.inject(AuthService).authData.set(MockAuthService.MOCK_AUTH_DATA);
+    fixture.detectChanges();
+    const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector(
+      'a[aria-label="Go to SMS token configuration"]'
+    );
+    expect(link?.getAttribute("href")).toBe("/configuration/tokens#sms");
+    expect(link?.hasAttribute("role")).toBe(false);
   });
 
   it("should create", () => {
@@ -211,26 +223,6 @@ describe("EnrollSmsComponent", () => {
     );
   });
 
-  describe("onSmsConfigKeydown", () => {
-    it("should navigate when Enter pressed", () => {
-      const spy = jest.spyOn(component, "goToSmsConfig").mockReturnValue();
-      component.onSmsConfigKeydown(new KeyboardEvent("keydown", { key: "Enter" }));
-      expect(spy).toHaveBeenCalled();
-    });
-
-    it("should navigate when Space pressed", () => {
-      const spy = jest.spyOn(component, "goToSmsConfig").mockReturnValue();
-      component.onSmsConfigKeydown(new KeyboardEvent("keydown", { key: " " }));
-      expect(spy).toHaveBeenCalled();
-    });
-
-    it("should ignore other keys", () => {
-      const spy = jest.spyOn(component, "goToSmsConfig").mockReturnValue();
-      component.onSmsConfigKeydown(new KeyboardEvent("keydown", { key: "a" }));
-      expect(spy).not.toHaveBeenCalled();
-    });
-  });
-
   describe("bound controls", () => {
     afterEach(clearOverlays);
 
@@ -279,6 +271,17 @@ describe("EnrollSmsComponent", () => {
       expect(fixture.nativeElement.textContent).toContain("Phone number is required");
       expect(fixture.nativeElement.textContent).not.toContain("a leading +");
     });
+  });
+
+  it("marks both the gateway and the phone number as touched when both are empty", () => {
+    component.smsGateway.set("");
+    component.readNumberDynamically.set(false);
+    component.phoneNumber.set("");
+
+    component.markFieldsTouched(basicOptions);
+
+    expect(component.smsGatewayForm().touched()).toBe(true);
+    expect(component.phoneNumberForm().touched()).toBe(true);
   });
 
   it("passes the axe accessibility checks", async () => {

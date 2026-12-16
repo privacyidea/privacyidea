@@ -60,6 +60,7 @@
             <td>
               <button
                 (click)="deleteEntry(key)"
+                [attr.aria-label]="deleteLabel(key)"
                 mat-icon-button>
                 <mat-icon>delete</mat-icon>
               </button>
@@ -107,7 +108,6 @@
 
     <button
       (click)="createNewKey()"
-      [disabled]="!newKeyForm().valid()"
       class="action-button-secondary button-width-m margin-top-16"
       mat-stroked-button>
       <mat-icon>add</mat-icon>

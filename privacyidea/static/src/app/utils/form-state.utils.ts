@@ -17,8 +17,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { afterNextRender, ElementRef, inject, Injector } from "@angular/core";
 import { FieldState, FieldTree, submit } from "@angular/forms/signals";
 import { ErrorStateMatcher } from "@angular/material/core";
+import { NotificationService } from "@services/notification/notification.service";
+import { ERR } from "./form-rules.utils";
 
 /**
  * True when `field` currently has an error of the given kind. Works for every field type
@@ -61,4 +64,91 @@ export function touchAll(form: FieldTree<unknown>): Promise<boolean> {
  */
 export function blurErrorStateMatcher(focused: () => boolean): ErrorStateMatcher {
   return { isErrorState: (control) => !!control && control.invalid && control.touched && !focused() };
+}
+
+const INVALID_CONTROLS = [
+  ".mat-form-field-invalid input:not([type=hidden])",
+  ".mat-form-field-invalid textarea",
+  ".mat-form-field-invalid mat-select",
+  '[aria-invalid="true"]'
+].join(", ");
+
+const SKIPPED_ANCESTORS = "[hidden], [aria-hidden=true], [inert]:not(.mat-expansion-panel-content-wrapper)";
+
+/**
+ * Focuses the first invalid control inside `host` in DOM order and tells whether there was one. The marker is the
+ * class `mat-form-field-invalid`, because `matInput` sets no `aria-invalid` on an empty required field. Disabled and
+ * hidden controls are skipped, and so are inert ones, except in a closed expansion panel: Material makes its content
+ * inert only until the panel opens. A button toggle group is mapped to its tabbable button.
+ * `options` goes to `focus()`, for example `preventScroll` next to a scroll of its own.
+ * A control in an expansion panel that is still opening cannot take the focus yet, because the panel content is
+ * hidden until its transition has started. The focus is then tried again when the first transition in the panel ends.
+ */
+export function focusFirstInvalid(host: HTMLElement, options?: FocusOptions): boolean {
+  const match = Array.from(host.querySelectorAll<HTMLElement>(INVALID_CONTROLS)).find(
+    (element) => !(element as HTMLInputElement).disabled && !element.closest(SKIPPED_ANCESTORS)
+  );
+  // A button toggle group takes no focus itself, its tabbable button does.
+  const target = match?.matches("mat-button-toggle-group")
+    ? (match.querySelector<HTMLElement>('.mat-button-toggle-button[tabindex="0"]') ??
+      match.querySelector<HTMLElement>(".mat-button-toggle-button"))
+    : match;
+  target?.focus(options);
+  const focused = target?.ownerDocument.activeElement;
+  if (target && focused !== target) {
+    // The retry does not take the focus from a control the user has moved to in the meantime.
+    const retry = () => target.ownerDocument.activeElement === focused && target.focus(options);
+    target.closest(".mat-expansion-panel")?.addEventListener("transitionend", retry, { once: true });
+  }
+  return !!target;
+}
+
+/** A target `injectRevealInvalid` touches: a form tree, a callback for hand-bound fields, or nothing. */
+export type RevealTarget = FieldTree<unknown> | (() => void) | null | undefined;
+
+/**
+ * Returns a function that touches every target and then focuses the first invalid field of the calling component.
+ * A form tree is touched with `touchAll`, a callback is called for fields that are bound by hand. Whether the form
+ * may go on stays the caller's decision, so blockers that are no fields stay with the form.
+ * Unless `warning` is false, it also shows a warning. By default it names what the form trees report: only `required`
+ * errors ask to fill in the required fields, only other errors ask to correct the entries, both kinds name both.
+ * A callback hides its fields' errors, so without a `required` error in a form tree the warning names both.
+ */
+export function injectRevealInvalid(
+  options: { warning?: string | false } = {}
+): (...targets: RevealTarget[]) => void {
+  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  const injector = inject(Injector);
+  const notification = inject(NotificationService);
+  return (...targets) => {
+    let missing = false;
+    let invalid = false;
+    let unknown = false;
+    for (const target of targets) {
+      if (!target) {
+        continue;
+      }
+      // A form tree is a function as well. Calling it only reads its state, a callback runs once here.
+      const result: unknown = target();
+      if (typeof (result as FieldState<unknown> | undefined)?.markAsTouched === "function") {
+        void touchAll(target as FieldTree<unknown>);
+        const errors = (result as FieldState<unknown>).errorSummary();
+        missing ||= errors.some((error) => error.kind === ERR.required);
+        invalid ||= errors.some((error) => error.kind !== ERR.required);
+      } else {
+        unknown = true;
+      }
+    }
+    if (options.warning !== false) {
+      notification.warning(
+        options.warning ??
+          (missing && !invalid
+            ? $localize`:@@common.pleaseFillAll:Please fill in all required fields.`
+            : invalid && !missing && !unknown
+              ? $localize`:@@common.pleaseCorrectInvalid:Please correct invalid entries.`
+              : $localize`:@@common.pleaseFillAllOrCorrect:Please fill in all required fields or correct invalid entries.`)
+      );
+    }
+    afterNextRender({ read: () => focusFirstInvalid(host) }, { injector });
+  };
 }

@@ -1524,6 +1524,11 @@ Other information is also removed from the ``detail`` object of the response.
     of the ``detail`` object is still collapsed. See
     :ref:`conditional_access_error_messages_masking`.
 
+.. note:: If privacyIDEA cannot check this policy, for example because the
+    database is not available, it returns the generic message as well, also
+    when the policy is not set. The log then has a warning that names the
+    policy action.
+
 .. versionadded:: 3.13
 
 .. _policy_remember_device:

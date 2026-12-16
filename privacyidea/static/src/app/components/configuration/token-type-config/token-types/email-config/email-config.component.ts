@@ -55,7 +55,9 @@ export class EmailConfigComponent {
   protected readonly ERR = ERR;
   protected readonly hasError = hasError;
   config = input.required<TokenTypeConfigForm>();
-  protected readonly panel = panelCompleteness(this.config, () => EMAIL_KEYS);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(this.config, () => EMAIL_KEYS, this.refusedSaves);
   smtpServers = input.required<string[]>();
   smtpServersListable = input.required<boolean>();
   expanded = input<boolean>(false);

@@ -114,12 +114,29 @@ describe("BlocklistBlockDialogComponent", () => {
     expect(errorTexts()).toEqual(["IP address is required."]);
   });
 
-  it("disables the confirm action while the address is missing", async () => {
-    expect(component.dialogActions()[0].disabled).toBe(true);
+  it("does not close on confirm while the address is missing and closes once it is given", async () => {
+    expect(component.blockForm().valid()).toBe(false);
+    component.onAction("confirm");
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
 
     await typeIp("203.0.113.9");
 
-    expect(component.dialogActions()[0].disabled).toBe(false);
+    expect(component.blockForm().valid()).toBe(true);
+    component.onAction("confirm");
+    expect(dialogRefMock.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps confirm enabled without an address and focuses it on confirm", async () => {
+    const confirm = fixture.debugElement.query(By.css(".pi-dialog-footer .action-button-primary"))
+      .nativeElement as HTMLButtonElement;
+
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    await flush();
+
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+    expect(errorTexts()).toEqual(["IP address is required."]);
+    expect(document.activeElement).toBe(el.querySelector("input:not([type=number]):not([type=radio])"));
   });
 
   it("closes with a trimmed address and a null duration for a permanent block", async () => {
@@ -186,7 +203,7 @@ describe("BlocklistBlockDialogComponent", () => {
     await typeDuration("5");
     expect(durationKinds()).toEqual([]);
     expect(component.blockForm().valid()).toBe(true);
-    expect(component.dialogActions()[0].disabled).toBe(false);
+    expect(component.dialogActions()[0].disabled).toBeFalsy();
   });
 
   it("writes the typed duration as a number to the model and marks it dirty", async () => {
@@ -199,11 +216,13 @@ describe("BlocklistBlockDialogComponent", () => {
     expect(component.blockForm.durationInput().dirty()).toBe(true);
   });
 
-  it("keeps the confirm action disabled for a timed block without a duration", async () => {
+  it("does not close on confirm for a timed block without a duration", async () => {
     await typeIp("203.0.113.9");
     await selectTimed();
 
-    expect(component.dialogActions()[0].disabled).toBe(true);
+    expect(component.blockForm().valid()).toBe(false);
+    component.onAction("confirm");
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
   });
 
   it("renders the duration messages once the field is touched", async () => {

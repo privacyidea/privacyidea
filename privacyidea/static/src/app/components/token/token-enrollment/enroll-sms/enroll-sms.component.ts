@@ -23,6 +23,7 @@ import { MatOption } from "@angular/material/core";
 import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 import { MatSelect } from "@angular/material/select";
+import { RouterLink } from "@angular/router";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { SmsApiPayloadMapper, SmsEnrollmentData } from "@app/mappers/token-api-payload/sms-token-api-payload.mapper";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -32,7 +33,6 @@ import {
 } from "@components/token/token-enrollment/enroll-token-base";
 import { SMS_GATEWAY } from "@constants/token.constants";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { SmsGatewayService, SmsGatewayServiceInterface } from "@services/sms-gateway/sms-gateway.service";
 import { SystemService, SystemServiceInterface } from "@services/system/system.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
@@ -56,6 +56,7 @@ export interface SmsEnrollmentOptions extends TokenEnrollmentData {
   selector: "app-enroll-sms",
   standalone: true,
   imports: [
+    RouterLink,
     MatCheckbox,
     MatFormField,
     MatInput,
@@ -76,7 +77,6 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   protected readonly systemService: SystemServiceInterface = inject(SystemService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly smsGatewayService: SmsGatewayServiceInterface = inject(SmsGatewayService);
 
   enrollmentData = input<SmsEnrollmentData>();
@@ -162,12 +162,13 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
   }
 
   buildEnrollmentArgs(basicOptions: TokenEnrollmentData): EnrollmentArgs<SmsEnrollmentData> | null {
-    if (!this.smsGatewayForm().valid()) {
+    const gatewayInvalid = !this.smsGatewayForm().valid();
+    const phoneInvalid = !this.readNumberDynamically() && !this.phoneNumberForm().valid();
+    if (gatewayInvalid || phoneInvalid) {
       this.smsGatewayForm().markAsTouched();
-      return null;
-    }
-    if (!this.readNumberDynamically() && !this.phoneNumberForm().valid()) {
-      this.phoneNumberForm().markAsTouched();
+      if (phoneInvalid) {
+        this.phoneNumberForm().markAsTouched();
+      }
       return null;
     }
     const enrollmentData: SmsEnrollmentOptions = {
@@ -185,13 +186,5 @@ export class EnrollSmsComponent extends EnrollTokenBase<SmsEnrollmentData> imple
     };
   }
 
-  goToSmsConfig() {
-    this.contentService.router.navigate([ROUTE_PATHS.CONFIGURATION_TOKENTYPES], { fragment: "sms" });
-  }
-
-  onSmsConfigKeydown(event: KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      this.goToSmsConfig();
-    }
-  }
+  protected readonly tokenTypesLink = [ROUTE_PATHS.CONFIGURATION_TOKENTYPES];
 }
