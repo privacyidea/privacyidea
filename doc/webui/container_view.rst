@@ -260,9 +260,10 @@ Setting a template as default will remove the default setting from the previous 
 
 **Tokens**
 
-In this section, all tokens of the template are listed by their token type. Expanding a token shows its settings. At
-the top are the checkboxes *Assign to user* and *Change PIN on first use* and the delete button, below them the token
-type specific enroll options. The checkbox *Assign to user* assigns the token to the user of the container.
+In this section, all tokens of the template are listed by their token type. Expanding a token shows its settings: the
+description of the token type with the delete button beside it, the token type specific enroll options and below them
+the checkboxes *Assign to user* and *Change PIN on first use*.
+The checkbox *Assign to user* assigns the token to the user of the container.
 It is only relevant for admins. Users are always assigned to the tokens they enroll. *Change PIN on first use* requires
 the user to change the PIN of the token on first use. If it is not selected, the policy
 :ref:`policy_change_pin_first_use` still applies when an administrator creates the container, see
