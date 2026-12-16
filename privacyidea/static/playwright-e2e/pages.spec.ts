@@ -88,6 +88,9 @@ const tierWidths = (page: Page) =>
 
 const isTable = (name: string) => TABLE_PAGES.some((r) => r.name === name);
 
+// Pages whose secondary toolbar is checked as a navigation landmark of its own, named after the section.
+const SECTION_NAV_LABELS: Record<string, string> = { tokens: "Token", audit: "Audit" };
+
 for (const route of ALL_PAGES) {
   test.describe(`page: ${route.name}`, () => {
     // One worker runs the page's tests in turn, so they share the one load; a failure only costs a reload.
@@ -112,6 +115,13 @@ for (const route of ALL_PAGES) {
       expect((await page.title()).trim()).not.toBe("");
       expect(await page.locator("main, [role='main']").count(), "one main landmark").toBe(1);
       expect(await page.locator("nav, [role='navigation']").count()).toBeGreaterThan(0);
+    });
+
+    test("the main navigation and the section navigation are separate named landmarks", async () => {
+      const sectionLabel = SECTION_NAV_LABELS[route.name];
+      test.skip(!sectionLabel, "the section navigation is checked on a sample of pages");
+      await expect(page.getByRole("navigation", { name: "Main navigation", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: sectionLabel, exact: true })).toBeVisible();
     });
 
     test("the table has a name and its sortable headers say how they are sorted", async () => {
