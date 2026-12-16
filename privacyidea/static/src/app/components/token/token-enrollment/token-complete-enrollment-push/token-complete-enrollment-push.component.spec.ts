@@ -54,10 +54,13 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
 
   const setup = (
     poll: Observable<PiResponse<Tokens>> = NEVER,
-    options: { response?: EnrollmentResponse; reopened?: boolean } = {}
+    options: { response?: EnrollmentResponse; reopened?: boolean; wizard?: boolean; qrCode?: boolean } = {}
   ) => {
     TestBed.resetTestingModule();
-    host = mockEnrollmentStepHost({ tokenType: "push", response: options.response ?? initResponse() }, options);
+    host = mockEnrollmentStepHost(
+      { tokenType: "push", response: options.response ?? initResponse(), wizard: options.wizard },
+      options
+    );
     TestBed.configureTestingModule({
       imports: [TokenCompleteEnrollmentPushComponent],
       providers: [
@@ -67,6 +70,10 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
         host.provider
       ]
     });
+    if (options.qrCode) {
+      const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+      authService.authData.set({ ...authService.authData()!, qr_image_android: "data:image/png;base64,AAA" });
+    }
     tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
     notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     tokenService.pollTokenRolloutState.mockReturnValue(poll);
@@ -92,6 +99,15 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
     expect(element.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,QR");
     expect(element.textContent).toContain("Please scan the QR code with the privacyIDEA Authenticator App");
     expect(element.querySelector("a")).toBeTruthy();
+  });
+
+  it.each([
+    [false, true],
+    [true, false]
+  ])("offers the authenticator app panel only outside of the wizard (wizard %s)", (wizard, offered) => {
+    const element: HTMLElement = setup(NEVER, { wizard, qrCode: true }).nativeElement;
+
+    expect(element.querySelector("app-authenticator-app-panel") !== null).toBe(offered);
   });
 
   it("gives the user time to scan before the first poll, but checks at once after a reopen", () => {

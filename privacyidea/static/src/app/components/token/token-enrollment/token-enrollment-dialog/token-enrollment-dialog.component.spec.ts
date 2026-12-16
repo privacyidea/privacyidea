@@ -438,12 +438,36 @@ describe("TokenEnrollmentDialogComponent", () => {
       expect(panel()).toBeNull();
     });
 
-    it("shows it in the wizard flow too", () => {
-      withQrCode();
-      openEnrolled("totp", { wizard: true });
+    const flushWizardRequests = () =>
       TestBed.inject(HttpTestingController)
         .match(() => true)
         .forEach((request) => request.flush(""));
+
+    it.each(["hotp", "totp", "push"])("shows no panel in the wizard flow for %s", (tokenType) => {
+      withQrCode();
+      // The wizard shows its own, reduced success step.
+      options.successStep = () => TokenEnrollmentSuccessWizardComponent;
+      if (tokenType === "push") {
+        open(
+          response({ rollout_state: "clientwait", pushurl: tokenQr }),
+          { tokenType, wizard: true },
+          { kind: "push" }
+        );
+      } else {
+        openEnrolled(tokenType, { wizard: true });
+      }
+      flushWizardRequests();
+
+      expect(
+        harness.element.querySelector("app-token-enrollment-data, app-token-complete-enrollment-push")
+      ).not.toBeNull();
+      expect(panel()).toBeNull();
+      expect(qrCodes()).toBeNull();
+    });
+
+    it("keeps the panel in the dialog of the normal flow", () => {
+      withQrCode();
+      openEnrolled("hotp", { wizard: false });
 
       expect(panel()).not.toBeNull();
     });

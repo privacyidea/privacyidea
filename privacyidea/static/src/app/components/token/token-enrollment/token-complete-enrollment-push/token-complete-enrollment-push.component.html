@@ -32,7 +32,9 @@
         configured endpoint. Please note, that your smartphone needs internet access during the authentication
         process.</p
       >
-      <app-authenticator-app-panel tokenType="push" />
+      @if (!wizard) {
+        <app-authenticator-app-panel tokenType="push" />
+      }
     </div>
   </div>
 }

@@ -54,7 +54,7 @@
         [otpKeyHex]="enrolledData().otpkey?.value ?? ''"
         [otpKeyBase32]="enrolledData().otpkey?.value_b32 ?? ''" />
     }
-    @if (showQRCode() && qrCode()) {
+    @if (showQRCode() && qrCode() && !compact()) {
       <app-authenticator-app-panel [tokenType]="tokenType()" />
     }
     @if (tokenType() === "tiqr") {

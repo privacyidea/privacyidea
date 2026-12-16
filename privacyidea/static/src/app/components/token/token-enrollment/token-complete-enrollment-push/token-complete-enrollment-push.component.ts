@@ -41,6 +41,8 @@ export class TokenCompleteEnrollmentPushComponent extends EnrollmentStep {
   override readonly deleteWarning = $localize`:@@token.pushDeletedAfterScan:The token is deleted even if the QR code was already scanned.`;
 
   protected readonly detail = this.data.response?.detail;
+  // The token wizard does not offer the authenticator apps.
+  protected readonly wizard = this.data.wizard ?? false;
 
   constructor() {
     super();
