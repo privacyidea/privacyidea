@@ -125,14 +125,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   private readonly router = inject(Router);
 
   readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "tokentype", "active", "username");
-  // Width tier of each data column (see the col-width-* classes in styles.scss). In this table the stylesheet narrows
-  // the s columns, so that they and the 118px actions column fill the l card.
-  readonly columnWidths: Record<string, "s" | "m" | "l" | "xl"> = {
-    serial: "s",
-    tokentype: "s",
-    active: "s",
-    username: "s"
-  };
   readonly columnKeys = [...this.tableUtilsService.getColumnKeys(this.columnsKeyMap)];
   displayedColumns: string[] = [...this.columnKeys, "actions"];
   pageSize = 5;

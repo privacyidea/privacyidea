@@ -91,7 +91,7 @@
     </div>
 
     @if (tableState.showTable()) {
-      <div class="responsive-flex-row-1580">
+      <div class="container-details-token-table-scroll">
         <table
           [dataSource]="dataSource()"
           aria-label="Token of Container Data Table"
@@ -102,7 +102,6 @@
             <ng-container [matColumnDef]="column.key">
               <th
                 *matHeaderCellDef
-                [ngClass]="'col-width-' + columnWidths[column.key]"
                 mat-header-cell>
                 <div class="flex ali-center">
                   {{ column.label }}
@@ -120,7 +119,6 @@
               </th>
               <td
                 *matCellDef="let element"
-                [ngClass]="'col-width-' + columnWidths[column.key]"
                 mat-cell>
                 <div
                   appScrollFocusable

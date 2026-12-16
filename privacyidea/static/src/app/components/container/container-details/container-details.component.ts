@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { NgTemplateOutlet } from "@angular/common";
 import {
   Component,
   computed,
@@ -83,6 +84,7 @@ const containerUserDetailsKeyMap = [
   selector: "app-container-details",
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     DetailsNotFoundComponent,
     StickyHeaderDirective,
     DetailsInfoCardComponent,
