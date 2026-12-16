@@ -243,14 +243,87 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(header().querySelector("app-container-details-token-actions")).toBeNull();
   });
 
+  describe("getting tokens into the container", () => {
+    const grant = (rights: string[], canEnroll: boolean) => {
+      const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+      auth.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights });
+      auth.tokenEnrollmentAllowed.mockReturnValue(canEnroll);
+    };
+    const showTokens = (tokens: ContainerDetailToken[]) => {
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource(tokens));
+      fixture.detectChanges();
+    };
+    const buttonLabels = (selector: string): string[] =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(`${selector} button`)).map(
+        (button) => button.textContent?.trim() ?? ""
+      );
+    const panel = (): HTMLElement => fixture.nativeElement.querySelector("app-table-state");
+
+    it("offers Enroll Token and Add Tokens in the card header while the container holds tokens", () => {
+      grant(["container_list", "container_add_token"], true);
+      showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+
+      expect(buttonLabels(".details-card-actions")).toEqual(
+        expect.arrayContaining([expect.stringContaining("Enroll Token"), expect.stringContaining("Add Tokens")])
+      );
+      expect(panel()).toBeNull();
+    });
+
+    it("offers Enroll Token and Add Tokens in the empty panel, not in the card header, without tokens", () => {
+      grant(["container_list", "container_add_token"], true);
+      showTokens([]);
+
+      expect(buttonLabels(".details-card-actions")).toEqual([]);
+      expect(buttonLabels(".table-state-actions")).toEqual([
+        expect.stringContaining("Enroll Token"),
+        expect.stringContaining("Add Tokens")
+      ]);
+      expect(panel().querySelector(".table-state-icon")!.textContent!.trim()).toBe("remove_moderator");
+    });
+
+    it.each<{ name: string; rights: string[]; canEnroll: boolean; hint: string }>([
+      {
+        name: "enroll and add",
+        rights: ["container_list", "container_add_token"],
+        canEnroll: true,
+        hint: "Enroll a new token in this container, or add an existing one."
+      },
+      {
+        name: "only enroll",
+        rights: ["container_list"],
+        canEnroll: true,
+        hint: "Enroll a new token in this container."
+      },
+      {
+        name: "only add",
+        rights: ["container_list", "container_add_token"],
+        canEnroll: false,
+        hint: "Add an existing token to this container."
+      }
+    ])("names in the empty panel what the user may do: $name", ({ rights, canEnroll, hint }) => {
+      grant(rights, canEnroll);
+      showTokens([]);
+
+      expect(panel().querySelector(".table-state-hint")!.textContent!.trim()).toBe(hint);
+    });
+
+    it("shows no hint when the user may neither enroll nor add", () => {
+      grant(["container_list"], false);
+      showTokens([]);
+
+      expect(panel().querySelector(".table-state-hint")).toBeNull();
+      expect(buttonLabels(".table-state-actions")).toEqual([]);
+    });
+  });
+
   describe("enrolling a token", () => {
     const enrollButton = (): HTMLButtonElement | undefined =>
-      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".details-card-actions button")).find(
-        (button) => button.textContent?.includes("Enroll Token")
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((button) =>
+        button.textContent?.includes("Enroll Token")
       );
 
     it.each<{ allowed: boolean }>([{ allowed: true }, { allowed: false }])(
-      "offers Enroll Token in the card header when enrolling is allowed: $allowed",
+      "offers Enroll Token when enrolling is allowed: $allowed",
       ({ allowed }) => {
         (TestBed.inject(AuthService) as unknown as MockAuthService).tokenEnrollmentAllowed.mockReturnValue(allowed);
         fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
@@ -272,8 +345,8 @@ describe("ContainerDetailsTokenTableComponent", () => {
 
   describe("adding tokens", () => {
     const addButton = (): HTMLButtonElement | undefined =>
-      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".details-card-actions button")).find(
-        (button) => button.textContent?.includes("Add Tokens")
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((button) =>
+        button.textContent?.includes("Add Tokens")
       );
     const grant = (rights: string[]) => {
       (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
@@ -290,15 +363,6 @@ describe("ContainerDetailsTokenTableComponent", () => {
       grant(rights);
 
       expect(addButton() !== undefined).toBe(shown);
-    });
-
-    it("offers Add Tokens while the container holds no token", () => {
-      grant(["container_list", "container_add_token"]);
-      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
-      fixture.detectChanges();
-
-      expect(component.tableState.showTable()).toBe(false);
-      expect(addButton()).toBeDefined();
     });
 
     it("adds the chosen tokens in one request and reloads the container and the token list", async () => {

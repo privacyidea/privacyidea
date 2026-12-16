@@ -16,33 +16,39 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<ng-template #enrollAction>
+  @if (authService.tokenEnrollmentAllowed()) {
+    <button
+      (click)="enrollTokenInContainer()"
+      class="action-button-primary"
+      mat-stroked-button>
+      <mat-icon>add_moderator</mat-icon>
+      <span i18n="@@common.enrollToken">Enroll Token</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #addAction>
+  @if (authService.actionAllowed("container_add_token")) {
+    <button
+      (click)="openAddTokensDialog()"
+      class="action-button-secondary"
+      mat-stroked-button>
+      <mat-icon>add_circle_outline</mat-icon>
+      <span i18n="@@container.addTokens">Add Tokens</span>
+    </button>
+  }
+</ng-template>
+
 <app-details-card
   title="Tokens in Container"
   i18n-title="@@container.tokensContainer">
   <ng-container ngProjectAs="[cardActions]">
-    @if (authService.tokenEnrollmentAllowed()) {
-      <button
-        (click)="enrollTokenInContainer()"
-        class="action-button-primary"
-        mat-stroked-button>
-        <span class="icon-badge">
-          <mat-icon class="icon-badge-pad-3">shield</mat-icon>
-          <mat-icon class="icon-badge-overlay icon-badge-bold">add</mat-icon>
-        </span>
-        <span i18n="@@common.enrollToken">Enroll Token</span>
-      </button>
-    }
-    @if (authService.actionAllowed("container_add_token")) {
-      <button
-        (click)="openAddTokensDialog()"
-        class="action-button-secondary"
-        mat-stroked-button>
-        <mat-icon>add_circle_outline</mat-icon>
-        <span i18n="@@container.addTokens">Add Tokens</span>
-      </button>
-    }
-    <!-- The actions menu operates on existing tokens, so it goes away with the table. -->
+    <!-- Without rows the state panel offers enroll and add, so they show once; the actions menu operates on
+         existing tokens. -->
     @if (tableState.showTable()) {
+      <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
+      <ng-container *ngTemplateOutlet="addAction"></ng-container>
       <app-container-details-token-actions
         [containerSerial]="containerSerial()"
         [user]="assignedUser()"
@@ -237,23 +243,28 @@
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
               <app-table-state
+                [hint]="emptyHint()"
                 [status]="tableState.rowStatus()"
                 [table]="tableState"
                 heading="No tokens in this container"
-                hint="Add a token to this container to see it here."
                 i18n-heading="@@container.noTokensContainer"
-                i18n-hint="@@container.addTokenContainerHint" />
+                icon="remove_moderator" />
             </td>
           </tr>
         </table>
       </div>
     } @else {
       <app-table-state
+        [hint]="emptyHint()"
         [table]="tableState"
         heading="No tokens in this container"
-        hint="Add a token to this container to see it here."
         i18n-heading="@@container.noTokensContainer"
-        i18n-hint="@@container.addTokenContainerHint" />
+        icon="remove_moderator">
+        <div class="table-state-actions">
+          <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
+          <ng-container *ngTemplateOutlet="addAction"></ng-container>
+        </div>
+      </app-table-state>
     }
   </div>
 </app-details-card>

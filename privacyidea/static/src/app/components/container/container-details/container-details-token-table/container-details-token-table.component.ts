@@ -18,7 +18,7 @@
  **/
 
 import { Router, RouterLink } from "@angular/router";
-import { NgClass } from "@angular/common";
+import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
   AfterViewInit,
   Component,
@@ -83,6 +83,7 @@ interface ContainerDetailTokenData {
 @Component({
   selector: "app-container-details-token-table",
   imports: [
+    NgTemplateOutlet,
     DetailsCardComponent,
     TruncationTooltipDirective,
     TokenActiveToggleComponent,
@@ -299,6 +300,22 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
 
     this.containerTokenData().filter = "";
   }
+
+  // Both ways out of the empty state are rights-gated, so the hint only offers the ones the user has.
+  readonly emptyHint = computed(() => {
+    const canEnroll = this.authService.tokenEnrollmentAllowed();
+    const canAdd = this.authService.actionAllowed("container_add_token");
+    if (canEnroll && canAdd) {
+      return $localize`:@@container.enrollOrAddTokenHint:Enroll a new token in this container, or add an existing one.`;
+    }
+    if (canEnroll) {
+      return $localize`:@@container.enrollTokenOnlyHint:Enroll a new token in this container.`;
+    }
+    if (canAdd) {
+      return $localize`:@@container.addExistingTokenHint:Add an existing token to this container.`;
+    }
+    return "";
+  });
 
   enrollTokenInContainer(): void {
     this.containerService.selectedContainerSerial.set(this.containerSerial());
