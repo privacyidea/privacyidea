@@ -50,6 +50,9 @@ describe("AuthenticatorAppPanelComponent", () => {
     expect(panel()!.classList).not.toContain("mat-expanded");
     expect(panel()!.querySelector("mat-expansion-panel-header")!.textContent).toContain("No authenticator app yet?");
     expect(panel()!.querySelector("app-authenticator-app-qr-codes img")).not.toBeNull();
+    expect(panel()!.querySelector(".mat-expansion-panel-content p")!.textContent).toContain(
+      "Scan a QR code with your phone or open a link"
+    );
   });
 
   it("is not there for other token types", () => {

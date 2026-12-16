@@ -17,21 +17,47 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 @if (qrCodes().length > 0) {
+  <p
+    class="authenticator-app-qr-intro"
+    i18n="@@authenticatorAppQr.intro"
+    >Scan a QR code with your phone or open a link to get the authenticator app.</p
+  >
   <div class="authenticator-app-qr-codes">
     @for (qrCode of qrCodes(); track qrCode.store) {
       <figure class="authenticator-app-qr-code">
-        <figcaption class="authenticator-app-qr-caption">{{ qrCode.label }}</figcaption>
-        <a
-          class="authenticator-app-qr-link"
-          [attr.href]="qrCode.url"
-          rel="noopener noreferrer"
-          target="_blank">
-          <img
-            [src]="qrCode.image"
-            [alt]="qrCode.alt"
-            [height]="size()"
-            [width]="size()" />
-        </a>
+        <figcaption class="authenticator-app-qr-caption">
+          @if (qrCode.label) {
+            <span class="authenticator-app-qr-label">{{ qrCode.label }}</span>
+          }
+          @if (qrCode.url) {
+            <a
+              class="authenticator-app-qr-link"
+              [attr.href]="qrCode.url"
+              rel="noopener noreferrer"
+              target="_blank">
+              @if (qrCode.icon) {
+                <mat-icon aria-hidden="true">{{ qrCode.icon }}</mat-icon>
+              }
+              <span>{{ qrCode.linkText }}</span>
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>
+              <span
+                class="visually-hidden"
+                i18n="@@authenticatorAppQr.opensInNewTab"
+                >(opens in a new tab)</span
+              >
+            </a>
+          } @else if (qrCode.icon) {
+            <span class="authenticator-app-qr-link-text">
+              <mat-icon aria-hidden="true">{{ qrCode.icon }}</mat-icon>
+              <span>{{ qrCode.linkText }}</span>
+            </span>
+          }
+        </figcaption>
+        <img
+          [src]="qrCode.image"
+          [alt]="qrCode.alt"
+          [height]="size()"
+          [width]="size()" />
       </figure>
     }
   </div>
