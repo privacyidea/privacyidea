@@ -41,14 +41,16 @@ import { FocusAfterRowRemovalDirective } from "./focus-after-row-removal.directi
         @for (row of rows(); track row) {
           <tr mat-row>
             <td
-              ><span [id]="'text-' + row">Text {{ row }}</span
-              ><button
-                type="button"
-                [id]="'remove-' + row"
-                (click)="remove(row)"
-                >Remove {{ row }}</button
-              ></td
-            >
+              ><span [id]="'text-' + row">Text {{ row }}</span>
+              @if (!row.startsWith("missing")) {
+                <button
+                  type="button"
+                  [id]="'remove-' + row"
+                  (click)="remove(row)"
+                  >Remove {{ row }}</button
+                >
+              }
+            </td>
           </tr>
         }
       </tbody>
@@ -106,6 +108,31 @@ describe("FocusAfterRowRemovalDirective", () => {
 
   it("focuses the table when the only row is removed and no row is left", () => {
     fixture.componentInstance.rows.set(["A"]);
+    fixture.detectChanges();
+
+    removeViaKeyboardFocus("A");
+    expect(document.activeElement).toBe(host().querySelector("table"));
+  });
+
+  it("moves the focus to the next row with a control when the row in the removed row's place has none", () => {
+    button("remove-A").focus();
+    button("remove-A").click();
+    fixture.componentInstance.rows.set(["missing-A", "B", "C"]);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(button("remove-B"));
+  });
+
+  it("moves the focus to the previous row with a control when no later row has one", () => {
+    fixture.componentInstance.rows.set(["A", "B", "missing-C"]);
+    fixture.detectChanges();
+
+    removeViaKeyboardFocus("B");
+    expect(document.activeElement).toBe(button("remove-A"));
+  });
+
+  it("focuses the table when none of the remaining rows has a control", () => {
+    fixture.componentInstance.rows.set(["A", "missing-B"]);
     fixture.detectChanges();
 
     removeViaKeyboardFocus("A");
