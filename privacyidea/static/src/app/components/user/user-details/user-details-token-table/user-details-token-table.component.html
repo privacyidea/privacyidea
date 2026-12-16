@@ -19,9 +19,11 @@
 <div class="user-details-token-table-layout">
   <div class="flex-column">
     <div class="details-header">
-      <h4 i18n="@@user.tokensUser">Tokens of User</h4>
-      <h4 class="username-header">&nbsp;{{ userService.detailsUser().username }}</h4>
-      <h4>:</h4>
+      <h2 class="details-section-title">
+        <span i18n="@@user.tokensUser">Tokens of User</span>&ngsp;<span class="username-header">{{
+          userService.detailsUser().username
+        }}</span>:
+      </h2>
     </div>
     <!-- With rows present the enroll action heads the bulk actions, which need a selection; with none
          it moves into the state panel instead, so the way out of the empty state sits with the message. -->
@@ -206,6 +208,7 @@
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
               <app-table-state
+                [headingLevel]="3"
                 [status]="tableState.rowStatus()"
                 [table]="tableState"
                 heading="No tokens assigned to this user"
@@ -219,6 +222,7 @@
       <ng-container *ngTemplateOutlet="assignAction() ?? null"></ng-container>
     } @else {
       <app-table-state
+        [headingLevel]="3"
         [hint]="emptyHint()"
         [table]="tableState"
         heading="No tokens assigned to this user"

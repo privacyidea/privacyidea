@@ -36,11 +36,7 @@
   @if (info(); as info) {
     <dl class="info-grid">
       @for (key of visibleKeys(info); track key; let index = $index) {
-        <dt
-          [id]="keyId(index)"
-          class="info-key"
-          >{{ key }}:</dt
-        >
+        <dt class="info-key"><span [id]="keyId(index)">{{ key }}</span>:</dt>
         <dd class="info-value">
           @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
             <div class="info-edit-row">
