@@ -216,13 +216,15 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(header.querySelectorAll("input, button, a, select, textarea, [role=button], [tabindex]").length).toBe(0);
     });
 
-    it("puts the checkboxes and the delete button in the panel body", () => {
+    it("puts the delete button beside the description and the checkboxes below the token type form", () => {
       fixture.detectChanges();
 
-      const actions = fixture.nativeElement.querySelector(".token-actions");
-      expect(actions.closest(".mat-expansion-panel-body")).toBeTruthy();
-      expect(actions.querySelectorAll("input[type=checkbox]").length).toBe(2);
-      expect(actions.querySelector("button[aria-label='Remove Token']")).toBeTruthy();
+      const well: HTMLElement = fixture.nativeElement.querySelector(".mat-expansion-panel-body .expansion-well");
+      const [intro, typeSwitch, flags] = Array.from(well.children);
+      expect(intro.querySelector(".token-description")?.textContent).toContain("HOTP");
+      expect(intro.querySelector("button[aria-label='Remove Token']")).toBeTruthy();
+      expect(typeSwitch.tagName.toLowerCase()).toBe("app-enroll-token-type-switch");
+      expect(flags.querySelectorAll("input[type=checkbox]").length).toBe(2);
     });
 
     it("shows only the token type in the header while the flags are set", () => {
@@ -237,13 +239,17 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(header.textContent.trim()).toBe("hotp");
     });
 
-    it("passes the axe accessibility checks while the panel is open", async () => {
-      fixture.detectChanges();
-      fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.open();
-      fixture.detectChanges();
+    it(
+      "passes the axe accessibility checks while the panel is open",
+      async () => {
+        fixture.detectChanges();
+        fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.open();
+        fixture.detectChanges();
 
-      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-    }, AXE_TIMEOUT);
+        expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+      },
+      AXE_TIMEOUT
+    );
 
     it("getCurrentPayload falls back to the input payload (with template flags) when no strategy is available", () => {
       fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", description: "x" });
