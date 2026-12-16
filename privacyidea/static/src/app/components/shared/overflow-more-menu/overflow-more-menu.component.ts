@@ -47,23 +47,29 @@ export class OverflowMoreMenuComponent implements OnChanges {
   // The item that had focus last, so focus can go to its original when the menu closes under it.
   private lastFocused: OverflowNavItem | null = null;
 
-  // When every original fits again the menu has nothing left to show, so an open menu closes. This runs on the input
-  // change itself, an explicit hook rather than an effect, because closing the menu and moving focus are one step that
-  // belongs to the moment the items run out.
+  // When every original fits again the menu has nothing left to show, so an open menu closes. It also closes when the
+  // original of the focused item fits again while others still overflow, since that item's button goes. This runs on
+  // the input change itself, an explicit hook rather than an effect, because closing the menu and moving focus are one
+  // step that belongs to that moment.
   ngOnChanges(changes: SimpleChanges): void {
     const change = changes["items"];
     // On the first change the view, and with it the trigger, does not exist yet, and no menu can be open.
-    if (!change || change.firstChange || this.items().length > 0) return;
+    if (!change || change.firstChange) return;
     const trigger = this.menuTrigger();
     if (!trigger.menuOpen) return;
-    const previous = (change.previousValue as OverflowNavItem[] | undefined) ?? [];
     const panelId = trigger.menu?.panelId;
     const panel = panelId ? document.getElementById(panelId) : null;
     const focusWasInPanel = !!panel && panel.contains(document.activeElement);
+    const current = this.items();
+    // Some items are left: close only when the item that has focus is among the removed ones, since its button goes.
+    const lastFocused = this.lastFocused;
+    const focusedGone = focusWasInPanel && !!lastFocused && !current.some((i) => i.element === lastFocused.element);
+    if (current.length > 0 && !focusedGone) return;
+    const previous = (change.previousValue as OverflowNavItem[] | undefined) ?? [];
     trigger.closeMenu();
     if (focusWasInPanel) {
       // The originals show again: focus goes to the one whose item had focus, else to the first of them.
-      const target = this.lastFocused?.element ?? previous[0]?.element;
+      const target = lastFocused?.element ?? previous[0]?.element;
       target?.focus();
     }
     this.lastFocused = null;

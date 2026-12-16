@@ -309,6 +309,37 @@ describe("OverflowMoreMenuComponent", () => {
     });
   });
 
+  describe("when the original of the focused item fits again", () => {
+    it("closes the menu and moves focus to that original while other items still overflow", async () => {
+      const { menu } = await setup(originals.map((el) => toItem(el)));
+      await menu.open();
+      const items = await menu.getItems();
+      await items[0].focus();
+      expect(await items[0].isFocused()).toBe(true);
+      await setItems(originals.slice(1).map((el) => toItem(el)));
+      expect(await menu.isOpen()).toBe(false);
+      expect(trigger().getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(originals[0]);
+    });
+
+    it("keeps the menu open when focus is not in the panel, even if the last focused item goes", async () => {
+      const { menu } = await setup(originals.map((el) => toItem(el)));
+      await menu.open();
+      const items = await menu.getItems();
+      await items[0].focus();
+      expect(await items[0].isFocused()).toBe(true);
+      // Focus then leaves the panel for the trigger, while the item focused last is still remembered.
+      trigger().focus();
+      expect(document.activeElement).toBe(trigger());
+      expect(panel()?.contains(document.activeElement)).toBe(false);
+      await setItems([toItem(originals[3])]);
+      expect(await menu.isOpen()).toBe(true);
+      expect(trigger().getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(trigger());
+    });
+  });
+
   describe("keyboard", () => {
     it.each(["Enter", " "])("opens the menu with %p and focuses the first item", async (key) => {
       await setup(originals.map((el) => toItem(el)));
