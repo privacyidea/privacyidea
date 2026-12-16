@@ -29,7 +29,15 @@
  */
 const { getTemplateParserServices } = require("@angular-eslint/utils");
 
-const ICON_BUTTON_ATTRIBUTES = new Set(["mat-icon-button", "maticonbutton", "mat-mini-fab", "matminifab"]);
+// Floating action buttons count too: an extended fab without text shows only its icon.
+const ICON_BUTTON_ATTRIBUTES = new Set([
+  "mat-icon-button",
+  "maticonbutton",
+  "mat-mini-fab",
+  "matminifab",
+  "mat-fab",
+  "matfab"
+]);
 const NAME_ATTRIBUTES = new Set(["aria-label", "aria-labelledby"]);
 
 const attributeNames = (node) =>
@@ -75,7 +83,7 @@ const rule = {
     type: "problem",
     docs: {
       description:
-        "[Accessibility] Icon buttons (mat-icon-button, mat-mini-fab) need an aria-label, aria-labelledby or " +
+        "[Accessibility] Icon buttons (mat-icon-button, mat-mini-fab, mat-fab) need an aria-label, aria-labelledby or " +
         "text besides their icon; a matTooltip does not name them"
     },
     schema: [],

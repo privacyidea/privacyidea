@@ -42,7 +42,9 @@ ruleTester.run("icon-button-name", plugin.rules["icon-button-name"], {
     `<button mat-icon-button><mat-icon>delete</mat-icon><span [attr.aria-hidden]="hidden">Delete</span></button>`,
     `<button mat-icon-button><ng-content /></button>`,
     `<button mat-flat-button><mat-icon>add</mat-icon></button>`,
-    `<button mat-icon-button>Close</button>`
+    `<button mat-icon-button>Close</button>`,
+    `<button mat-fab extended><mat-icon>filter_alt</mat-icon>{{ option.label }}</button>`,
+    `<button matFab extended><span>Log In</span><mat-icon>login</mat-icon></button>`
   ],
   invalid: [
     {
@@ -55,6 +57,8 @@ ruleTester.run("icon-button-name", plugin.rules["icon-button-name"], {
     { code: `<button mat-icon-button matTooltip="Delete"><mat-icon>delete</mat-icon></button>`, errors: missingName },
     { code: `<a mat-mini-fab routerLink="/x"><mat-icon>add</mat-icon></a>`, errors: missingName },
     { code: `<button matMiniFab><mat-icon>add</mat-icon></button>`, errors: missingName },
+    { code: `<button mat-fab extended><mat-icon>expand_more</mat-icon></button>`, errors: missingName },
+    { code: `<a matFab routerLink="/x"><mat-icon>add</mat-icon></a>`, errors: missingName },
     {
       code: `<button mat-icon-button>@if (a) {<mat-icon>a</mat-icon>} @else {<mat-icon>b</mat-icon>}</button>`,
       errors: missingName

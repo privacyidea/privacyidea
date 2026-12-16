@@ -5,8 +5,9 @@
 The WebUI aims at WCAG 2.2 Level A. These rules cover the mistakes that come up most often in the templates.
 
 **Name every control; a tooltip is not a name.** A button that shows only an icon (`mat-icon-button`,
-`mat-mini-fab`) needs an `aria-label`. `matTooltip` only describes the button (`aria-describedby`); a screen reader still
-announces it as "button" without a name. Give the button the tooltip text as its `aria-label`, with the same i18n id:
+`mat-mini-fab`, a `mat-fab` without text) needs an `aria-label`. `matTooltip` only describes the button
+(`aria-describedby`); a screen reader still announces it as "button" without a name. Give the button the tooltip text
+as its `aria-label`, with the same i18n id:
 
 ```html
 <button
