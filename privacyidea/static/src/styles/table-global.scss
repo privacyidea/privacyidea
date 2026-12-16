@@ -586,10 +586,16 @@ app-details-card .details-header {
 }
 
 app-details-card .details-header {
+  h2,
   h3,
   h4 {
     margin: 0;
   }
+}
+
+// A card's own section heading (an h2, beside the cards' titles) at the size of the card titles.
+.details-section-title {
+  font-size: 1em;
 }
 
 .details-cards-column {
@@ -688,7 +694,9 @@ app-details-card .details-header {
   }
 }
 
+// An h2 below the page's hidden h1, at the size of an h3.
 .selfservice-paginator-label {
+  font-size: 1.17em;
   flex: 1;
   margin-right: 16px;
 }

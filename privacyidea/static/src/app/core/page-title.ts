@@ -20,10 +20,11 @@
 import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { inject, Injectable, signal } from "@angular/core";
 import { Title } from "@angular/platform-browser";
-import { RouterStateSnapshot, TitleStrategy } from "@angular/router";
+import { ActivatedRouteSnapshot, RouterStateSnapshot, TitleStrategy } from "@angular/router";
+import { OWN_HEADING } from "./route-titles";
 
 /**
- * Names the page for whoever cannot see it: the document title, a heading the page itself does not draw, and a
+ * Names the page for whoever cannot see it: the document title, a heading for a page that does not draw its own, and a
  * polite announcement when the page changes (the page does not reload, so nothing else tells a screen reader that it
  * moved). The name is the `title` of the activated route.
  */
@@ -35,6 +36,8 @@ export class PageTitleStrategy extends TitleStrategy {
 
   // The page's name, for the heading the app shell renders.
   readonly heading = signal("");
+  // Whether the page renders its own visible h1 in place of the shell's hidden one.
+  readonly pageHasOwnHeading = signal(false);
   private path = "";
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
@@ -44,10 +47,17 @@ export class PageTitleStrategy extends TitleStrategy {
     // announces nothing. Another record of the same list shares the heading but not the path, so it is announced.
     const changed = heading !== this.heading() || path !== this.path;
     this.heading.set(heading);
+    this.pageHasOwnHeading.set(this.deepestRoute(snapshot.root).data[OWN_HEADING] === true);
     this.path = path;
     this.title.setTitle(heading ? `${heading} - ${this.appTitle}` : this.appTitle);
     if (heading && changed) {
       void this.announcer.announce(heading, "polite");
     }
+  }
+
+  private deepestRoute(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+    let deepest = route;
+    while (deepest.firstChild) deepest = deepest.firstChild;
+    return deepest;
   }
 }

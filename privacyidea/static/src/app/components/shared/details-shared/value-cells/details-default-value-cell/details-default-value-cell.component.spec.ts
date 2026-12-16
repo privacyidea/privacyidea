@@ -67,6 +67,18 @@ describe("DetailsDefaultValueCellComponent", () => {
     expect(fixture.componentInstance.value()).toBe("changed");
   });
 
+  it("references the label id from the number input and the textarea", () => {
+    fixture.componentRef.setInput("labelledBy", "lbl-1");
+    fixture.componentRef.setInput("isEditing", true);
+    fixture.componentRef.setInput("isNumber", true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector("input")?.getAttribute("aria-labelledby")).toBe("lbl-1");
+
+    fixture.componentRef.setInput("isNumber", false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector("textarea")?.getAttribute("aria-labelledby")).toBe("lbl-1");
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

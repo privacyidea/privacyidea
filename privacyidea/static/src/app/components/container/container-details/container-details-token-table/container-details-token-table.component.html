@@ -215,6 +215,7 @@
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
               <app-table-state
+                [headingLevel]="3"
                 [status]="tableState.rowStatus()"
                 [table]="tableState"
                 heading="No tokens in this container"
@@ -227,6 +228,7 @@
       </div>
     } @else {
       <app-table-state
+        [headingLevel]="3"
         [table]="tableState"
         heading="No tokens in this container"
         hint="Add a token to this container to see it here."
