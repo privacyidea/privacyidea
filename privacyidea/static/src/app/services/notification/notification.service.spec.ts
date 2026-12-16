@@ -433,6 +433,39 @@ describe("NotificationService", () => {
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
+    it("drops a merged success once its time is up and keeps the error on screen", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved something else");
+      flushDebounce();
+      expect(snackBar.call(1).message).toContain("• Saved something else");
+
+      jest.advanceTimersByTime(60_000);
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
+      const { message, config } = snackBar.call(2);
+      expect(message).toBe("Could not save");
+      expect(config.panelClass).toEqual(["error-snackbar"]);
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("holds the countdown of a merged success while the keyboard focus is inside", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved something else");
+      flushDebounce();
+      snackBar.emitAfterOpened();
+      snackBar.trigger("focusin");
+
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+
+      snackBar.trigger("focusout");
+      jest.advanceTimersByTime(60_000);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
+      expect(snackBar.call(2).message).toBe("Could not save");
+    });
+
     it("is not opened and announced again when it is reported again", () => {
       service.error("Could not save");
       flushDebounce();

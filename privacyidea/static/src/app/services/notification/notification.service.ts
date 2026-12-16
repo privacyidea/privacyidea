@@ -242,8 +242,10 @@ export class NotificationService implements NotificationServiceInterface {
     entries: QueuedNotification[],
     duration?: number
   ): void {
-    // Stays until closed while any of its messages is persistent.
+    // Stays until closed while any of its messages is persistent. Its timed messages still run out: they are then
+    // dropped from it.
     const persistent = entries.some((m) => m.persistent);
+    const timed = entries.some((m) => !m.persistent);
     // The snackbar announces its content through a live region: assertive for what needs the user's attention.
     const snackBarRef = this.snackBar.openFromComponent(NotificationSnackbarComponent, {
       data: { message },
@@ -274,7 +276,7 @@ export class NotificationService implements NotificationServiceInterface {
       }
     });
 
-    if (!persistent) {
+    if (timed) {
       this.remainingTime = duration ?? this._totalDuration;
       this.startTime = Date.now();
       this._startTimer(snackBarRef);
@@ -283,7 +285,7 @@ export class NotificationService implements NotificationServiceInterface {
     snackBarRef.afterOpened().subscribe(() => {
       const snackBarElement = (snackBarRef.containerInstance as unknown as { _elementRef: ElementRef<HTMLElement> })
         ._elementRef.nativeElement;
-      if (persistent) return;
+      if (!timed) return;
       snackBarElement.addEventListener("mouseenter", () => this._hold("hover", snackBarRef));
       snackBarElement.addEventListener("mouseleave", () => this._release("hover", snackBarRef));
       snackBarElement.addEventListener("focusin", () => this._hold("focus", snackBarRef));
@@ -293,9 +295,17 @@ export class NotificationService implements NotificationServiceInterface {
 
   private _startTimer<T>(snackBarRef: MatSnackBarRef<T>): void {
     this._clearTimer();
-    this.timerSub = timer(this.remainingTime).subscribe(() => {
-      snackBarRef.dismiss();
-    });
+    this.timerSub = timer(this.remainingTime).subscribe(() => this._expire(snackBarRef));
+  }
+
+  /** Closes a timed notification. One that also holds persistent messages shows only those from now on. */
+  private _expire<T>(snackBarRef: MatSnackBarRef<T>): void {
+    const shown = this._persistent;
+    if (shown?.ref === snackBarRef) {
+      this._show(shown.entries.filter((m) => m.persistent));
+      return;
+    }
+    snackBarRef.dismiss();
   }
 
   private _clearTimer(): void {
