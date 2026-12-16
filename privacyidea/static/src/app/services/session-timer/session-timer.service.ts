@@ -45,7 +45,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private logoutTimer: ReturnType<typeof setTimeout> | undefined;
   private intervalId: ReturnType<typeof setInterval> | undefined;
-  // The expiry warning on screen, until activity extends the session past the warning.
+  // The expiry warning on screen, until activity extends the session past the warning or the session ends.
   private expiryWarning: string | undefined;
   private startTime = signal(Date.now());
   private loginTime = signal(Date.now());
@@ -150,6 +150,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
     this.logoutTimer = undefined;
     this.clearRefreshInterval();
     this.intervalId = undefined;
+    this.expiryWarning = undefined;
   }
 
   private handleSessionTimeout(): void {

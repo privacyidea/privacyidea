@@ -209,6 +209,34 @@ describe("SessionTimerService", () => {
       expect(notify.dismiss).not.toHaveBeenCalled();
     });
 
+    it("does not carry the warning of an ended session into the next one", () => {
+      const warning = "Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.";
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+      expect(notify.warning).toHaveBeenCalledWith(warning);
+
+      service.stopTimers();
+      authService.logoutTimeS.set(null);
+      authService.jwtLogoutTimeS.set(null);
+      TestBed.tick();
+      notify.warning.mockClear();
+      notify.dismiss.mockClear();
+
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      TestBed.tick();
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+
+      expect(notify.warning).toHaveBeenCalledTimes(1);
+      expect(notify.warning).toHaveBeenCalledWith(warning);
+      expect(notify.dismiss).not.toHaveBeenCalled();
+    });
+
     it("does not close anything when activity extends a session that showed no warning", () => {
       authService.logoutTimeS.set(60.5);
       authService.jwtLogoutTimeS.set(600);
