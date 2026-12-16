@@ -18,6 +18,7 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { axe, AXE_TIMEOUT } from "@testing/axe";
 import { OtpValuesComponent } from "./otp-values.component";
 
@@ -95,12 +96,33 @@ describe("OtpValuesComponent", () => {
     expect(fixture.nativeElement.querySelector("#otp-values button")).toBeNull();
   });
 
-  it("passes the axe accessibility checks", async () => {
-    fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
-    fixture.detectChanges();
+  it(
+    "passes the axe accessibility checks while the panel is closed",
+    async () => {
+      fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
+      fixture.detectChanges();
 
-    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-  }, AXE_TIMEOUT);
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
+
+  it(
+    "passes the axe accessibility checks while the panel is open",
+    async () => {
+      fixture.componentRef.setInput("otpValues", ["123456", "654321"]);
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.open();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector("mat-expansion-panel-header").getAttribute("aria-expanded")).toBe(
+        "true"
+      );
+      expect(fixture.nativeElement.querySelector("#otp-values").textContent).toContain("#1: 654321");
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 
   it("does not count as printed when the print window is blocked", () => {
     fixture.componentRef.setInput("otpValues", ["123456"]);
