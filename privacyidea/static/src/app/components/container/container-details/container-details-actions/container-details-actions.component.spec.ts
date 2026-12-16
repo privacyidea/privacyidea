@@ -23,7 +23,6 @@ import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
-  ContainerDetails,
   ContainerRegisterData,
   ContainerService,
   ContainerUnregisterData
@@ -90,49 +89,16 @@ describe("ContainerDetailsActionsComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("should render actions if anyActionsAllowed is true", () => {
-    authServiceMock.actionAllowed.mockReturnValue(true);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain("Container Actions");
-  });
-
-  describe("layout", () => {
-    const registeredSmartphone = () => {
-      authServiceMock.actionAllowed.mockReturnValue(true);
-      mockContainerService.containerDetails.set({
-        containers: [{ info: { registration_state: "registered" } }],
-        count: 1
-      } as unknown as ContainerDetails);
-    };
-
-    it("defaults to the column layout with heading and divider", () => {
-      registeredSmartphone();
+  it.each<{ allowed: boolean }>([{ allowed: true }, { allowed: false }])(
+    "shows the action row only if an action is allowed: $allowed",
+    ({ allowed }) => {
+      authServiceMock.actionAllowed.mockReturnValue(allowed);
       fixture.detectChanges();
-      const root = (fixture.nativeElement as HTMLElement).querySelector(".actions-otp-container")!;
-      expect(component.layout()).toBe("column");
-      expect(root.classList).not.toContain("actions-otp-container--row");
-      expect(root.querySelector("h4")?.textContent).toContain("Container Actions");
-      expect(root.querySelector("mat-divider")).not.toBeNull();
-    });
 
-    it("renders one row without heading and divider for layout row", () => {
-      registeredSmartphone();
-      fixture.componentRef.setInput("layout", "row");
-      fixture.detectChanges();
-      const root = (fixture.nativeElement as HTMLElement).querySelector(".actions-otp-container")!;
-      expect(root.classList).toContain("actions-otp-container--row");
-      expect(root.querySelector("h4")).toBeNull();
-      expect(root.querySelector("mat-divider")).toBeNull();
-      expect(root.querySelectorAll("button").length).toBeGreaterThan(1);
-    });
-  });
-
-  it("should not render actions if no action is allowed", () => {
-    authServiceMock.actionAllowed.mockReturnValue(false);
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).not.toContain("Container Actions");
-  });
+      const row = (fixture.nativeElement as HTMLElement).querySelector(".container-actions-row");
+      expect(row !== null).toBe(allowed);
+    }
+  );
 
   it("should call deleteContainer and navigate on success", () => {
     mockContainerService.deleteContainer = jest.fn().mockReturnValue(of({}));

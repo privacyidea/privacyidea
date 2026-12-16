@@ -19,8 +19,8 @@
 
 import { Component, computed, effect, inject, input, signal, OnDestroy } from "@angular/core";
 import { MatButton } from "@angular/material/button";
-import { MatDivider } from "@angular/material/divider";
 import { MatIcon } from "@angular/material/icon";
+import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 import { Router } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -53,7 +53,7 @@ export interface ContainerRegisterFinalizeData {
 @Component({
   selector: "app-container-details-actions",
   templateUrl: "./container-details-actions.component.html",
-  imports: [MatButton, MatIcon, MatDivider],
+  imports: [MatButton, MatIcon, OverflowNavDirective],
   styleUrl: "./container-details-actions.component.scss"
 })
 export class ContainerDetailsActionsComponent implements OnDestroy {
@@ -67,8 +67,6 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
 
   containerSerial = input.required<string>();
   containerType = input.required<string>();
-  /** "column" stacks the actions under a heading with a divider; "row" lays them out in one wrapping line. */
-  layout = input<"column" | "row">("column");
 
   passphrasePrompt = "";
   passphraseResponse = "";

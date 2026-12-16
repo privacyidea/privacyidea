@@ -17,79 +17,64 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 @if (anyActionsAllowed()) {
+  <!-- Buttons that do not fit the row collapse into its "More" menu. -->
   <div
-    class="actions-otp-container"
-    [class.actions-otp-container--row]="layout() === 'row'">
-    @if (layout() === "column") {
-      <h4
-        class="margin-8"
-        i18n="@@container.containerActions"
-        >Container Actions</h4
-      >
+    class="container-actions-row"
+    appOverflowNav>
+    @if (unassignSelfAllowed()) {
+      <button
+        (click)="unassignContainerFromSelf()"
+        class="action-button-delete-secondary button-width-l"
+        mat-stroked-button>
+        <mat-icon>person_remove</mat-icon>
+        <span i18n="@@common.unassign">Unassign</span>
+      </button>
     }
-    <div class="actions-list flex-column ali-center gap-8">
-      @if (unassignSelfAllowed()) {
+    @if (authService.actionAllowed("container_delete")) {
+      <button
+        (click)="deleteContainer()"
+        class="action-button-delete-secondary button-width-l"
+        mat-stroked-button>
+        <mat-icon>delete</mat-icon>
+        <span i18n="@@common.delete">Delete</span>
+      </button>
+    }
+    @if (containerService.containerDetail()?.template && authService.actionAllowed("container_template_list")) {
+      <button
+        (click)="containerService.compareWithTemplate()"
+        class="action-button-secondary button-width-l"
+        mat-stroked-button>
+        <mat-icon>compare</mat-icon>
+        <span i18n="@@container.compareTemplate">Compare to Template</span>
+      </button>
+    }
+    @if (containerType() === "smartphone") {
+      @if (registrationAllowed()) {
         <button
-          (click)="unassignContainerFromSelf()"
-          class="action-button-delete-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>person_remove</mat-icon>
-          <span i18n="@@common.unassign">Unassign</span>
-        </button>
-      }
-      @if (authService.actionAllowed("container_delete")) {
-        <button
-          (click)="deleteContainer()"
-          class="action-button-delete-secondary button-width-l"
-          mat-stroked-button>
-          <mat-icon>delete</mat-icon>
-          <span i18n="@@common.delete">Delete</span>
-        </button>
-      }
-      @if (containerService.containerDetail()?.template && authService.actionAllowed("container_template_list")) {
-        <button
-          (click)="containerService.compareWithTemplate()"
+          (click)="openRegisterInitDialog(false)"
           class="action-button-secondary button-width-l"
           mat-stroked-button>
-          <mat-icon>compare</mat-icon>
-          <span i18n="@@container.compareTemplate">Compare to Template</span>
+          <mat-icon>phonelink</mat-icon>
+          <span i18n="@@container.register">Register</span>
+        </button>
+      } @else if (rolloverAllowed()) {
+        <button
+          (click)="openRegisterInitDialog(true)"
+          class="action-button-secondary button-width-l"
+          mat-stroked-button>
+          <mat-icon>sync</mat-icon>
+          <span i18n="@@common.rollover">Rollover</span>
         </button>
       }
-      @if (containerType() === "smartphone") {
-        @if (
-          layout() === "column" &&
-          authService.actionAllowed("container_delete") &&
-          (registrationAllowed() || rolloverAllowed() || unregisterAllowed())
-        ) {
-          <mat-divider class="margin-top-8 margin-bottom-8"></mat-divider>
-        }
-        @if (registrationAllowed()) {
-          <button
-            (click)="openRegisterInitDialog(false)"
-            class="action-button-secondary button-width-l"
-            mat-stroked-button>
-            <mat-icon>phonelink</mat-icon>
-            <span i18n="@@container.register">Register</span>
-          </button>
-        } @else if (rolloverAllowed()) {
-          <button
-            (click)="openRegisterInitDialog(true)"
-            class="action-button-secondary button-width-l"
-            mat-stroked-button>
-            <mat-icon>sync</mat-icon>
-            <span i18n="@@common.rollover">Rollover</span>
-          </button>
-        }
-        @if (unregisterAllowed()) {
-          <button
-            (click)="unregisterContainer()"
-            class="action-button-secondary button-width-l"
-            mat-stroked-button>
-            <mat-icon>phonelink_off</mat-icon>
-            <span i18n="@@container.unregister">Unregister</span>
-          </button>
-        }
+      @if (unregisterAllowed()) {
+        <button
+          (click)="unregisterContainer()"
+          class="action-button-secondary button-width-l"
+          mat-stroked-button>
+          <mat-icon>phonelink_off</mat-icon>
+          <span i18n="@@container.unregister">Unregister</span>
+        </button>
       }
-    </div>
+    }
   </div>
 }
