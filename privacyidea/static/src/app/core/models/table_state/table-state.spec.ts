@@ -129,6 +129,39 @@ describe("TableState", () => {
     expect(state.showTable()).toBe(true);
   });
 
+  it("keeps the filtered state while the rows of a cleared filter load, instead of flashing the empty panel", () => {
+    const resource = fakeResource();
+    const count = signal(0);
+    const filterActive = signal(true);
+    const state = new TableState({ resource, count: () => count(), filterActive: () => filterActive() });
+    resource.resolve();
+    expect(state.status()).toBe("filtered");
+
+    filterActive.set(false);
+    resource.startReload();
+
+    expect(state.status()).toBe("filtered");
+    expect(state.showTable()).toBe(true);
+
+    count.set(4);
+    resource.resolve();
+    expect(state.status()).toBe("ready");
+  });
+
+  it("reads as empty once a cleared filter's list loads without rows", () => {
+    const resource = fakeResource();
+    const count = signal(0);
+    const filterActive = signal(true);
+    const state = new TableState({ resource, count: () => count(), filterActive: () => filterActive() });
+    resource.resolve();
+
+    filterActive.set(false);
+    resource.startReload();
+    resource.resolve();
+
+    expect(state.status()).toBe("empty");
+  });
+
   it("reports the resource's own error even mid-reload of an already-loaded table", () => {
     const resource = fakeResource();
     const count = signal(5);
