@@ -92,7 +92,9 @@ describe("MultiSelectOnlyComponent", () => {
       fixture.detectChanges();
 
       const hint: HTMLElement = fixture.nativeElement.querySelector("mat-hint");
-      const describedBy = (fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? "").split(" ");
+      const describedBy = (
+        fixture.nativeElement.querySelector("mat-select").getAttribute("aria-describedby") ?? ""
+      ).split(" ");
       expect(describedBy).toContain("policy-action-label-7");
       expect(describedBy).toContain(hint.id);
     });

@@ -244,9 +244,10 @@ $button-low-contrast-variant: linear-gradient(
     font-size: 14px;
   }
 
-  // A disabledInteractive button stays focusable (aria-disabled) so its tooltip can be read; it looks the same.
+  // .mat-mdc-button-disabled also covers a disabledInteractive button: Material leaves out its disabled attribute, so
+  // that its tooltip can still say why it is disabled, and sets only this class and aria-disabled.
   &:disabled,
-  &[aria-disabled="true"] {
+  &.mat-mdc-button-disabled {
     cursor: not-allowed;
     opacity: 0.5;
     background-color: var(--mat-sys-surface-variant);
@@ -345,7 +346,7 @@ $button-low-contrast-variant: linear-gradient(
     );
   }
 
-  &:not([disabled]):not([aria-disabled="true"]) {
+  &:not([disabled]):not(.mat-mdc-button-disabled) {
     // Rules in this sheet are nested in :root, which puts this one a pseudo-class above Material's
     // .mat-mdc-outlined-button:not(:disabled), so the rest background stays through hover (the hover feedback is
     // Material's state layer). The label colour is also set as a property because, inside a mat-toolbar, Material
@@ -357,7 +358,7 @@ $button-low-contrast-variant: linear-gradient(
 
   @if $primary {
     &[disabled],
-    &[aria-disabled="true"] {
+    &.mat-mdc-button-disabled {
       background-color: var(--mat-sys-surface-container-high);
     }
   }

@@ -168,7 +168,7 @@ describe("ResolverTimingWidgetComponent", () => {
     expect(firstCell.textContent?.trim()).toBe("ldapresolver");
   });
 
-  it("should keep showing the timing data without resolverread instead of failing on the denied resolver list", async () => {
+  it("should show the timing data without resolverread instead of failing on the denied resolver list", async () => {
     authMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [] });
     resolverMock.listResolvers.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 403, statusText: "Forbidden" }))
