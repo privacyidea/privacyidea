@@ -22,6 +22,7 @@ import {
   ContainerRegistrationConfigComponent,
   emptyRegistration,
   registrationRules
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";

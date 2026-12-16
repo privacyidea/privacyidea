@@ -110,7 +110,7 @@ describe("TokenEnrolledTextComponent", () => {
     expect(mockContentService.tokenSelected).not.toHaveBeenCalled();
   });
 
-  it("natigateContainerDetails emits switchRoute and calls contentService.navigateContainerDetails if containerSerial is set", () => {
+  it("natigateContainerDetails emits switchRoute and calls navigateContainerDetails if containerSerial is set", () => {
     const switchRouteSpy = jest.fn();
     fixture.componentRef.setInput("containerSerial", "CONT123");
     component.switchRoute.subscribe(switchRouteSpy);
