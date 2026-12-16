@@ -28,7 +28,8 @@ const missingName = [{ messageId: "missingName" }];
 // RuleTester registers one Jest test per case through the global describe/it.
 ruleTester.run("icon-button-name", plugin.rules["icon-button-name"], {
   valid: [
-    `<button mat-icon-button aria-label="Delete" i18n-aria-label="@@common.delete"><mat-icon>delete</mat-icon></button>`,
+    `<button mat-icon-button aria-label="Delete" i18n-aria-label="@@common.delete">` +
+      `<mat-icon>delete</mat-icon></button>`,
     `<button matIconButton [attr.aria-label]="label()"><mat-icon>delete</mat-icon></button>`,
     `<button mat-icon-button [aria-label]="label()"><mat-icon>delete</mat-icon></button>`,
     `<button mat-icon-button aria-labelledby="title"><mat-icon>delete</mat-icon></button>`,
