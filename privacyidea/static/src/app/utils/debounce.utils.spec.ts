@@ -83,9 +83,57 @@ describe("Debouncer", () => {
 
       debouncer.schedule("typed");
       target.set("reset by route change");
+      expect(debouncer.draft()).toBe("reset by route change");
 
       jest.advanceTimersByTime(DEBOUNCE_MS);
       expect(target()).toBe("reset by route change");
+      expect(debouncer.draft()).toBe("reset by route change");
+    });
+  });
+
+  describe("hold", () => {
+    it("shows the held value but never writes it", () => {
+      const target = signal("initial");
+      const debouncer = new Debouncer(target);
+
+      debouncer.hold("typed");
+      expect(debouncer.draft()).toBe("typed");
+
+      jest.advanceTimersByTime(DEBOUNCE_MS);
+      expect(target()).toBe("initial");
+      expect(debouncer.draft()).toBe("typed");
+    });
+
+    it("drops a scheduled value, so that older input is not written after the delay", () => {
+      const target = signal("initial");
+      const debouncer = new Debouncer(target);
+
+      debouncer.schedule("older");
+      debouncer.hold("newer");
+
+      jest.advanceTimersByTime(DEBOUNCE_MS);
+      expect(target()).toBe("initial");
+      expect(debouncer.draft()).toBe("newer");
+    });
+
+    it("lets update build on the held value", () => {
+      const target = signal("initial");
+      const debouncer = new Debouncer(target);
+
+      debouncer.hold("typed");
+      debouncer.update((current) => `${current}!`);
+
+      expect(target()).toBe("typed!");
+      expect(debouncer.draft()).toBe("typed!");
+    });
+
+    it("stops showing the held value once the target changed elsewhere", () => {
+      const target = signal("initial");
+      const debouncer = new Debouncer(target);
+
+      debouncer.hold("typed");
+      target.set("reset by route change");
+
       expect(debouncer.draft()).toBe("reset by route change");
     });
   });
