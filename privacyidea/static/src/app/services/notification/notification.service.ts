@@ -138,10 +138,12 @@ export class NotificationService implements NotificationServiceInterface {
     this._queue = this._queue.filter((m) => m.message !== message);
     const shown = this._persistent;
     if (!shown?.entries.some((m) => m.message === message)) return;
-    // Like any other change to the snackbar, this drops the timed messages merged into it.
+    // The timed messages merged into the snackbar go with it. The rest stays in place: opening the snackbar again
+    // would announce the messages that stay once more.
     const rest = shown.entries.filter((m) => m.persistent && m.message !== message);
     if (rest.length > 0) {
-      this._show(rest);
+      this._clearTimer();
+      this._removeInPlace(shown, rest);
       return;
     }
     this._persistent = undefined;

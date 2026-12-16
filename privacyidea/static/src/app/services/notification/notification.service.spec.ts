@@ -840,10 +840,8 @@ describe("NotificationService", () => {
 
       service.dismiss("Session will expire");
 
-      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
-      const { message, config } = snackBar.call(1);
-      expect(message).toBe("Could not save");
-      expect(config.panelClass).toEqual(["error-snackbar"]);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.call(0).message).toBe("1 error:\n• Could not save");
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
       jest.advanceTimersByTime(60_000);
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
@@ -858,7 +856,22 @@ describe("NotificationService", () => {
 
       service.dismiss("Session will expire");
 
-      expect(snackBar.call(2).message).toBe("Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
+    });
+
+    it("switches the panel to the warning that stays when the error is dismissed", () => {
+      service.error("Could not save");
+      service.warning("Session will expire");
+      flushDebounce();
+      const classList = snackBar.ref.containerInstance._elementRef.nativeElement.classList;
+
+      service.dismiss("Could not save");
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+      expect(snackBar.call(0).message).toBe("1 warning:\n• Session will expire");
+      expect(classList.contains("error-snackbar")).toBe(false);
+      expect(classList.contains("warning-snackbar")).toBe(true);
     });
 
     it("drops the message while it waits for the debounce and keeps the others", () => {
@@ -953,5 +966,23 @@ describe("NotificationService with the Material snack bar", () => {
     expect(liveText()).toContain(persistent);
     expect(liveText()).not.toContain("Saved something else");
     expect(live.contains(persistentLine)).toBe(true);
+  });
+
+  it("removes the dismissed session warning from the live region the error was announced in", () => {
+    service.error("Could not save");
+    service.warning("Session will expire in 30 seconds.");
+    settle();
+    const container = containers()[0];
+    const live = container.querySelector("[aria-live]")!;
+    expect(live.textContent).toContain("Session will expire in 30 seconds.");
+
+    service.dismiss("Session will expire in 30 seconds.");
+    settle();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(containers()).toHaveLength(1);
+    expect(containers()[0]).toBe(container);
+    expect(liveText()).toContain("Could not save");
+    expect(liveText()).not.toContain("Session will expire");
   });
 });
