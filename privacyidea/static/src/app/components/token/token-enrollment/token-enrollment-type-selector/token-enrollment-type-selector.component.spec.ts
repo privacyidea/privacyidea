@@ -128,7 +128,7 @@ describe("TokenEnrollmentTypeSelectorComponent", () => {
       return Array.from(document.querySelectorAll<HTMLElement>("mat-option"));
     };
 
-    it("renders an unsupported type as a disabled option with the info icon and a supported one as enabled without it", () => {
+    it("renders an unsupported type disabled with the info icon and a supported one enabled without it", () => {
       const [supportedOption, unsupportedOption] = openOptions();
       expect(unsupportedOption.classList.contains("select-option-unsupported")).toBe(true);
       expect(unsupportedOption.getAttribute("aria-disabled")).toBe("true");
