@@ -34,7 +34,8 @@ interface RememberedRow {
  * Keeps keyboard focus in a table when the control that had it is removed together with its row,
  * for example after a row's delete button reloads the list. The focus moves to the first control of
  * the row that took the removed row's place, or of the last row when the removed row was the last one. A row
- * without a control passes the focus on to the nearest row that has one, or to the table when no row has one.
+ * without a control passes the focus on to the next following row that has one, else to the nearest preceding one,
+ * or to the table when no row has one.
  *
  * It remembers the row of the control the user last activated in the table and the other rows shown
  * then. The table's trackBy keeps a row's element across reloads and new data sources, so a row
