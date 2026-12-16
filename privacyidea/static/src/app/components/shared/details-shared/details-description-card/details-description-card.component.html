@@ -37,15 +37,14 @@
     <mat-form-field
       class="input-width-xl"
       subscriptSizing="dynamic">
+      <mat-label>{{ label() }}</mat-label>
       <textarea
         (keydown.control.enter)="field.commit()"
         (keydown.meta.enter)="field.commit()"
         (keydown.escape)="field.cancel()"
         [formField]="descriptionForm"
         appAutofocus
-        i18n-placeholder="@@common.enterDescription"
         matInput
-        placeholder="Enter description"
         rows="3"></textarea>
       <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
       <mat-hint align="end">{{ draft().length }} / {{ maxLength() }} </mat-hint>

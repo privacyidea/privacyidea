@@ -22,7 +22,7 @@ import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Title } from "@angular/platform-browser";
 import { provideRouter, Router, TitleStrategy } from "@angular/router";
-import { detailsTitle, newTitle } from "./route-titles";
+import { detailsTitle, newTitle, ownHeading } from "./route-titles";
 import { PageTitleStrategy } from "./page-title";
 
 @Component({ selector: "app-test-page", template: "" })
@@ -47,6 +47,12 @@ describe("PageTitleStrategy", () => {
             component: TestPageComponent
           },
           { path: "policies/new", title: newTitle("Policies"), component: TestPageComponent },
+          {
+            path: "tokens/details/:serial",
+            title: detailsTitle("Tokens"),
+            data: ownHeading,
+            component: TestPageComponent
+          },
           { path: "untitled", component: TestPageComponent },
           {
             path: "group",
@@ -88,6 +94,15 @@ describe("PageTitleStrategy", () => {
 
     await router.navigateByUrl("/policies/details/hide_welcome");
     expect(strategy.heading()).toBe("Policies - Details");
+  });
+
+  it("tells whether the page renders its own heading", async () => {
+    await router.navigateByUrl("/tokens/details/HOTP0001");
+    expect(strategy.pageHasOwnHeading()).toBe(true);
+    expect(strategy.heading()).toBe("Tokens - Details");
+
+    await router.navigateByUrl("/tokens");
+    expect(strategy.pageHasOwnHeading()).toBe(false);
   });
 
   it("announces the page when the route changes", async () => {

@@ -48,20 +48,21 @@ describe("DetailsHeaderComponent", () => {
     return fixture.nativeElement;
   }
 
-  it("renders the title and the serial as one heading", () => {
+  it("renders the title and the serial as the page's one h1", () => {
     const host = render();
     const headings = host.querySelectorAll("h1, h2, h3, h4, h5, h6");
 
     expect(headings).toHaveLength(1);
+    expect(headings[0].tagName).toBe("H1");
     expect(headings[0].textContent?.replace(/\s+/g, " ").trim()).toBe("Details for Token HOTP0001");
   });
 
   it("keeps the copy button and the projected state outside the heading", () => {
     const host = render();
-    const heading = host.querySelector("h3")!;
+    const heading = host.querySelector("h1")!;
 
     expect(heading.querySelector("button")).toBeNull();
-    expect(host.querySelector(".offline-state")?.closest("h3")).toBeNull();
+    expect(host.querySelector(".offline-state")?.closest("h1")).toBeNull();
   });
 
   it("names the audit button by its translated default tooltip", () => {
