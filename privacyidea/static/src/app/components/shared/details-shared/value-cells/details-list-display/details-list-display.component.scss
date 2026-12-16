@@ -1,6 +1,5 @@
-.details-scrollable-container {
+// Every entry is shown, so none hides behind a scrollbar that only appears on hover; the row grows instead.
+.details-list {
   display: block;
-  max-height: 52px;
-  overflow-y: auto;
   overflow-wrap: anywhere;
 }
