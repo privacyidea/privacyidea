@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Routes } from "@angular/router";
-import { detailsTitle, newTitle, PAGE_NAMES } from "@core/route-titles";
+import { detailsTitle, newTitle, ownHeading, PAGE_NAMES } from "@core/route-titles";
 
 import { pendingChangesGuard } from "@app/guards/pending-changes.guard";
 import { AuditSelfServiceComponent } from "./components/logs/audit/audit.self-service.component";
@@ -53,7 +53,12 @@ export const routes: Routes = [
         canDeactivate: [pendingChangesGuard]
       },
       { path: "assign-token", title: PAGE_NAMES.assignToken, component: AssignTokenSelfServiceComponent },
-      { path: "details/:serial", title: detailsTitle(PAGE_NAMES.tokens), component: TokenDetailsSelfServiceComponent },
+      {
+        path: "details/:serial",
+        title: detailsTitle(PAGE_NAMES.tokens),
+        data: ownHeading,
+        component: TokenDetailsSelfServiceComponent
+      },
       {
         path: "wizard",
         title: PAGE_NAMES.tokenWizard,
@@ -75,6 +80,7 @@ export const routes: Routes = [
       {
         path: "details/:serial",
         title: detailsTitle(PAGE_NAMES.containers),
+        data: ownHeading,
         component: ContainerDetailsComponent
       },
       {
@@ -92,6 +98,7 @@ export const routes: Routes = [
       {
         path: "details",
         title: detailsTitle(PAGE_NAMES.users),
+        data: ownHeading,
         component: UserDetailsSelfServiceComponent,
         canDeactivate: [pendingChangesGuard]
       }
