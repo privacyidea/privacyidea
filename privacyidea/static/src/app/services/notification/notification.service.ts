@@ -17,11 +17,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpErrorResponse } from "@angular/common/http";
-import { ElementRef, inject, Injectable, LOCALE_ID } from "@angular/core";
+import { ElementRef, inject, Injectable, LOCALE_ID, signal, WritableSignal } from "@angular/core";
 import { pluralize } from "@utils/i18n.utils";
 import { MatSnackBar, MatSnackBarRef } from "@angular/material/snack-bar";
 import { Subscription, timer } from "rxjs";
-import { NotificationSnackbarComponent } from "@components/shared/notification-snackbar/notification-snackbar.component";
+import {
+  NotificationSnackbarComponent,
+  NotificationSnackbarLine
+} from "@components/shared/notification-snackbar/notification-snackbar.component";
 
 export type NotificationSeverity = "success" | "warning" | "error" | "info";
 
@@ -30,6 +33,15 @@ interface QueuedNotification {
   message: string;
   duration?: number;
   persistent: boolean;
+}
+
+interface ShownNotification {
+  ref: MatSnackBarRef<NotificationSnackbarComponent>;
+  entries: QueuedNotification[];
+  // The lines the snackbar renders. Setting them changes the open snackbar without opening it again.
+  lines: WritableSignal<NotificationSnackbarLine[]>;
+  // The highest severity of the entries, which picks the panel class.
+  severity: NotificationSeverity;
 }
 
 export interface NotificationOptions {
@@ -70,6 +82,8 @@ export interface NotificationServiceInterface {
   providedIn: "root"
 })
 export class NotificationService implements NotificationServiceInterface {
+  // Severities from the highest to the lowest, which is also the order of the groups in a snackbar.
+  private static readonly _order: NotificationSeverity[] = ["error", "warning", "success", "info"];
   private readonly localeId: string = inject(LOCALE_ID);
   private readonly snackBar = inject(MatSnackBar);
   private readonly _debounceMs = 200;
@@ -77,9 +91,8 @@ export class NotificationService implements NotificationServiceInterface {
   private _totalDuration = 5000;
   private _queue: QueuedNotification[] = [];
   private _flushTimer: ReturnType<typeof setTimeout> | undefined;
-  // The notification on screen while it has no timer: errors and warnings stay until the user closes them.
-  private _persistent:
-    { ref: MatSnackBarRef<NotificationSnackbarComponent>; entries: QueuedNotification[] } | undefined;
+  // The notification on screen while it holds a message that stays until the user closes it.
+  private _persistent: ShownNotification | undefined;
   // The notification on screen, whether it has a timer or not.
   private activeRef: MatSnackBarRef<NotificationSnackbarComponent> | undefined;
   // What currently holds the countdown of a timed notification (the pointer, the keyboard focus).
@@ -178,29 +191,36 @@ export class NotificationService implements NotificationServiceInterface {
   private _show(entries: QueuedNotification[]): void {
     if (entries.length === 1) {
       const m = entries[0];
-      this._open(m.message, m.severity, [m], m.duration);
+      this._open([m], this._linesFor([m], false), m.duration);
       return;
-    }
-
-    const order: NotificationSeverity[] = ["error", "warning", "success", "info"];
-    const groups = new Map<NotificationSeverity, string[]>();
-    for (const sev of order) groups.set(sev, []);
-    for (const m of entries) groups.get(m.severity)!.push(m.message);
-
-    const highest = order.find((s) => groups.get(s)!.length > 0)!;
-
-    const sections: string[] = [];
-    for (const sev of order) {
-      const msgs = groups.get(sev)!;
-      if (msgs.length === 0) continue;
-      sections.push(this._headerFor(sev, msgs.length));
-      for (const msg of msgs) sections.push(`• ${msg}`);
     }
 
     const baseDuration = Math.max(...entries.map((m) => m.duration ?? this._totalDuration));
     const totalDuration = Math.min(baseDuration + (entries.length - 1) * 500, this._maxBatchedDuration);
 
-    this._open(sections.join("\n"), highest, entries, totalDuration);
+    this._open(entries, this._linesFor(entries, true), totalDuration);
+  }
+
+  private _highest(entries: QueuedNotification[]): NotificationSeverity {
+    return NotificationService._order.find((sev) => entries.some((m) => m.severity === sev))!;
+  }
+
+  /**
+   * The lines of a snackbar: the message alone, or a header per severity followed by its messages. A line keeps its
+   * key while the snackbar is open, so a later change of the messages only removes the lines of the dropped ones.
+   */
+  private _linesFor(entries: QueuedNotification[], grouped: boolean): NotificationSnackbarLine[] {
+    if (!grouped) {
+      return entries.map((m) => ({ key: `${m.severity}:${m.message}`, text: m.message }));
+    }
+    const lines: NotificationSnackbarLine[] = [];
+    for (const sev of NotificationService._order) {
+      const msgs = entries.filter((m) => m.severity === sev);
+      if (msgs.length === 0) continue;
+      lines.push({ key: `header:${sev}`, text: this._headerFor(sev, msgs.length) });
+      for (const m of msgs) lines.push({ key: `${sev}:${m.message}`, text: `• ${m.message}` });
+    }
+    return lines;
   }
 
   private _headerFor(severity: NotificationSeverity, count: number): string {
@@ -236,19 +256,16 @@ export class NotificationService implements NotificationServiceInterface {
     });
   }
 
-  private _open(
-    message: string,
-    severity: NotificationSeverity,
-    entries: QueuedNotification[],
-    duration?: number
-  ): void {
+  private _open(entries: QueuedNotification[], initialLines: NotificationSnackbarLine[], duration?: number): void {
     // Stays until closed while any of its messages is persistent. Its timed messages still run out: they are then
-    // dropped from it.
+    // removed from it.
     const persistent = entries.some((m) => m.persistent);
     const timed = entries.some((m) => !m.persistent);
+    const severity = this._highest(entries);
+    const lines = signal(initialLines);
     // The snackbar announces its content through a live region: assertive for what needs the user's attention.
     const snackBarRef = this.snackBar.openFromComponent(NotificationSnackbarComponent, {
-      data: { message },
+      data: { lines: lines.asReadonly() },
       horizontalPosition: "center",
       verticalPosition: "bottom",
       duration: undefined,
@@ -258,7 +275,7 @@ export class NotificationService implements NotificationServiceInterface {
 
     this._clearTimer();
     this._holds.clear();
-    this._persistent = persistent ? { ref: snackBarRef, entries } : undefined;
+    this._persistent = persistent ? { ref: snackBarRef, entries, lines, severity } : undefined;
     this.activeRef = snackBarRef;
     // The close action drops the persistent entries at once: a flush that runs while the exit animation is still
     // playing must not reuse them and reopen the message the user just closed.
@@ -283,8 +300,7 @@ export class NotificationService implements NotificationServiceInterface {
     }
 
     snackBarRef.afterOpened().subscribe(() => {
-      const snackBarElement = (snackBarRef.containerInstance as unknown as { _elementRef: ElementRef<HTMLElement> })
-        ._elementRef.nativeElement;
+      const snackBarElement = this._containerElement(snackBarRef);
       if (!timed) return;
       snackBarElement.addEventListener("mouseenter", () => this._hold("hover", snackBarRef));
       snackBarElement.addEventListener("mouseleave", () => this._release("hover", snackBarRef));
@@ -298,14 +314,39 @@ export class NotificationService implements NotificationServiceInterface {
     this.timerSub = timer(this.remainingTime).subscribe(() => this._expire(snackBarRef));
   }
 
-  /** Closes a timed notification. One that also holds persistent messages shows only those from now on. */
+  private _containerElement<T>(snackBarRef: MatSnackBarRef<T>): HTMLElement {
+    return (snackBarRef.containerInstance as unknown as { _elementRef: ElementRef<HTMLElement> })._elementRef
+      .nativeElement;
+  }
+
+  /**
+   * Closes a timed notification. One that also holds persistent messages stays open and only loses the lines of its
+   * timed messages: opening it again would animate it and announce the persistent messages once more.
+   */
   private _expire<T>(snackBarRef: MatSnackBarRef<T>): void {
     const shown = this._persistent;
     if (shown?.ref === snackBarRef) {
-      this._show(shown.entries.filter((m) => m.persistent));
+      const persistent = shown.entries.filter((m) => m.persistent);
+      this._removeInPlace(shown, persistent);
       return;
     }
     snackBarRef.dismiss();
+  }
+
+  /**
+   * Narrows the open snackbar to the given entries, a subset of the ones it shows, without opening it again. Only
+   * the lines of the dropped entries leave the page, and the live region does not announce a removal. The one text
+   * that can change is the count in the header of a severity that keeps some of its messages and loses others; the
+   * live region then announces that header alone.
+   */
+  private _removeInPlace(shown: ShownNotification, entries: QueuedNotification[]): void {
+    shown.entries = entries;
+    shown.lines.set(this._linesFor(entries, true));
+    const severity = this._highest(entries);
+    if (severity !== shown.severity) {
+      this._containerElement(shown.ref).classList.replace(`${shown.severity}-snackbar`, `${severity}-snackbar`);
+      shown.severity = severity;
+    }
   }
 
   private _clearTimer(): void {

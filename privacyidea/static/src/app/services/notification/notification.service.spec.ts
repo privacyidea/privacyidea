@@ -20,11 +20,14 @@ import { TestBed } from "@angular/core/testing";
 
 import { MatSnackBar, MatSnackBarConfig, MatSnackBarRef } from "@angular/material/snack-bar";
 import { Subject } from "rxjs";
-import { NotificationSnackbarComponent } from "@components/shared/notification-snackbar/notification-snackbar.component";
+import {
+  NotificationSnackbarComponent,
+  NotificationSnackbarData
+} from "@components/shared/notification-snackbar/notification-snackbar.component";
 import { NotificationService } from "./notification.service";
 
 type MockRef = Pick<MatSnackBarRef<unknown>, "afterOpened" | "afterDismissed" | "onAction" | "dismiss"> & {
-  containerInstance: { _elementRef: { nativeElement: { addEventListener: jest.Mock } } };
+  containerInstance: { _elementRef: { nativeElement: { addEventListener: jest.Mock; classList: DOMTokenList } } };
 };
 
 class MockMatSnackBar {
@@ -44,13 +47,18 @@ class MockMatSnackBar {
           addEventListener: jest.fn((type: string, cb: () => void) => {
             this.listeners[type] ??= [];
             this.listeners[type].push(cb);
-          })
+          }),
+          classList: document.createElement("div").classList
         }
       }
     }
   } as unknown as MockRef;
 
-  openFromComponent = jest.fn<MockRef, [unknown, MatSnackBarConfig<{ message: string }>]>(() => this.ref);
+  openFromComponent = jest.fn<MockRef, [unknown, MatSnackBarConfig<NotificationSnackbarData>]>((_, config) => {
+    // Material adds the panel classes to the container element.
+    this.ref.containerInstance._elementRef.nativeElement.classList.add(...(config.panelClass as string[]));
+    return this.ref;
+  });
 
   emitAfterOpened() {
     this.afterOpened$.next();
@@ -68,10 +76,14 @@ class MockMatSnackBar {
     (this.listeners[type] || []).forEach((cb) => cb());
   }
 
-  /** The message and the config of the n-th snackbar that was opened. */
-  call(n: number): { message: string; config: MatSnackBarConfig<{ message: string }> } {
+  /** The lines the n-th snackbar that was opened shows now, one per row, and its config. */
+  call(n: number): { message: string; config: MatSnackBarConfig<NotificationSnackbarData> } {
     const [, config] = this.openFromComponent.mock.calls[n];
-    return { message: config.data!.message, config };
+    const message = config
+      .data!.lines()
+      .map((line) => line.text)
+      .join("\n");
+    return { message, config };
   }
 }
 
@@ -119,7 +131,6 @@ describe("NotificationService", () => {
       expect(snackBar.openFromComponent).toHaveBeenCalledWith(
         NotificationSnackbarComponent,
         expect.objectContaining({
-          data: { message: "Test message" },
           horizontalPosition: "center",
           verticalPosition: "bottom",
           duration: undefined,
@@ -127,6 +138,7 @@ describe("NotificationService", () => {
           panelClass: [panelClass]
         })
       );
+      expect(snackBar.call(0).message).toBe("Test message");
     });
 
     it("dismisses after the full duration", () => {
@@ -233,12 +245,12 @@ describe("NotificationService", () => {
       expect(snackBar.openFromComponent).toHaveBeenCalledWith(
         NotificationSnackbarComponent,
         expect.objectContaining({
-          data: { message: "Test message" },
           duration: undefined,
           politeness: "assertive",
           panelClass: [panelClass]
         })
       );
+      expect(snackBar.call(0).message).toBe("Test message");
     });
 
     it("stays until the user closes it", () => {
@@ -433,7 +445,7 @@ describe("NotificationService", () => {
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
     });
 
-    it("drops a merged success once its time is up and keeps the error on screen", () => {
+    it("drops a merged success once its time is up without opening the error again", () => {
       service.error("Could not save");
       flushDebounce();
       service.success("Saved something else");
@@ -442,11 +454,63 @@ describe("NotificationService", () => {
 
       jest.advanceTimersByTime(60_000);
 
-      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
-      const { message, config } = snackBar.call(2);
-      expect(message).toBe("Could not save");
-      expect(config.panelClass).toEqual(["error-snackbar"]);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
       expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("keeps the lines of the error when it drops a merged success", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved something else");
+      flushDebounce();
+      const before = snackBar.call(1).config.data!.lines();
+
+      jest.advanceTimersByTime(60_000);
+
+      // The same line objects with the same keys: the rendered elements of the error stay as they are.
+      expect(snackBar.call(1).config.data!.lines()).toEqual(before.slice(0, 2));
+    });
+
+    it("drops a merged success from the session warning without opening the warning again", () => {
+      service.warning("Session will expire in 30 seconds.");
+      flushDebounce();
+      service.success("Saved");
+      flushDebounce();
+
+      jest.advanceTimersByTime(60_000);
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("1 warning:\n• Session will expire in 30 seconds.");
+      expect(snackBar.ref.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("switches the panel to the persistent warning when a merged timed error runs out", () => {
+      service.warning("Session will expire in 30 seconds.");
+      flushDebounce();
+      service.error("Could not reach the server", { persistent: false });
+      flushDebounce();
+      const classList = snackBar.ref.containerInstance._elementRef.nativeElement.classList;
+      expect(classList.contains("error-snackbar")).toBe(true);
+
+      jest.advanceTimersByTime(60_000);
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(classList.contains("error-snackbar")).toBe(false);
+      expect(classList.contains("warning-snackbar")).toBe(true);
+    });
+
+    it("counts the warnings that stay once a merged timed warning runs out", () => {
+      service.warning("Session will expire in 30 seconds.");
+      flushDebounce();
+      service.warning("Fill in the required fields", { persistent: false });
+      flushDebounce();
+      expect(snackBar.call(1).message).toContain("2 warnings:");
+
+      jest.advanceTimersByTime(60_000);
+
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("1 warning:\n• Session will expire in 30 seconds.");
     });
 
     it("holds the countdown of a merged success while the keyboard focus is inside", () => {
@@ -458,12 +522,12 @@ describe("NotificationService", () => {
       snackBar.trigger("focusin");
 
       jest.advanceTimersByTime(60_000);
-      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toContain("• Saved something else");
 
       snackBar.trigger("focusout");
       jest.advanceTimersByTime(60_000);
-      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(3);
-      expect(snackBar.call(2).message).toBe("Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+      expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
     });
 
     it("is not opened and announced again when it is reported again", () => {
@@ -797,5 +861,57 @@ describe("NotificationService", () => {
 
       expect(snackBar.openFromComponent).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("NotificationService with the Material snack bar", () => {
+  let service: NotificationService;
+  let open: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [NotificationService] });
+    service = TestBed.inject(NotificationService);
+    open = jest.spyOn(TestBed.inject(MatSnackBar), "openFromComponent");
+  });
+
+  afterEach(() => {
+    service.clear();
+    jest.advanceTimersByTime(1000);
+    jest.useRealTimers();
+  });
+
+  // Runs the debounce, the enter animation and the move of the content into the live region.
+  const settle = (ms = 1000) => {
+    jest.advanceTimersByTime(ms);
+    TestBed.tick();
+  };
+  const containers = () => document.querySelectorAll("mat-snack-bar-container");
+  const liveText = () => containers()[0].querySelector("[aria-live]")!.textContent;
+
+  it.each([
+    { method: "error" as const, persistent: "Could not save" },
+    { method: "warning" as const, persistent: "Session will expire in 30 seconds." }
+  ])("drops a merged success from the $method in the live region it was announced in", ({ method, persistent }) => {
+    service[method](persistent);
+    settle();
+    service.success("Saved something else");
+    settle();
+    const container = containers()[0];
+    const live = container.querySelector("[aria-live]")!;
+    const persistentLine = Array.from(live.querySelectorAll(".notification-line")).find(
+      (el) => el.textContent === `• ${persistent}`
+    )!;
+    expect(live.textContent).toContain("Saved something else");
+
+    settle(60_000);
+
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(containers()).toHaveLength(1);
+    expect(containers()[0]).toBe(container);
+    expect(container.querySelector("[aria-live]")).toBe(live);
+    expect(liveText()).toContain(persistent);
+    expect(liveText()).not.toContain("Saved something else");
+    expect(live.contains(persistentLine)).toBe(true);
   });
 });

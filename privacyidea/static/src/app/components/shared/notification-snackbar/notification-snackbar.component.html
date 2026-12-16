@@ -1,4 +1,8 @@
-<div class="notification-message" matSnackBarLabel>{{ data.message }}</div>
+<div class="notification-message" matSnackBarLabel>
+  @for (line of data.lines(); track line.key) {
+    <div class="notification-line">{{ line.text }}</div>
+  }
+</div>
 <div class="notification-actions" matSnackBarActions>
   <button
     class="notification-close"

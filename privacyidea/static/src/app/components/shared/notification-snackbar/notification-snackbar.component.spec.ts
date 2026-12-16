@@ -16,20 +16,27 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from "@angular/material/snack-bar";
 import { axe } from "@testing/axe";
-import { NotificationSnackbarComponent } from "./notification-snackbar.component";
+import { NotificationSnackbarComponent, NotificationSnackbarLine } from "./notification-snackbar.component";
 
 describe("NotificationSnackbarComponent", () => {
   let fixture: ComponentFixture<NotificationSnackbarComponent>;
   const snackBarRef = { dismissWithAction: jest.fn() };
+  const header: NotificationSnackbarLine = { key: "header:error", text: "1 error:" };
+  const error: NotificationSnackbarLine = { key: "error:Could not save", text: "• Could not save" };
+  const warningHeader: NotificationSnackbarLine = { key: "header:warning", text: "1 warning:" };
+  const warning: NotificationSnackbarLine = { key: "warning:Session expires", text: "• Session expires" };
+  let lines: ReturnType<typeof signal<NotificationSnackbarLine[]>>;
 
   beforeEach(async () => {
+    lines = signal([header, error, warningHeader, warning]);
     await TestBed.configureTestingModule({
       imports: [NotificationSnackbarComponent],
       providers: [
-        { provide: MAT_SNACK_BAR_DATA, useValue: { message: "Token enrolled" } },
+        { provide: MAT_SNACK_BAR_DATA, useValue: { lines: lines.asReadonly() } },
         { provide: MatSnackBarRef, useValue: snackBarRef }
       ]
     }).compileComponents();
@@ -39,8 +46,40 @@ describe("NotificationSnackbarComponent", () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  it("shows the message", () => {
-    expect(fixture.nativeElement.textContent).toContain("Token enrolled");
+  const rendered = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll(".notification-line"));
+
+  it("shows each line as its own element", () => {
+    expect(rendered().map((el) => el.textContent)).toEqual([
+      "1 error:",
+      "• Could not save",
+      "1 warning:",
+      "• Session expires"
+    ]);
+  });
+
+  it("removes dropped lines and leaves the nodes and text of the others untouched", () => {
+    // Every node of the message with its text: a node that stays is the same object with the same text.
+    const nodes = (): [Node, string | null][] => {
+      const walker = document.createTreeWalker(fixture.nativeElement.querySelector(".notification-message"));
+      const all: [Node, string | null][] = [];
+      while (walker.nextNode()) all.push([walker.currentNode, walker.currentNode.nodeValue]);
+      return all;
+    };
+    const before = nodes();
+    const [, , warningHeaderEl, warningEl] = rendered();
+
+    lines.set([{ ...warningHeader }, { ...warning }]);
+    fixture.detectChanges();
+
+    expect(rendered()[0]).toBe(warningHeaderEl);
+    expect(rendered()[1]).toBe(warningEl);
+    expect(rendered().map((el) => el.textContent)).toEqual(["1 warning:", "• Session expires"]);
+    // Only removals: no node is added and no text changes, so the live region holding the lines announces nothing.
+    const after = nodes();
+    expect(after.length).toBeLessThan(before.length);
+    for (const [node, text] of after) {
+      expect(before.find(([n]) => n === node)).toEqual([node, text]);
+    }
   });
 
   it("names the close button and closes the snackbar with it", () => {

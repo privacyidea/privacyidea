@@ -16,18 +16,27 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, Signal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MAT_SNACK_BAR_DATA, MatSnackBarActions, MatSnackBarLabel, MatSnackBarRef } from "@angular/material/snack-bar";
 
+/** One line of a notification. The key identifies the line while the notification is open. */
+export interface NotificationSnackbarLine {
+  key: string;
+  text: string;
+}
+
 export interface NotificationSnackbarData {
-  message: string;
+  lines: Signal<readonly NotificationSnackbarLine[]>;
 }
 
 /**
- * The content of a notification: the message and an icon button that closes it. The icon button takes an
+ * The content of a notification: its lines and an icon button that closes it. The icon button takes an
  * accessible name, which the text action of the built-in snackbar cannot.
+ *
+ * Each line is its own element, kept by its key. A line dropped from the lines while the notification is open is
+ * removed from the page without touching the others, so the live region that holds them announces nothing new.
  */
 @Component({
   selector: "app-notification-snackbar",
