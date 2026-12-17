@@ -261,10 +261,14 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     this.router.navigateByUrl(ROUTE_PATHS.TOKENS_ENROLLMENT);
   }
 
-  async openAddTokensDialog(): Promise<void> {
+  // The Add menu is gone once its dialog closes, so the focus returns to the menu's button instead of the entry.
+  async openAddTokensDialog(fromAddMenu = false): Promise<void> {
     const fromEmptyPanel = !this.tableState.showTable();
     const serials = await this.dialogService.openDialogAsync<unknown, string[]>({
-      component: ContainerAddTokensDialogComponent
+      component: ContainerAddTokensDialogComponent,
+      configOverride: fromAddMenu
+        ? { restoreFocus: this.host.querySelector<HTMLElement>(".container-token-add-menu") ?? true }
+        : undefined
     });
     if (!serials?.length) {
       return;

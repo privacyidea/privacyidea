@@ -364,6 +364,19 @@ describe("ContainerDetailsTokenTableComponent", () => {
 
         expect(openDialog).toHaveBeenCalled();
       });
+
+      it("returns the focus to the menu's button when its Add Tokens dialog closes", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        dialogServiceMock.openDialogAsync.mockResolvedValue(undefined);
+
+        const [, addItem] = openAddMenu();
+        addItem.click();
+
+        expect(dialogServiceMock.openDialogAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ configOverride: { restoreFocus: addMenuTrigger() } })
+        );
+      });
     });
 
     it("offers Enroll Token and Add Tokens in the empty panel, not in the action row, without tokens", () => {
