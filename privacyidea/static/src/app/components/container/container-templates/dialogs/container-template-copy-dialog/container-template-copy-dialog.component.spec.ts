@@ -33,6 +33,8 @@ import { hasError } from "@utils/form-state.utils";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { ContainerTemplateCopyDialogComponent } from "./container-template-copy-dialog.component";
 import { axe } from "@testing/axe";
+import { NotificationService } from "@services/notification/notification.service";
+import { MockNotificationService } from "@testing/mock-services";
 
 describe("ContainerTemplateCopyDialogComponent", () => {
   let component: ContainerTemplateCopyDialogComponent;
@@ -52,6 +54,7 @@ describe("ContainerTemplateCopyDialogComponent", () => {
         { provide: DialogService, useClass: MockDialogService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: MatDialogRef, useClass: MockMatDialogRef },
+        { provide: NotificationService, useClass: MockNotificationService },
         { provide: MAT_DIALOG_DATA, useValue: INITIAL_NAME }
       ]
     }).compileComponents();
@@ -252,6 +255,17 @@ describe("ContainerTemplateCopyDialogComponent", () => {
     await component.onAction("copy");
 
     expect(dialogRefMock.close).not.toHaveBeenCalled();
+  });
+
+  it("warns once with the invalid-entries text when the name is unchanged", async () => {
+    const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+
+    await component.onAction("copy");
+
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith(
+      "Please fill in all required fields or correct invalid entries."
+    );
   });
 
   it("should trigger copy on onSave call", async () => {
