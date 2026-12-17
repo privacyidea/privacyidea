@@ -30,8 +30,18 @@ describe("NotificationSnackbarComponent", () => {
   const warningHeader: NotificationSnackbarLine = { key: "header:warning", text: "1 warning:" };
   const warning: NotificationSnackbarLine = { key: "warning:Session expires", text: "• Session expires" };
   let lines: ReturnType<typeof signal<NotificationSnackbarLine[]>>;
+  let resizeCallbacks: (() => void)[];
 
   beforeEach(async () => {
+    resizeCallbacks = [];
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        resizeCallbacks.push(callback);
+      }
+      observe = jest.fn();
+      disconnect = jest.fn();
+    }
+    (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = FakeResizeObserver;
     lines = signal([header, error, warningHeader, warning]);
     await TestBed.configureTestingModule({
       imports: [NotificationSnackbarComponent],
@@ -93,5 +103,38 @@ describe("NotificationSnackbarComponent", () => {
 
   it("passes the axe accessibility checks", async () => {
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  });
+
+  describe("with more lines than fit", () => {
+    const manyLines = Array.from({ length: 200 }, (_, i) => ({
+      key: `error:${i}`,
+      text: `• Could not save item ${i}`
+    }));
+    let message: HTMLElement;
+
+    beforeEach(() => {
+      lines.set([{ key: "header:error", text: "200 errors:" }, ...manyLines]);
+      fixture.detectChanges();
+      message = fixture.nativeElement.querySelector(".notification-message");
+      // jsdom applies no component styles and lays nothing out: the overflow and the sizes stand in for the
+      // stylesheet and a message that is taller than half the window.
+      message.style.overflowY = "auto";
+      Object.defineProperty(message, "scrollHeight", { configurable: true, value: 4000 });
+      Object.defineProperty(message, "clientHeight", { configurable: true, value: 400 });
+      resizeCallbacks.forEach((callback) => callback());
+    });
+
+    it("scrolls the lines in a region that is a tab stop and keeps the close button outside of it", () => {
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button");
+
+      expect(rendered()).toHaveLength(201);
+      expect(rendered().every((line) => message.contains(line))).toBe(true);
+      expect(message.getAttribute("tabindex")).toBe("0");
+      expect(message.contains(button)).toBe(false);
+    });
+
+    it("passes the axe accessibility checks", async () => {
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    });
   });
 });

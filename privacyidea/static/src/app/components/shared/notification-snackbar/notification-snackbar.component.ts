@@ -20,6 +20,7 @@ import { ChangeDetectionStrategy, Component, inject, Signal } from "@angular/cor
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { MAT_SNACK_BAR_DATA, MatSnackBarActions, MatSnackBarLabel, MatSnackBarRef } from "@angular/material/snack-bar";
+import { ScrollFocusableDirective } from "@components/shared/directives/scroll-focusable.directive";
 
 /** One line of a notification. The key identifies the line while the notification is open. */
 export interface NotificationSnackbarLine {
@@ -37,11 +38,14 @@ export interface NotificationSnackbarData {
  *
  * Each line is its own element, kept by its key. A line dropped from the lines while the notification is open is
  * removed from the page without touching the others, so the live region that holds them announces nothing new.
+ *
+ * The lines scroll within half the window height, as in the built-in snackbar, while the close button stays in
+ * view next to them. Once they overflow, the message is a tab stop, so a keyboard user can scroll it as well.
  */
 @Component({
   selector: "app-notification-snackbar",
   standalone: true,
-  imports: [MatIcon, MatIconButton, MatSnackBarActions, MatSnackBarLabel],
+  imports: [MatIcon, MatIconButton, MatSnackBarActions, MatSnackBarLabel, ScrollFocusableDirective],
   templateUrl: "./notification-snackbar.component.html",
   styleUrl: "./notification-snackbar.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush

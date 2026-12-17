@@ -1,4 +1,7 @@
-<div class="notification-message" matSnackBarLabel>
+<div
+  class="notification-message"
+  appScrollFocusable
+  matSnackBarLabel>
   @for (line of data.lines(); track line.key) {
     <div class="notification-line">{{ line.text }}</div>
   }
