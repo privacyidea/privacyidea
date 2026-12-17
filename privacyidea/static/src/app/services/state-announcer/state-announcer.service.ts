@@ -71,6 +71,24 @@ export class StateAnnouncerService {
     );
   }
 
+  tokensActiveChanged(count: number, nowActive: boolean): void {
+    this.announce(
+      nowActive
+        ? pluralize(this.localeId, count, {
+            one: $localize`:@@token.successfullyActivatedOne:Successfully activated 1 token.`,
+            few: $localize`:@@token.successfullyActivatedFew:Successfully activated ${count}:COUNT: tokens.`,
+            many: $localize`:@@token.successfullyActivatedMany:Successfully activated ${count}:COUNT: tokens.`,
+            other: $localize`:@@token.successfullyActivatedOther:Successfully activated ${count}:COUNT: tokens.`
+          })
+        : pluralize(this.localeId, count, {
+            one: $localize`:@@token.successfullyDeactivatedOne:Successfully deactivated 1 token.`,
+            few: $localize`:@@token.successfullyDeactivatedFew:Successfully deactivated ${count}:COUNT: tokens.`,
+            many: $localize`:@@token.successfullyDeactivatedMany:Successfully deactivated ${count}:COUNT: tokens.`,
+            other: $localize`:@@token.successfullyDeactivatedOther:Successfully deactivated ${count}:COUNT: tokens.`
+          })
+    );
+  }
+
   tokensFailCountReset(count: number): void {
     this.announce(
       pluralize(this.localeId, count, {

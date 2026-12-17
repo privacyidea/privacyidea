@@ -54,6 +54,16 @@ describe("StateAnnouncerService", () => {
   });
 
   it.each([
+    [1, true, "Successfully activated 1 token."],
+    [3, true, "Successfully activated 3 tokens."],
+    [1, false, "Successfully deactivated 1 token."],
+    [3, false, "Successfully deactivated 3 tokens."]
+  ])("announces that %i tokens were set to active %s", (count, nowActive, message) => {
+    service.tokensActiveChanged(count, nowActive);
+    expect(announce).toHaveBeenCalledWith(message, "polite");
+  });
+
+  it.each([
     ["tokensActiveToggled", 1, "The active state of 1 token was toggled."],
     ["tokensActiveToggled", 3, "The active state of 3 tokens was toggled."],
     ["tokensFailCountReset", 1, "The fail counter of 1 token was reset."],
