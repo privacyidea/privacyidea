@@ -183,6 +183,11 @@ describe("CaConnectorService", () => {
     const req = httpMock.expectOne((req) => req.url.includes(service.caConnectorBaseUrl));
     req.flush("Error", { status: 403, statusText: "Permission denied" });
     await Promise.resolve();
+    TestBed.tick();
     expect(service.caConnectors()).toEqual([]);
+    expect(notifyMock.handleResourceError).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 403 }),
+      "CA connectors"
+    );
   });
 });

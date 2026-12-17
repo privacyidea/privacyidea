@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, HttpParams, httpResource, HttpResourceRef } from "@angular/common/http";
-import { computed, DOCUMENT, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
+import { computed, DOCUMENT, effect, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
@@ -282,6 +282,9 @@ export class MachineService extends FilterableTableService implements MachineSer
   constructor() {
     super();
     reloadOnNavigation(this.machinesResource);
+    effect(() => {
+      this.notificationService.handleResourceError(this.machinesResource.error(), "machines");
+    });
   }
 
   readonly canListTokenApplications = computed<boolean>(() => this.authService.actionAllowed("manage_machine_tokens"));

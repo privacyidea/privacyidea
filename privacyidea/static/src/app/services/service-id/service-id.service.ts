@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import { computed, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
+import { computed, effect, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -99,6 +99,9 @@ export class ServiceIdService implements ServiceIdServiceInterface {
 
   constructor() {
     reloadOnNavigation(this.serviceIdResource);
+    effect(() => {
+      this.notificationService.handleResourceError(this.serviceIdResource.error(), "service IDs");
+    });
   }
 
   serviceIds: WritableSignal<ServiceId[]> = linkedSignal({
