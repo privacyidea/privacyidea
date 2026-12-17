@@ -91,6 +91,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
 import { concat, last, lastValueFrom, take } from "rxjs";
 import { RealmDeleteAttributesDialogComponent } from "./realm-delete-attributes-dialog/realm-delete-attributes-dialog.component";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ERR, identifierName } from "@utils/form-rules.utils";
@@ -134,6 +135,7 @@ const columnKeysMap = [
     SortByLabelPipe,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     ClearableInputComponent,
     CopyableComponent,
     FormField,
@@ -169,6 +171,7 @@ const columnKeysMap = [
   styleUrl: "./realm-table.component.scss"
 })
 export class RealmTableComponent implements OnDestroy, OnInit {
+  protected readonly trackByRealmName = (_index: number, row: RealmRow): string => row.name;
   protected readonly unsortableColumnKeys = ["actions", "resolvers"];
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   // Services

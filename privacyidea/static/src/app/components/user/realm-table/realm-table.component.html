@@ -57,6 +57,8 @@
         class="table-scroll-region">
         <table
           [dataSource]="realmsDataSource()"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByRealmName"
           i18n-aria-label="@@realm.realmTableLabel"
           aria-label="Realm Data Table"
           class="token-table"

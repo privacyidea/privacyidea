@@ -48,6 +48,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { toolbarActions } from "@testing/toolbar-actions";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 class LocalMockMatDialog {
   result$ = of(true);
@@ -958,6 +959,22 @@ describe("RealmTableComponent", () => {
     expect(unsortable.length).toBe(2);
     sortable.forEach((th) => expect(th.getAttribute("aria-sort")).toBe("none"));
     unsortable.forEach((th) => expect(th.hasAttribute("aria-sort")).toBe(false));
+  });
+
+  it("moves the focus to the next realm when one is deleted with the keyboard", () => {
+    const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["resolverwrite", "resolverdelete"] });
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        ref.set(
+          MockPiResponse.fromValue<Realms>(
+            Object.fromEntries(ids.map((id) => [`realm-${id}`, { default: false, id, option: "", resolver: [] }]))
+          )
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
+    });
   });
 
   it(

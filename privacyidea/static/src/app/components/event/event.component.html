@@ -66,6 +66,8 @@
         aria-label="Event Handlers"
         i18n-aria-label="@@common.eventHandlers"
         [dataSource]="eventHandlerDataSource()"
+        appFocusAfterRowRemoval
+        [trackBy]="trackByEventHandlerId"
         class="event-handler-table row-striped"
         mat-table>
         @for (column of Object.keys(columnKeysMap); track column) {
