@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpErrorResponse } from "@angular/common/http";
-import { ElementRef, inject, Injectable, LOCALE_ID } from "@angular/core";
+import { DestroyRef, ElementRef, inject, Injectable, LOCALE_ID } from "@angular/core";
 import { pluralize } from "@utils/i18n.utils";
 import { MatSnackBar, MatSnackBarRef } from "@angular/material/snack-bar";
 import { Subscription, timer } from "rxjs";
@@ -61,6 +61,16 @@ export class NotificationService implements NotificationServiceInterface {
   remainingTime: number = this._totalDuration;
   timerSub = new Subscription();
   startTime = 0;
+  private _destroyed = false;
+
+  constructor() {
+    // A snackbar opens through this injector, so once it is destroyed nothing opens or counts down any more.
+    inject(DestroyRef).onDestroy(() => {
+      this._destroyed = true;
+      clearTimeout(this._flushTimer);
+      this._clearTimer();
+    });
+  }
 
   success(message: string, options?: { duration?: number }): void {
     this._enqueue("success", message, options?.duration);
@@ -87,6 +97,7 @@ export class NotificationService implements NotificationServiceInterface {
   }
 
   private _enqueue(severity: NotificationSeverity, message: string, duration?: number): void {
+    if (this._destroyed) return;
     this._queue.push({ severity, message, duration });
     if (this._flushTimer !== undefined) {
       clearTimeout(this._flushTimer);

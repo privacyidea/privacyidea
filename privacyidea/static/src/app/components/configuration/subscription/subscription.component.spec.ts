@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatDialogRef } from "@angular/material/dialog";
 import { MatSnackBarModule } from "@angular/material/snack-bar";
@@ -98,11 +99,11 @@ describe("SubscriptionComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("hides the file input with the hidden-input class and no style attribute", () => {
+  it("hides the file input with the hidden attribute and no style attribute", () => {
     fixture.detectChanges();
 
     const fileInput: HTMLInputElement = fixture.nativeElement.querySelector('input[type="file"]');
-    expect(fileInput.classList.contains("hidden-input")).toBe(true);
+    expect(fileInput.hidden).toBe(true);
     expect(fileInput.hasAttribute("style")).toBe(false);
   });
 
@@ -221,4 +222,10 @@ describe("SubscriptionComponent", () => {
     const deleteBtn = fixture.debugElement.query(By.css(".action-button-delete-secondary"));
     expect(deleteBtn).toBeTruthy();
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

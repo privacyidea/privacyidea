@@ -47,6 +47,8 @@
         @if (realmsEditable()) {
           <app-edit-buttons
             [element]="realmsField.editButtonsElement"
+            label="Token Realms"
+            i18n-label="@@token.tokenRealms"
             [toggleEdit]="realmsField.toggle"
             [saveEdit]="realmsField.commit"
             [cancelEdit]="realmsField.cancel"
@@ -77,6 +79,8 @@
         @if (tokengroupEditable()) {
           <app-edit-buttons
             [element]="tokengroupField.editButtonsElement"
+            label="Token Groups"
+            i18n-label="@@token.tokenGroups"
             [toggleEdit]="tokengroupField.toggle"
             [saveEdit]="tokengroupField.commit"
             [cancelEdit]="tokengroupField.cancel"
@@ -151,7 +155,9 @@
                 <a [routerLink]="[ROUTE_PATHS.CONTAINERS_DETAILS, containerSerial()]">
                   {{ containerSerial() }}
                 </a>
-                <app-copy-button [copyText]="containerSerial()"></app-copy-button>
+                <app-copy-button
+                  [copyText]="containerSerial()"
+                  [label]="containerSerial()" />
               }
             </div>
           }
@@ -170,6 +176,8 @@
         } @else if (containerEditable()) {
           <app-edit-buttons
             [element]="containerField.editButtonsElement"
+            label="Container Serial"
+            i18n-label="@@common.containerSerial"
             [toggleEdit]="containerField.toggle"
             [saveEdit]="containerField.commit"
             [cancelEdit]="containerField.cancel"

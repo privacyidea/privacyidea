@@ -28,6 +28,8 @@
         [element]="editButtonsElement()"
         [isEditingInfo]="isEditing()"
         [isEditingUser]="false"
+        label="Information"
+        i18n-label="@@common.information"
         [saveEdit]="saveInfo.bind(this)"
         [shouldHideEdit]="blockEditing() || isEditing()"
         [toggleEdit]="toggleEdit.bind(this)"></app-edit-buttons>
