@@ -195,7 +195,9 @@ describe("NewSmsGatewayComponent", () => {
 
       expect(success).toBe(false);
       expect(notificationService.warning).toHaveBeenCalledTimes(1);
-      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.", {
+        persistent: false
+      });
     });
 
     it("should initialize form for create mode", () => {

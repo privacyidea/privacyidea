@@ -750,6 +750,7 @@ describe("EventComponent", () => {
 
       expect(mockEventService.updateOrdering).not.toHaveBeenCalled();
       expect(input.value).toBe("1");
+      // The input is reset and not marked, so the warning is the only place that shows the error and stays until closed
       expect(notificationService.warning).toHaveBeenCalledWith(
         "The ordering has to be a whole number between 0 and 2147483647."
       );

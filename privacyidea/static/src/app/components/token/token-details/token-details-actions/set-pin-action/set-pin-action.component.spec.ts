@@ -141,7 +141,7 @@ describe("SetPinActionComponent", () => {
     component.repeatPinValue.set("4321");
     component.setPin();
     expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
-    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.");
+    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.", { persistent: false });
     expect(component.repeatPinForm().touched()).toBe(true);
   });
 

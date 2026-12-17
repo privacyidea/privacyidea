@@ -200,7 +200,7 @@ describe("UserDetailsPinDialogComponent", () => {
     component.onAction("confirm");
 
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
-    expect(notificationService.warning).toHaveBeenCalledWith("PINs do not match.");
+    expect(notificationService.warning).toHaveBeenCalledWith("PINs do not match.", { persistent: false });
   });
 
   it("ignores an action other than confirm", () => {

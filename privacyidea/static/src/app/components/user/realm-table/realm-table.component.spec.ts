@@ -467,7 +467,8 @@ describe("RealmTableComponent", () => {
 
     expect(notificationService.warning).toHaveBeenCalledTimes(1);
     expect(notificationService.warning).toHaveBeenCalledWith(
-      "Please fill in all required fields or correct invalid entries."
+      "Please fill in all required fields or correct invalid entries.",
+      { persistent: false }
     );
   });
 
@@ -616,7 +617,7 @@ describe("RealmTableComponent", () => {
 
     component.saveEditedRealm(row);
 
-    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.");
+    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.", { persistent: false });
     expect(realmService.createRealm).not.toHaveBeenCalled();
     expect(component.isSavingEditedRealm()).toBe(false);
   });
