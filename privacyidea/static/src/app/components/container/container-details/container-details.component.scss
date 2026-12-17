@@ -40,6 +40,12 @@ $two-columns: 1104px;
   min-height: 15rem;
   width: table.details-panel-width(l);
 
+  @container (max-width: #{$two-columns - 0.02px}) {
+    :host(.wide-tokens) & {
+      width: table.details-panel-width(xl);
+    }
+  }
+
   @container (min-width: #{$two-columns}) {
     width: table.details-panel-width(m, m);
   }
@@ -59,11 +65,17 @@ $two-columns: 1104px;
 }
 
 // Columns A and B side by side where the page is wide enough, otherwise B below A, each up to an m card. The Tokens
-// card spans both. In one column it stays as wide as an l card, which its table needs, so the table only scrolls
-// sideways where the page is narrower than that; the other cards keep their m width beside the free space.
+// card spans both. In one column it stays as wide as its table needs (an l card, xl with the realm column), so the
+// table only scrolls sideways where the page is narrower than that; the other cards keep their m width beside it.
 .details-grid {
   display: grid;
   grid-template-columns: minmax(0, var(--card-width-l));
+
+  @container (max-width: #{$two-columns - 0.02px}) {
+    :host(.wide-tokens) & {
+      grid-template-columns: minmax(0, var(--card-width-xl));
+    }
+  }
   align-items: start;
   gap: 16px;
   margin-top: 8px;

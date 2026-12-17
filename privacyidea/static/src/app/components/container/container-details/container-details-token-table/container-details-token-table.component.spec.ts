@@ -115,6 +115,29 @@ describe("ContainerDetailsTokenTableComponent", () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  it.each<{ role: "admin" | "user"; shown: boolean }>([
+    { role: "admin", shown: true },
+    { role: "user", shown: false }
+  ])("shows the realm of the token's user only to an admin: $role", ({ role, shown }) => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role,
+      rights: ["container_list"]
+    });
+    const table = TestBed.createComponent(ContainerDetailsTokenTableComponent);
+    table.componentRef.setInput(
+      "containerTokenData",
+      new MatTableDataSource([{ serial: "T-1", username: "alice", user_realm: "realm1" }] as ContainerDetailToken[])
+    );
+    table.detectChanges();
+
+    const cells = Array.from<HTMLElement>(table.nativeElement.querySelectorAll("td.mat-mdc-cell")).map((cell) =>
+      cell.textContent!.trim()
+    );
+    expect(cells).toContain("alice");
+    expect(cells.includes("realm1")).toBe(shown);
+  });
+
   describe("token rows", () => {
     const showTokens = (role: "admin" | "user") => {
       (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({

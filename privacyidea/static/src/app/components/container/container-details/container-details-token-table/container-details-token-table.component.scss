@@ -73,11 +73,15 @@
     flex: 1 1 auto;
   }
 
-  // The data columns share what the actions column leaves. Below the width of an l card they would get too narrow, so
-  // the table keeps that width and scrolls sideways in a narrower card.
+  // The data columns share what the actions column leaves. Below the width of an l card (xl with the realm column) they
+  // would get too narrow, so the table keeps that width and scrolls sideways in a narrower card.
   .container-details-token-table {
     table-layout: fixed;
     min-width: calc(var(--card-width-l) - 2 * 8px);
+
+    &.container-details-token-table--realm {
+      min-width: calc(var(--card-width-xl) - 2 * 8px);
+    }
 
     td {
       overflow-wrap: anywhere;

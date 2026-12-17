@@ -122,6 +122,7 @@
         <table
           [dataSource]="dataSource()"
           aria-label="Token of Container Data Table"
+          [class.container-details-token-table--realm]="showsRealm"
           class="container-details-token-table"
           i18n-aria-label="@@container.tokenContainer"
           mat-table>

@@ -126,9 +126,17 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly router = inject(Router);
 
-  readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "tokentype", "active", "username");
+  readonly columnsKeyMap = this.tableUtilsService.pickColumns(
+    "serial",
+    "tokentype",
+    "active",
+    "username",
+    "user_realm"
+  );
   readonly columnKeys = [...this.tableUtilsService.getColumnKeys(this.columnsKeyMap)];
-  displayedColumns: string[] = [...this.columnKeys, "actions"];
+  // A self-service user only sees their own tokens, so the realm column would only repeat theirs.
+  protected readonly showsRealm = !this.authService.isSelfServiceUser();
+  displayedColumns: string[] = [...this.columnKeys.filter((key) => this.showsRealm || key !== "user_realm"), "actions"];
   pageSize = 5;
   pageSizeOptions = this.tableUtilsService.pageSizeOptions;
   pageIndex = this.tokenService.pageIndex;

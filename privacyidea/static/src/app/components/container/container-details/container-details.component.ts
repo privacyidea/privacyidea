@@ -102,6 +102,8 @@ const containerUserDetailsKeyMap = [
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./container-details.component.html",
+  // Where the Tokens table has the realm column, the single column and its placeholders are as wide as a xl card.
+  host: { "[class.wide-tokens]": "!authService.isSelfServiceUser()" },
   styleUrls: ["./container-details.component.scss"]
 })
 export class ContainerDetailsComponent implements OnInit, OnDestroy {
