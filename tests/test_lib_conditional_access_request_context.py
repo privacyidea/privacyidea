@@ -326,7 +326,10 @@ class ConditionalAccessContextTestCase(MyTestCase):
         evaluate.assert_called_once_with(CAContext(user=context.principal.user, username=event.username,
                                                   source_ip="10.0.0.1",
                                                   user_role=event.user_role, endpoint=event.endpoint,
-                                                  own_row_ids=(event.row_id,)),
+                                                  own_row_ids=(event.row_id,),
+                                                  # The row names no token, which after the authentication is
+                                                  # an empty set rather than "not known yet".
+                                                  token_types=frozenset()),
                                          AuthEventType.NOT_AUTHORIZED)
 
     def test_post_eval_takes_the_user_role_off_the_event(self):

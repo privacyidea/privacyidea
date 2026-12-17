@@ -82,7 +82,7 @@
             Re-trigger while above the threshold (until escalation to the next stage)
           </mat-checkbox>
           <app-info-hint
-            text="When off, this action runs once, when the count reaches the stage's threshold exactly. When on, it runs again on every further tracked event while the count stays at or above the threshold, until the policy escalates to the next stage. Deny defaults to on; the lock, email and block actions default to off."
+            text="When off, this action runs once, when the count reaches the stage's threshold exactly. When on, it runs again on every further tracked event while the count stays at or above the threshold, until the policy escalates to the next stage. Deny and the token-type restriction default to on; the lock, email and block actions default to off."
             i18n-text="@@conditionalAccess.whenOffActionRuns"
             ariaLabel="About re-triggering"
             i18n-ariaLabel="@@conditionalAccess.aboutReTriggering" />
@@ -352,6 +352,52 @@
                 </ul>
               </div>
             </details>
+          }
+          @case ("token_types") {
+            <mat-form-field
+              subscriptSizing="dynamic"
+              class="input-width-l">
+              <mat-label i18n="@@conditionalAccess.filterMode">Filter mode</mat-label>
+              <mat-select
+                [value]="restriction().mode"
+                (selectionChange)="onRestrictionModeChange($event.value)">
+                <mat-option
+                  value="allow"
+                  i18n="@@conditionalAccess.allowOnlySelectedTypes"
+                  >Allow only selected types</mat-option
+                >
+                <mat-option
+                  value="exclude"
+                  i18n="@@conditionalAccess.excludeSelectedTypes"
+                  >Exclude selected types</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field
+              subscriptSizing="dynamic"
+              class="input-width-l">
+              <mat-label i18n="@@conditionalAccess.tokenTypes">Token types</mat-label>
+              <mat-select
+                multiple
+                [value]="restriction().token_types"
+                (selectionChange)="onRestrictionTokenTypesChange($event.value)">
+                @for (tokenType of tokenTypeOptions(); track tokenType) {
+                  <mat-option [value]="tokenType">{{ tokenType }}</mat-option>
+                }
+              </mat-select>
+              <!-- A hint, not a mat-error: a mat-select without a form control never enters errorState. -->
+              @if (actionValueError()) {
+                <mat-hint class="ca-action-stale">{{ actionValueError() }}</mat-hint>
+              } @else if (restriction().mode === "allow") {
+                <mat-hint i18n="@@conditionalAccess.allowedTokenTypesHint">
+                  Only tokens of these types take part in the authentication.
+                </mat-hint>
+              } @else {
+                <mat-hint i18n="@@conditionalAccess.excludedTokenTypesHint">
+                  Tokens of these types are left out of the authentication.
+                </mat-hint>
+              }
+            </mat-form-field>
           }
           @default {
             @if (actionValueError()) {

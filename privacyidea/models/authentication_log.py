@@ -27,7 +27,7 @@ from privacyidea.models import db
 from privacyidea.models.utils import MethodsMixin, utc_now, BigIntegerType, case_sensitive_unicode
 
 if TYPE_CHECKING:
-    from privacyidea.models import AuthenticationLogReason, ConditionalAccessOutcome
+    from privacyidea.models import AuthenticationLogReason, AuthenticationLogToken, ConditionalAccessOutcome
 
 # Maximum length of the string columns; the lib layer truncates values to these lengths before insert (see
 # privacyidea.lib.conditional_access.authentication_log._truncate), so a value can never overflow a column.
@@ -189,6 +189,13 @@ class AuthenticationLog(MethodsMixin, db.Model):
     reasons: Mapped[list["AuthenticationLogReason"]] = relationship(
         "AuthenticationLogReason", cascade="all, delete-orphan", lazy="raise",
         order_by="AuthenticationLogReason.id")
+
+    # The tokens this event names, with the type each had when the row was written (see AuthenticationLogToken).
+    # Declared like the reasons above, for the same reasons; the attempt counter loads them explicitly when a
+    # policy's conditions read them.
+    tokens: Mapped[list["AuthenticationLogToken"]] = relationship(
+        "AuthenticationLogToken", cascade="all, delete-orphan", lazy="raise",
+        order_by="AuthenticationLogToken.id")
 
     @property
     def aware_timestamp(self) -> datetime:

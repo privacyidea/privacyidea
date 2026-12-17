@@ -59,6 +59,8 @@ case sensitive tokentypes. It should look like::
 
 This is checked after the authentication request, so a valid OTP value will be
 used up, even if the user was not authorized with this request.
+To leave tokens out *before* an OTP is checked or a challenge is sent, use a
+:ref:`conditional access token filter <conditional_access_token_filter>` instead.
 
 .. note:: Combining this with the client IP
    you can use this to allow remote access to

@@ -16,7 +16,7 @@
 # SPDX-FileCopyrightText: 2026 NetKnights GmbH <https://netknights.it>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -26,8 +26,9 @@ from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
 from sqlalchemy.sql import ColumnElement
 
-from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, ConditionalAccessOutcome,
-                                authentication_log_column_length, authentication_log_reason_column_length)
+from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, AuthenticationLogToken,
+                                ConditionalAccessOutcome, Token, authentication_log_column_length,
+                                authentication_log_reason_column_length, authentication_log_token_column_length)
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType, AuthLogUserRole
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ParameterError
@@ -368,14 +369,71 @@ def _update_reason_rows(session, event: PendingAuthEvent) -> None:
         session.add(row)
 
 
-def _build_entry(event: PendingAuthEvent) -> AuthenticationLog:
-    """Build the :class:`AuthenticationLog` row for *event*, with its reason rows."""
-    return AuthenticationLog(**_row_values(event), reasons=_reason_rows(event))
+def event_serials(serial: str | None) -> list[str]:
+    """The serials a comma-joined ``serial`` value names, without blanks and duplicates, in their order."""
+    serials = [entry.strip() for entry in (serial or "").split(",")]
+    return list(dict.fromkeys(entry for entry in serials if entry))
 
 
-def write_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
+def token_types_of(serials: Iterable[str], known: Mapping[str, str] | None = None) -> dict[str, str]:
+    """
+    The token type of each of *serials*, lower case: from *known* (the types a request saw while it authenticated)
+    and, for the rest, from the token table. A serial whose token no longer exists and was not seen is left out.
+    """
+    serials = list(dict.fromkeys(serials))
+    types = {serial: known[serial].lower() for serial in serials if known and serial in known}
+    missing = [serial for serial in serials if serial not in types]
+    if missing:
+        rows = get_ca_session().execute(select(Token.serial, Token.tokentype).where(Token.serial.in_(missing)))
+        types.update({serial: (token_type or "").lower() for serial, token_type in rows if token_type})
+    return types
+
+
+def _token_rows(event: PendingAuthEvent, token_types: Mapping[str, str]) -> list[AuthenticationLogToken]:
+    """
+    The child rows naming the tokens of *event*, one per serial of its ``serial`` list, in that order. A serial
+    without a known type gets no row: there is no type to record, and a type-scoped count must not guess one.
+    """
+    serial_length = authentication_log_token_column_length["serial"]
+    type_length = authentication_log_token_column_length["token_type"]
+    return [AuthenticationLogToken(serial=serial[:serial_length], token_type=token_types[serial][:type_length])
+            for serial in event_serials(event.serial) if token_types.get(serial)]
+
+
+def _update_token_rows(session, event: PendingAuthEvent, token_types: Mapping[str, str]) -> None:
+    """Bring the stored token rows of *event* in line with its serials, like :func:`_update_reason_rows`."""
+    stored = session.scalars(select(AuthenticationLogToken)
+                             .where(AuthenticationLogToken.auth_log_id == event.row_id)
+                             .order_by(AuthenticationLogToken.id)).all()
+    tokens = _token_rows(event, token_types)
+    if [(row.serial, row.token_type) for row in stored] == [(row.serial, row.token_type) for row in tokens]:
+        return
+    for row in stored:
+        session.delete(row)
+    for row in tokens:
+        row.auth_log_id = event.row_id
+        session.add(row)
+
+
+def _events_token_types(events: Sequence[PendingAuthEvent],
+                        known: Mapping[str, str] | None) -> dict[str, str]:
+    """The token types of every serial *events* name, read in one query (see :func:`token_types_of`)."""
+    return token_types_of((serial for event in events for serial in event_serials(event.serial)), known)
+
+
+def _build_entry(event: PendingAuthEvent, token_types: Mapping[str, str]) -> AuthenticationLog:
+    """Build the :class:`AuthenticationLog` row for *event*, with its reason and token rows."""
+    return AuthenticationLog(**_row_values(event), reasons=_reason_rows(event),
+                             tokens=_token_rows(event, token_types))
+
+
+def write_authentication_events(events: Sequence[PendingAuthEvent],
+                                token_types: Mapping[str, str] | None = None) -> bool:
     """
     Insert *events* as **one** transaction, in the given order, and record each row's id on its event.
+
+    *token_types* maps the serials the request authenticated with to their token type, so a token deleted during
+    the request is still recorded with its type; any other serial is looked up in the token table.
 
     Writing the authentication log must never break the authentication itself, so a failure is logged and swallowed
     and the events keep ``row_id is None`` - which makes them eligible for a later retry. The insert runs on the
@@ -385,14 +443,15 @@ def write_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
     """
     if not events:
         return True
-    entries = [_build_entry(event) for event in events]
-    label = ("the authentication log entry" if len(entries) == 1
-             else f"the {len(entries)} authentication log entries")
+    label = ("the authentication log entry" if len(events) == 1
+             else f"the {len(events)} authentication log entries")
     # Ids are read inside the guarded block from an explicit flush, then published to the events only once the
     # commit has succeeded; reading them after the commit would leave that read unguarded, and a row committed but
     # never stamped would be re-inserted by the next flush.
     row_ids: list[int] = []
     with guarded_write(label) as outcome:
+        known_types = _events_token_types(events, token_types)
+        entries = [_build_entry(event, known_types) for event in events]
         session = get_ca_session()
         session.add_all(entries)
         session.flush()
@@ -404,7 +463,8 @@ def write_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
     return True
 
 
-def update_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
+def update_authentication_events(events: Sequence[PendingAuthEvent],
+                                 token_types: Mapping[str, str] | None = None) -> bool:
     """
     Re-write the stored rows of *events* that were amended after being written, as **one** transaction, and clear
     their changed flag.
@@ -421,6 +481,7 @@ def update_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
     label = ("the amended authentication log entry" if len(events) == 1
              else f"the {len(events)} amended authentication log entries")
     with guarded_write(label) as outcome:
+        known_types = _events_token_types(events, token_types)
         session = get_ca_session()
         for event in events:
             entry = session.get(AuthenticationLog, event.row_id)
@@ -431,6 +492,7 @@ def update_authentication_events(events: Sequence[PendingAuthEvent]) -> bool:
             for column, value in values.items():
                 setattr(entry, column, value)
             _update_reason_rows(session, event)
+            _update_token_rows(session, event, known_types)
     if not outcome.succeeded:
         return False
     for event in events:
@@ -483,7 +545,7 @@ def delete_authentication_log_event(event_id: int) -> None:
         session = get_ca_session()
         entry = session.get(AuthenticationLog, event_id)
         if entry is not None:
-            # Deleted as an *object*, so the relationship cascades remove this entry's reasons and its
+            # Deleted as an *object*, so the relationship cascades remove this entry's reasons, its token rows and its
             # conditional-access history too, on every backend, since SQLite does not enforce foreign keys.
             session.delete(entry)
 
@@ -934,6 +996,16 @@ def _delete_reasons_of(criterion: ColumnElement[bool], chunk_size: int | None = 
                                 chunk_size)
 
 
+def _delete_tokens_of(criterion: ColumnElement[bool], chunk_size: int | None = None) -> int:
+    """
+    Delete the token rows of every authentication-log row matching *criterion*, and return how many were removed.
+    The same contract as :func:`_delete_outcomes_of`: before the parent rows, and explicitly.
+    """
+    return delete_matching_rows(get_ca_session(), AuthenticationLogToken.__table__,
+                                AuthenticationLogToken.auth_log_id.in_(select(AuthenticationLog.id).where(criterion)),
+                                chunk_size)
+
+
 #: Safely below Oracle's 1000-element literal ``IN (...)`` list limit (ORA-01795); the batch size
 #: :func:`delete_authentication_logs` freezes matching ids into when a ``reasons`` filter forces it to delete by id
 #: (see there) rather than the size of any actual delete statement chunking.
@@ -942,8 +1014,8 @@ _REASONS_DELETE_ID_BATCH = 500
 
 def _delete_entries(criterion: ColumnElement[bool], chunk_size: int | None = None) -> int:
     """
-    Delete the authentication-log rows matching *criterion* **together with their classified reasons and their
-    conditional-access outcomes**, and return how many entries were removed.
+    Delete the authentication-log rows matching *criterion* **together with their classified reasons, their token
+    rows and their conditional-access outcomes**, and return how many entries were removed.
 
     Every set-based delete of authentication-log rows goes through here (the single-row path,
     :func:`delete_authentication_log_event`, does both deletes in one transaction instead). That is deliberate: neither
@@ -957,6 +1029,7 @@ def _delete_entries(criterion: ColumnElement[bool], chunk_size: int | None = Non
     """
     outcomes = _delete_outcomes_of(criterion, chunk_size)
     reasons = _delete_reasons_of(criterion, chunk_size)
+    _delete_tokens_of(criterion, chunk_size)
     deleted = delete_matching_rows(get_ca_session(), AuthenticationLog.__table__, criterion, chunk_size)
     if outcomes or reasons:
         log.debug(f"Deleted {outcomes} conditional-access outcome(s) and {reasons} reason(s) along with {deleted} "

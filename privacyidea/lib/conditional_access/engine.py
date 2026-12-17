@@ -41,7 +41,7 @@ from privacyidea.lib.conditional_access.conditions import (condition_sql_filters
                                                            conditions_match_row,
                                                            policy_conditions_are_scopable,
                                                            policy_matches_context)
-from privacyidea.lib.conditional_access.context import CAContext
+from privacyidea.lib.conditional_access.context import CAContext, TokenTypeFilter
 from privacyidea.lib.conditional_access.outcome_log import outcome_for_stage
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ResourceNotFoundError
@@ -100,8 +100,9 @@ class ConditionalAccessAction(StrEnum):
     :attr:`EMAIL_USER`, :attr:`BLOCK_IP`, :attr:`PERMANENT_BLOCK_IP` and
     :attr:`WEBHOOK` are post-response side effects executed by
     :func:`evaluate_conditional_access_policies`.
-    :attr:`DENY` decides the *current* request and is therefore handled by the
-    pre-auth decision step (:func:`evaluate_access_decision`) instead. The action
+    :attr:`DENY` decides the *current* request and :attr:`RESTRICT_TOKEN_TYPES`
+    narrows the tokens it may use, so both are handled by the pre-auth decision
+    step (:func:`evaluate_access_decision`) instead. The action
     table stores the string value, so the enum can grow without a schema change.
 
     An exemption is expressed as an applicability condition on the policy being
@@ -122,7 +123,16 @@ class ConditionalAccessAction(StrEnum):
     BLOCK_IP = "BLOCK_IP"
     PERMANENT_BLOCK_IP = "PERMANENT_BLOCK_IP"
     DENY = "DENY"
+    RESTRICT_TOKEN_TYPES = "RESTRICT_TOKEN_TYPES"
     WEBHOOK = "WEBHOOK"
+
+
+#: The actions the pre-auth decision step executes (see :func:`evaluate_access_decision`). The post-response engine
+#: neither runs nor records them: their outcome is recorded when the decision is made.
+PRE_AUTH_ACTIONS = frozenset({ConditionalAccessAction.DENY, ConditionalAccessAction.RESTRICT_TOKEN_TYPES})
+
+#: The two ``mode`` values of a :attr:`ConditionalAccessAction.RESTRICT_TOKEN_TYPES` action.
+TOKEN_RESTRICTION_MODES = ("allow", "exclude")
 
 
 #: Every action, most severe first - the one severity ordering there is, so an action reads the same wherever it
@@ -137,6 +147,7 @@ ACTION_SEVERITY: tuple[ConditionalAccessAction, ...] = (
     ConditionalAccessAction.LOCK_USER,
     ConditionalAccessAction.BLOCK_IP,
     ConditionalAccessAction.DENY,
+    ConditionalAccessAction.RESTRICT_TOKEN_TYPES,
     ConditionalAccessAction.EMAIL_USER,
     ConditionalAccessAction.EMAIL_ADMIN,
     ConditionalAccessAction.WEBHOOK,
@@ -402,8 +413,8 @@ class AccessDecisionResult:
     """
     The verdict of the pre-auth decision step plus the outcomes it produced.
 
-    A ``DENY`` yields an outcome (enforced or dry-run); a ``CONTINUE`` yields none, since a policy with no opinion has
-    nothing to record.
+    A ``DENY`` yields an outcome (enforced or dry-run). A ``CONTINUE`` yields the outcomes of the token-type
+    restrictions that apply, and none when no policy had an opinion.
 
     One type for a single policy's contribution (:func:`_policy_access_decision`) and for the whole evaluation
     (:func:`evaluate_access_decision`). Hence the default: :attr:`AccessDecision.CONTINUE` reads "this policy has no
@@ -416,6 +427,9 @@ class AccessDecisionResult:
     # persists nothing, so unlike a lock there is no state row to copy it to and nothing to go stale.
     # None for CONTINUE, which turns no request away.
     error_message: "str | None" = None
+    # The token-type restrictions in force for this request. A token takes part in the authentication only if every
+    # one of them permits its type. Empty for DENY, which turns the request away before any token is selected.
+    token_filters: tuple[TokenTypeFilter, ...] = ()
 
 
 def _resolved(user: "User") -> bool:
@@ -847,7 +861,11 @@ def _count_attempts(subject: Sequence[ColumnElement[bool]], event_types: list[st
                   AuthenticationLog.event_type.notin_(sorted(str(event) for event in NON_REPRESENTATIVE_EVENT_TYPES))]
     if exclude_row_ids:
         conditions.append(AuthenticationLog.id.notin_(exclude_row_ids))
-    rows = get_ca_session().scalars(select(AuthenticationLog).where(*conditions)).all()
+    query = select(AuthenticationLog).where(*conditions)
+    if row_filter is not None:
+        # A policy's conditions may read the tokens a row names, which are not loaded on their own (lazy="raise").
+        query = query.options(selectinload(AuthenticationLog.tokens))
+    rows = get_ca_session().scalars(query).all()
     return _count_matching_attempts(rows, set(event_types), since_last_success=since_last_success,
                                     row_filter=row_filter)
 
@@ -1450,6 +1468,10 @@ def evaluate_access_decision(context: CAContext, now: datetime | None = None) ->
     wins, which is what decides *which* policy is named as having refused the
     request. ``dry_run`` policies are logged but never enforced.
 
+    If no policy denies, the ``RESTRICT_TOKEN_TYPES`` actions of every policy whose stage is in range are collected
+    into :attr:`AccessDecisionResult.token_filters`. Priority does not matter for them: a token must pass every
+    restriction, so another matching policy can only narrow the tokens a request may use.
+
     A subject is exempted by an applicability condition on this policy
     (``USER_REALM NOT_IN [...]``, ``USER_ROLE NOT_IN [...]``): a policy whose
     conditions do not match is never evaluated for that request.
@@ -1479,14 +1501,56 @@ def evaluate_access_decision(context: CAContext, now: datetime | None = None) ->
         .order_by(ConditionalAccessPolicy.priority.asc())
     ).all()
     outcomes: list[ConditionalAccessOutcome] = []
+    token_filters: list[TokenTypeFilter] = []
     for policy in policies:
         contribution = _policy_access_decision(policy, context, now)
         outcomes.extend(contribution.outcomes)
+        token_filters.extend(contribution.token_filters)
         if contribution.decision != AccessDecision.CONTINUE:
             # The first policy that decides wins, so no lower-priority policy is even consulted - and the outcomes
             # collected so far are exactly those of the policies that had something to say.
             return AccessDecisionResult(contribution.decision, outcomes, contribution.error_message)
-    return AccessDecisionResult(outcomes=outcomes)
+    return AccessDecisionResult(outcomes=outcomes, token_filters=tuple(token_filters))
+
+
+def evaluate_token_restrictions(context: CAContext | Callable[[], CAContext],
+                                now: datetime | None = None) -> tuple[TokenTypeFilter, ...]:
+    """
+    The token-type restrictions in force for *context*, without the ``DENY`` decision and without outcomes.
+
+    For a protocol endpoint that identifies the token before its owner (``/ttype/yubikey``, ``/ttype/tiqr``) and for
+    a principal that was resolved after the gate ran. Only policies with a ``RESTRICT_TOKEN_TYPES`` action are
+    evaluated, so *context* may be a factory: it is called only when such a policy is enabled.
+    """
+    now = naive_utc(now) if now is not None else utc_now()
+    policies = [policy for policy in get_ca_session().scalars(
+        select(ConditionalAccessPolicy)
+        .options(selectinload(ConditionalAccessPolicy.conditions))
+        .where(ConditionalAccessPolicy.enabled == true(), ConditionalAccessPolicy.dry_run == false())
+    ).all() if _restricts_token_types(policy)]
+    if not policies:
+        return ()
+    resolved = context() if callable(context) else context
+    return tuple(token_filter for policy in policies
+                 for token_filter in _policy_access_decision(policy, resolved, now).token_filters)
+
+
+def _restricts_token_types(policy: ConditionalAccessPolicy) -> bool:
+    return any(action.action_type == ConditionalAccessAction.RESTRICT_TOKEN_TYPES
+               for stage in policy.stages for action in stage.actions)
+
+
+def token_type_filter(action_value: Any) -> TokenTypeFilter | None:
+    """
+    The :class:`TokenTypeFilter` a ``RESTRICT_TOKEN_TYPES`` action stores, or ``None`` for a value that is not one.
+    The CRUD layer validates the value on write, so ``None`` means a row changed outside of it.
+    """
+    if not isinstance(action_value, dict) or action_value.get("mode") not in TOKEN_RESTRICTION_MODES:
+        return None
+    token_types = action_value.get("token_types")
+    if not isinstance(token_types, list) or not token_types or not all(isinstance(t, str) for t in token_types):
+        return None
+    return TokenTypeFilter(frozenset(token_types), exclude=action_value["mode"] == "exclude")
 
 
 def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,
@@ -1498,6 +1562,10 @@ def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,
     The decision is :attr:`AccessDecision.CONTINUE` when this policy does not deny the request: wrong or absent
     subject, no ``DENY`` action's threshold condition is met, or the policy is in dry run - a dry-run policy is never
     enforced, but it still yields its outcome, which is how an admin measures what enforcing it would do.
+
+    A stage that does not deny contributes its ``RESTRICT_TOKEN_TYPES`` actions instead (see
+    :func:`_stage_token_restrictions`). They fire like a ``DENY``: re-triggering by default, over the range their
+    stage owns, so a stage at threshold 0 restricts every request the policy covers.
 
     Each ``DENY`` action decides for itself via :func:`_action_fires`: it
     defaults to re-triggering, so the refusal stands while the count stays within
@@ -1524,12 +1592,14 @@ def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,
     # Counts here are scoped to the policy's conditions via _count_scoping, exactly like the post-response path.
     # Both paths must count the same subject over the same window, or a policy could deny based on one history and
     # act on another.
+    # A standing policy owns every count with its threshold-0 stages, so it is decided without a counting query.
+    standing = is_standing_policy(policy)
     if policy.target == ConditionalAccessTarget.SOURCE_IP:
         # IP-scoped: decides on the source IP regardless of user resolution; a never-block IP is never denied here
         # either, mirroring the BLOCK_IP allowlist.
         if not context.source_ip or is_ip_never_block(context.source_ip):
             return AccessDecisionResult()
-        count = _policy_count_ip(policy, context.source_ip, now)
+        count = 0 if standing else _policy_count_ip(policy, context.source_ip, now)
         subject_label = f"source IP {context.source_ip}"
     else:
         # User-scoped: keyed on the principal this request authenticates - a resolved user or a local database
@@ -1538,12 +1608,14 @@ def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,
         subject = lock_subject(context)
         if subject is None:
             return AccessDecisionResult()
-        count = _policy_count(policy, subject, now, since_last_success=policy.reset_on_success)
+        count = 0 if standing else _policy_count(policy, subject, now, since_last_success=policy.reset_on_success)
         subject_label = str(subject)
 
     deciding_stage = _stage_in_range(policy, count)
-    if deciding_stage is None or not _stage_denies(deciding_stage, count):
+    if deciding_stage is None:
         return AccessDecisionResult()
+    if not _stage_denies(deciding_stage, count):
+        return _stage_token_restrictions(policy, deciding_stage, count, subject_label)
     decision = AccessDecision.DENY
     types = _types_label(policy.counter_types_to_track)
     outcomes = [outcome_for_stage(policy, deciding_stage, ConditionalAccessAction.DENY, count, dry_run=policy.dry_run)]
@@ -1559,6 +1631,40 @@ def _policy_access_decision(policy: ConditionalAccessPolicy, context: CAContext,
     log.info(f"Policy {policy.name!r} returns access decision {decision} for {subject_label}: "
              f"{count} event(s) of {types} in {policy.time_window_seconds}s.")
     return AccessDecisionResult(decision, outcomes, error_message)
+
+
+def _stage_token_restrictions(policy: ConditionalAccessPolicy, stage: ConditionalAccessPolicyStage, count: int,
+                              subject_label: str) -> "AccessDecisionResult":
+    """
+    The ``RESTRICT_TOKEN_TYPES`` actions of *stage* that fire at *count*: one outcome each, and in enforcement the
+    filters they impose. A dry-run policy yields the outcomes only. An action whose stored value is not a valid
+    restriction is skipped.
+    """
+    outcomes: list[ConditionalAccessOutcome] = []
+    token_filters: list[TokenTypeFilter] = []
+    for action in stage.actions:
+        if action.action_type != ConditionalAccessAction.RESTRICT_TOKEN_TYPES:
+            continue
+        if not _action_fires(action, stage.failure_threshold, count, count - 1):
+            continue
+        token_filter = token_type_filter(action.action_value)
+        if token_filter is None:
+            log.warning(f"RESTRICT_TOKEN_TYPES action {action.id} on stage {stage.id} has no valid value "
+                        f"({action.action_value!r}); skipping.")
+            continue
+        outcomes.append(outcome_for_stage(policy, stage, ConditionalAccessAction.RESTRICT_TOKEN_TYPES, count,
+                                          dry_run=policy.dry_run))
+        token_filters.append(token_filter)
+    if not outcomes:
+        return AccessDecisionResult()
+    restriction = ", ".join(f"{'exclude' if f.exclude else 'allow'} {sorted(f.token_types)}" for f in token_filters)
+    if policy.dry_run:
+        log.info(f"[dry-run] policy {policy.name!r} would restrict the token types of {subject_label} "
+                 f"({restriction}) at {count} event(s).")
+        return AccessDecisionResult(outcomes=outcomes)
+    log.info(f"Policy {policy.name!r} restricts the token types of {subject_label} ({restriction}) "
+             f"at {count} event(s).")
+    return AccessDecisionResult(outcomes=outcomes, token_filters=tuple(token_filters))
 
 
 def _stage_denies(stage: ConditionalAccessPolicyStage, count: int) -> bool:
@@ -1725,6 +1831,14 @@ def evaluate_conditional_access_policies(context: CAContext, event_type: AuthEve
     return outcomes
 
 
+def is_standing_policy(policy: ConditionalAccessPolicy) -> bool:
+    """
+    Whether every stage of *policy* has threshold 0. Such a stage holds only standing decisions (``DENY``,
+    ``RESTRICT_TOKEN_TYPES``) and owns every count, so the policy decides without counting anything.
+    """
+    return bool(policy.stages) and all(stage.failure_threshold == 0 for stage in policy.stages)
+
+
 def _stage_in_range(policy: ConditionalAccessPolicy, count: int) -> ConditionalAccessPolicyStage | None:
     """
     The stage that owns *count*: the highest ``failure_threshold`` at or below it, or ``None`` when *count* is
@@ -1805,6 +1919,9 @@ def _evaluate_policy(policy: ConditionalAccessPolicy, context: CAContext, event_
     # costs no counting query.
     if not policy_matches_context(policy, context):
         return ConditionalAccessEvaluation()
+    # A standing policy holds only pre-auth decisions, which this engine neither runs nor records.
+    if is_standing_policy(policy):
+        return ConditionalAccessEvaluation()
     # A policy's conditions scope what is counted, not just whether it applies (see _count_scoping); matches_missing
     # and the SQL filter treat a missing value the same way, so the gate and the count never disagree.
     # This matters for a source-IP policy, whose rows span many identities and roles and would otherwise count the
@@ -1874,7 +1991,9 @@ def _evaluate_policy(policy: ConditionalAccessPolicy, context: CAContext, event_
                                          exclude_row_ids=own_row_ids)
     else:
         count_before = count - 1
-    pending_actions = _pending_actions(triggered_stage, count, count_before)
+    # The pre-auth actions decided this request before it was authenticated and recorded their outcome there.
+    pending_actions = [action for action in _pending_actions(triggered_stage, count, count_before)
+                       if action.action_type not in PRE_AUTH_ACTIONS]
     if not pending_actions:
         return ConditionalAccessEvaluation()
 
@@ -1885,12 +2004,9 @@ def _evaluate_policy(policy: ConditionalAccessPolicy, context: CAContext, event_
         # One outcome is recorded per action that would have run, carrying the expiry it would have written, so the
         # history shows what enforcing this policy would have done (a misconfigured LOCK_USER/BLOCK_IP duration
         # surfaces as a missing expiry).
-        # DENY is excluded here since it is already recorded pre-auth by _policy_access_decision; recording it
-        # again would double-count the same decision.
         outcomes = [outcome_for_stage(policy, triggered_stage, action.action_type, count, dry_run=True,
                                       expires_at=_action_expiry(action, now))
-                    for action in pending_actions
-                    if action.action_type != ConditionalAccessAction.DENY]
+                    for action in pending_actions]
         return ConditionalAccessEvaluation(outcomes=outcomes)
 
     log.info(f"Policy {policy.name!r} triggered stage {triggered_stage.id} "
@@ -2311,9 +2427,9 @@ def _execute_stage_actions(policy: ConditionalAccessPolicy, stage: ConditionalAc
                 if _upsert_ip_block(source_ip, block_expires_at=block_expires_at,
                                     error_message=stage.error_message, policy_name=policy.name):
                     record(action_type, expires_at=block_expires_at)
-            elif action_type == ConditionalAccessAction.DENY:
-                # DENY decides the current request pre-auth (see evaluate_access_decision), so there is nothing to
-                # do or record here — the decision is already recorded as its own outcome in
+            elif action_type in PRE_AUTH_ACTIONS:
+                # DENY and RESTRICT_TOKEN_TYPES decide the current request pre-auth (see evaluate_access_decision),
+                # so there is nothing to do or record here - the decision is already recorded as its own outcome in
                 # _policy_access_decision.
                 log.debug(f"{action_type} is a pre-auth access decision; skipping in the "
                           f"post-response engine.")

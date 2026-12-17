@@ -51,6 +51,7 @@ import {
   ConditionalAccessPolicyServiceInterface,
   ConditionalAccessPolicy
 } from "@services/conditional-access/conditional-access-policy.service";
+import { stagesAreStanding } from "@services/conditional-access/conditional-access-policy-form";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
@@ -548,7 +549,9 @@ export class ConditionalAccessComponent implements OnDestroy {
         const targets = selected.map((policy) => ({ policy, target: this.resolveToggle(action, policy.dry_run) }));
         // Policies actually leaving dry-run in this batch: ask once, up front, whether to reset
         // their counters, same as the single-row toggle.
-        const leavingDryRun = targets.filter(({ policy, target }) => policy.dry_run && !target);
+        const leavingDryRun = targets.filter(
+          ({ policy, target }) => policy.dry_run && !target && this.countsEvents(policy)
+        );
         let resetCounters = true;
         if (leavingDryRun.length > 0) {
           const result = await this.dialogService.openDialogAsync<
@@ -590,10 +593,20 @@ export class ConditionalAccessComponent implements OnDestroy {
     }
   }
 
+  // Whether a stage of the policy counts; with every stage at threshold 0 it counts nothing (see stagesAreStanding).
+  countsEvents(policy: ConditionalAccessPolicy): boolean {
+    return !stagesAreStanding(policy.stages);
+  }
+
   async onToggleDryRun(policy: ConditionalAccessPolicy, toggle?: MatSlideToggle): Promise<void> {
     if (!policy.dry_run) {
       // Turning dry run on: nothing to ask.
       this.policyService.setDryRun(policy.id, true);
+      return;
+    }
+    if (!this.countsEvents(policy)) {
+      // A policy that counts nothing has no trial events to keep or drop: nothing to ask.
+      this.policyService.setDryRun(policy.id, false);
       return;
     }
     const result = await this.dialogService.openDialogAsync<
