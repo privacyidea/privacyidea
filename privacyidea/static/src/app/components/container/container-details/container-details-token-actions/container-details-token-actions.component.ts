@@ -30,6 +30,7 @@ import {
   ContainerServiceInterface
 } from "@services/container/container.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 
 @Component({
@@ -42,6 +43,7 @@ export class ContainerDetailsTokenActionsComponent {
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
 
   containerSerial = input.required<string>();
   user = input.required<{
@@ -131,8 +133,14 @@ export class ContainerDetailsTokenActionsComponent {
 
   toggleAll(action: "activate" | "deactivate") {
     this.containerService.toggleAll(action).subscribe({
-      next: () => {
+      next: (responses) => {
         this.containerService.containerDetailsResource.reload();
+        // A success only updates the status cells, so the number of changed tokens is announced to screen
+        // readers. A revoked token is skipped and answered with null.
+        const changed = responses?.filter((response) => response !== null).length ?? 0;
+        if (changed > 0) {
+          this.stateAnnouncer.tokensActiveChanged(changed, action === "activate");
+        }
       }
     });
   }

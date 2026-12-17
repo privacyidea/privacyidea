@@ -25,6 +25,7 @@ import { DetailFieldComponent } from "@components/shared/details-shared/detail-f
 import { DetailFieldRowComponent } from "@components/shared/details-shared/field-editing/detail-field-row/detail-field-row.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { tokenTypeLabel } from "@utils/token.utils";
@@ -50,6 +51,7 @@ export class TokenDetailsStatusComponent {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
 
   readonly tokenDetails = input.required<TokenDetails>();
   readonly isAnyEditingOrRevoked = input(false);
@@ -84,14 +86,23 @@ export class TokenDetailsStatusComponent {
   }
 
   protected toggleActive(): void {
-    this.tokenService
-      .toggleActive(this.tokenService.tokenSerial(), this.tokenService.tokenIsActive())
-      .subscribe({ next: () => this.tokenService.tokenDetailResource.reload() });
+    const serial = this.tokenService.tokenSerial();
+    const nowActive = !this.tokenService.tokenIsActive();
+    this.tokenService.toggleActive(serial, this.tokenService.tokenIsActive()).subscribe({
+      next: () => {
+        this.stateAnnouncer.tokenActiveChanged(serial, nowActive);
+        this.tokenService.tokenDetailResource.reload();
+      }
+    });
   }
 
   protected resetFailCount(): void {
-    this.tokenService
-      .resetFailCount(this.tokenService.tokenSerial())
-      .subscribe({ next: () => this.tokenService.tokenDetailResource.reload() });
+    const serial = this.tokenService.tokenSerial();
+    this.tokenService.resetFailCount(serial).subscribe({
+      next: () => {
+        this.stateAnnouncer.failCountReset(serial);
+        this.tokenService.tokenDetailResource.reload();
+      }
+    });
   }
 }

@@ -370,6 +370,17 @@ describe("TableUtilsService", () => {
     });
   });
 
+  describe("ariaSort", () => {
+    it.each([
+      ["serial", { active: "serial", direction: "asc" as const }, "ascending"],
+      ["serial", { active: "serial", direction: "desc" as const }, "descending"],
+      ["serial", { active: "serial", direction: "" as const }, "none"],
+      ["serial", { active: "other", direction: "asc" as const }, "none"]
+    ])('ariaSort("%s", %o) → %s', (columnKey, sort, expected) => {
+      expect(service.ariaSort(columnKey, sort)).toBe(expected);
+    });
+  });
+
   it.each([
     ["active", "Active"],
     ["disabled", "Deactivated"],

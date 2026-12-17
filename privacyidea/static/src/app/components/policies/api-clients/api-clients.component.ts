@@ -44,6 +44,7 @@ import { IntegrationsService, IntegrationsServiceInterface } from "@services/int
 import { renderedRows, RowSelector } from "@services/table-utils/row-selector";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
@@ -57,6 +58,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
     TableActionsTriggerComponent,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     MatTableModule,
     MatPaginator,
     MatSortModule,
@@ -80,6 +82,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
   styleUrl: "./api-clients.component.scss"
 })
 export class ApiClientsComponent {
+  protected readonly trackByApiClientId = (_index: number, row: ApiClient): string => row.id;
   protected readonly apiClientService: ApiClientServiceInterface = inject(ApiClientService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly integrationsService: IntegrationsServiceInterface = inject(IntegrationsService);

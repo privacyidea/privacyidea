@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass } from "@angular/common";
 import { Component, computed, inject, input, output } from "@angular/core";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -39,6 +40,7 @@ export interface ActiveToggleToken extends TableRow {
 export class TokenActiveToggleComponent {
   private readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   private readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
 
   readonly token = input.required<ActiveToggleToken>();
   readonly toggled = output<void>();
@@ -50,6 +52,11 @@ export class TokenActiveToggleComponent {
 
   protected toggle(): void {
     const token = this.token();
-    this.tokenService.toggleActive(token.serial, token.active).subscribe({ next: () => this.toggled.emit() });
+    this.tokenService.toggleActive(token.serial, token.active).subscribe({
+      next: () => {
+        this.stateAnnouncer.tokenActiveChanged(token.serial, !token.active);
+        this.toggled.emit();
+      }
+    });
   }
 }
