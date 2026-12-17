@@ -73,12 +73,9 @@ import { TruncationTooltipDirective } from "@components/shared/directives/trunca
 import { TokenActiveToggleComponent } from "@components/token/token-active-toggle/token-active-toggle.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 
-type ComparisonStatus = "excess" | "missing" | "correct";
-
 interface ContainerDetailTokenData {
   token: ContainerDetailToken;
   columnKey: string;
-  status: ComparisonStatus;
 }
 
 @Component({
@@ -181,73 +178,15 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   // The one data source of the table, which the computation below fills with the current rows.
   private readonly tableDataSource = new MatTableDataSource<ContainerDetailTokenData>([]);
   dataSource: WritableSignal<MatTableDataSource<ContainerDetailTokenData>> = linkedSignal({
-    source: () => {
-      return {
-        sortedData: this.sortedData(),
-        comparison: this.containerService.templateComparison(),
-        containerSerial: this.containerService.containerSerial()
-      };
-    },
+    source: () => this.sortedData(),
     // The rows are mutated on the kept data source rather than a new one being handed back, so the
     // default reference equality would report "unchanged" and leave the table state on a stale count.
     equal: () => false,
-    computation: (source) => {
-      const { sortedData, comparison, containerSerial } = source;
+    computation: (sortedData) => {
       const ds = this.tableDataSource;
-
-      if (!this.containerService.containerDetailsResource.hasValue()) {
-        ds.data = [];
-        return ds;
-      }
-
-      const comp = comparison?.[containerSerial];
-
-      if (!comp || comp.tokens.equal) {
-        ds.data = sortedData.map((token) => ({ token, columnKey: token.serial, status: "correct" }));
-        return ds;
-      }
-
-      const actualCounts = new Map<string, number>();
-      sortedData.forEach((t) => actualCounts.set(t.tokentype, (actualCounts.get(t.tokentype) ?? 0) + 1));
-
-      const trackedCounts = new Map<string, number>();
-      const mappedData: ContainerDetailTokenData[] = sortedData.map((token) => {
-        const type = token.tokentype;
-        const currentCount = (trackedCounts.get(type) ?? 0) + 1;
-        trackedCounts.set(type, currentCount);
-
-        let status: ComparisonStatus = "correct";
-        const excessCountForType = comp.tokens.additional.filter((t) => t === type).length;
-        const totalActualForType = actualCounts.get(type) ?? 0;
-
-        if (currentCount > totalActualForType - excessCountForType) {
-          status = "excess";
-        }
-        return { token, columnKey: token.serial, status };
-      });
-
-      comp.tokens.missing.forEach((missingType) => {
-        mappedData.push({
-          token: { tokentype: missingType, serial: "MISSING" } as ContainerDetailToken,
-          columnKey: missingType,
-          status: "missing"
-        });
-      });
-
-      const statusPriority: Record<ComparisonStatus, number> = {
-        missing: 1,
-        excess: 2,
-        correct: 3
-      };
-
-      mappedData.sort((a, b) => {
-        if (statusPriority[a.status] !== statusPriority[b.status]) {
-          return statusPriority[a.status] - statusPriority[b.status];
-        }
-        return a.token.tokentype.localeCompare(b.token.tokentype);
-      });
-
-      ds.data = mappedData;
+      ds.data = this.containerService.containerDetailsResource.hasValue()
+        ? sortedData.map((token) => ({ token, columnKey: token.serial }))
+        : [];
       return ds;
     }
   });

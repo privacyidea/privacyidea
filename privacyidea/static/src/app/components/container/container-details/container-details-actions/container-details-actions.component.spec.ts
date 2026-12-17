@@ -23,6 +23,7 @@ import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
+  ContainerDetailData,
   ContainerRegisterData,
   ContainerService,
   ContainerUnregisterData
@@ -30,6 +31,7 @@ import {
 import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
+import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
 import {
   MockContainerService,
   MockContentService,
@@ -99,6 +101,18 @@ describe("ContainerDetailsActionsComponent", () => {
       expect(row !== null).toBe(allowed);
     }
   );
+
+  it("opens the comparison with the container's template in a dialog", () => {
+    const container = { serial: "SMPH-1", template: "tpl", tokens: [] } as unknown as ContainerDetailData;
+    mockContainerService.containerDetail.set(container);
+
+    component.openTemplateComparison();
+
+    expect(dialogOpen).toHaveBeenCalledWith(
+      ContainerTemplateComparisonDialogComponent,
+      expect.objectContaining({ data: { container } })
+    );
+  });
 
   it("should call deleteContainer and navigate on success", () => {
     mockContainerService.deleteContainer = jest.fn().mockReturnValue(of({}));

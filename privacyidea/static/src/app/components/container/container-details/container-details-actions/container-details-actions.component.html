@@ -41,7 +41,7 @@
     }
     @if (containerService.containerDetail()?.template && authService.actionAllowed("container_template_list")) {
       <button
-        (click)="containerService.compareWithTemplate()"
+        (click)="openTemplateComparison()"
         class="action-button-secondary button-width-l"
         mat-stroked-button>
         <mat-icon>compare</mat-icon>

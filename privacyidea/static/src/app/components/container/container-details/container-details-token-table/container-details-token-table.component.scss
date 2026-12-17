@@ -11,18 +11,6 @@
     ".table-scroll-container"
   );
 
-  .container-details-token-table {
-    .mat-mdc-row {
-      &.comparison-status-excess {
-        background-color: color-mix(in srgb, var(--yellow-light), transparent 40%);
-      }
-
-      &.comparison-status-missing {
-        background-color: color-mix(in srgb, var(--red-base), transparent 40%);
-      }
-    }
-  }
-
   // Two icon buttons (80px) and the cell padding.
   .col-actions {
     width: 118px;

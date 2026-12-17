@@ -246,7 +246,6 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
   containerDetailsResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   containerDetails: WritableSignal<ContainerDetails>;
   supportedTokenTypes: Signal<string[]>;
-  templateComparison: WritableSignal<TemplateComparisonResult | null>;
   compareContainersWithTemplates: (containers: ContainerDetailData[]) => Promise<ContainerTemplateComparisonRow[]>;
   addToken: (tokenSerial: string, containerSerial: string) => Observable<PiResponse<boolean>>;
   removeToken: (tokenSerial: string, containerSerial: string) => Observable<PiResponse<boolean>>;
@@ -263,7 +262,6 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
     username: string;
     userRealm: string;
   }) => Observable<PiResponse<boolean>>;
-  compareWithTemplate: () => Promise<void>;
   setContainerInfos: (containerSerial: string, infos: Record<string, string>) => Observable<PiResponse<boolean>>[];
   deleteInfo: (containerSerial: string, key: string) => Observable<PiResponse<boolean>>;
   addTokenToContainer: (containerSerial: string, tokenSerial: string) => Observable<PiResponse<boolean>>;
@@ -1282,38 +1280,6 @@ export class ContainerService extends FilterableTableService implements Containe
     this.containerDetailsResource.reload();
   }
 
-  async compareWithTemplate() {
-    const serial = this.containerSerial();
-    const details = this.containerDetails();
-
-    const container = details?.containers.find((c) => c.serial === serial);
-    const templateName = container?.template;
-
-    if (!serial || !templateName) {
-      console.warn("Missing serial or template for comparison");
-      return;
-    }
-
-    const headers = this.authService.getHeaders();
-    const observable = this.http
-      .get<PiResponse<TemplateComparisonResult>>(
-        `${this.containerTemplateBaseUrl}${templateName}/compare?container_serial=${serial}`,
-        { headers }
-      )
-      .pipe(
-        catchError((error) => {
-          const message = error.error?.result?.error?.message || "";
-          this.notificationService.error(
-            $localize`:@@container.failedToCompare:Failed to compare: ${message}:MESSAGE:`
-          );
-          return of(null);
-        })
-      );
-
-    const result = await lastValueFrom(observable);
-    this.templateComparison.set(result?.result?.value ?? null);
-  }
-
   async compareContainersWithTemplates(containers: ContainerDetailData[]): Promise<ContainerTemplateComparisonRow[]> {
     return Promise.all(
       containers.map(async (container): Promise<ContainerTemplateComparisonRow> => {
@@ -1378,9 +1344,4 @@ export class ContainerService extends FilterableTableService implements Containe
     }
     return $localize`:@@container.unknownComparisonError:An unknown error occurred.`;
   }
-
-  readonly templateComparison = linkedSignal<string, TemplateComparisonResult | null>({
-    source: () => this.containerSerial(),
-    computation: () => null
-  });
 }

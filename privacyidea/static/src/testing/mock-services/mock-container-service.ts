@@ -29,8 +29,7 @@ import {
   ContainerTemplate,
   ContainerTemplateComparisonRow,
   ContainerType,
-  ContainerTypes,
-  TemplateComparisonResult
+  ContainerTypes
 } from "@services/container/container.service";
 import { RowSelector } from "@services/table-utils/row-selector";
 import { MockHttpResourceRef, MockPiResponse } from "@testing/mock-services/mock-utils";
@@ -40,7 +39,6 @@ import { Debouncer } from "@utils/debounce.utils";
 export class MockContainerService implements ContainerServiceInterface {
   readonly maxDescriptionLength = 1024;
   containersForTokenType: Signal<string[]> = signal([]);
-  compareWithTemplate: () => Promise<void> = jest.fn().mockResolvedValue(undefined);
   compareContainersWithTemplates = jest.fn().mockResolvedValue([] as ContainerTemplateComparisonRow[]);
   compatibleWithSelectedTokenType = signal<string | null>(null);
   filterContainersByTokenOwner = signal(false);
@@ -131,7 +129,6 @@ export class MockContainerService implements ContainerServiceInterface {
   containerDetails = signal<ContainerDetails>({ containers: [], count: 0 });
   supportedTokenTypes = signal<string[]>([]);
   containerDetail = signal<ContainerDetailData | null>(null);
-  templateComparison = signal<TemplateComparisonResult | null>(null);
   addToken = jest.fn().mockReturnValue(of(null));
   removeToken = jest.fn().mockReturnValue(of(null));
   setContainerRealm = jest.fn().mockReturnValue(of(null));

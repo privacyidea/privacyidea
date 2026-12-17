@@ -20,6 +20,7 @@
 import { Component, computed, effect, inject, input, signal, OnDestroy } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
+import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
 import { Router } from "@angular/router";
 import { PiResponse } from "@app/app.component";
@@ -111,6 +112,12 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.containerService.stopPolling();
+  }
+
+  openTemplateComparison(): void {
+    const container = this.containerService.containerDetail();
+    if (!container) return;
+    this.dialogService.openDialog({ component: ContainerTemplateComparisonDialogComponent, data: { container } });
   }
 
   deleteContainer() {
