@@ -23,55 +23,66 @@
   i18n-cancelButtonLabel="@@common.close"
   icon="compare">
   @let result = comparison();
-  @if (!result) {
-    <div
-      class="comparison-loading"
-      role="status">
-      <mat-progress-spinner
-        [diameter]="40"
-        aria-label="Loading"
-        i18n-aria-label="@@common.loading"
-        mode="indeterminate" />
-    </div>
-  } @else if (result.error) {
-    <p
-      class="comparison-summary"
-      role="alert">
-      <span i18n="@@container.comparisonFailedWith">The comparison failed:</span> {{ result.error }}
-    </p>
-  } @else {
-    <p
-      class="comparison-summary"
-      role="status">
-      @switch (outcome()) {
-        @case ("equal") {
-          <span
-            aria-hidden="true"
-            class="comparison-outcome-dot comparison-outcome-equal">
-            <mat-icon>check</mat-icon>
-          </span>
-          <span i18n="@@container.matchesTemplate">The container holds the tokens its template defines.</span>
+  <!-- One region from loading to result, so screen readers announce the result as a change of its content. -->
+  <div
+    class="comparison-status"
+    role="status">
+    @if (!result) {
+      <div class="comparison-loading">
+        <mat-progress-spinner
+          [diameter]="40"
+          aria-label="Loading"
+          i18n-aria-label="@@common.loading"
+          mode="indeterminate" />
+      </div>
+    } @else if (!result.error) {
+      <p class="comparison-summary">
+        @switch (outcome()) {
+          @case ("equal") {
+            <span
+              aria-hidden="true"
+              class="comparison-outcome-dot comparison-outcome-equal">
+              <mat-icon>check</mat-icon>
+            </span>
+            <span i18n="@@container.matchesTemplate">The container holds the tokens its template defines.</span>
+          }
+          @case ("additional") {
+            <span
+              aria-hidden="true"
+              class="comparison-outcome-dot comparison-outcome-additional">
+              <mat-icon>add</mat-icon>
+            </span>
+            <span i18n="@@container.holdsAdditionalTokens"
+              >The container holds all tokens of its template and additional ones.</span
+            >
+          }
+          @case ("missing") {
+            <span
+              aria-hidden="true"
+              class="comparison-outcome-dot comparison-outcome-missing">
+              <mat-icon>remove</mat-icon>
+            </span>
+            <span i18n="@@container.templateTokensMissing">Tokens of the template are missing from the container.</span>
+          }
         }
-        @case ("additional") {
-          <span
-            aria-hidden="true"
-            class="comparison-outcome-dot comparison-outcome-additional">
-            <mat-icon>add</mat-icon>
-          </span>
-          <span i18n="@@container.holdsAdditionalTokens"
-            >The container holds all tokens of its template and additional ones.</span
-          >
-        }
-        @case ("missing") {
-          <span
-            aria-hidden="true"
-            class="comparison-outcome-dot comparison-outcome-missing">
-            <mat-icon>remove</mat-icon>
-          </span>
-          <span i18n="@@container.templateTokensMissing">Tokens of the template are missing from the container.</span>
-        }
+      </p>
+      @if (hiddenTokenCount) {
+        <p
+          class="comparison-hidden-note"
+          i18n="@@container.comparisonHiddenTokens">
+          The container holds tokens that are hidden from you, so their type is unknown. The differences include them,
+          the token counts are not shown.
+        </p>
       }
+    }
+  </div>
+  @if (result?.error) {
+    <p
+      class="comparison-error"
+      role="alert">
+      <span i18n="@@container.comparisonFailedWith">The comparison failed:</span> {{ result?.error }}
     </p>
+  } @else if (result) {
     @if (tokenTypes().length) {
       <table
         [dataSource]="tokenTypes()"
@@ -89,7 +100,11 @@
           <td
             *matCellDef="let row"
             mat-cell>
-            {{ row.type }}
+            @if (row.kind === "hidden") {
+              <span i18n="@@container.unknownTokenType">Unknown Type</span>
+            } @else {
+              {{ row.type }}
+            }
           </td>
         </ng-container>
         <ng-container matColumnDef="template">
@@ -132,21 +147,25 @@
           <td
             *matCellDef="let row"
             mat-cell>
-            @let delta = difference(row);
-            @if (delta === 0) {
+            @if (row.kind === "hidden") {
+              <span i18n="@@container.hiddenTokenCount">{row.count, plural,
+                one {{{ row.count }} hidden token}
+                other {{{ row.count }} hidden tokens}
+              }</span>
+            } @else if (row.difference === 0) {
               <span class="comparison-difference highlight-true">
                 <mat-icon aria-hidden="true">check</mat-icon>
                 <span i18n="@@container.asInTemplate">As in the template</span>
               </span>
-            } @else if (delta < 0) {
+            } @else if (row.difference < 0) {
               <span class="comparison-difference highlight-false">
                 <mat-icon aria-hidden="true">remove</mat-icon>
-                <span i18n="@@container.tokensMissing">{{ -delta }} missing</span>
+                <span i18n="@@container.tokensMissing">{{ -row.difference }} missing</span>
               </span>
             } @else {
               <span class="comparison-difference highlight-warning">
                 <mat-icon aria-hidden="true">add</mat-icon>
-                <span i18n="@@container.tokensMoreThanTemplate">{{ delta }} more than in the template</span>
+                <span i18n="@@container.tokensMoreThanTemplate">{{ row.difference }} more than in the template</span>
               </span>
             }
           </td>

@@ -79,6 +79,9 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
       Array.from(row.cells).map(visibleText)
     );
 
+  const headers = (): string[] =>
+    Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("thead th")).map(visibleText);
+
   it("compares the container it was opened for", async () => {
     const data = container("hotp");
     await open(data, Promise.resolve(comparison({})));
@@ -122,6 +125,37 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
     await open(container("hotp", "hotp"), Promise.resolve(comparison({ equal: false, additional: ["hotp"] })));
 
     expect(text(".comparison-summary")).toBe("The container holds all tokens of its template and additional ones.");
+  });
+
+  it("shows only the differences and an unknown type row when tokens are hidden from the viewer", async () => {
+    const data = container("hotp");
+    data.tokens.push({ serial: "HIDDEN-1" } as ContainerDetailToken);
+    await open(data, Promise.resolve(comparison({ equal: false, additional: ["hotp", "hotp", "push"] })));
+
+    expect(headers()).toEqual(["Type", "Difference"]);
+    expect(rows()).toEqual([
+      ["hotp", "2 more than in the template"],
+      ["push", "1 more than in the template"],
+      ["Unknown type", "1 hidden token"]
+    ]);
+    expect(text(".comparison-hidden-note")).toBe(
+      "The container holds tokens that are hidden from you, so their type is unknown. The differences include them, " +
+        "the token counts are not shown."
+    );
+  });
+
+  it("announces the result in the region that announced the loading", async () => {
+    let finish!: (row: ContainerTemplateComparisonRow) => void;
+    await open(container("hotp"), new Promise((resolve) => (finish = resolve)));
+    const region: HTMLElement = fixture.nativeElement.querySelector("[role=status]");
+    expect(region.querySelector("mat-progress-spinner")).not.toBeNull();
+
+    finish(comparison({}));
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("[role=status]")).toBe(region);
+    expect(visibleText(region)).toBe("The container holds the tokens its template defines.");
   });
 
   it("shows why the comparison failed instead of a result", async () => {

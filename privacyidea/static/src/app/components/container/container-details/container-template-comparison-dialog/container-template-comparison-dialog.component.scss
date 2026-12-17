@@ -24,10 +24,26 @@
   padding: 16px;
 }
 
+// Holds the spinner or the result sentences; keeps its room only while it shows something.
+.comparison-status:has(> *) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .comparison-summary {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
+}
+
+.comparison-hidden-note {
+  margin: 0;
+}
+
+.comparison-error {
   margin: 0 0 16px;
 }
 

@@ -35,11 +35,11 @@ export interface TemplateComparisonDialogData {
 
 type ComparisonOutcome = "equal" | "additional" | "missing";
 
-export interface TokenTypeComparison {
-  type: string;
-  template: number;
-  container: number;
-}
+// A token type with its difference to the template (container minus template), and its counts when every token's
+// type is known; or the tokens the viewer may not see, whose type only the server knows.
+export type TokenTypeComparison =
+  | { kind: "type"; type: string; difference: number; template?: number; container?: number }
+  | { kind: "hidden"; count: number };
 
 function countByType(types: string[]): Map<string, number> {
   const counts = new Map<string, number>();
@@ -62,20 +62,31 @@ export class ContainerTemplateComparisonDialogComponent extends AbstractDialogCo
 
   protected readonly templateName = this.data.container.template ?? "";
   readonly title = $localize`:@@container.comparisonWithTemplate:Comparison with Template ${this.templateName}:NAME:`;
-  protected readonly columns = ["type", "template", "container", "difference"];
   // Null while the comparison is loading.
   protected readonly comparison = signal<ContainerTemplateComparisonRow | null>(null);
+  // Tokens the viewer may not see come without a type. The server still compares them by their real type, so the
+  // differences stay exact, but counts per type cannot be derived from the visible tokens.
+  protected readonly hiddenTokenCount = this.data.container.tokens.filter((token) => !token.tokentype).length;
+  protected readonly columns = this.hiddenTokenCount
+    ? ["type", "difference"]
+    : ["type", "template", "container", "difference"];
   // The backend only names what is missing or additional; the template's count follows from the container's.
   protected readonly tokenTypes = computed<TokenTypeComparison[]>(() => {
     const comparison = this.comparison();
     if (!comparison || comparison.error) return [];
-    const inContainer = countByType(this.data.container.tokens.map((token) => token.tokentype));
+    const visibleTypes = this.data.container.tokens.map((token) => token.tokentype).filter((type) => !!type);
+    const inContainer = countByType(visibleTypes);
     const missing = countByType(comparison.missing);
     const additional = countByType(comparison.additional);
-    return [...new Set([...inContainer.keys(), ...missing.keys()])].sort().map((type) => {
+    const types = [...new Set([...inContainer.keys(), ...missing.keys(), ...additional.keys()])].sort();
+    const rows: TokenTypeComparison[] = types.map((type) => {
+      const difference = (additional.get(type) ?? 0) - (missing.get(type) ?? 0);
+      if (this.hiddenTokenCount) return { kind: "type", type, difference };
       const container = inContainer.get(type) ?? 0;
-      return { type, container, template: container + (missing.get(type) ?? 0) - (additional.get(type) ?? 0) };
+      return { kind: "type", type, difference, container, template: container - difference };
     });
+    if (this.hiddenTokenCount) rows.push({ kind: "hidden", count: this.hiddenTokenCount });
+    return rows;
   });
 
   // A missing token outweighs additional ones: the container then lacks what its template defines.
@@ -90,9 +101,5 @@ export class ContainerTemplateComparisonDialogComponent extends AbstractDialogCo
     this.containerService
       .compareContainersWithTemplates([this.data.container])
       .then(([comparison]) => this.comparison.set(comparison));
-  }
-
-  protected difference(row: TokenTypeComparison): number {
-    return row.container - row.template;
   }
 }
