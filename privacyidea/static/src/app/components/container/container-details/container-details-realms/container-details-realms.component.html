@@ -36,6 +36,8 @@
     @if (editable()) {
       <app-edit-buttons
         [element]="field.editButtonsElement"
+        label="Realms"
+        i18n-label="@@common.realms"
         [toggleEdit]="field.toggle"
         [saveEdit]="field.commit"
         [cancelEdit]="field.cancel"
