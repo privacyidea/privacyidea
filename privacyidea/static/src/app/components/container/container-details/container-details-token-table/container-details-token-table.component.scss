@@ -53,27 +53,4 @@
     gap: 8px;
     align-items: center;
   }
-
-  .table-link-button {
-    background: none;
-    border: none;
-    padding: 0;
-    margin: 0;
-    font-family: inherit;
-    font-size: inherit;
-    cursor: pointer;
-
-    color: var(--mat-sys-primary);
-    text-decoration: underline;
-    transition: color 0.2s ease-in-out;
-
-    &:hover {
-      color: var(--mat-sys-primary-base-hover);
-      text-decoration: none;
-    }
-
-    &:active {
-      color: var(--mat-sys-primary-base-active);
-    }
-  }
 }
