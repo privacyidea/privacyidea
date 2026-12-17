@@ -489,6 +489,24 @@ describe("ContainerDetailsTokenTableComponent", () => {
       );
     });
 
+    it("moves the focus to Add Tokens in the action row after the first tokens were added", async () => {
+      grant(["container_list", "container_add_token"]);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      addButton()!.focus();
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(of(MockPiResponse.fromValue({ "T-1": true })));
+
+      await component.openAddTokensDialog();
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector(".container-token-actions-row .add-tokens-button")
+      );
+    });
+
     it.each<{ name: string; result: string[] | undefined }>([
       { name: "cancelled", result: undefined },
       { name: "empty", result: [] }

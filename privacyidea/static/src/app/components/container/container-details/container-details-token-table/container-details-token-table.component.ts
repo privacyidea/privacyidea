@@ -20,11 +20,14 @@
 import { Router, RouterLink } from "@angular/router";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
+  afterNextRender,
   AfterViewInit,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -122,6 +125,10 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  // Set when tokens were added from the empty panel, whose Add Tokens button the table then replaces.
+  private readonly addTokensFocusPending = signal(false);
 
   readonly columnsKeyMap = this.tableUtilsService.pickColumns(
     "serial",
@@ -273,6 +280,7 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   }
 
   async openAddTokensDialog(): Promise<void> {
+    const fromEmptyPanel = !this.tableState.showTable();
     const serials = await this.dialogService.openDialogAsync<unknown, string[]>({
       component: ContainerAddTokensDialogComponent
     });
@@ -290,10 +298,32 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
             $localize`:@@container.tokensNotAdded:These tokens could not be added: ${failedSerials}:SERIALS:`
           );
         }
+        this.addTokensFocusPending.set(fromEmptyPanel);
         this.containerService.containerDetailsResource.reload();
       }
     });
   }
+
+  // The dialog hands the focus back to the panel's Add Tokens button, which the table removes once the tokens are in;
+  // the browser then drops the focus to the page. It goes to Add Tokens in the action row instead, or to the Add menu
+  // where the row is too narrow. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private readonly restoreAddTokensFocus = effect(() => {
+    if (!this.addTokensFocusPending() || !this.tableState.showTable()) return;
+    afterNextRender(
+      () => {
+        this.addTokensFocusPending.set(false);
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const targets = this.host.querySelectorAll<HTMLElement>(
+          ".container-token-actions-row .add-tokens-button, .container-token-add-menu"
+        );
+        Array.from(targets)
+          .find((target) => target.checkVisibility?.() ?? true)
+          ?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
 
   removeTokenFromContainer(containerSerial: string, tokenSerial: string) {
     this.dialogService
