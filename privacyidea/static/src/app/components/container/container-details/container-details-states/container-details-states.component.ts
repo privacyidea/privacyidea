@@ -57,8 +57,7 @@ export class ContainerDetailsStatesComponent {
     onCommit: async () => {
       if (this.selectedStates().length === 0) {
         this.notificationService.error(
-          $localize`:@@container.atLeastOneStateMust:At least one state must be selected.`,
-          { persistent: false }
+          $localize`:@@container.atLeastOneStateMust:At least one state must be selected.`
         );
         return false;
       }
