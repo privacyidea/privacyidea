@@ -18,7 +18,7 @@
  **/
 
 import { Component, input, output } from "@angular/core";
-import { MatIconButton } from "@angular/material/button";
+import { MatButton } from "@angular/material/button";
 import {
   MatAccordion,
   MatExpansionPanel,
@@ -29,7 +29,7 @@ import { MatIcon } from "@angular/material/icon";
 
 @Component({
   selector: "app-otp-values",
-  imports: [MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatIcon, MatIconButton],
+  imports: [MatAccordion, MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatIcon, MatButton],
   templateUrl: "./otp-values.component.html",
   styleUrl: "./otp-values.component.scss"
 })
