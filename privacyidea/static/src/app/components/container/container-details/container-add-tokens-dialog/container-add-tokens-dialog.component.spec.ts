@@ -103,6 +103,15 @@ describe("ContainerAddTokensDialogComponent", () => {
     expect(tokenService.clearFilter).toHaveBeenCalledTimes(1);
   });
 
+  it("asks for the token list while it is open, so the container details load it only then", () => {
+    setup([free]);
+    expect(tokenService.tokenPickerOpen()).toBe(true);
+
+    fixture.destroy();
+
+    expect(tokenService.tokenPickerOpen()).toBe(false);
+  });
+
   it("lists only the token types the container supports", () => {
     setup([free], () => containerService.supportedTokenTypes.set(["hotp", "webauthn"]));
 

@@ -153,6 +153,9 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
     // Each opening starts from the full list; the scope the route and the container put on it stays.
     this.tokenService.clearFilter();
     this.applyCompatibleTokenTypesFilter();
+    // The container details load the token list only while this dialog is open, with the filter above.
+    this.tokenService.tokenPickerOpen.set(true);
+    inject(DestroyRef).onDestroy(() => this.tokenService.tokenPickerOpen.set(false));
   }
 
   protected isInThisContainer(token: TokenDetails): boolean {

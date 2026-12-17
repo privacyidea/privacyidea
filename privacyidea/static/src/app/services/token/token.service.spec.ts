@@ -567,6 +567,22 @@ describe("TokenService", () => {
     });
   });
 
+  it("loads the token list on the container details only while a dialog picks tokens from it", () => {
+    contentServiceMock.onTokens = signal(false);
+    contentServiceMock.onUserDetails = signal(false);
+    contentServiceMock.onContainersDetails = signal(true);
+    TestBed.tick();
+
+    mockBackend.expectNone((request) => request.url === "/token/");
+
+    tokenService.tokenPickerOpen.set(true);
+    TestBed.tick();
+
+    mockBackend
+      .expectOne((request) => request.url === "/token/")
+      .flush(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
+  });
+
   describe("token filter -> tokenResource request params", () => {
     it("wildcard-wraps non-ID filter fields in the outgoing request", () => {
       contentServiceMock.onTokens = signal(true);

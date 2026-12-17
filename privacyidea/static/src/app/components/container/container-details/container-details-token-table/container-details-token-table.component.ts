@@ -343,7 +343,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
           );
         }
         this.containerService.containerDetailsResource.reload();
-        this.tokenService.tokenResource.reload();
       }
     });
   }

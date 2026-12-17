@@ -390,6 +390,7 @@ export interface TokenServiceInterface extends FilterableTableServiceInterface {
   booleanKeys: Set<string>;
   caseNotes: Record<string, FilterCaseNote>;
   tokenResource: HttpResourceRef<PiResponse<Tokens> | undefined>;
+  tokenPickerOpen: WritableSignal<boolean>;
   tokenSerialResource: HttpResourceRef<PiResponse<Tokens> | undefined>;
   tokenResourceValue: Signal<Tokens | null>;
   tokenSelection: RowSelector<TokenDetails>;
@@ -750,6 +751,9 @@ export class TokenService extends FilterableTableService implements TokenService
   tokenIsRevoked = signal(true);
   readonly defaultSizeOptions = [5, 10, 25, 50];
 
+  // True while a dialog picks tokens from the list; the container details need the list only then.
+  readonly tokenPickerOpen = signal(false);
+
   tokenResource = httpResource<PiResponse<Tokens>>(() => {
     if (!this.canListTokens()) {
       return undefined;
@@ -758,7 +762,7 @@ export class TokenService extends FilterableTableService implements TokenService
     // Only load tokens on routes with a token list or selection.
     const onAllowedRoute =
       this.contentService.onTokens() ||
-      this.contentService.onContainersDetails() ||
+      (this.contentService.onContainersDetails() && this.tokenPickerOpen()) ||
       this.contentService.onUserDetails();
 
     if (!onAllowedRoute) {

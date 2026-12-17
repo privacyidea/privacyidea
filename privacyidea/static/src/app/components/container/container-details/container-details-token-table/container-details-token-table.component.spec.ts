@@ -433,19 +433,17 @@ describe("ContainerDetailsTokenTableComponent", () => {
       expect(addButton() !== undefined).toBe(shown);
     });
 
-    it("adds the chosen tokens in one request and reloads the container and the token list", async () => {
+    it("adds the chosen tokens in one request and reloads the container", async () => {
       dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1", "T-2"]);
       containerServiceMock.addTokensToContainer.mockReturnValue(
         of(MockPiResponse.fromValue({ "T-1": true, "T-2": true }))
       );
       const containerReload = jest.spyOn(containerServiceMock.containerDetailsResource, "reload");
-      const tokenReload = jest.spyOn(tokenServiceMock.tokenResource, "reload");
 
       await component.openAddTokensDialog();
 
       expect(containerServiceMock.addTokensToContainer).toHaveBeenCalledWith("CONT-1", ["T-1", "T-2"]);
       expect(containerReload).toHaveBeenCalled();
-      expect(tokenReload).toHaveBeenCalled();
       expect(TestBed.inject(NotificationService).error).not.toHaveBeenCalled();
     });
 
