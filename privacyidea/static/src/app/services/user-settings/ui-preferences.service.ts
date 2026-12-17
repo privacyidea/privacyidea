@@ -28,6 +28,8 @@ import {
   normalizeLocale,
   rememberLocale
 } from "@core/locale";
+import { readCookie, writeCookie } from "@core/cookie";
+import { HIDE_SESSION_TIMER_COOKIE_NAME } from "@core/constants";
 import { DEFAULT_LANDING_PAGE, isLandingPage, LANDING_PAGES, LandingPage } from "@core/landing-page";
 import { AppearanceService } from "@services/appearance/appearance.service";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -39,6 +41,8 @@ export interface UiPreferencesServiceInterface {
 
   readonly showLoadingUrls: Signal<boolean>;
 
+  readonly hideSessionTimer: Signal<boolean>;
+
   readonly landingPage: Signal<LandingPage>;
 
   readonly availableLandingPages: Signal<LandingPage[]>;
@@ -46,6 +50,8 @@ export interface UiPreferencesServiceInterface {
   landingPage$(): Observable<LandingPage>;
 
   setShowLoadingUrls(show: boolean): Observable<unknown>;
+
+  setHideSessionTimer(hide: boolean): void;
 
   setLandingPage(page: LandingPage): Observable<unknown>;
 
@@ -75,6 +81,8 @@ export class UiPreferencesService implements UiPreferencesServiceInterface {
   private readonly appearanceService = inject(AppearanceService);
   private readonly localeId = inject(LOCALE_ID);
   private readonly _showLoadingUrls = signal(false);
+  // The cookie keeps the choice for users without stored settings (role "user") and until the settings load.
+  private readonly _hideSessionTimer = signal(readCookie(HIDE_SESSION_TIMER_COOKIE_NAME) === "1");
 
   /** The locale of the bundle the app is currently running in. */
   public readonly currentLocale = normalizeLocale(this.localeId);
@@ -98,6 +106,9 @@ export class UiPreferencesService implements UiPreferencesServiceInterface {
 
   /** Whether the endpoints in flight are listed on screen while the loading bar shows. */
   public readonly showLoadingUrls: Signal<boolean> = this._showLoadingUrls.asReadonly();
+
+  /** Whether the session countdown in the user panel is hidden. The expiry warning still comes. */
+  public readonly hideSessionTimer: Signal<boolean> = this._hideSessionTimer.asReadonly();
 
   /**
    * The page the principal is sent to right after login. Falls back to the
@@ -131,6 +142,12 @@ export class UiPreferencesService implements UiPreferencesServiceInterface {
     );
     write$.subscribe();
     return write$;
+  }
+
+  /** Stores the choice in the cookie and, for principals with stored settings, on the server. */
+  public setHideSessionTimer(hide: boolean): void {
+    this.applyHideSessionTimer(hide);
+    this.userSettingsService.setSetting("hide_session_timer", hide).subscribe({ error: () => undefined });
   }
 
   /**
@@ -210,6 +227,9 @@ export class UiPreferencesService implements UiPreferencesServiceInterface {
           this.themeService.applyStoredTheme(settings.theme);
         }
         this._showLoadingUrls.set(settings.show_loading_urls === true);
+        if (settings.hide_session_timer !== undefined) {
+          this.applyHideSessionTimer(settings.hide_session_timer === true);
+        }
         // An absent key leaves the cookie-cached appearance in place.
         if (settings.depth !== undefined) {
           this.appearanceService.applyStoredDepth(settings.depth);
@@ -253,6 +273,11 @@ export class UiPreferencesService implements UiPreferencesServiceInterface {
       next: () => this.navigate(target),
       error: () => this.navigate(target)
     });
+  }
+
+  private applyHideSessionTimer(hide: boolean): void {
+    this._hideSessionTimer.set(hide);
+    writeCookie(HIDE_SESSION_TIMER_COOKIE_NAME, hide ? "1" : "0");
   }
 
   private applyLocale(stored: unknown): void {

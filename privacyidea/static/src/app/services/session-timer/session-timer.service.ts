@@ -17,8 +17,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { computed, effect, inject, Injectable, Signal, signal, untracked } from "@angular/core";
+import { MatDialogRef } from "@angular/material/dialog";
 import { Router } from "@angular/router";
+import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
+import {
+  SESSION_EXPIRY_MESSAGE_ID,
+  SessionExpiryDialogComponent,
+  SessionExpiryDialogData,
+  SessionExpiryDialogResult
+} from "@components/shared/dialog/session-expiry-dialog/session-expiry-dialog.component";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
+import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 
 const EXPIRY_WARNING_MS = 30_000;
@@ -42,11 +51,16 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   private readonly router = inject(Router);
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly dialogService: DialogServiceInterface = inject(DialogService);
+  private expiryDialog: MatDialogRef<
+    AbstractDialogComponent<SessionExpiryDialogData, SessionExpiryDialogResult>,
+    SessionExpiryDialogResult
+  > | null = null;
+  // Set once the warning has been shown for the current expiry, so a dismissed warning does not come back.
+  private warned = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private logoutTimer: ReturnType<typeof setTimeout> | undefined;
   private intervalId: ReturnType<typeof setInterval> | undefined;
-  // The expiry warning on screen, until activity extends the session past the warning or the session ends.
-  private expiryWarning: string | undefined;
   private startTime = signal(Date.now());
   private loginTime = signal(Date.now());
   private currentTime = signal(Date.now());
@@ -77,7 +91,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   private readonly activityExtendsSession = computed(() => {
     const logoutTime = this.logoutTimeMs();
     const jwtLogoutTime = this.jwtLogoutTimeMs();
-    return logoutTime !== null && (jwtLogoutTime === null || jwtLogoutTime - logoutTime > EXPIRY_WARNING_MS);
+    return logoutTime !== null && (jwtLogoutTime === null || logoutTime < jwtLogoutTime);
   });
   remainingTime = computed(() => {
     if (this.jwtLogoutTimeMs() == null && this.logoutTimeMs() == null) return;
@@ -89,14 +103,14 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   constructor() {
     effect(() => {
       const remainingTime = this.remainingTime();
-      if (remainingTime && remainingTime > EXPIRY_WARNING_MS && remainingTime < EXPIRY_WARNING_MS + 1_000) {
-        this.expiryWarning = untracked(() => this.activityExtendsSession())
-          ? $localize`:@@session.sessionWillExpireIn30StaySignedIn:Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.`
-          : $localize`:@@session.sessionWillExpireIn30:Session will expire in 30 seconds.`;
-        this.notificationService.warning(this.expiryWarning);
-      } else if (this.expiryWarning !== undefined && remainingTime && remainingTime >= EXPIRY_WARNING_MS + 1_000) {
-        // Activity extended the session: the warning no longer holds.
-        this.dismissExpiryWarning();
+      if (remainingTime === undefined) {
+        return;
+      }
+      if (remainingTime > 0 && remainingTime <= EXPIRY_WARNING_MS + 1_000 && !this.warned) {
+        // The time refreshes once a second and can step from exactly 31 s to exactly 30 s, so the warning
+        // comes at the first value at or below 31 s instead of waiting for one inside a one-second window.
+        this.warned = true;
+        untracked(() => this.openExpiryWarning(remainingTime));
       }
     });
   }
@@ -109,6 +123,14 @@ export class SessionTimerService implements SessionTimerServiceInterface {
 
   startTimer(): void {
     this.resetTimer();
+    // Read before the restart, so it describes the expiry the current warning is about.
+    if (this.activityExtendsSession()) {
+      // The restarted inactivity timer ends the current expiry, so its warning is out of date and the next
+      // expiry warns again, however short the restarted session is. When the session limit ends the session,
+      // activity does not move the expiry, so its warning stays open instead of closing and reopening.
+      this.warned = false;
+      this.closeExpiryWarning();
+    }
     this.startTime.set(Date.now());
     let sessionTimeoutMs = this.remainingTime();
     if (sessionTimeoutMs != null) {
@@ -140,21 +162,55 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   /**
    * Disarms everything the ended session armed -- including the delay between the expiry
    * warning and the logout it triggers, which would otherwise still end a session that began
-   * inside that window. The expiry warning of the ended session closes as well.
+   * inside that window.
    */
   stopTimers(): void {
+    this.closeExpiryWarning();
+    this.warned = false;
     this.resetTimer();
     this.timer = undefined;
     clearTimeout(this.logoutTimer);
     this.logoutTimer = undefined;
     this.clearRefreshInterval();
     this.intervalId = undefined;
-    this.dismissExpiryWarning();
+  }
+
+  /**
+   * The warning is a dialog, so it stays until the user acts on it (WCAG 2.2.1). Its time is not
+   * announced on every tick; the message names the time at which the session ends.
+   */
+  private openExpiryWarning(remainingTime: number): void {
+    if (this.expiryDialog) {
+      return;
+    }
+    const dialogRef = this.dialogService.openDialog<SessionExpiryDialogData, SessionExpiryDialogResult>({
+      component: SessionExpiryDialogComponent,
+      data: {
+        remainingTime: this.remainingTime,
+        extendable: this.activityExtendsSession(),
+        endsAt: new Date(Date.now() + remainingTime)
+      },
+      // Only the dialog's own button or the service closes it, so Escape and a backdrop click cannot skip it.
+      configOverride: { ariaDescribedBy: SESSION_EXPIRY_MESSAGE_ID, disableClose: true }
+    });
+    this.expiryDialog = dialogRef;
+    dialogRef.afterClosed().subscribe((staySignedIn) => {
+      if (this.expiryDialog === dialogRef) {
+        this.expiryDialog = null;
+      }
+      if (staySignedIn === true && this.authService.isAuthenticated()) {
+        this.startTimer();
+      }
+    });
+  }
+
+  private closeExpiryWarning(): void {
+    this.expiryDialog?.close();
+    this.expiryDialog = null;
   }
 
   private handleSessionTimeout(): void {
-    // The expired message would otherwise be merged into the warning that still asks for activity.
-    this.dismissExpiryWarning();
+    this.closeExpiryWarning();
     this.notificationService.warning(
       $localize`:@@common.yourSessionHas:Your session has expired. You will be logged out and redirected to the login page.`
     );
@@ -164,13 +220,6 @@ export class SessionTimerService implements SessionTimerServiceInterface {
       this.resetTimer();
       this.authService.logout();
     }, 1500);
-  }
-
-  /** Closes the expiry warning on screen, if any. Other messages on screen stay. */
-  private dismissExpiryWarning(): void {
-    if (this.expiryWarning === undefined) return;
-    this.notificationService.dismiss(this.expiryWarning);
-    this.expiryWarning = undefined;
   }
 
   private clearRefreshInterval(): void {
