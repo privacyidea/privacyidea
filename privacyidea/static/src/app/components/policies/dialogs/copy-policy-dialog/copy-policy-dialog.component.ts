@@ -41,7 +41,9 @@ const NOT_CHANGED = "notChanged";
 })
 export class CopyPolicyDialogComponent extends AbstractDialogComponent<string, string | null> {
   private readonly policyService: PolicyServiceInterface = inject(PolicyService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({
+    warning: $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+  });
 
   readonly nameSignal = signal(this.data ?? "");
   readonly nameField = form(this.nameSignal, (f) => {

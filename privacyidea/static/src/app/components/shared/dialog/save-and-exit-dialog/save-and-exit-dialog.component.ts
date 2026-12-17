@@ -1,4 +1,5 @@
 import { Component, computed } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
@@ -46,7 +47,18 @@ export class SaveAndExitDialogComponent extends AbstractDialogComponent<
 > {
   constructor() {
     super();
+    // A click beside the dialog does not close it, so the choice is not lost by accident. Escape is the keyboard's
+    // way out and acts as Cancel: the user stays where they are and nothing is discarded.
     this.dialogRef.disableClose = true;
+    this.dialogRef
+      .keydownEvents()
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.dialogRef.close();
+        }
+      });
   }
 
   actions = computed<DialogAction<SaveAndExitDialogResult>[]>(() => [
