@@ -237,6 +237,62 @@ describe("SessionTimerService", () => {
       expect(notify.dismiss).not.toHaveBeenCalled();
     });
 
+    it("closes the warning before it tells that the session has expired", () => {
+      const warning = "Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.";
+      const expired = "Your session has expired. You will be logged out and redirected to the login page.";
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+      expect(notify.warning).toHaveBeenCalledWith(warning);
+
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+
+      expect(notify.warning).toHaveBeenLastCalledWith(expired);
+      expect(notify.dismiss).toHaveBeenCalledTimes(1);
+      expect(notify.dismiss).toHaveBeenCalledWith(warning);
+      // Dismissed first: the expired message is not merged into the warning that asks for activity
+      expect(notify.dismiss.mock.invocationCallOrder[0]).toBeLessThan(notify.warning.mock.invocationCallOrder[1]);
+
+      jest.advanceTimersByTime(1_500);
+      service.stopTimers();
+      TestBed.tick();
+      expect(authService.logout).toHaveBeenCalled();
+      expect(notify.dismiss).toHaveBeenCalledTimes(1);
+      expect(notify.clear).not.toHaveBeenCalled();
+    });
+
+    it("closes only the warning when the session ends another way", () => {
+      const warning = "Session will expire in 30 seconds. Click, press a key or move the mouse to stay signed in.";
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      jest.advanceTimersByTime(30_000);
+      TestBed.tick();
+      expect(notify.warning).toHaveBeenCalledWith(warning);
+
+      service.stopTimers();
+      TestBed.tick();
+
+      expect(notify.dismiss).toHaveBeenCalledTimes(1);
+      expect(notify.dismiss).toHaveBeenCalledWith(warning);
+      expect(notify.clear).not.toHaveBeenCalled();
+    });
+
+    it("does not close anything when a session that showed no warning ends", () => {
+      authService.logoutTimeS.set(60.5);
+      authService.jwtLogoutTimeS.set(600);
+      service.initialTimerStart();
+      jest.advanceTimersByTime(10_000);
+      TestBed.tick();
+
+      service.stopTimers();
+
+      expect(notify.dismiss).not.toHaveBeenCalled();
+    });
+
     it("does not close anything when activity extends a session that showed no warning", () => {
       authService.logoutTimeS.set(60.5);
       authService.jwtLogoutTimeS.set(600);

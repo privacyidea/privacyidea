@@ -95,9 +95,8 @@ export class SessionTimerService implements SessionTimerServiceInterface {
           : $localize`:@@session.sessionWillExpireIn30:Session will expire in 30 seconds.`;
         this.notificationService.warning(this.expiryWarning);
       } else if (this.expiryWarning !== undefined && remainingTime && remainingTime >= EXPIRY_WARNING_MS + 1_000) {
-        // Activity extended the session: the warning no longer holds, while other messages on screen stay.
-        this.notificationService.dismiss(this.expiryWarning);
-        this.expiryWarning = undefined;
+        // Activity extended the session: the warning no longer holds.
+        this.dismissExpiryWarning();
       }
     });
   }
@@ -141,7 +140,7 @@ export class SessionTimerService implements SessionTimerServiceInterface {
   /**
    * Disarms everything the ended session armed -- including the delay between the expiry
    * warning and the logout it triggers, which would otherwise still end a session that began
-   * inside that window.
+   * inside that window. The expiry warning of the ended session closes as well.
    */
   stopTimers(): void {
     this.resetTimer();
@@ -150,10 +149,12 @@ export class SessionTimerService implements SessionTimerServiceInterface {
     this.logoutTimer = undefined;
     this.clearRefreshInterval();
     this.intervalId = undefined;
-    this.expiryWarning = undefined;
+    this.dismissExpiryWarning();
   }
 
   private handleSessionTimeout(): void {
+    // The expired message would otherwise be merged into the warning that still asks for activity.
+    this.dismissExpiryWarning();
     this.notificationService.warning(
       $localize`:@@common.yourSessionHas:Your session has expired. You will be logged out and redirected to the login page.`
     );
@@ -163,6 +164,13 @@ export class SessionTimerService implements SessionTimerServiceInterface {
       this.resetTimer();
       this.authService.logout();
     }, 1500);
+  }
+
+  /** Closes the expiry warning on screen, if any. Other messages on screen stay. */
+  private dismissExpiryWarning(): void {
+    if (this.expiryWarning === undefined) return;
+    this.notificationService.dismiss(this.expiryWarning);
+    this.expiryWarning = undefined;
   }
 
   private clearRefreshInterval(): void {
