@@ -16,7 +16,17 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, DestroyRef, effect, ElementRef, inject, untracked, viewChild } from "@angular/core";
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  LOCALE_ID,
+  untracked,
+  viewChild
+} from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
@@ -42,6 +52,7 @@ import { loadedRows, RowSelector } from "@services/table-utils/row-selector";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { injectTokenColumnFilter } from "@services/token/token-column-filter";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
+import { pluralize } from "@utils/i18n.utils";
 
 @Component({
   selector: "app-container-add-tokens-dialog",
@@ -77,6 +88,7 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
+  private readonly localeId: string = inject(LOCALE_ID);
   protected readonly columnFilter = injectTokenColumnFilter();
 
   private readonly filterInput = viewChild<ElementRef<HTMLInputElement>>("filterInput");
@@ -145,9 +157,23 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
       : $localize`:@@container.noFreeTokensToAddHint:Only tokens of supported types without a container are listed.`
   );
 
+  // The count shows that a selection only holds the rows on screen: paging or filtering visibly drops it back.
+  private readonly addLabel = computed(() => {
+    const count = this.selection.selectedCount();
+    if (!count) return $localize`:@@common.add:Add`;
+    return pluralize(this.localeId, count, {
+      one: $localize`:@@container.addOneToken:Add ${count}:COUNT: Token`,
+      few: $localize`:@@container.addFewTokens:Add ${count}:COUNT: Tokens`,
+      many: $localize`:@@container.addManyTokens:Add ${count}:COUNT: Tokens`,
+      other: $localize`:@@container.addOtherTokens:Add ${count}:COUNT: Tokens`
+    });
+  });
+
   readonly confirmActions = computed<DialogAction<string[]>[]>(() => [
     {
-      label: $localize`:@@common.add:Add`,
+      label: this.addLabel(),
+      // Room for the count, also in longer translations.
+      className: "button-width-m",
       value: this.selection.selectedRows().map((token) => token.serial),
       type: "confirm",
       primary: true,

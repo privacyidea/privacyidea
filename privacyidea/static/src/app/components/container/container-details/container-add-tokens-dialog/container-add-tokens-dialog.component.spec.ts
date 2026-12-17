@@ -175,6 +175,24 @@ describe("ContainerAddTokensDialogComponent", () => {
     expect(addAction().value).toEqual(["FREE-1"]);
   });
 
+  it("names the number of selected tokens in Add, which drops back when other rows are shown", () => {
+    const second = mockTokenDetails({ serial: "FREE-2", container_serial: "" });
+    setup([free, second]);
+
+    rowCheckbox("FREE-1").click();
+    fixture.detectChanges();
+    expect(addAction().label).toBe("Add 1 Token");
+
+    rowCheckbox("FREE-2").click();
+    fixture.detectChanges();
+    expect(addAction().label).toBe("Add 2 Tokens");
+
+    const nextPage = mockTokenDetails({ serial: "FREE-3", container_serial: "" });
+    tokenService.tokenResource.set(MockPiResponse.fromValue<Tokens>({ count: 3, current: 2, tokens: [nextPage] }));
+    fixture.detectChanges();
+    expect(addAction().label).toBe("Add");
+  });
+
   it("closes with every selected serial so they are added in one request", () => {
     setup([free, other], () => tokenService.showOnlyTokenInContainer.set(true));
 
