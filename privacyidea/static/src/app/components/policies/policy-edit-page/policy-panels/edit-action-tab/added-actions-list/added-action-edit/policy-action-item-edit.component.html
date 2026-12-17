@@ -46,6 +46,7 @@
               [selectedItems]="selectedItems()"
               [errorText]="errorHint() ?? ''"
               [errorId]="errorId()"
+              [ordered]="actionDetail()?.ordered ?? false"
               (selectionChange)="updateValue($event)">
             </app-multi-select-only>
           } @else if (actionValues.length === 0) {

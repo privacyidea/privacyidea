@@ -81,6 +81,7 @@ from tests.migration_test_utils import (
     is_oracle,
     is_postgres,
     load_seed,
+    push_public_key,
     quote_identifier,
     revisions_up_to,
     sequences_behind_their_table,
@@ -1131,7 +1132,8 @@ def test_downgrade_does_not_destroy_data_in_surviving_tables(flask_app):
 def _release_dataset() -> dict[str, list[dict]]:
     """
     Rows in the columns of 3.13.4 that the migrations since 3.13.4 change: a u2f token, tokens with an empty rollout
-    state, internal user attributes, an SMS gateway secret, a request mangler, a challenge and a policy.
+    state, a push token with an RSA key of 4096 bits, internal user attributes, an SMS gateway secret, a request
+    mangler, a challenge and a policy.
     """
     token_columns = {"active": True, "revoked": False, "locked": False, "otplen": 6, "maxfail": 10, "failcount": 0,
                      "count": 0, "count_window": 10, "sync_window": 1000}
@@ -1144,6 +1146,8 @@ def _release_dataset() -> dict[str, list[dict]]:
         "tokeninfo": [
             {"id": 9101, "token_id": 9101, "Key": "appId", "Value": "https://example.com", "Type": "",
              "Description": ""},
+            {"id": 9102, "token_id": 9103, "Key": "public_key_smartphone", "Value": push_public_key("rsa_4096"),
+             "Type": "", "Description": ""},
         ],
         "customuserattribute": [
             {"id": 9101, "user_id": "u9101", "resolver": "resolver1", "realm_id": None, "Key": "fido2_user_id",

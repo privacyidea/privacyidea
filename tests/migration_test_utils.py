@@ -289,6 +289,27 @@ def sorted_rows(rows: list[dict]) -> list[dict]:
 
 
 @functools.cache
+def push_public_key(algorithm: str, index: int = 0) -> str:
+    """
+    A new public key as the smartphone sends it in the second enrollment step of a push token: the URL-safe base64 of
+    the DER encoded key, without the PEM header. *algorithm* is ``secp256r1`` or ``rsa_<bits>``, *index* gives another
+    key of the same algorithm.
+    """
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+
+    if algorithm == "secp256r1":
+        private_key = ec.generate_private_key(ec.SECP256R1())
+    else:
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=int(algorithm.removeprefix("rsa_")))
+    der = private_key.public_key().public_bytes(serialization.Encoding.DER,
+                                                serialization.PublicFormat.SubjectPublicKeyInfo)
+    return base64.urlsafe_b64encode(der).decode()
+
+
+@functools.cache
 def revisions_up_to(revision: str) -> frozenset[str]:
     """The revision and all its ancestors."""
     script = ScriptDirectory.from_config(get_alembic_cfg())

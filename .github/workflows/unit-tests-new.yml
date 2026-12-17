@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: (C) 2026 NetKnights GmbH <https://netknights.it>
+# SPDX-License-Identifier: CC0-1.0
+#
+# Runs the new test suite in tests_new/ (#6368) against MariaDB and PostgreSQL.
+# While the old suite in tests/ stays, the new one runs only nightly and on pull
+# requests that change it, so a change of the product code alone runs only the
+# old suite. It uploads no coverage, so Codecov keeps judging the old suite.
+#
+# The actual test steps live in the reusable unit-tests.yml workflow, shared
+# with the old suite.
+
+name: Unit Tests tests_new
+
+on:
+  pull_request:
+    paths:
+      - 'tests_new/**'
+      # What the new suite depends on besides its own folder: pytest settings, test packages and test data
+      - 'pyproject.toml'
+      - 'tests/requirements.txt'
+      - 'tests/testdata/**'
+      - '.github/workflows/unit-tests-new.yml'
+      - '.github/workflows/unit-tests.yml'
+      - '.github/python-versions.env'
+  schedule:
+    # Nightly at 02:30 UTC, after the old suite, on all Python versions for MariaDB
+    - cron: '30 2 * * *'
+
+permissions:
+  contents: read
+
+# Cancel any in-progress run for the same PR when a new commit is pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mariadb:
+    # Not just "MariaDB", so its checks differ from the ones of the old suite
+    name: tests_new MariaDB
+    permissions:
+      contents: read
+      checks: write # allow the python tests to mark an action run as failed
+    uses: ./.github/workflows/unit-tests.yml
+    with:
+      suite: tests_new
+      db-kind: mariadb
+      driver-pip: PyMySQL
+      test-database-url: "mysql+pymysql://privacyidea:privacyidea@127.0.0.1:3306/privacyidea_test"
+      full-matrix-on-schedule: true
+
+  postgres:
+    name: tests_new PostgreSQL
+    permissions:
+      contents: read
+      checks: write
+    uses: ./.github/workflows/unit-tests.yml
+    with:
+      suite: tests_new
+      db-kind: postgres
+      driver-pip: psycopg2-binary
+      test-database-url: "postgresql+psycopg2://privacyidea:privacyidea@127.0.0.1:5432/privacyidea_test"
+
+  notify-failure:
+    needs: [mariadb, postgres]
+    # Surface nightly breakage as a GitHub issue. Scheduled runs only — PR
+    # failures already show up as PR checks. Runs when any matrix job failed.
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # for actions/checkout to reach the local composite action
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/notify-nightly-failure
+        with:
+          title: Nightly tests_new unit tests failed on master
+          body: |
+            The nightly run of the new test suite (tests_new) failed on master.
+
+            Commit: ${{ github.sha }}
+            Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          token: ${{ secrets.GITHUB_TOKEN }}

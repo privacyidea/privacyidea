@@ -37,6 +37,7 @@ from privacyidea.lib.resolver import (save_resolver, get_resolver_list,
 from privacyidea.lib.resolvers.PasswdIdResolver import IdResolver as PasswdIdResolver
 from privacyidea.lib.token import init_token, get_dynamic_policy_definitions
 from privacyidea.lib.tokens.emailtoken import EMAILACTION
+from privacyidea.lib.tokens.push_types import PushAction, PushKeyAlgorithm
 from privacyidea.lib.user import User
 from privacyidea.lib.utils.compare import PrimaryComparators
 from privacyidea.models import PolicyDescription, Policy, PolicyCondition, db, NodeName
@@ -2856,6 +2857,55 @@ class PolicyTestCase(MyTestCase):
             exported = export_policies([{"name": "quotes", "description": "\"\"\" ''' #"}])
         self.assertIn("description = \"\"\" ''' #\n", exported)
         self.assertIn("contains both kinds of triple quotes", logs.output[0])
+
+    def test_52i_push_key_algorithms_only_takes_known_key_algorithms(self):
+        # The value is a space separated list of known key algorithms, as the enrollment reads it. Saving, updating
+        # and importing a policy refuse any other value and keep the stored policy.
+        action = PushAction.KEY_ALGORITHMS
+        rsa = PushKeyAlgorithm.RSA_4096.value
+        ec = PushKeyAlgorithm.SECP256R1.value
+        for value in [rsa, ec, f"{ec} {rsa}", f" {rsa}  {ec} ", f"{rsa} {rsa}"]:
+            with self.subTest(value=value):
+                self.assertTrue(validate_actions(SCOPE.ENROLL, f"{action}={value}"))
+                self.assertTrue(validate_actions(SCOPE.ENROLL, {action: value}))
+
+        allowed_text = f"Give one or more of {rsa}, {ec}, separated by spaces."
+        unknown_text = "Unknown key algorithms: {}. " + allowed_text
+        empty_text = f"No key algorithm given. {allowed_text}"
+        # An action without a value has the value True
+        refused = [("ed25519", unknown_text.format("ed25519")),
+                   (f"{ec} secp256r", unknown_text.format("secp256r")),
+                   ("RSA_4096 ed25519 ed25519", unknown_text.format("RSA_4096, ed25519")),
+                   ("", empty_text),
+                   ("  ", empty_text),
+                   (True, empty_text),
+                   ([ec], empty_text)]
+        set_policy("push_keys", scope=SCOPE.ENROLL, action=f"{action}={ec}")
+        for value, message in refused:
+            actions = [{action: value}]
+            if isinstance(value, str):
+                actions.append(f"{action}={value}")
+            elif value is True:
+                actions.append(action)
+            expected = f"Invalid value for action '{action}': {message}"
+            for refused_action in actions:
+                with self.subTest(action=refused_action):
+                    for write in [lambda: validate_actions(SCOPE.ENROLL, refused_action),
+                                  lambda: set_policy("push_keys_new", scope=SCOPE.ENROLL, action=refused_action),
+                                  lambda: set_policy("push_keys", action=refused_action)]:
+                        with self.assertRaises(ParameterError) as exception:
+                            write()
+                        self.assertEqual(expected, exception.exception.message)
+            with self.subTest(imported=value):
+                # The export writes the value as text, so the import can refuse it with another message
+                with self.assertRaises(ParameterError) as exception:
+                    import_policies(export_policies([{"name": "push_keys_import", "scope": SCOPE.ENROLL,
+                                                      "action": {action: value}}]))
+                self.assertIn(f"Invalid value for action '{action}'", exception.exception.message)
+            self.assertEqual([], get_policies(name="push_keys_new"))
+            self.assertEqual([], get_policies(name="push_keys_import"))
+            self.assertEqual({action: ec}, get_policies(name="push_keys")[0].get("action"))
+        delete_policy("push_keys")
 
     def test_53_set_policy_validate_realms(self):
         """
