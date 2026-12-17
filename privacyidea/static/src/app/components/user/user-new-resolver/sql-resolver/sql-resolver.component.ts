@@ -26,7 +26,7 @@ import { MatOption, MatSelect } from "@angular/material/select";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { ResolverService, SQLResolverData } from "@services/resolver/resolver.service";
 import { ERR } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, touchAll } from "@utils/form-state.utils";
 import { isTrue } from "@utils/parse-boolean-value";
 
 interface SqlPreset {
@@ -80,27 +80,37 @@ export class SqlResolverComponent {
     {
       name: "Wordpress",
       table: "wp_users",
-      map: "{ \"userid\" : \"ID\", \"username\": \"user_login\", \"email\" : \"user_email\", \"givenname\" : \"display_name\", \"password\" : \"user_pass\" }"
+      map:
+        "{ \"userid\" : \"ID\", \"username\": \"user_login\", \"email\" : \"user_email\", " +
+        "\"givenname\" : \"display_name\", \"password\" : \"user_pass\" }"
     },
     {
       name: "OTRS",
       table: "users",
-      map: "{ \"userid\" : \"id\", \"username\": \"login\", \"givenname\" : \"first_name\", \"surname\" : \"last_name\", \"password\" : \"pw\" }"
+      map:
+        "{ \"userid\" : \"id\", \"username\": \"login\", \"givenname\" : \"first_name\", " +
+        "\"surname\" : \"last_name\", \"password\" : \"pw\" }"
     },
     {
       name: "TINE 2.0",
       table: "tine20_accounts",
-      map: "{ \"userid\" : \"id\", \"username\": \"login_name\", \"email\" : \"email\", \"givenname\" : \"first_name\", \"surname\" : \"last_name\", \"password\" : \"password\" }"
+      map:
+        "{ \"userid\" : \"id\", \"username\": \"login_name\", \"email\" : \"email\", " +
+        "\"givenname\" : \"first_name\", \"surname\" : \"last_name\", \"password\" : \"password\" }"
     },
     {
       name: "Owncloud",
       table: "oc_users",
-      map: "{ \"userid\" : \"uid\", \"username\": \"uid\", \"givenname\" : \"displayname\", \"password\" : \"password\" }"
+      map:
+        "{ \"userid\" : \"uid\", \"username\": \"uid\", " +
+        "\"givenname\" : \"displayname\", \"password\" : \"password\" }"
     },
     {
       name: "Typo3",
       table: "be_users",
-      map: "{ \"userid\" : \"uid\", \"username\": \"username\", \"givenname\" : \"realName\", \"password\" : \"password\", \"email\": \"email\" }"
+      map:
+        "{ \"userid\" : \"uid\", \"username\": \"username\", \"givenname\" : \"realName\", " +
+        "\"password\" : \"password\", \"email\": \"email\" }"
     },
     {
       name: "Drupal",
@@ -169,6 +179,7 @@ export class SqlResolverComponent {
   }
 
   isValid = () => this.sqlForm().valid();
+  readonly touchAll = () => touchAll(this.sqlForm);
   isDirty = () => this.sqlForm().dirty();
   getValue = () => this.model();
 

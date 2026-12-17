@@ -23,13 +23,18 @@
     <div class="action-card-row-grid gap-16">
       <div>
         <div class="condition-name-container">
-          <span class="action-label">{{ conditionName }}</span>
+          <span
+            [id]="conditionLabelId(conditionName)"
+            class="action-label"
+            >{{ conditionName }}</span>
           @if (showDescription[conditionName]) {
             <button
               (click)="disableShowDescription(conditionName)"
               i18n-matTooltip="@@event.hideDescription"
               mat-icon-button
-              matTooltip="Hide Description">
+              matTooltip="Hide Description"
+              aria-label="Hide Description"
+              i18n-aria-label="@@event.hideDescription">
               <mat-icon>info</mat-icon>
             </button>
           } @else {
@@ -37,7 +42,9 @@
               (click)="enableShowDescription(conditionName)"
               i18n-matTooltip="@@event.showDescription"
               mat-icon-button
-              matTooltip="Show Description">
+              matTooltip="Show Description"
+              aria-label="Show Description"
+              i18n-aria-label="@@event.showDescription">
               <mat-icon>info_outline</mat-icon>
             </button>
           }
@@ -59,9 +66,12 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
+                [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [multiple]="true"
                 [required]="inputRequired()"
                 [value]="multiValueConditions()[conditionName] || []"
@@ -78,9 +88,12 @@
             <mat-form-field
               class="input-width-m"
               subscriptSizing="dynamic">
+              <mat-label i18n="@@common.value">Value</mat-label>
               <mat-select
                 #selectedConditionInput
+                [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                 (selectionChange)="onConditionValueChange(conditionName, $event.value)"
+                [aria-describedby]="conditionLabelId(conditionName)"
                 [required]="inputRequired()"
                 [value]="editConditions()[conditionName]"
                 i18n-placeholder="@@event.selectOneOption"
@@ -96,11 +109,14 @@
           <mat-form-field
             class="input-width-m"
             subscriptSizing="dynamic">
+            <mat-label i18n="@@common.value">Value</mat-label>
             @switch (conditionDetails?.type) {
               @case ("int") {
                 <input
                   #selectedConditionInput
+                  [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"
@@ -114,7 +130,9 @@
                 <!-- str, regex -->
                 <input
                   #selectedConditionInput
+                  [appErrorState]="revealEmpty() && isConditionEmpty(conditionName)"
                   (input)="onConditionValueChange(conditionName, $event['target']['value'])"
+                  [aria-describedby]="conditionLabelId(conditionName)"
                   (keydown.enter)="onActionButtonClicked(conditionName)"
                   [name]="'conditionInput_' + conditionName"
                   [required]="inputRequired()"
@@ -135,9 +153,11 @@
         }
         <button
           (click)="onActionButtonClicked(conditionName); $event.stopPropagation()"
+          [attr.aria-label]="toolTipText() + ': ' + conditionName"
           [matTooltip]="toolTipText()"
           class="action-button"
-          mat-icon-button>
+          mat-icon-button
+          type="button">
           <mat-icon>{{ action() }}</mat-icon>
         </button>
       </div>

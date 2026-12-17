@@ -19,8 +19,6 @@
                 [appRefocusAfterReload]="realmService.realmResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@common.filterAcrossAll"
                 matInput
                 placeholder="Filter across all columns." />
@@ -59,6 +57,8 @@
         class="table-scroll-region">
         <table
           [dataSource]="realmsDataSource()"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByRealmName"
           i18n-aria-label="@@realm.realmTableLabel"
           aria-label="Realm Data Table"
           class="token-table"
@@ -66,6 +66,7 @@
           @for (column of columnKeysMap; track column) {
             <ng-container [matColumnDef]="column.key">
               <th
+                [attr.aria-sort]="unsortableColumnKeys.includes(column.key) ? null : tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="column.width ? 'col-width-' + column.width : ''"
                 mat-header-cell>
@@ -74,7 +75,7 @@
                   class="flex ali-center">
                   {{ column.label }}
                   <div class="flex">
-                    @if (!["actions", "resolvers"].includes(column.key)) {
+                    @if (!unsortableColumnKeys.includes(column.key)) {
                       <button
                         [attr.aria-label]="column.label | sortByLabel"
                         (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
@@ -185,11 +186,8 @@
                                 @for (res of group.resolvers; track res.name + res.type + res.priority) {
                                   <li class="resolver-item">
                                     <a
-                                      (click)="onClickResolver(res.name); $event.preventDefault()"
-                                      (keydown.enter)="onClickResolver(res.name); $event.preventDefault()"
-                                      class="resolver-name"
-                                      role="button"
-                                      tabindex="0">
+                                      [routerLink]="[ROUTE_PATHS.USERS_RESOLVERS_DETAILS, res.name]"
+                                      class="resolver-name">
                                       {{ res.name }}
                                     </a>
                                     @if (res.priority !== null && res.priority !== undefined) {
@@ -341,7 +339,7 @@
                     <div class="actions-buttons flex-column">
                       <button
                         (click)="onCreateRealm()"
-                        [disabled]="!canSubmitNewRealm()"
+                        [disabled]="isCreatingRealm()"
                         class="action-button-primary button-width-m"
                         mat-stroked-button
                         type="button">

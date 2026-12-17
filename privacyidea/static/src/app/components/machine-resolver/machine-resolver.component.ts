@@ -45,6 +45,7 @@ import {
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { lastValueFrom } from "rxjs";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
@@ -66,6 +67,7 @@ const columnKeysMap = [
     TableActionsTriggerComponent,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     MatTableModule,
 
     MatSortModule,
@@ -82,6 +84,7 @@ const columnKeysMap = [
   ]
 })
 export class MachineResolverComponent {
+  protected readonly trackByMachineResolverName = (_index: number, row: MachineResolver): string => row.resolvername;
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = this.columnKeysMap.map((column) => column.key);

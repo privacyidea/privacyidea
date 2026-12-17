@@ -173,6 +173,19 @@ describe("EnrollAspComponent", () => {
     expect(checkboxInput(fixture).disabled).toBe(true);
   });
 
+  it("marks both the service ID and the OTP key as touched when both are empty", () => {
+    serviceIdService.serviceIds.set([{ servicename: "live-check-mail", description: "" }]);
+    component.serviceId.set("");
+    component.generateOnServer.set(false);
+    component.otpKey.set("");
+    fixture.detectChanges();
+
+    component.markFieldsTouched({ type: "applspec" } as TokenEnrollmentData);
+
+    expect(component.serviceIdForm().touched()).toBe(true);
+    expect(component.otpKeyForm().touched()).toBe(true);
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

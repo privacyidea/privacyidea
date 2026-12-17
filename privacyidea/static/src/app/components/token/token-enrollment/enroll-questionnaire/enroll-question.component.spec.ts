@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { provideRouter } from "@angular/router";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
 import { HttpResourceRef, provideHttpClient } from "@angular/common/http";
@@ -53,6 +54,7 @@ describe("EnrollQuestionnaireComponent", () => {
     await TestBed.configureTestingModule({
       imports: [EnrollQuestionComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: TokenService, useClass: MockTokenService },
@@ -66,6 +68,14 @@ describe("EnrollQuestionnaireComponent", () => {
     fixture = TestBed.createComponent(EnrollQuestionComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it("links to the token type configuration", () => {
+    const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector(
+      'a[aria-label="Go to Questionnaire token configuration"]'
+    );
+    expect(link?.getAttribute("href")).toBe("/configuration/tokens#questionnaire");
+    expect(link?.hasAttribute("role")).toBe(false);
   });
 
   it("should create", () => {

@@ -73,6 +73,7 @@
         @for (column of columnsKeyMap; track column) {
           <ng-container [matColumnDef]="column.key">
             <th
+              [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
               *matHeaderCellDef
               [ngClass]="'col-width-' + column.width"
               mat-header-cell>
@@ -114,11 +115,7 @@
                     @if (element.serial) {
                       <app-copyable [copyText]="element.serial">
                         <a
-                          role="button"
-                          tabindex="0"
-                          (click)="serialClicked(element)"
-                          (keydown.enter)="serialClicked(element)"
-                          (keydown.space)="$event.preventDefault(); serialClicked(element)"
+                          [routerLink]="serialLink(element)"
                           class="flex ali-center">
                           {{ element.serial }}
                         </a>

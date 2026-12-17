@@ -22,6 +22,7 @@ import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockRealmService } from "@testing/mock-services";
 import { EditAdminConditionsComponent } from "./edit-admin-conditions.component";
 
@@ -103,4 +104,14 @@ describe("EditAdminConditionsComponent", () => {
       expect(fields.map((field) => field.querySelectorAll("app-info-hint").length)).toEqual([1, 1]);
     });
   });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

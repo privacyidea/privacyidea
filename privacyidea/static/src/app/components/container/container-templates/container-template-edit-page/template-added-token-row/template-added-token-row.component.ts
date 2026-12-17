@@ -18,7 +18,18 @@
  **/
 
 import { isTrue } from "@utils/parse-boolean-value";
-import { Component, computed, ElementRef, inject, input, linkedSignal, output, viewChild } from "@angular/core";
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  output,
+  viewChild
+} from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
@@ -28,6 +39,7 @@ import { TokenEnrollmentData, TokenEnrollmentPayload } from "@app/mappers/token-
 import { getTokenApiPayloadMapper } from "@app/mappers/token-api-payload/token-api-payload-mapper-registry";
 import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { ENROLL_FORM_FIELD_OPTIONS } from "@components/token/token-enrollment/token-enrollment.constants";
+import { focusFirstInvalid } from "@utils/form-state.utils";
 import { tokenTypes } from "@utils/token.utils";
 
 @Component({
@@ -53,6 +65,7 @@ export class TemplateAddedTokenRowComponent {
   protected readonly enrollSwitch = viewChild(EnrollTokenTypeSwitchComponent);
   private readonly expansionPanel = viewChild(MatExpansionPanel);
   private readonly elementRef = inject(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly userAssign = linkedSignal(() => isTrue(this.tokenEnrollmentPayload().user));
   readonly userAssignField = form(this.userAssign);
@@ -100,8 +113,19 @@ export class TemplateAddedTokenRowComponent {
   }
 
   // Called by the parent body when a save attempt fails:
+  // The fields of the token type are touched so that each shows its error, and the first invalid one gets the focus
+  // once the panel is open. The focus does not scroll, the smooth scroll below does.
   scrollIntoView(): void {
+    const payload = this.tokenEnrollmentPayload();
+    const data = this.tokenEnrollmentData();
+    this.enrollSwitch()
+      ?.currentStrategy()
+      ?.markFieldsTouched({ type: payload.type, ...data } as TokenEnrollmentData);
     this.expansionPanel()?.open();
+    afterNextRender(
+      { read: () => focusFirstInvalid(this.elementRef.nativeElement, { preventScroll: true }) },
+      { injector: this.injector }
+    );
     this.elementRef.nativeElement.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 

@@ -40,6 +40,7 @@ import {
 import { Subject } from "rxjs";
 import { setRights, toolbarAction } from "@testing/toolbar-actions";
 import { axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 describe("ApiClientsComponent", () => {
   let component: ApiClientsComponent;
@@ -155,11 +156,13 @@ describe("ApiClientsComponent", () => {
     expect(rangeLabel?.textContent?.trim()).toContain("of 1");
   });
 
-  it("should navigate to the edit page when editing a client", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
+  it("links each client name to its details page", () => {
+    setRights(fixture, ["api_client_list"]);
     const client = apiClientServiceMock.apiClients()[0];
-    component.onEditApiClient(client);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS, client.id]);
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === client.display_name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.POLICIES_API_CLIENTS_DETAILS + client.id);
   });
 
   it("should navigate to the create page", () => {
@@ -292,6 +295,26 @@ describe("ApiClientsComponent", () => {
       setRights(fixture, ["api_client_list"]);
       expect(fixture.nativeElement.querySelector("app-table-actions")).toBeTruthy();
       expect((fixture.nativeElement as HTMLElement).querySelectorAll("app-table-actions button").length).toBe(0);
+    });
+  });
+
+  it("moves the focus to the next API client when one is deleted with the keyboard", () => {
+    setRights(fixture, ["api_client_list", "api_client_delete"]);
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        apiClientServiceMock.apiClients.set(
+          ids.map((id) => ({
+            id: `client-${id}`,
+            display_name: `Client ${id}`,
+            client_type: "keycloak",
+            key_id: `key-${id}`,
+            status: "active",
+            created_at: "2026-01-01T00:00:00Z",
+            last_used_at: null
+          }))
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
     });
   });
 

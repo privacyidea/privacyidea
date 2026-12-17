@@ -120,9 +120,10 @@ describe("TokenTableSelfServiceComponent", () => {
     expectsTableStateGating({ state: component.tableState });
   });
 
-  const showToken = () => {
+  const showToken = (...args: [boolean | undefined] | []) => {
+    const owns = args.length ? args[0] : true;
     authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: [], role: "user" });
-    (TestBed.inject(ContainerService) as unknown as MockContainerService).containerBelongsToUser.mockReturnValue(true);
+    (TestBed.inject(ContainerService) as unknown as MockContainerService).containerBelongsToUser.mockReturnValue(owns);
     const response = MockPiResponse.fromValue<Tokens>({
       count: 1,
       current: 1,
@@ -137,6 +138,14 @@ describe("TokenTableSelfServiceComponent", () => {
     showToken();
 
     expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  });
+
+  it.each([false, undefined])("shows a container serial the user does not own as plain text (%s)", (owns) => {
+    showToken(owns);
+
+    const anchors = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("tbody a"));
+    expect(anchors.some((a) => a.textContent?.trim() === "C-1")).toBe(false);
+    expect(fixture.nativeElement.querySelector("tbody").textContent).toContain("C-1");
   });
 
   it("links the serial and the container serial to their details pages", () => {
@@ -180,6 +189,31 @@ describe("TokenTableSelfServiceComponent", () => {
       const keys = component.columnKeysMapSelfService().map((column) => column.key);
       expect(keys).toContain("revoke");
       expect(keys).toContain("delete");
+    });
+
+    it("offers no sort button on the revoke and delete columns", () => {
+      // The displayed columns are fixed when the table is created, so the rights come first.
+      rights("revoke", "delete");
+      fixture = TestBed.createComponent(TokenTableSelfServiceComponent);
+      component = fixture.componentInstance;
+      const response = MockPiResponse.fromValue<Tokens>({
+        count: 1,
+        current: 1,
+        tokens: [{ serial: "T-1" }] as TokenDetails[]
+      });
+      tokenServiceMock.tokenResource.set(response);
+      tokenServiceMock.tokenResourceValue.set(response.result!.value!);
+      fixture.detectChanges();
+
+      const headers = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("th"));
+      const header = (text: string) => headers.find((th) => th.textContent?.trim().startsWith(text))!;
+
+      expect(headers.map((th) => th.textContent?.trim())).toContain("Delete");
+      expect(header("Serial").querySelector(".sort-button")).not.toBeNull();
+      for (const label of ["Revoke", "Delete"]) {
+        expect(header(label).querySelector(".sort-button")).toBeNull();
+        expect(header(label).hasAttribute("aria-sort")).toBe(false);
+      }
     });
   });
 

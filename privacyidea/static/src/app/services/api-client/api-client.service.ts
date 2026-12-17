@@ -24,6 +24,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { pluralize } from "@utils/i18n.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 export type ApiClientStatus = "active" | "suspended";
@@ -60,11 +61,50 @@ export interface IssuedApiKey {
   apiKey: string;
 }
 
+/** The code of the backend's PolicyError, a request the admin's policies do not allow */
+export const POLICY_ERROR_CODE = 303;
+/** The code of the backend's ParameterError, a request the backend understood but rejects as invalid */
+export const PARAMETER_ERROR_CODE = 905;
+
+/** A failed listing of remembered devices, after the service has notified the user of it */
+export class RememberedDevicesLoadError extends Error {
+  constructor(
+    readonly status: number,
+    // The privacyIDEA error code from the response, undefined when the response carries none
+    readonly code?: number
+  ) {
+    super("remembered-devices-load-failed");
+  }
+}
+
 export interface RememberedDevicesPage {
   devices: RememberedDevice[];
   count: number;
   prev: number | null;
   next: number | null;
+}
+
+/** The columns the listing of a client's remembered devices can be sorted by */
+export type RememberedDeviceSortColumn =
+  | "realm"
+  | "created_at"
+  | "last_used_at"
+  | "expires_at"
+  | "ip_address"
+  | "user_agent";
+
+export interface ClientRememberedDevicesQuery {
+  page?: number;
+  pageSize?: number;
+  realm?: string;
+  // Matched exactly, and only within `realm`
+  username?: string;
+  // `*` is a wildcard
+  ipAddress?: string;
+  // `*` is a wildcard, which also makes the match case-insensitive
+  userAgent?: string;
+  sortBy?: RememberedDeviceSortColumn;
+  sortDir?: "asc" | "desc";
 }
 
 export interface ApiClientServiceInterface {
@@ -85,10 +125,7 @@ export interface ApiClientServiceInterface {
 
   deleteClient(id: string): Promise<void>;
 
-  getRememberedDevices(
-    clientId: string,
-    options?: { page?: number; pageSize?: number; realm?: string }
-  ): Promise<RememberedDevicesPage>;
+  getRememberedDevices(clientId: string, query?: ClientRememberedDevicesQuery): Promise<RememberedDevicesPage>;
 
   getUserRememberedDevices(
     user: string,
@@ -122,6 +159,10 @@ export class ApiClientService implements ApiClientServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.apiClientResource);
+  }
 
   apiClients: WritableSignal<ApiClient[]> = linkedSignal({
     source: () => ({
@@ -241,12 +282,19 @@ export class ApiClientService implements ApiClientServiceInterface {
       });
   }
 
-  async getRememberedDevices(
-    clientId: string,
-    options?: { page?: number; pageSize?: number; realm?: string }
-  ): Promise<RememberedDevicesPage> {
-    let params = new HttpParams().set("page", options?.page ?? 1).set("pagesize", options?.pageSize ?? 50);
-    if (options?.realm) params = params.set("realm", options.realm);
+  async getRememberedDevices(clientId: string, query?: ClientRememberedDevicesQuery): Promise<RememberedDevicesPage> {
+    let params = new HttpParams().set("page", query?.page ?? 1).set("pagesize", query?.pageSize ?? 50);
+    const optionalParams: [string, string | undefined][] = [
+      ["realm", query?.realm],
+      ["username", query?.username],
+      ["ip_address", query?.ipAddress],
+      ["user_agent", query?.userAgent],
+      ["sortby", query?.sortBy],
+      ["sortdir", query?.sortDir]
+    ];
+    for (const [name, value] of optionalParams) {
+      if (value) params = params.set(name, value);
+    }
     return this.loadRememberedDevices(
       `${this.clientsBaseUrl}${encodeURIComponent(clientId)}/remembered_devices`,
       params
@@ -278,7 +326,7 @@ export class ApiClientService implements ApiClientServiceInterface {
         this.notificationService.error(
           $localize`:@@apiClient.failedToLoadRememberedDevices:Failed to load remembered devices. ${message}:MESSAGE:`
         );
-        throw new Error("remembered-devices-load-failed");
+        throw new RememberedDevicesLoadError(error.status, error.error?.result?.error?.code);
       });
   }
 

@@ -16,9 +16,11 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<div
+<main
+  id="main-content"
   class="login-container">
   <div class="login-scroll">
+    <app-page-heading />
     <app-login-logo />
 
     @if (useRemoteLogin()) {
@@ -99,6 +101,7 @@
 
         @if (!showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login username label@@common.username">Username</mat-label>
             <input
@@ -113,6 +116,7 @@
 
         @if (!showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login password label@@common.password">Password</mat-label>
             <input
@@ -144,6 +148,7 @@
 
         @if (showOtpField()) {
           <mat-form-field
+            hideRequiredMarker
             subscriptSizing="dynamic">
             <mat-label i18n="Login OTP label@@login.oneTimePassword">One-Time-Password</mat-label>
             <input
@@ -213,4 +218,4 @@
       </div>
     }
   </div>
-</div>
+</main>

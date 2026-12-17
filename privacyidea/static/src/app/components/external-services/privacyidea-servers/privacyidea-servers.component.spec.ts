@@ -123,11 +123,13 @@ describe("PrivacyideaServersComponent", () => {
     expect(spy).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_NEW);
   });
 
-  it("should navigate to details route on openEditDialog with server", () => {
-    const spy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const server = privacyideaServerServiceMock.remoteServerOptions()[0];
-    component.openEditDialog(server);
-    expect(spy).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS, server.identifier]);
+  it("links each server identifier to its details page", () => {
+    setRights(fixture, ["privacyideaserver_read"]);
+    const item = privacyideaServerServiceMock.remoteServerOptions()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.identifier
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_PRIVACYIDEA_DETAILS + item.identifier);
   });
 
   it("should delete server after confirmation", () => {

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -24,9 +25,10 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from "@angul
 import { ROUTE_PATHS } from "@app/route_paths";
 import { SaveAndExitDialogComponent } from "@components/shared/dialog/save-and-exit-dialog/save-and-exit-dialog.component";
 import { DialogService } from "@services/dialog/dialog.service";
+import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { SmtpService } from "@services/smtp/smtp.service";
-import { MockDialogService } from "@testing/mock-services";
+import { MockDialogService, MockNotificationService } from "@testing/mock-services";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockSmtpService } from "@testing/mock-services/mock-smtp-service";
 import { of } from "rxjs";
@@ -64,6 +66,7 @@ describe("NewSmtpServerComponent", () => {
   let router: Router;
   let pendingChangesService: MockPendingChangesService;
   let dialogService: MockDialogService;
+  let notificationService: MockNotificationService;
 
   afterEach(() => {
     jest.clearAllMocks();
@@ -83,11 +86,13 @@ describe("NewSmtpServerComponent", () => {
           { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
           { provide: SmtpService, useClass: MockSmtpService },
           { provide: PendingChangesService, useClass: MockPendingChangesService },
-          { provide: DialogService, useClass: MockDialogService }
+          { provide: DialogService, useClass: MockDialogService },
+          { provide: NotificationService, useClass: MockNotificationService }
         ]
       }).compileComponents();
 
       smtpServiceMock = TestBed.inject(SmtpService) as unknown as MockSmtpService;
+      notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
       pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       dialogService = TestBed.inject(DialogService) as unknown as MockDialogService;
       router = TestBed.inject(Router);
@@ -120,6 +125,60 @@ describe("NewSmtpServerComponent", () => {
 
       component.smtpModel.update((m) => ({ ...m, server: "smtps://smtp.example.com" }));
       expect(component.showTLS()).toBe(false);
+    });
+
+    it("keeps Save enabled on a new server and focuses the first required field on click", async () => {
+      const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush(fixture);
+      await fixture.whenStable();
+
+      expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputOf(fixture, "mySmtpServer"));
+    });
+
+    it("warns that required fields are missing when Save is refused", async () => {
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.", {
+        persistent: false
+      });
+    });
+
+    it("warns with the invalid-entries text when Save is refused for an invalid sender", async () => {
+      component.smtpModel.update((m) => ({ ...m, identifier: "test", server: "smtp.test.com", sender: "foo" }));
+
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
+    });
+
+    it("warns once with the invalid-entries text when Test is refused for an invalid recipient", async () => {
+      component.smtpModel.update((m) => ({
+        ...m,
+        identifier: "test",
+        server: "smtp.test.com",
+        sender: "test@test.com"
+      }));
+      expect(component.smtpForm().valid()).toBe(true);
+      component.recipientModel.set({ recipient: "not-an-email" });
+
+      await component.test();
+
+      expect(smtpServiceMock.testSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
     });
 
     it("should call save when form is valid", async () => {
@@ -230,6 +289,7 @@ describe("NewSmtpServerComponent", () => {
         sender: "test@test.com",
         timeout: 5
       }));
+      component.recipientModel.set({ recipient: "live-check@example.org" });
       await component.test();
       expect(smtpServiceMock.testSmtpServer).toHaveBeenCalled();
     });
@@ -250,8 +310,9 @@ describe("NewSmtpServerComponent", () => {
       ["smime", "S/MIME signing"],
       ["dont_send_on_error", "Don't send on signing error"]
     ] as const)("should mark the form dirty when the %s checkbox is toggled", (field, label) => {
-      const checkbox = Array.from(fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>)
-        .find((element) => element.textContent?.trim() === label);
+      const checkbox = Array.from(
+        fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>
+      ).find((element) => element.textContent?.trim() === label);
       const before = component.smtpModel()[field];
 
       checkbox!.querySelector("input")!.click();
@@ -617,13 +678,37 @@ describe("NewSmtpServerComponent bound controls", () => {
       );
     });
 
-    it("disables the test button while the server form is invalid", async () => {
+    it("keeps Test enabled on an invalid server, sends no test mail and focuses the first required field", async () => {
       const button = () =>
         fixture.nativeElement.querySelector("button[mat-icon-button][matSuffix]") as HTMLButtonElement;
-      expect(button().disabled).toBe(false);
       component.smtpModel.update((m) => ({ ...m, server: "" }));
+      component.recipientModel.set({ recipient: "rcpt@example.com" });
       await flush(fixture);
-      expect(button().disabled).toBe(true);
+      expect(button().disabled).toBe(false);
+
+      button().click();
+      await flush(fixture);
+      await fixture.whenStable();
+
+      expect(smtpService.testSmtpServer).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputOf(fixture, "smtp://mail.example.com"));
+    });
+
+    it("shows the required recipient error and sends no test mail when the recipient is empty", async () => {
+      const button = fixture.nativeElement.querySelector("button[mat-icon-button][matSuffix]") as HTMLButtonElement;
+      expect(component.recipientModel().recipient).toBe("");
+
+      button.click();
+      await flush(fixture);
+      await fixture.whenStable();
+      await flush(fixture);
+
+      expect(smtpService.testSmtpServer).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.textContent).toContain("Recipient is required.");
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector("mat-form-field input:not([placeholder])")
+      );
+      expect(component.hasChanges).toBe(false);
     });
   });
 
@@ -649,4 +734,10 @@ describe("NewSmtpServerComponent bound controls", () => {
       expect(fixture.nativeElement.textContent).toContain("Enter a valid number");
     });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

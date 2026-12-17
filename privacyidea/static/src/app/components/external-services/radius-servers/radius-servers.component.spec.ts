@@ -112,11 +112,13 @@ describe("RadiusServersComponent", () => {
     expect(spy).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_NEW);
   });
 
-  it("should navigate to details route on onEditServer", () => {
-    const spy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const server = radiusServiceMock.radiusServers()[0];
-    component.onEditServer(server);
-    expect(spy).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS, server.identifier]);
+  it("links each server identifier to its details page", () => {
+    setRights(fixture, ["radiusserver_read"]);
+    const item = radiusServiceMock.radiusServers()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.identifier
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_RADIUS_DETAILS + item.identifier);
   });
 
   it("should delete server after confirmation", () => {

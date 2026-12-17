@@ -25,7 +25,9 @@
     @if (!isNewTask()) {
       <span>:&nbsp;</span>
       <span class="periodic-task-name-color">{{ editTask().name }}</span>
-      <app-copy-button [copyText]="editTask().name"></app-copy-button>
+      <app-copy-button
+        [copyText]="editTask().name"
+        [label]="editTask().name" />
     }
   </h3>
 
@@ -60,7 +62,6 @@
     </button>
     <button
       (click)="save()"
-      [disabled]="!canSave()"
       class="action-button-primary button-width-s"
       mat-stroked-button>
       <mat-icon>save</mat-icon>

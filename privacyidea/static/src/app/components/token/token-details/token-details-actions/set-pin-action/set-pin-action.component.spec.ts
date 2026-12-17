@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -140,7 +141,7 @@ describe("SetPinActionComponent", () => {
     component.repeatPinValue.set("4321");
     component.setPin();
     expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
-    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.");
+    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.", { persistent: false });
     expect(component.repeatPinForm().touched()).toBe(true);
   });
 
@@ -163,14 +164,29 @@ describe("SetPinActionComponent", () => {
     expect(setPinButton().disabled).toBe(false);
   });
 
-  it("a differing repeat reports pinMismatch, shows the error and disables the button", () => {
+  it("a differing repeat reports pinMismatch, shows the error and still allows the click", () => {
     const [, repeat] = pinInputs();
     typeInto(repeat, "4321");
     repeat.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
     expect(hasError(component.repeatPinForm, "pinMismatch")).toBe(true);
-    expect(setPinButton().disabled).toBe(true);
+    expect(setPinButton().disabled).toBe(false);
     expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("PINs do not match.");
+  });
+
+  it("keeps Set PIN enabled on a mismatch and focuses the repeat field on click", async () => {
+    const [, repeat] = pinInputs();
+    typeInto(repeat, "4321");
+    expect(setPinButton().disabled).toBe(false);
+
+    setPinButton().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(repeat);
   });
 
   it("changing the PIN re-evaluates the repeat", () => {
@@ -184,4 +200,10 @@ describe("SetPinActionComponent", () => {
     expect(matDialogStub.open).toHaveBeenCalled();
     expect(tokenServiceStub.setRandomPin).toHaveBeenCalled();
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

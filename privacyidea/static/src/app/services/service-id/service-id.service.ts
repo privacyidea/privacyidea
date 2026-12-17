@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
 type ServiceIds = Record<string, _ServiceId>;
@@ -79,6 +80,10 @@ export class ServiceIdService implements ServiceIdServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.serviceIdResource);
+  }
 
   serviceIds: WritableSignal<ServiceId[]> = linkedSignal({
     source: () => ({

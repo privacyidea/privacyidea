@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import {
   afterNextRender,
   Component,
@@ -76,6 +77,7 @@ import { DetailsUserCardComponent } from "@components/shared/details-shared/deta
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "@components/shared/overflow-more-menu/overflow-more-menu.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
 import { PolicyAction } from "@services/auth/policy-actions";
@@ -94,9 +96,11 @@ import {
   SshMachineAssignDialogData,
   TokenSshMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-ssh-machine-attach-dialog/token-ssh-machine-attach-dialog";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 @Component({
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     MatIcon,
     NgClass,
@@ -114,6 +118,7 @@ import {
     TokenDetailsMachineComponent,
     DetailsHeaderComponent,
     OverflowNavDirective,
+    OverflowMoreMenuComponent,
     MatProgressSpinner,
     CertificateDataComponent,
     DetailsCardComponent
@@ -126,6 +131,7 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -178,6 +184,19 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
+  // The token does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because,
+  // depending on the database, the backend may match serials without regard to case. A transient failure (network,
+  // server error) is reported by the service and keeps the page.
+  protected readonly tokenNotFound = computed(() => {
+    const error = this.tokenDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    if (!this.tokenDetailResource.hasValue()) return false;
+    const tokens = this.tokenDetailResource.value()?.result?.value?.tokens ?? [];
+    return tokens.length !== 1 || tokens[0].serial?.toLowerCase() !== this.tokenSerial().toLowerCase();
+  });
   tokenDetails: WritableSignal<TokenDetails> = linkedSignal({
     source: () => (this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : undefined),
     computation: (tokenDetailResource) => {
@@ -312,8 +331,9 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
     computation: () => this.tokenDetails()?.tokentype ?? ""
   });
 
-  protected readonly assignmentDate = computed(() => formatTokenTimestamp(
-    this.tokenDetails()?.info?.["assignment_date"]) ?? "");
+  protected readonly assignmentDate = computed(
+    () => formatTokenTimestamp(this.tokenDetails()?.info?.["assignment_date"]) ?? ""
+  );
   protected readonly certificateInfo = computed(() => (this.tokenDetails()?.info?.["certificate"] as string) ?? "");
   protected readonly pkcs12Info = computed(() => (this.tokenDetails()?.info?.["pkcs12"] as string) ?? "");
   // Only when the card has something to show: the files, or the hint of a request the CA has not issued.
@@ -445,6 +465,7 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   resetFailCount(): void {
     this.tokenService.resetFailCount(this.tokenSerial()).subscribe({
       next: () => {
+        this.stateAnnouncer.failCountReset(this.tokenSerial());
         this.tokenDetailResource.reload();
       }
     });
@@ -514,8 +535,10 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   }
 
   toggleActive(): void {
+    const nowActive = !this.tokenIsActive();
     this.tokenService.toggleActive(this.tokenSerial(), this.tokenIsActive()).subscribe({
       next: () => {
+        this.stateAnnouncer.tokenActiveChanged(this.tokenSerial(), nowActive);
         this.tokenDetailResource.reload();
       }
     });

@@ -20,7 +20,6 @@ import { TableActionsTriggerComponent } from "@components/shared/table-actions/t
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import {
-  afterNextRender,
   Component,
   computed,
   effect,
@@ -249,8 +248,6 @@ export class UserTableComponent implements OnDestroy {
         this.userService.setFilter(preset);
       }
     });
-    // Autofocus the filter so the user can type immediately on entering the page.
-    afterNextRender(() => this.filterInput?.nativeElement.focus());
   }
 
   ngOnDestroy(): void {

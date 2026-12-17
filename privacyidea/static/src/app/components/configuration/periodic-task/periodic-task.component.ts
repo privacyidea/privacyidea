@@ -28,7 +28,7 @@ import { MatSlideToggle } from "@angular/material/slide-toggle";
 import { MatSort, MatSortModule } from "@angular/material/sort";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
@@ -55,6 +55,7 @@ import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges
   selector: "app-periodic-task",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -202,10 +203,6 @@ export class PeriodicTaskComponent implements OnInit {
 
   onCreateNewTask(): void {
     this.router.navigateByUrl(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_NEW);
-  }
-
-  onEditTask(task: PeriodicTask): void {
-    this.router.navigate([ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS_DETAILS, task.name]);
   }
 
   toggleActive(task: PeriodicTask, activate: boolean): void {

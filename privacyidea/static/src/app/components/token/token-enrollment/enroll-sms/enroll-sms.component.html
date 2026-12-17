@@ -22,12 +22,10 @@
     class="inline-hint"
     >To ease the enrollment you can set default values in the
     <a
-      role="button"
-      tabindex="0"
       aria-label="Go to SMS token configuration"
       i18n-aria-label="@@token.goSmsTokenConfiguration"
-      (click)="goToSmsConfig()"
-      (keydown)="onSmsConfigKeydown($event)">
+      [routerLink]="tokenTypesLink"
+      fragment="sms">
       SMS Token Configuration </a
     >!</span
   >

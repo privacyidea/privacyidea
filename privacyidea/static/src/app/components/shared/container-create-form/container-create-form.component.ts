@@ -33,6 +33,7 @@ import { ClearButtonComponent } from "@components/shared/clear-button/clear-butt
 import {
   ContainerRegistrationConfigComponent,
   ContainerRegistrationModel
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
 import { ContainerTemplateEditBodyComponent } from "@components/container/container-templates/container-template-edit/container-template-edit-body/container-template-edit-body.component";
 import { AuthServiceInterface } from "@services/auth/auth.service";

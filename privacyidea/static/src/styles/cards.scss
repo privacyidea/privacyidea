@@ -17,6 +17,7 @@
 @mixin card-raised($slot: 5) {
   border: 0;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--surface-raised);
   box-shadow: var(--elevation-#{$slot});
   // What a content group standing on this card looks like (.expansion-well in panel.scss).
@@ -27,6 +28,7 @@
 @mixin card-recessed($slot: 3) {
   border: 0;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--inset-surface-#{$slot});
   box-shadow: var(--inset-shadow-#{$slot});
   --well-surface: var(--surface-raised);

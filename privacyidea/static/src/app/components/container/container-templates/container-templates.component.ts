@@ -28,7 +28,7 @@ import { MatMenuModule } from "@angular/material/menu";
 import { MatPaginatorModule, PageEvent } from "@angular/material/paginator";
 import { Sort } from "@angular/material/sort";
 import { MatTableModule } from "@angular/material/table";
-import { Router, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { TableState } from "@core/models/table_state/table-state";
@@ -144,7 +144,6 @@ export class ContainerTemplatesComponent {
   readonly containerTemplateService: ContainerTemplateServiceInterface = inject(ContainerTemplateService);
   readonly authService: AuthServiceInterface = inject(AuthService);
   readonly dialogService: DialogServiceInterface = inject(DialogService);
-  readonly router = inject(Router);
   readonly filterComponent = viewChild(ContainerTemplatesFilterComponent);
 
   // width: the col-width-* tier (see --column-width-* in styles.scss) each column's cell is fixed
@@ -258,14 +257,6 @@ export class ContainerTemplatesComponent {
     this.tableUtilsService.onSortButtonClick(column, this.activeSort, UNSORTED);
   }
 
-  ariaSort(column: string): "ascending" | "descending" | "none" {
-    const { active, direction } = this.activeSort();
-    if (active !== column || direction === "") {
-      return "none";
-    }
-    return direction === "asc" ? "ascending" : "descending";
-  }
-
   onPageEvent(event: PageEvent): void {
     this.pageSize.set(event.pageSize);
     this.pageIndex.set(event.pageIndex);
@@ -300,10 +291,5 @@ export class ContainerTemplatesComponent {
       default:
         return "filter_alt";
     }
-  }
-
-  onClickTemplateName(template: ContainerTemplate): void {
-    if (!template.name) return;
-    this.router.navigate([ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS, template.name]);
   }
 }

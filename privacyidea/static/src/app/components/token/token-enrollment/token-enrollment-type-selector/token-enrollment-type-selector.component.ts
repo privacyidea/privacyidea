@@ -61,9 +61,9 @@ export class TokenEnrollmentTypeSelectorComponent {
   }
 
   scrollContainer = input.required<HTMLElement>();
-  formInvalid = input<boolean>(false);
   // Set while the enrollment request runs.
   enrolling = input<boolean>(false);
+  // Why Enroll cannot succeed (e.g. a missing right); shown as the tooltip of the button.
   enrollBlockedReason = input<string | null>(null);
   canReopenDialog = input<boolean>(false);
   reopenDialog = output<void>();

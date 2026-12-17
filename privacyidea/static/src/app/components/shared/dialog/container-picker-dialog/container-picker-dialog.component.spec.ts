@@ -98,13 +98,35 @@ describe("ContainerPickerDialogComponent", () => {
   it.each<{ name: string; typed: string | null }>([
     { name: "a serial that no container has", typed: "Cff" },
     { name: "nothing typed", typed: null }
-  ])("keeps Add disabled for $name", async ({ typed }) => {
+  ])("does not close on Add for $name", async ({ typed }) => {
     await setup();
     containerServiceMock.pickableContainers.set(["CONT0001"]);
 
     if (typed !== null) component.setContainerSerial(typed);
 
-    expect(addAction().disabled).toBe(true);
+    expect(addAction().disabled).toBeFalsy();
+    component.onAction(addAction().value);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it("keeps Add enabled for an unknown serial, does not close and marks the field red", async () => {
+    await setup();
+    containerServiceMock.pickableContainers.set(["CONT0001"]);
+    component.setContainerSerial("Cff");
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector("mat-form-field input") as HTMLInputElement;
+    input.blur();
+    const add = fixture.nativeElement.querySelector(".pi-dialog-footer .action-button-primary") as HTMLButtonElement;
+
+    expect(add.disabled).toBe(false);
+    add.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(input.closest("mat-form-field")!.classList).toContain("mat-form-field-invalid");
+    expect(document.activeElement).toBe(input);
   });
 
   it("enables Add for a serial the backend returned and passes it on trimmed", async () => {
@@ -113,7 +135,7 @@ describe("ContainerPickerDialogComponent", () => {
 
     component.setContainerSerial("  CONT0001  ");
 
-    expect(addAction().disabled).toBe(false);
+    expect(addAction().disabled).toBeFalsy();
     expect(addAction().value.containerSerial).toBe("CONT0001");
   });
 
@@ -140,11 +162,15 @@ describe("ContainerPickerDialogComponent", () => {
 
     component.setContainerSerial("CONT0001");
 
-    expect(addAction().disabled).toBe(false);
+    expect(addAction().disabled).toBeFalsy();
   });
 
   it.each<{ name: string; allowed: boolean; checkboxShown: boolean }>([
-    { name: "offers to assign a container that has no owner yet, checked by default", allowed: true, checkboxShown: true },
+    {
+      name: "offers to assign a container that has no owner yet, checked by default",
+      allowed: true,
+      checkboxShown: true
+    },
     { name: "hides the assignment when the admin may not assign container users", allowed: false, checkboxShown: false }
   ])("$name", async ({ allowed, checkboxShown }) => {
     await setup();
@@ -188,8 +214,18 @@ describe("ContainerPickerDialogComponent", () => {
   });
 
   it.each<{ name: string; typed: string; serials: string[]; expected: string[] }>([
-    { name: "drops the suggestion that only repeats what is already in the field", typed: "SMPH00004476", serials: ["SMPH00004476"], expected: [] },
-    { name: "keeps the suggestions while more than one container matches", typed: "SMPH0", serials: ["SMPH00004476", "SMPH00015931"], expected: ["SMPH00004476", "SMPH00015931"] }
+    {
+      name: "drops the suggestion that only repeats what is already in the field",
+      typed: "SMPH00004476",
+      serials: ["SMPH00004476"],
+      expected: []
+    },
+    {
+      name: "keeps the suggestions while more than one container matches",
+      typed: "SMPH0",
+      serials: ["SMPH00004476", "SMPH00015931"],
+      expected: ["SMPH00004476", "SMPH00015931"]
+    }
   ])("$name", async ({ typed, serials, expected }) => {
     await setup();
 

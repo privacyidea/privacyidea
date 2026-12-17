@@ -32,26 +32,31 @@
       >Enroll {{ tokenType().name }} Token</h3
     >
   }
+  <!-- novalidate: the browser checks required fields before it submits and would block the submit silently, so the
+       enrollment shows and focuses the field errors itself. -->
   <form
     class="margin-left-16 enroll-sections"
+    novalidate
     (submit)="$event.preventDefault(); enrollToken()">
     <div class="enroll-button-container margin-top-16">
-      <!-- A disabled button fires no hover events, so the wrapper carries the tooltip. -->
-      <span
+      <!-- Enroll stays clickable when the enrollment is blocked: the click names the reason, the tooltip shows it beforehand.
+           While the request runs the button is aria-disabled but keeps focus. -->
+      <button
+        [disabled]="enrolling()"
+        disabledInteractive
         [matTooltip]="enrollmentBlockedReason() ?? ''"
-        [matTooltipDisabled]="!enrollmentBlockedReason()">
-        <button
-          [disabled]="isFormInvalid() || enrolling()"
-          class="action-button-primary button-width-m"
-          mat-stroked-button
-          type="submit">
-          <mat-icon>add_moderator</mat-icon>
-          <span i18n="@@common.enrollToken">Enroll Token</span>
-        </button>
-      </span>
+        [matTooltipDisabled]="!enrollmentBlockedReason()"
+        class="action-button-primary button-width-m"
+        mat-stroked-button
+        type="submit">
+        <mat-icon>add_moderator</mat-icon>
+        <span i18n="@@common.enrollToken">Enroll Token</span>
+      </button>
       <button
         (click)="reopenEnrollmentDialog()"
         matTooltip="Reopen enrollment dialog"
+        aria-label="Reopen enrollment dialog"
+        i18n-aria-label="@@common.reopenEnrollment"
         i18n-matTooltip="@@common.reopenEnrollment"
         [ngClass]="{ hidden: !canReopenEnrollmentDialog() }"
         mat-icon-button

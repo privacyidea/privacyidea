@@ -118,7 +118,7 @@ describe("TokenCompleteEnrollmentFido2Component", () => {
     expect(fixture.componentInstance.actions().map((action) => action.value)).toEqual(["retry"]);
   });
 
-  it("waits for the final request instead of registering again when it is reopened while the request runs", async () => {
+  it("waits for the final request instead of registering again when reopened while the request runs", async () => {
     const fixture = await setup([], { sentInput: "" });
 
     expect(register).not.toHaveBeenCalled();

@@ -153,15 +153,88 @@ describe("TokenImportComponent", () => {
     expect(component.canImport()).toBe(true);
   });
 
-  it("enables the import button only with a file and valid fields", () => {
+  it("allows importing only with a file and valid fields, the button stays enabled", () => {
     const button = (): HTMLButtonElement => fixture.nativeElement.querySelector(".sticky-controls button");
-    expect(button().disabled).toBe(true);
+    expect(button().disabled).toBe(false);
+    expect(component.canImport()).toBe(false);
     component.file.set(new File(["data"], "import.csv"));
     fixture.detectChanges();
     expect(button().disabled).toBe(false);
+    expect(component.canImport()).toBe(true);
     setModel({ fileType: "pskc", preSharedKey: "short" });
     fixture.detectChanges();
-    expect(button().disabled).toBe(true);
+    expect(button().disabled).toBe(false);
+    expect(component.canImport()).toBe(false);
+  });
+
+  it("keeps Import enabled without a file and marks the missing file on click", () => {
+    const importButton: HTMLButtonElement = fixture.nativeElement.querySelector(".sticky-controls button");
+    const spy = jest.spyOn(tokenService, "importTokens");
+    expect(importButton.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector(".file-name.not-selected").getAttribute("role")).toBeNull();
+
+    importButton.click();
+    fixture.detectChanges();
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector(".file-name.not-selected").getAttribute("role")).toBe("alert");
+    const browse = (
+      Array.from(fixture.nativeElement.querySelectorAll(".drag-and-drop-zone button")) as HTMLElement[]
+    ).find((b) => b.textContent?.includes("Browse Files"));
+    expect(document.activeElement).toBe(browse);
+  });
+
+  it("marks the file selection heading as required with a hidden star", () => {
+    const heading = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("h4")).find((h) =>
+      h.textContent?.includes("Select File")
+    );
+    expect(heading).toBeDefined();
+    const marker = heading!.querySelector(".required-marker");
+    expect(marker).not.toBeNull();
+    expect(marker!.textContent?.trim()).toBe("*");
+    expect(marker!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("marks the file input as required for screen readers", () => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector("input[type=file]");
+    expect(input).not.toBeNull();
+    expect(input.required).toBe(true);
+  });
+
+  describe("missing file", () => {
+    const missing = (): HTMLElement | null => fixture.nativeElement.querySelector("#import-file-missing");
+    const browse = (): HTMLButtonElement =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Browse Files")
+      )!;
+
+    it("inserts an alert that the Browse button references while the file is missing", () => {
+      fixture.detectChanges();
+      expect(missing()).toBeNull();
+      expect(browse().getAttribute("aria-describedby")).toBeNull();
+
+      component.importTokens();
+      fixture.detectChanges();
+
+      expect(missing()).not.toBeNull();
+      expect(missing()!.getAttribute("role")).toBe("alert");
+      expect(missing()!.textContent).toContain("No file selected yet");
+      expect(browse().getAttribute("aria-describedby")).toBe("import-file-missing");
+    });
+
+    it("removes the alert once a file is chosen", () => {
+      component.importTokens();
+      fixture.detectChanges();
+      expect(missing()).not.toBeNull();
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector("input[type=file]");
+      Object.defineProperty(input, "files", { value: [new File(["data"], "import.csv")], configurable: true });
+      input.dispatchEvent(new Event("change"));
+      fixture.detectChanges();
+
+      expect(missing()).toBeNull();
+      expect(browse().getAttribute("aria-describedby")).toBeNull();
+    });
   });
 
   it("does not import with an invalid preSharedKey", () => {

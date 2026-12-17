@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { afterNextRender, Component, computed, ElementRef, inject, input, signal } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
@@ -25,7 +26,7 @@ import { TableState, TableStatus } from "@core/models/table_state/table-state";
 @Component({
   selector: "app-table-state",
   standalone: true,
-  imports: [MatIconModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [MatIconModule, MatButtonModule, MatProgressSpinnerModule, NgTemplateOutlet],
   templateUrl: "./table-state.component.html",
   styleUrl: "./table-state.component.scss"
 })
@@ -35,6 +36,15 @@ export class TableStateComponent {
   readonly icon = input<string>("");
   readonly heading = input<string>("");
   readonly hint = input<string>("");
+  // 3 where the table sits in a section with its own h2, such as a card of a details page.
+  readonly headingLevel = input<2 | 3>(2);
+
+  protected readonly headings = {
+    filtered: $localize`:@@common.noEntriesMatchTheFilter:No entries match the filter`,
+    error: $localize`:@@common.theDataCouldNotBe:The data could not be loaded`,
+    cancelled: $localize`:@@common.loadingCancelled:Loading cancelled`,
+    denied: $localize`:@@common.notAllowed:Not allowed`
+  };
 
   private readonly host = inject(ElementRef<HTMLElement>);
   // mat-progress-spinner's diameter is a numeric input, not something the ready-state icon's

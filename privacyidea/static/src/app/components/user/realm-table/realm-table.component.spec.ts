@@ -22,12 +22,12 @@ import { Observable, of, throwError } from "rxjs";
 import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { MatDialog } from "@angular/material/dialog";
-import { Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { Realm, RealmRow, Realms, RealmService } from "@services/realm/realm.service";
-import { Resolver, ResolverService } from "@services/resolver/resolver.service";
+import { ResolverService } from "@services/resolver/resolver.service";
 import { SystemService } from "@services/system/system.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
@@ -36,7 +36,6 @@ import {
   MockNotificationService,
   MockPiResponse,
   MockRealmService,
-  MockRouter,
   MockSystemService,
   MockTableUtilsService
 } from "@testing/mock-services";
@@ -49,6 +48,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { toolbarActions } from "@testing/toolbar-actions";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 class LocalMockMatDialog {
   result$ = of(true);
@@ -71,7 +71,6 @@ describe("RealmTableComponent", () => {
   let notificationService: MockNotificationService;
   let dialog: LocalMockMatDialog;
   let resolverService: MockResolverService;
-  let router: Router;
   let pendingChangesService: MockPendingChangesService;
 
   beforeEach(async () => {
@@ -88,7 +87,7 @@ describe("RealmTableComponent", () => {
         { provide: NotificationService, useClass: MockNotificationService },
         { provide: MatDialog, useClass: LocalMockMatDialog },
         { provide: ResolverService, useClass: MockResolverService },
-        { provide: Router, useClass: MockRouter },
+        provideRouter([]),
         { provide: PendingChangesService, useClass: MockPendingChangesService }
       ]
     }).compileComponents();
@@ -100,7 +99,6 @@ describe("RealmTableComponent", () => {
     notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     dialog = TestBed.inject(MatDialog) as unknown as LocalMockMatDialog;
     resolverService = TestBed.inject(ResolverService) as unknown as MockResolverService;
-    router = TestBed.inject(Router);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
 
     fixture.detectChanges();
@@ -418,15 +416,21 @@ describe("RealmTableComponent", () => {
       expect(errorTexts()).toEqual([]);
     });
 
-    it("the Create button is disabled while the name is invalid and enabled once it is valid", () => {
+    it("keeps Create enabled with an empty realm name and focuses the name on click", async () => {
       const createButton = (): HTMLButtonElement =>
         fixture.nativeElement.querySelector(".new-realm-footer-row .action-button-primary") as HTMLButtonElement;
-      fixture.detectChanges();
-      expect(createButton().disabled).toBe(true);
-
-      component.newRealmName.set("realm");
+      const createSpy = jest.spyOn(realmService, "createRealm");
       fixture.detectChanges();
       expect(createButton().disabled).toBe(false);
+
+      createButton().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(errorTexts()).toEqual(["Name is required."]);
+      expect(document.activeElement).toBe(nameInput());
     });
 
     it("resetCreateForm clears touched and dirty state", () => {
@@ -454,6 +458,18 @@ describe("RealmTableComponent", () => {
 
     expect(component.newRealmName()).toBe("");
     expect(component.newRealmNodeResolvers()).toEqual({});
+  });
+
+  it("onCreateRealm warns once with the invalid-entries text for an invalid realm name", async () => {
+    component.newRealmName.set("bad name");
+
+    expect(await component.onCreateRealm()).toBe(false);
+
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith(
+      "Please fill in all required fields or correct invalid entries.",
+      { persistent: false }
+    );
   });
 
   it("onCreateRealm should resolve false when cannot submit", async () => {
@@ -601,7 +617,7 @@ describe("RealmTableComponent", () => {
 
     component.saveEditedRealm(row);
 
-    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.");
+    expect(notificationService.warning).toHaveBeenCalledWith("No resolvers configured.", { persistent: false });
     expect(realmService.createRealm).not.toHaveBeenCalled();
     expect(component.isSavingEditedRealm()).toBe(false);
   });
@@ -821,20 +837,19 @@ describe("RealmTableComponent", () => {
     expect(notificationService.error).toHaveBeenCalledWith("Failed to set default realm. Realm not found.");
   });
 
-  it("onClickResolver should redirect to resolver details page", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const resolver = { resolvername: "res1", type: "ldapresolver" } as unknown as Resolver;
-    resolverService.setResolvers([resolver]);
+  it("links each resolver of a realm to the resolver's details page", () => {
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    ref.set(
+      MockPiResponse.fromValue<Realms>({
+        realmA: { default: false, resolver: [{ name: "res1", type: "ldap", node: "", priority: null }] } as Realm
+      })
+    );
+    fixture.detectChanges();
 
-    component.onClickResolver("res1");
-
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.USERS_RESOLVERS_DETAILS, "res1"]);
-  });
-
-  it("onClickResolver should do nothing if resolver not found", () => {
-    resolverService.setResolvers([]);
-    component.onClickResolver("non-existing");
-    expect(dialog.open).not.toHaveBeenCalled();
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "res1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.USERS_RESOLVERS_DETAILS + "res1");
   });
 
   describe("pending changes", () => {
@@ -937,6 +952,40 @@ describe("RealmTableComponent", () => {
       fixture.detectChanges();
 
       expect(component.selectedNode()).toBe("node-2");
+    });
+  });
+
+  it("reports a sort state only on the columns that have a sort button", () => {
+    const realms: Realms = {
+      realmA: { id: 1, default: true, option: "", resolver: [], node: {} } as unknown as Realm
+    } as unknown as Realms;
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    ref.set(MockPiResponse.fromValue<Realms>(realms));
+    fixture.detectChanges();
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("th[mat-header-cell]")
+    );
+    const sortable = headers.filter((th) => th.querySelector("button.sort-button"));
+    const unsortable = headers.filter((th) => !th.querySelector("button.sort-button"));
+    expect(sortable.length).toBeGreaterThan(0);
+    expect(unsortable.length).toBe(2);
+    sortable.forEach((th) => expect(th.getAttribute("aria-sort")).toBe("none"));
+    unsortable.forEach((th) => expect(th.hasAttribute("aria-sort")).toBe(false));
+  });
+
+  it("moves the focus to the next realm when one is deleted with the keyboard", () => {
+    const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["resolverwrite", "resolverdelete"] });
+    const ref = realmService.realmResource as unknown as MockHttpResourceRef<MockPiResponse<Realms> | undefined>;
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        ref.set(
+          MockPiResponse.fromValue<Realms>(
+            Object.fromEntries(ids.map((id) => [`realm-${id}`, { default: false, id, option: "", resolver: [] }]))
+          )
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
     });
   });
 

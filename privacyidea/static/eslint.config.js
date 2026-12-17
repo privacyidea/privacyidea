@@ -4,6 +4,7 @@ const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 const stylistic = require("@stylistic/eslint-plugin");
+const piA11y = require("./tools/eslint-rules/icon-button-name");
 
 module.exports = defineConfig([
   {
@@ -47,10 +48,9 @@ module.exports = defineConfig([
         {
           code: 120,
           ignoreUrls: true,
-          ignoreStrings: true,
-          ignoreTemplateLiterals: true,
-          ignoreRegExpLiterals: true,
-          ignorePattern: "^import\\s.+\\sfrom\\s.+;$"
+          // $localize texts must stay one literal for extraction;
+          // Prettier keeps single-name imports on one line however long
+          ignorePattern: "\\$localize`|^import \\{ [\\w$]+ \\} from "
         }
       ]
     }
@@ -58,6 +58,9 @@ module.exports = defineConfig([
   {
     files: ["**/*.html"],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {}
+    plugins: { "pi-a11y": piA11y },
+    rules: {
+      "pi-a11y/icon-button-name": "error"
+    }
   }
 ]);

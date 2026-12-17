@@ -36,6 +36,7 @@ import { of } from "rxjs";
 import { EventComponent } from "./event.component";
 import { setRights, toolbarAction } from "@testing/toolbar-actions";
 import { axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 describe("EventComponent", () => {
   let component: EventComponent;
@@ -131,9 +132,7 @@ describe("EventComponent", () => {
     expect(component.highlightTerm()).toBe("token_init");
   });
 
-  it("onEditEventHandler should navigate to edit event handler route", () => {
-    const router = TestBed.inject(Router);
-    const spy = jest.spyOn(router, "navigateByUrl").mockResolvedValue(true);
+  it("links each event handler name to its details page", () => {
     const handler = {
       id: 1,
       name: "foo",
@@ -147,8 +146,13 @@ describe("EventComponent", () => {
       ordering: 1,
       abort_on_error: false
     };
-    component.onEditEventHandler(handler);
-    expect(spy).toHaveBeenCalled();
+    mockEventService.eventHandlers.set([handler]);
+    setRights(fixture, ["eventhandling_read", "eventhandling_write"]);
+
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === handler.name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EVENTS_DETAILS + handler.id);
   });
 
   it("should navigate to create new event handler route", () => {
@@ -746,6 +750,7 @@ describe("EventComponent", () => {
 
       expect(mockEventService.updateOrdering).not.toHaveBeenCalled();
       expect(input.value).toBe("1");
+      // The input is reset and not marked, so the warning is the only place that shows the error and stays until closed
       expect(notificationService.warning).toHaveBeenCalledWith(
         "The ordering has to be a whole number between 0 and 2147483647."
       );
@@ -945,12 +950,51 @@ describe("EventComponent", () => {
       expect(component.detailedView()).toBe(true);
     });
 
+    it("reports a sort state only on the columns that have a sort button", () => {
+      showRows();
+      setRights(fixture, ["eventhandling_read", "eventhandling_write"]);
+      fixture.detectChanges();
+      const headers = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("th[mat-header-cell]")
+      );
+      const sortable = headers.filter((th) => th.querySelector("button.sort-button"));
+      const unsortable = headers.filter((th) => !th.querySelector("button.sort-button"));
+      expect(sortable.length).toBeGreaterThan(0);
+      expect(unsortable.length).toBeGreaterThan(0);
+      sortable.forEach((th) => expect(th.getAttribute("aria-sort")).toBe("none"));
+      unsortable.forEach((th) => expect(th.hasAttribute("aria-sort")).toBe(false));
+    });
+
     it("renders no create button without the write right", () => {
       showRows();
       setRights(fixture, ["eventhandling_read"]);
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector("app-table-actions")).toBeTruthy();
       expect(root.querySelector("app-table-actions button.action-button-primary")).toBeNull();
+    });
+  });
+
+  it("moves the focus to the next event handler when one is deleted with the keyboard", () => {
+    setRights(fixture, ["eventhandling_read", "eventhandling_write"]);
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        mockEventService.eventHandlers.set(
+          ids.map((id) => ({
+            id,
+            name: `handler-${id}`,
+            event: [],
+            handlermodule: "",
+            position: "",
+            action: "",
+            conditions: {},
+            options: {},
+            active: true,
+            ordering: id,
+            abort_on_error: false
+          }))
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
     });
   });
 

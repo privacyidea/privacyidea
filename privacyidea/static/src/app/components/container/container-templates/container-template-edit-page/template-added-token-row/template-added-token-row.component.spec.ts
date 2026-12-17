@@ -22,6 +22,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
+import { axe, AXE_TIMEOUT } from "@testing/axe";
 import { TemplateAddedTokenRowComponent } from "./template-added-token-row.component";
 
 @Component({
@@ -153,15 +154,6 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(assignCheckbox().checked).toBe(false);
     });
 
-    it("clicking the assign-to-user checkbox leaves the expansion panel closed", () => {
-      fixture.detectChanges();
-
-      assignCheckbox().click();
-      fixture.detectChanges();
-
-      expect(fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.expanded).toBe(false);
-    });
-
     it("the change-PIN checkbox is unchecked by default", () => {
       fixture.detectChanges();
 
@@ -217,35 +209,47 @@ describe("TemplateAddedTokenRowComponent", () => {
       expect(component.hasCheckboxChanges()).toBe(false);
     });
 
-    it("clicking the change-PIN checkbox leaves the expansion panel closed", () => {
+    it("keeps every control out of the expansion panel header", () => {
       fixture.detectChanges();
 
-      changePinCheckbox().click();
-      fixture.detectChanges();
-
-      expect(fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.expanded).toBe(false);
+      const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
+      expect(header.querySelectorAll("input, button, a, select, textarea, [role=button], [tabindex]").length).toBe(0);
     });
 
-    for (const [name, checkbox] of [
-      ["assign-to-user", assignCheckbox],
-      ["change-PIN", changePinCheckbox]
-    ] as const) {
-      for (const [key, keyCode] of [
-        ["Enter", 13],
-        [" ", 32]
-      ] as const) {
-        it(`pressing "${key}" on the ${name} checkbox leaves the expansion panel closed`, () => {
-          fixture.detectChanges();
-          const event = new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true });
+    it("puts the delete button beside the description and the checkboxes below the token type form", () => {
+      fixture.detectChanges();
 
-          checkbox().dispatchEvent(event);
-          fixture.detectChanges();
+      const well: HTMLElement = fixture.nativeElement.querySelector(".mat-expansion-panel-body .expansion-well");
+      const [intro, typeSwitch, flags] = Array.from(well.children);
+      expect(intro.querySelector(".token-description")?.textContent).toContain("HOTP");
+      expect(intro.querySelector("button[aria-label='Remove Token']")).toBeTruthy();
+      expect(typeSwitch.tagName.toLowerCase()).toBe("app-enroll-token-type-switch");
+      expect(flags.querySelectorAll("input[type=checkbox]").length).toBe(2);
+    });
 
-          expect(fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.expanded).toBe(false);
-          expect(event.defaultPrevented).toBe(false);
-        });
-      }
-    }
+    it("shows only the token type in the header while the flags are set", () => {
+      fixture.componentRef.setInput("tokenEnrollmentPayload", {
+        type: "hotp",
+        user: true,
+        change_pin_on_first_use: true
+      });
+      fixture.detectChanges();
+
+      const header = fixture.nativeElement.querySelector("mat-expansion-panel-header");
+      expect(header.textContent.trim()).toBe("hotp");
+    });
+
+    it(
+      "passes the axe accessibility checks while the panel is open",
+      async () => {
+        fixture.detectChanges();
+        fixture.debugElement.query(By.css("mat-expansion-panel")).componentInstance.open();
+        fixture.detectChanges();
+
+        expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+      },
+      AXE_TIMEOUT
+    );
 
     it("getCurrentPayload falls back to the input payload (with template flags) when no strategy is available", () => {
       fixture.componentRef.setInput("tokenEnrollmentPayload", { type: "hotp", description: "x" });
@@ -308,18 +312,6 @@ describe("TemplateAddedTokenRowComponent", () => {
   });
 
   describe("Lifecycle & UI Logic", () => {
-    it("should stop propagation on delete button click", () => {
-      fixture.detectChanges();
-
-      const deleteBtn = fixture.debugElement.query(By.css("button[mat-icon-button]"));
-      const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
-      const stopSpy = jest.spyOn(clickEvent, "stopPropagation");
-
-      deleteBtn.nativeElement.dispatchEvent(clickEvent);
-
-      expect(stopSpy).toHaveBeenCalled();
-    });
-
     it("should handle invalid index by not emitting remove event", () => {
       fixture.componentRef.setInput("index", -1);
       const spy = jest.spyOn(component.removeToken, "emit");
@@ -342,6 +334,20 @@ describe("TemplateAddedTokenRowComponent", () => {
 
       expect(openSpy).toHaveBeenCalled();
       expect(scrollSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    });
+
+    it("touches the fields of its token type when scrolled into view as invalid", () => {
+      fixture.detectChanges();
+      (fixture.debugElement.nativeElement as HTMLElement).scrollIntoView = jest.fn();
+      const markFieldsTouched = jest.fn();
+      Object.defineProperty(component, "enrollSwitch", {
+        value: () => ({ currentStrategy: () => ({ markFieldsTouched }) }),
+        configurable: true
+      });
+
+      component.scrollIntoView();
+
+      expect(markFieldsTouched).toHaveBeenCalled();
     });
   });
 });

@@ -57,6 +57,7 @@ import {
   PendingChangesServiceInterface
 } from "@services/pending-changes/pending-changes.service";
 import { deepCopy } from "@utils/deep-copy.utils";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-container-template-edit-page",
@@ -83,6 +84,7 @@ export class ContainerTemplateEditPageComponent {
   readonly authService: AuthServiceInterface = inject(AuthService);
   readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   readonly pendingChangesService: PendingChangesServiceInterface = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   readonly router = inject(Router);
   readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -172,13 +174,17 @@ export class ContainerTemplateEditPageComponent {
 
   // --- Private Helper Methods ---
   private async _saveTemplate(): Promise<boolean> {
-    if (!this.canSave()) return false;
+    if (!this.canSave()) {
+      this.revealInvalid(this.editComponent()?.form);
+      return false;
+    }
     // Pull the latest token payloads from each enrollment row before posting.
     const editComponent = this.editComponent();
     const tokens = editComponent?.collectTokens();
     if (tokens === null || tokens === undefined) {
       this.notificationService.warning(
-        $localize`:@@container.thereInvalidToken:There are invalid token configurations.`
+        $localize`:@@container.thereInvalidToken:There are invalid token configurations.`,
+        { persistent: false }
       );
       editComponent?.scrollToFirstInvalid();
       return false;

@@ -16,20 +16,44 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<div
-  [ngClass]="[
-    sessionTimerService.remainingTime()! < 31000
-      ? 'red'
-      : sessionTimerService.remainingTime()! < 60000
-        ? 'yellow-light'
-        : 'on-surface-variant'
-  ]"
-  class="session-timer"
-  i18n-matTooltip="@@nav.timeUntilSession"
-  matTooltip="Time until session expires">
-  @if (sessionOverOneDay()) {
-    {{ sessionDaysText() }}
-  } @else {
-    {{ displayedTime() | date: sessionTimeFormat() : "UTC" }}
-  }
-</div>
+<!-- Shown, the countdown is itself the button that hides it; hidden, a timer icon shows it again. -->
+@if (hidden()) {
+  <button
+    #showButton
+    (click)="toggle()"
+    aria-label="Show session time"
+    class="session-timer-toggle"
+    i18n-aria-label="@@nav.showSessionTime"
+    i18n-matTooltip="@@nav.showSessionTime"
+    mat-icon-button
+    matTooltip="Show session time">
+    <mat-icon>timer</mat-icon>
+  </button>
+} @else {
+  <button
+    #countdownButton
+    (click)="toggle()"
+    [ngClass]="[
+      sessionTimerService.remainingTime()! < 31000
+        ? 'red'
+        : sessionTimerService.remainingTime()! < 60000
+          ? 'yellow-light'
+          : 'on-surface-variant'
+    ]"
+    class="session-timer"
+    i18n-matTooltip="@@nav.timeUntilSessionClickToHide"
+    matTooltip="Time until session expires. Click to hide."
+    type="button">
+    <!-- The name holds the visible time (WCAG 2.5.3) and says what the button does. -->
+    <span
+      class="visually-hidden"
+      i18n="@@nav.hideSessionTime"
+      >Hide session time</span
+    >
+    @if (sessionOverOneDay()) {
+      {{ sessionDaysText() }}
+    } @else {
+      {{ displayedTime() | date: sessionTimeFormat() : "UTC" }}
+    }
+  </button>
+}

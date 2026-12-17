@@ -36,8 +36,6 @@
                 [appRefocusAfterReload]="resolverService.resolversResource.isLoading()"
                 (input)="onFilterInput(filterHTMLInputElement.value)"
                 [value]="filterString()"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@common.filterByNameType"
                 matInput
                 placeholder="Filter by name or type" />
@@ -58,6 +56,8 @@
         class="table-scroll-region">
         <table
           [dataSource]="resolversDataSource()"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByResolverName"
           i18n-aria-label="@@resolver.tableLabel"
           aria-label="Resolvers Table"
           class="user-sources-table"
@@ -76,11 +76,7 @@
             [ngClass]="'col-width-' + columnKeysMap[0].width"
             mat-cell>
             <div class="name-actions-container">
-              <a
-                (click)="onEditResolver(element)"
-                (keydown.enter)="onEditResolver(element)"
-                role="button"
-                tabindex="0">
+              <a [routerLink]="[ROUTE_PATHS.USERS_RESOLVERS_DETAILS, element.resolvername]">
                 {{ element.resolvername }}
               </a>
               <div class="actions-buttons">

@@ -25,10 +25,10 @@
       [appStickyHeader]="scrollContainer"
       class="filter-paginator-container sticky-header">
       <div class="filter-actions-group">
-        <h3
+        <h2
           class="selfservice-paginator-label"
           i18n="@@token.yourTokens"
-          >Your Tokens</h3
+          >Your Tokens</h2
         >
       </div>
       <mat-paginator
@@ -50,25 +50,30 @@
         aria-label="Token Data Table"
         class="token-table"
         i18n-aria-label="@@token.tokenDataTable"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         mat-table>
         @for (column of columnKeysMapSelfService(); track column) {
           <ng-container [matColumnDef]="column.key">
             <th
+              [attr.aria-sort]="actionColumnKeys.includes(column.key) ? null : tableUtilsService.ariaSort(column.key, sort())"
               *matHeaderCellDef
               [ngClass]="'col-width-' + column.width"
               mat-header-cell>
               <div class="flex ali-center">
                 {{ column.label }}
-                <div class="flex">
-                  <button
-                    (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
-                    [attr.aria-label]="column.label | sortByLabel"
-                    class="sort-button"
-                    mat-icon-button
-                    type="button">
-                    <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
-                  </button>
-                </div>
+                @if (!actionColumnKeys.includes(column.key)) {
+                  <div class="flex">
+                    <button
+                      (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
+                      [attr.aria-label]="column.label | sortByLabel"
+                      class="sort-button"
+                      mat-icon-button
+                      type="button">
+                      <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
+                    </button>
+                  </div>
+                }
               </div>
             </th>
             <td

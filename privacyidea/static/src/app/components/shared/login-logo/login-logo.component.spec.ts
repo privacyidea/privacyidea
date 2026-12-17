@@ -50,6 +50,34 @@ describe("LoginLogoComponent", () => {
     expect(element.querySelector(".logo")).toBeNull();
   });
 
+  it("names a custom logo after the configured page title", () => {
+    configService.config.update((config) => ({ ...config, logo: "custom.png", page_title: "Example Corp Login" }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".custom-logo").getAttribute("alt")).toBe("Example Corp Login");
+  });
+
+  it("names a custom logo privacyIDEA without a configured page title", () => {
+    configService.config.update((config) => ({ ...config, logo: "custom.png", page_title: "" }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".custom-logo").getAttribute("alt")).toBe("privacyIDEA");
+  });
+
+  it("names a custom logo privacyIDEA when the page title holds only spaces", () => {
+    configService.config.update((config) => ({ ...config, logo: "custom.png", page_title: "   " }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(".custom-logo").getAttribute("alt")).toBe("privacyIDEA");
+  });
+
+  it("passes the axe accessibility checks with a custom logo", async () => {
+    configService.config.update((config) => ({ ...config, logo: "custom.png" }));
+    fixture.detectChanges();
+
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  });
+
   it("passes the axe accessibility checks", async () => {
     fixture.detectChanges();
 

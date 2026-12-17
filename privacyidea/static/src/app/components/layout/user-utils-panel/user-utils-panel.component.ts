@@ -202,9 +202,13 @@ export class UserUtilsPanelComponent {
       return;
     } else if (this.contentService.onUserDetails()) {
       this.userService.userResource.reload();
+      this.userService.userAttributesResource.reload();
+      this.userService.internalAttributesResource.reload();
+      this.conditionalAccessStateService.userLockResource.reload();
       this.tokenService.tokenResource.reload();
       this.tokenService.userTokenResource.reload();
       this.containerService.userContainersResource.reload();
+      this.apiClientService.reloadRememberedDevices();
       return;
     } else if (this.contentService.onConditionalAccess()) {
       // Covers the conditional-access list, edit and new pages, which all share one policies resource; its dynamic
@@ -214,6 +218,11 @@ export class UserUtilsPanelComponent {
     } else if (this.contentService.onApiClients()) {
       this.apiClientService.apiClientResource.reload();
       this.apiClientService.reloadRememberedDevices();
+      return;
+    } else if (this.contentService.onPolicyEdit()) {
+      this.realmService.realmResource.reload();
+      this.resolverService.resolversResource.reload();
+      this.clientsService.clientsResource.reload();
       return;
     }
 

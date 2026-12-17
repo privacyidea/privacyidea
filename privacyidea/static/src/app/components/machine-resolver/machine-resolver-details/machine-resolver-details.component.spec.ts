@@ -19,12 +19,14 @@
 
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { ResourceStatus, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
+  HostsMachineResolver,
   MachineResolver,
   MachineResolverData,
   MachineResolverService
@@ -207,10 +209,17 @@ describe("MachineResolverDetailsComponent", () => {
       expect(saveButton.disabled).toBe(false);
     });
 
-    it("keeps the save button disabled while the tab is invalid", async () => {
+    it("keeps Save enabled while the tab is invalid and focuses the first invalid field on click", async () => {
       await typeName("res1");
       const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await flush();
+      await fixture.whenStable();
+
+      expect(machineResolverServiceMock.postMachineResolver).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inputByPlaceholder("/etc/hosts"));
     });
 
     it("feeds the typed filename of the tab into the data to save", async () => {
@@ -249,17 +258,17 @@ describe("MachineResolverDetailsComponent", () => {
       );
     });
 
-    it("disables the save button when the type is switched from a valid hosts tab to an empty ldap tab", async () => {
+    it("keeps the save button enabled when the type switches from a valid hosts tab to an empty ldap tab", async () => {
       await fillValidHostsResolver();
       const saveButton = fixture.nativeElement.querySelector(".action-button-primary") as HTMLButtonElement;
       expect(saveButton.disabled).toBe(false);
       component.onMachineResolverTypeChange("ldap");
       await flush();
       expect(component.canSaveMachineResolver()).toBe(false);
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
       component.onMachineResolverTypeChange("hosts");
       await flush();
-      expect(saveButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(false);
       await typeFilename("/etc/hosts");
       expect(saveButton.disabled).toBe(false);
     });
@@ -631,6 +640,36 @@ describe("MachineResolverDetailsComponent", () => {
         expect(pendingChangesService.clearAllRegistrations).not.toHaveBeenCalled();
         expect(router.navigateByUrl).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("while the resource reloads", () => {
+    const stored: HostsMachineResolver = {
+      resolvername: "hosts1",
+      type: "hosts",
+      data: { resolver: "hosts1", type: "hosts", filename: "/etc/hosts" }
+    };
+
+    it("fills the form from the kept value and refreshes it when the reload finishes", async () => {
+      await setup("hosts1");
+      const resource = machineResolverServiceMock.machineResolverResource;
+      resource.set({ result: { value: { hosts1: stored } } } as never);
+      machineResolverServiceMock.machineResolvers.set([stored]);
+      (resource.status as WritableSignal<ResourceStatus>).set("reloading");
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentMachineResolver().data).toEqual(stored.data);
+      expect(component.isEdited()).toBe(false);
+
+      const fresh: HostsMachineResolver = { ...stored, data: { ...stored.data, filename: "/etc/hosts2" } };
+      machineResolverServiceMock.machineResolvers.set([fresh]);
+      (resource.status as WritableSignal<ResourceStatus>).set("resolved");
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentMachineResolver().data).toEqual(fresh.data);
+      expect(component.isEdited()).toBe(false);
     });
   });
 

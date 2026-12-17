@@ -18,16 +18,17 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { By } from "@angular/platform-browser";
 import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
+import { By } from "@angular/platform-browser";
+import { EditEnvironmentConditionsComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
-import { EditEnvironmentConditionsComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
 import { ClientsDict, ClientsService } from "@services/clients/clients.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
 import { PolicyService } from "@services/policies/policies.service";
 import { SystemService } from "@services/system/system.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import {
   MockClientsService,
   MockIntegrationsService,
@@ -80,10 +81,6 @@ describe("EditEnvironmentConditionsComponent", () => {
     const fresh = freshFixture.componentInstance;
     expect(fresh.validTimeSignal()).toBe("");
     expect(fresh.clientSignal()).toBe("");
-  });
-
-  it("requests known clients for autocomplete on init", () => {
-    expect(clientsMock.requestClientsForAutocomplete).toHaveBeenCalled();
   });
 
   it("should validate client format correctly", () => {
@@ -476,4 +473,16 @@ describe("EditEnvironmentConditionsComponent", () => {
       expect(document.activeElement).not.toBe(input);
     });
   });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      // axe only sees the clear buttons while a value is set
+      expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(2);
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

@@ -43,7 +43,7 @@ from privacyidea.lib.user import User
 from privacyidea.lib.utils import get_version_number
 from privacyidea.models import db, TokenContainerOwner
 from privacyidea.models.token import TokenOwner
-from ..base import _reset_database
+from ..base import _reset_database, dispose_engines
 
 PSKC_PACKAGE = ('<KeyPackage><Key Id="{serial}" Algorithm="urn:ietf:params:xml:ns:keyprov:pskc:hotp">'
                 '<AlgorithmParameters><ResponseFormat Length="6" Encoding="DECIMAL"/></AlgorithmParameters>'
@@ -71,7 +71,7 @@ def app():
     with app.app_context():
         call_finalizers()
         close_all_sessions()
-        db.engine.dispose()
+        dispose_engines()
 
 
 @pytest.fixture(scope="function")

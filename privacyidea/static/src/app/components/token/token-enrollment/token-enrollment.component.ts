@@ -77,7 +77,7 @@ import { EnrollTokenArguments, TokenService, TokenServiceInterface } from "@serv
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { VersioningService, VersioningServiceInterface } from "@services/version/version.service";
 import { ERR, markRequired, mustEqual } from "@utils/form-rules.utils";
-import { clearField, hasError, touchAll } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid, touchAll } from "@utils/form-state.utils";
 import { lastValueFrom, Observable } from "rxjs";
 import { TokenEnrollmentTypeSelectorComponent } from "./token-enrollment-type-selector/token-enrollment-type-selector.component";
 import {
@@ -186,6 +186,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly destroyRef = inject(DestroyRef);
+  // The warning is raised at the call sites, so it can name the reason the enrollment is blocked.
+  private readonly revealInvalid = injectRevealInvalid({ warning: false });
 
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   timezoneOptions = TIMEZONE_OFFSETS;
@@ -370,14 +372,20 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     }
     const currentTokenType = this.tokenService.selectedTokenType();
     if (!currentTokenType) {
-      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`);
+      this.notificationService.warning($localize`:@@token.pleaseSelectToken:Please select a token type.`, {
+        persistent: false
+      });
       return false;
     }
 
     if (this.isFormInvalid()) {
       this.touchFields();
+      this.enrollSwitch()?.currentStrategy()?.markFieldsTouched({ type: currentTokenType.key });
+      this.revealInvalid();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        this.enrollmentBlockedReason() ??
+          $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }
@@ -385,7 +393,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     const strategy: EnrollTokenBase | undefined = this.enrollSwitch()?.currentStrategy();
     if (!strategy) {
       this.notificationService.warning(
-        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`
+        $localize`:@@token.enrollmentAction:Enrollment action is not available for the selected token type.`,
+        { persistent: false }
       );
       return false;
     }
@@ -423,8 +432,10 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
 
     const enrollmentArgs: EnrollTokenArguments | null = strategy.buildEnrollmentArgs(basicOptions);
     if (!enrollmentArgs) {
+      this.revealInvalid();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }
@@ -486,8 +497,7 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     }
     const assignment = this.userAssignmentComponent();
     if (assignment) {
-      void touchAll(assignment.realmForm);
-      void touchAll(assignment.userFilterForm);
+      assignment.touchAll();
     }
   }
 

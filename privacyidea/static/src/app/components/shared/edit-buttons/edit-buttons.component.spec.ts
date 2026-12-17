@@ -49,8 +49,57 @@ describe("EditButtonsComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  describe("names", () => {
+    const names = (): (string | null)[] =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("button")).map((button) =>
+        button.getAttribute("aria-label")
+      );
+    const setElement = (label: string | undefined, isEditing: boolean) => {
+      fixture.componentRef.setInput("element", { keyMap: { key: "value", label }, isEditing: signal(isEditing) });
+      fixture.componentRef.setInput("shouldHideEdit", isEditing);
+      fixture.detectChanges();
+    };
+
+    it("names the buttons after the field from the key map", () => {
+      setElement("Description", false);
+      expect(names()).toEqual(["Edit Description"]);
+
+      setElement("Description", true);
+      expect(names()).toEqual(["Save Description", "Cancel editing Description"]);
+    });
+
+    it("prefers the label input over the key map", () => {
+      fixture.componentRef.setInput("label", "Token Realms");
+      setElement("realms", false);
+      expect(names()).toEqual(["Edit Token Realms"]);
+    });
+
+    it("falls back to plain names without a label", () => {
+      setElement(undefined, false);
+      expect(names()).toEqual(["Edit"]);
+
+      setElement(undefined, true);
+      expect(names()).toEqual(["Save", "Cancel"]);
+    });
+
+    it("falls back to plain names with a label of only spaces", () => {
+      setElement("   ", false);
+      expect(names()).toEqual(["Edit"]);
+
+      setElement("   ", true);
+      expect(names()).toEqual(["Save", "Cancel"]);
+    });
+
+    it("uses the key map label when the label input is only spaces", () => {
+      fixture.componentRef.setInput("label", "   ");
+      setElement("Description", false);
+      expect(names()).toEqual(["Edit Description"]);
+    });
+  });
+
   describe("save button", () => {
-    const saveButton = (): HTMLButtonElement | null => fixture.nativeElement.querySelector("button[aria-label='Save']");
+    const saveButton = (): HTMLButtonElement | null =>
+      fixture.nativeElement.querySelector("button[aria-label='Save label']");
 
     const startEditing = (valid?: ReturnType<typeof signal<boolean>>) => {
       fixture.componentRef.setInput("element", {
@@ -68,10 +117,22 @@ describe("EditButtonsComponent", () => {
       expect(saveButton()?.disabled).toBe(false);
     });
 
-    it("follows the validity channel of the element", () => {
+    it("hands the click to saveEdit with the element while the validity channel is false", () => {
+      const saveEdit = jest.fn();
+      fixture.componentRef.setInput("saveEdit", saveEdit);
       const valid = signal(false);
       startEditing(valid);
-      expect(saveButton()?.disabled).toBe(true);
+
+      saveButton()!.click();
+
+      expect(saveEdit).toHaveBeenCalledTimes(1);
+      expect(saveEdit.mock.calls[0][0].valid()).toBe(false);
+    });
+
+    it("keeps Save enabled while the validity channel is false", () => {
+      const valid = signal(false);
+      startEditing(valid);
+      expect(saveButton()?.disabled).toBe(false);
 
       valid.set(true);
       fixture.detectChanges();

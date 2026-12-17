@@ -61,6 +61,8 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { of } from "rxjs";
+import { EnrollHotpComponent } from "./enroll-hotp/enroll-hotp.component";
+import { EnrollMotpComponent } from "./enroll-motp/enroll-motp.component";
 import { TokenEnrollmentComponent } from "./token-enrollment.component";
 import {
   NO_QR_CODE_TOKEN_TYPES,
@@ -221,10 +223,26 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
-      expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.");
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith("Please select a token type.", {
+        persistent: false
+      });
     });
 
-    it("snacks when user is required but missing", async () => {
+    it("snacks with a warning that times out when the selected type has no enrollment action", async () => {
+      tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
+      userService.selectedUser.set(null);
+      installStrategy(component, undefined);
+      jest.spyOn(component, "isFormInvalid").mockReturnValue(false);
+
+      expect(await component.enrollToken()).toBe(false);
+
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith(
+        "Enrollment action is not available for the selected token type.",
+        { persistent: false }
+      );
+    });
+
+    it("snacks once when user is required but missing", async () => {
       tokenService.selectedTokenType.set({ key: "webauthn", name: "Webauthn", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -235,12 +253,14 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
-    it("snacks when form is invalid (e.g., PIN mismatch)", async () => {
+    it("snacks once when form is invalid (e.g., PIN mismatch)", async () => {
       tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
       userService.selectedUser.set(null);
 
@@ -249,8 +269,10 @@ describe("TokenEnrollmentComponent", () => {
 
       await component.enrollToken();
 
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 
@@ -358,7 +380,25 @@ describe("TokenEnrollmentComponent", () => {
 
       const selector = blockedFixture.debugElement.query(By.directive(TokenEnrollmentTypeSelectorComponent));
       expect(selector.componentInstance.enrollBlockedReason()).toBe("no right");
-      expect(selector.componentInstance.formInvalid()).toBe(true);
+    });
+
+    it("names the blocking reason when the blocked Enroll button is clicked", async () => {
+      const blockedFixture = TestBed.createComponent(TokenEnrollmentComponent);
+      blockedFixture.componentInstance.enrollmentBlockedReason = signal("no right");
+      blockedFixture.detectChanges();
+      tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
+      tokenService.enrollToken.mockClear();
+      notificationServiceMock.warning.mockClear();
+
+      const button: HTMLButtonElement = blockedFixture.nativeElement.querySelector("button[type='submit']");
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+      button.click();
+      await blockedFixture.whenStable();
+
+      expect(tokenService.enrollToken).not.toHaveBeenCalled();
+      expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith("no right", { persistent: false });
     });
 
     it("Setting validity dates works", () => {
@@ -411,7 +451,7 @@ describe("TokenEnrollmentComponent", () => {
         expect(component.enrollmentFlow.stepComponent()).toBe(TokenEnrollmentSuccessComponent);
       });
 
-      it("shows the first step of the token type in the enrollment dialog and resets once it deleted the token", async () => {
+      it("shows the token type's first step in the enrollment dialog and resets after deleting the token", async () => {
         tokenService.selectedTokenType.set({ key: "push", name: "Push", info: "", text: "" });
         const firstStep = jest.fn().mockReturnValue({ kind: "push" });
         installStrategy(component, {
@@ -598,12 +638,12 @@ describe("TokenEnrollmentComponent", () => {
 
         expect(tokenService.enrollToken).toHaveBeenCalledTimes(1);
         const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-        expect(button.disabled).toBe(true);
+        expect(button.getAttribute("aria-disabled")).toBe("true");
 
         answer({ result: { status: true }, detail: { serial: "OATH0001", rollout_state: "enrolled" } });
         await expect(first).resolves.toBe(true);
         fixture.detectChanges();
-        expect(button.disabled).toBe(false);
+        expect(button.getAttribute("aria-disabled")).toBeNull();
       });
 
       // enrollToken() of the token service reports the failure itself. The component used to
@@ -640,14 +680,16 @@ describe("TokenEnrollmentComponent", () => {
         expect(pendingChangesService.clearAllRegistrations).not.toHaveBeenCalled();
       });
 
-      it("warns when the strategy cannot build the enrollment arguments", async () => {
+      it("warns once when the strategy cannot build the enrollment arguments", async () => {
         tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
         installStrategy(component, { buildEnrollmentArgs: jest.fn().mockReturnValue(null) });
 
         await expect(component.enrollToken()).resolves.toBe(false);
 
+        expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
         expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
         expect(tokenService.enrollToken).not.toHaveBeenCalled();
       });
@@ -1135,7 +1177,7 @@ describe("TokenEnrollmentComponent", () => {
       req2.flush("");
     });
 
-    it("disables the enroll button and shows the blocking reason on it", () => {
+    it("keeps the enroll button enabled and shows the blocking reason on it", () => {
       // Set before the first render so isFormInvalid picks it up.
       wizardComponent.enrollmentBlockedReason = signal("no right");
       wizardFixture.detectChanges();
@@ -1148,11 +1190,9 @@ describe("TokenEnrollmentComponent", () => {
       wizardFixture.detectChanges();
 
       const button: HTMLButtonElement = wizardFixture.nativeElement.querySelector("button[type='submit']");
-      expect(button.disabled).toBe(true);
-      const tooltip = wizardFixture.debugElement
-        .queryAll(By.directive(MatTooltip))
-        .find((el) => el.nativeElement.contains(button))!
-        .injector.get(MatTooltip);
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+      const tooltip = wizardFixture.debugElement.query(By.css("button[type='submit']")).injector.get(MatTooltip);
       expect(tooltip.disabled).toBe(false);
       expect(tooltip.message).toBe("no right");
     });
@@ -1268,6 +1308,127 @@ describe("TokenEnrollmentComponent", () => {
         });
         wizardFixture.detectChanges();
         expect(wizardFixture.nativeElement.querySelector("mat-form-field.description-form")).toBeNull();
+      });
+
+      it("shows the description error when the enabled Enroll button is clicked and enrolls nothing", async () => {
+        authServiceMock.authData.set({
+          ...authServiceMock.authData()!,
+          require_description: ["hotp"],
+          token_wizard: true,
+          default_tokentype: "hotp"
+        });
+        wizardFixture.detectChanges();
+
+        const button: HTMLButtonElement = wizardFixture.nativeElement.querySelector("button[type='submit']");
+        expect(button.disabled).toBe(false);
+        expect(button.getAttribute("aria-disabled")).toBeNull();
+        expect(wizardFixture.nativeElement.textContent).not.toContain("Description is required.");
+        tokenService.enrollToken.mockClear();
+
+        // The click on the enabled button reveals the errors instead of enrolling.
+        button.click();
+        await wizardFixture.whenStable();
+        wizardFixture.detectChanges();
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+
+        expect(wizardComponent.descriptionForm().touched()).toBe(true);
+        expect(wizardFixture.nativeElement.textContent).toContain("Description is required.");
+      });
+    });
+  });
+
+  describe("Enroll with invalid fields", () => {
+    const variants: [string, typeof TokenEnrollmentComponent][] = [
+      ["admin", TokenEnrollmentComponent],
+      ["self-service", TokenEnrollmentSelfServiceComponent]
+    ];
+
+    describe.each(variants)("%s", (_variant, componentType) => {
+      const renderWithMissingDescription = () => {
+        authServiceMock.authData.set({ ...authServiceMock.authData()!, require_description: ["hotp"] });
+        const freshFixture = TestBed.createComponent(componentType);
+        freshFixture.detectChanges();
+        const button: HTMLButtonElement = freshFixture.nativeElement.querySelector("button[type='submit']");
+        return { freshFixture, button };
+      };
+
+      it("keeps Enroll enabled while only fields are invalid", () => {
+        const { freshFixture, button } = renderWithMissingDescription();
+
+        expect(freshFixture.componentInstance.isFormInvalid()).toBe(true);
+        expect(freshFixture.componentInstance.enrollmentBlockedReason()).toBeNull();
+        expect(button.disabled).toBe(false);
+        expect(button.getAttribute("aria-disabled")).toBeNull();
+      });
+
+      it("focuses the first invalid field when Enroll is clicked on an invalid form", async () => {
+        const { freshFixture, button } = renderWithMissingDescription();
+        tokenService.enrollToken.mockClear();
+        button.focus();
+
+        button.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+        await freshFixture.whenStable();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        const active = document.activeElement as HTMLElement;
+        expect(active).not.toBe(button);
+        expect(active.closest("mat-form-field")?.classList).toContain("mat-form-field-invalid");
+      });
+
+      it("reveals the description and HOTP key with one click on Enroll and focuses the first of them", async () => {
+        tokenService.selectedTokenType.set({ key: "hotp", name: "HOTP", info: "", text: "" });
+        const { freshFixture, button } = renderWithMissingDescription();
+        const hotp = freshFixture.debugElement.query(By.directive(EnrollHotpComponent))
+          .componentInstance as EnrollHotpComponent;
+        hotp.generateOnServer.set(false);
+        freshFixture.detectChanges();
+        tokenService.enrollToken.mockClear();
+        const root: HTMLElement = freshFixture.nativeElement;
+        const description = root.querySelector("textarea")!.closest("mat-form-field")!;
+        const key = root.querySelector("input[placeholder='Enter OTP key']")!.closest("mat-form-field")!;
+
+        button.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+        await freshFixture.whenStable();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        expect({
+          description: description.classList.contains("mat-form-field-invalid"),
+          key: key.classList.contains("mat-form-field-invalid")
+        }).toEqual({ description: true, key: true });
+        const first = description.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING ? description : key;
+        expect(first.contains(document.activeElement)).toBe(true);
+      });
+
+      it.each([
+        [true, { key: false, pin: true, repeat: true }],
+        [false, { key: true, pin: true, repeat: true }]
+      ])("mOTP with generate on server %s: one click on Enroll renders every empty field red", async (gen, red) => {
+        tokenService.selectedTokenType.set({ key: "motp", name: "mOTP", info: "", text: "" });
+        const freshFixture = TestBed.createComponent(componentType);
+        freshFixture.detectChanges();
+        const motp = freshFixture.debugElement.query(By.directive(EnrollMotpComponent))
+          .componentInstance as EnrollMotpComponent;
+        motp.generateOnServer.set(gen);
+        freshFixture.detectChanges();
+        tokenService.enrollToken.mockClear();
+        const root: HTMLElement = freshFixture.nativeElement;
+        const isRed = (selector: string) =>
+          root.querySelector(selector)!.closest("mat-form-field")!.classList.contains("mat-form-field-invalid");
+
+        root.querySelector<HTMLButtonElement>("button[type='submit']")!.click();
+        await freshFixture.whenStable();
+        freshFixture.detectChanges();
+
+        expect(tokenService.enrollToken).not.toHaveBeenCalled();
+        expect({
+          key: isRed("app-enroll-motp input[placeholder='Enter OTP key']"),
+          pin: isRed("app-enroll-motp app-masked-input:not([placeholder]) input"),
+          repeat: isRed("app-enroll-motp input[placeholder='Repeat Password']")
+        }).toEqual(red);
       });
     });
   });
@@ -1431,7 +1592,8 @@ describe("TokenEnrollmentComponent", () => {
 
       expect(errors().join(" ")).toContain("User Realm is required");
       expect(notificationServiceMock.warning).toHaveBeenCalledWith(
-        "Please fill in all required fields or correct invalid entries."
+        "Please fill in all required fields or correct invalid entries.",
+        { persistent: false }
       );
     });
 

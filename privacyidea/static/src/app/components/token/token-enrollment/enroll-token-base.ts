@@ -37,6 +37,12 @@ export interface EnrollmentArgs<T extends TokenEnrollmentData> {
 export abstract class EnrollTokenBase<T extends TokenEnrollmentData = TokenEnrollmentData> {
   abstract buildEnrollmentArgs(basic: TokenEnrollmentData): EnrollmentArgs<T> | null;
 
+  // Shows the errors of the type's own fields while Enroll is disabled. buildEnrollmentArgs() marks its invalid fields
+  // as touched, a type whose buildEnrollmentArgs() has further side effects overrides this.
+  markFieldsTouched(basic: TokenEnrollmentData): void {
+    this.buildEnrollmentArgs(basic);
+  }
+
   // The step this token type needs right after its first response, see push, WebAuthn and passkey.
   firstStep?(response: EnrollmentResponse, data: TokenEnrollmentData): EnrollmentFirstStep;
 

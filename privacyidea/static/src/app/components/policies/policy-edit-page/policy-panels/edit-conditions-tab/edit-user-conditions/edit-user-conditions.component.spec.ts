@@ -24,6 +24,7 @@ import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
 import { ResolverService } from "@services/resolver/resolver.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockRealmService } from "@testing/mock-services";
 import { MockResolverService } from "@testing/mock-services/mock-resolver-service";
 import { EditUserConditionsComponent } from "./edit-user-conditions.component";
@@ -143,6 +144,12 @@ describe("EditUserConditionsComponent", () => {
       setPolicy(["resolver1"], true);
       expect(checkbox().checked).toBe(true);
       expect(checkbox().disabled).toBe(false);
+      expect(checkbox().getAttribute("aria-describedby")).toContain("check-all-resolvers-description");
+      expect(description().classList).toContain("checkbox-hint");
+      expect(description().textContent!.trim()).toBe(
+        "Also match users who are contained in one of the selected resolvers, " +
+          "but were found in another resolver of the realm."
+      );
     });
 
     it("should disable the unchecked checkbox without resolvers", () => {
@@ -294,4 +301,14 @@ describe("EditUserConditionsComponent", () => {
       expect(hint.parentElement!.classList).toContain("check-all-row");
     });
   });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

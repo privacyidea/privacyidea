@@ -35,13 +35,15 @@ import { DialogService } from "@services/dialog/dialog.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService } from "@services/realm/realm.service";
+import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import {
   MockApiClientService,
   MockAuthService,
   MockContentService,
   MockDialogService,
   MockIntegrationsService,
-  MockRealmService
+  MockRealmService,
+  MockTableUtilsService
 } from "@testing/mock-services";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
@@ -73,7 +75,8 @@ describe("ApiClientEditComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
-        { provide: DialogService, useClass: MockDialogService }
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService }
       ]
     }).compileComponents();
 
@@ -118,6 +121,7 @@ describe("ApiClientEditComponent", () => {
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: RealmService, useClass: MockRealmService }
       ]
     }).compileComponents();
@@ -145,7 +149,7 @@ describe("ApiClientEditComponent", () => {
     expect(apiClientServiceMock.dismissIssuedKey).toHaveBeenCalled();
   });
 
-  it("should dismiss a lingering issued key again when the router reuses this instance for a different client", async () => {
+  it("should dismiss a lingering issued key when the router reuses this instance for another client", async () => {
     // The router can reuse this component instance across a same-route id change
     // (e.g. navigating directly from one client's detail page to another's), so a
     // plaintext key just issued for the previous client must not linger.
@@ -161,7 +165,8 @@ describe("ApiClientEditComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
-        { provide: DialogService, useClass: MockDialogService }
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService }
       ]
     }).compileComponents();
     apiClientServiceMock = TestBed.inject(ApiClientService) as unknown as MockApiClientService;
@@ -174,6 +179,29 @@ describe("ApiClientEditComponent", () => {
     paramMap$.next(convertToParamMap({ id: "client-b" }));
 
     expect(apiClientServiceMock.dismissIssuedKey).toHaveBeenCalled();
+  });
+
+  it("keeps Save enabled on a new client and shows the required errors on click", async () => {
+    await setup();
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights: ["api_client_add"]
+    });
+    fixture.detectChanges();
+    const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Save")
+    )!;
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector("mat-form-field input");
+    expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain("Display name is required.");
+    expect(document.activeElement).toBe(input);
+    expect(apiClientServiceMock.createClient).not.toHaveBeenCalled();
   });
 
   it("should call createClient when saving a new client", async () => {
@@ -258,6 +286,7 @@ describe("ApiClientEditComponent", () => {
         { provide: IntegrationsService, useClass: MockIntegrationsService },
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
+        { provide: TableUtilsService, useClass: MockTableUtilsService },
         { provide: RealmService, useClass: MockRealmService }
       ]
     }).compileComponents();

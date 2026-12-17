@@ -20,7 +20,7 @@
 import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { provideRouter, Router } from "@angular/router";
+import { provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerTemplateService } from "@services/container-template/container-template.service";
@@ -112,7 +112,7 @@ describe("ContainerTemplatesComponent", () => {
     expect(freshFixture.debugElement.query(By.css("mat-progress-spinner"))).toBeTruthy();
   });
 
-  it("keeps showing the already-loaded rows while a reload is in flight, instead of blanking to the loading panel", () => {
+  it("keeps showing the loaded rows while a reload is in flight instead of blanking to the loading panel", () => {
     // Angular's httpResource clears hasValue() the instant a reload starts (a filter/page/sort
     // change), well before the new response arrives - this must not be mistaken for "never loaded"
     // and tear the table (and the currently-focused filter input) down from under the user.
@@ -189,16 +189,11 @@ describe("ContainerTemplatesComponent", () => {
     expect(actionComponent.selectedTemplates().length).toBe(1);
     expect(actionComponent.selectedTemplates()[0].name).toBe("Template-C");
   });
-  it("should navigate to details route only if row is not a skeleton row", () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = jest.spyOn(router, "navigate").mockResolvedValue(true);
-
-    component.onClickTemplateName(mockTemplates[0]);
-    expect(navigateSpy).toHaveBeenCalledWith([ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS, mockTemplates[0].name]);
-
-    navigateSpy.mockClear();
-    component.onClickTemplateName({ name: "" } as ContainerTemplate);
-    expect(navigateSpy).not.toHaveBeenCalled();
+  it("links each template name to its details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === mockTemplates[0].name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.CONTAINERS_TEMPLATES_DETAILS + mockTemplates[0].name);
   });
 
   it("should filter items and update totalLength", () => {
@@ -257,15 +252,13 @@ describe("ContainerTemplatesComponent", () => {
     });
   });
 
-  it("reports the sort of a column as aria-sort", () => {
-    expect(component.ariaSort("name")).toBe("none");
+  it("binds the aria-sort of the table utils on the sortable header cells", () => {
+    const tableUtils = TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService;
 
-    component.activeSort.set({ active: "name", direction: "asc" });
-    expect(component.ariaSort("name")).toBe("ascending");
-    expect(component.ariaSort("default")).toBe("none");
-
-    component.activeSort.set({ active: "name", direction: "desc" });
-    expect(component.ariaSort("name")).toBe("descending");
+    expect(tableUtils.ariaSort).toHaveBeenCalledWith("name", component.activeSort());
+    const sorted: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll("th[aria-sort]"));
+    expect(sorted.length).toBeGreaterThan(0);
+    expect(sorted.every((th) => th.getAttribute("aria-sort") === "none")).toBe(true);
   });
 
   it("should sort data by name ascending", () => {

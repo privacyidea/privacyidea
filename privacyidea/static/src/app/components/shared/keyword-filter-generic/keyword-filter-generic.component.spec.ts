@@ -84,6 +84,17 @@ describe("KeywordFilterGenericComponent", () => {
       const buttons = fixture.nativeElement.querySelectorAll(".keyword-button");
       expect(buttons.length).toBe(3);
     });
+
+    it("names the icon-only more filters button and tells whether the advanced filters are shown", () => {
+      const moreBtn: HTMLButtonElement = fixture.nativeElement.querySelector(".more-keyword-button");
+      expect(moreBtn.getAttribute("aria-label")).toBe("More Filter");
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("false");
+
+      moreBtn.click();
+      fixture.detectChanges();
+
+      expect(moreBtn.getAttribute("aria-expanded")).toBe("true");
+    });
   });
 
   describe("Model Interaction", () => {

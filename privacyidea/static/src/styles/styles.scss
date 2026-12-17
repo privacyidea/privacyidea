@@ -61,7 +61,7 @@ body {
   // over :root and carries the level in effect; this is only what holds before one is applied.
   --dial-angle: #{$default-light-source * $light-source-step-angle}deg;
   --blur: 4px;
-  --border-radius: 4px;
+  // The "default" corner level below, before AppearanceService stamps the level on <html>.
   --light-distance: -4px;
   --shadow-distance: 2px;
 
@@ -422,10 +422,15 @@ html.depth-very-strong {
   }
 }
 
-// Capped at 12px: --border-radius feeds --mat-sys-corner-extra-small, and above that Material's
-// outlined form fields widen their notch gap and padding, shifting the input text instead of
-// rounding a corner. "square" is 0px, not a bare 0, because the value lands inside Material's
-// max() calls, where a unitless zero is not a length.
+// "square" is 0px, not a bare 0, because the value lands inside Material's max() calls, where a unitless zero is not a
+// length.
+//
+// The corners are squircles (superellipse |x|^4 + |y|^4 = 1) as big to the eye as a round corner of these radii: a
+// squircle of radius r looks like a round corner of 0.57 * r. --border-radius is the largest round corner inside that
+// squircle, and an element that rounds with it adds `mask: var(--squircle-mask)` (or --squircle-mask-top), which cuts
+// the thin crescent between the two. The mask stays open around the element, so its border and shadow are kept.
+$squircle-size-ratio: 0.57;
+$squircle-inner-ratio: 0.54;
 $corner-radii: (
   "square": 0px,
   "default": 4px,
@@ -433,10 +438,56 @@ $corner-radii: (
   "extra-round": 12px
 );
 
+@mixin corner-level($radius) {
+  --squircle-level: #{math.div($radius, $squircle-size-ratio)};
+  --border-radius: #{math.div($radius, $squircle-size-ratio) * $squircle-inner-ratio};
+}
+
+:root {
+  @include corner-level(map.get($corner-radii, "default"));
+  --squircle-radius: var(--squircle-level);
+  --squircle-mask:
+    linear-gradient(#000 0 0) -120px -120px / calc(100% + 240px) calc(100% + 240px) no-repeat border-box no-clip
+      subtract,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      left top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%281 0%29 scale%28-1 1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      right top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%281 1%29 scale%28-1 -1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      right bottom / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%280 1%29 scale%281 -1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      left bottom / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add;
+  --squircle-mask-top:
+    linear-gradient(#000 0 0) -120px -120px / calc(100% + 240px) calc(100% + 240px) no-repeat border-box no-clip
+      subtract,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      left top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%281 0%29 scale%28-1 1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      right top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add;
+}
+
 @each $name, $radius in $corner-radii {
   html.corner-#{$name} {
-    --border-radius: #{$radius};
+    @include corner-level($radius);
   }
+}
+
+// A corner cannot be larger than half its box. The mask cannot read the box, so Material's buttons (40px high) cap
+// their squircle at 20px themselves, and declare the mask again for that radius.
+.mat-mdc-button-base {
+  --squircle-radius: min(var(--squircle-level), 20px);
+  --border-radius: calc(min(var(--squircle-level), 20px) * #{$squircle-inner-ratio});
+  --squircle-mask:
+    linear-gradient(#000 0 0) -120px -120px / calc(100% + 240px) calc(100% + 240px) no-repeat border-box no-clip
+      subtract,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      left top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%281 0%29 scale%28-1 1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      right top / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%281 1%29 scale%28-1 -1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      right bottom / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath transform='translate%280 1%29 scale%281 -1%29' d='M0 1C0 0.0815 0.0815 0 1 0L0.54 0A0.54 0.54 0 0 0 0 0.54Z'/%3E%3C/svg%3E")
+      left bottom / min(var(--squircle-radius), 50%) min(var(--squircle-radius), 50%) no-repeat border-box no-clip add;
 }
 
 // The fills of the status chips, dots, ribbons, bars and snackbars, and the ink drawn on them. The user picks one level in UI
@@ -608,6 +659,13 @@ $status-colors: (
   color: var(--mat-sys-primary-dark);
 }
 
+// The visible h1 of a page that names itself (a record's details page, Find Token), at the size and spacing of an h3.
+// A spacing utility on the same element overrides the margin, since the utilities load later.
+.details-title {
+  font-size: 1.17em;
+  margin: 1em 0;
+}
+
 .ali-center {
   align-items: center;
 }
@@ -770,6 +828,7 @@ $status-colors: (
 .select-option {
   box-shadow: var(--elevation-3);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   margin: 0 0 calc(16px / 3) 0;
 }
 
@@ -783,6 +842,7 @@ $status-colors: (
   padding: 16px;
   transition: box-shadow 0.3s ease-in-out;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .sticky-header.is-sticky {
@@ -820,10 +880,6 @@ $status-colors: (
 .flex-grow-1 {
   flex-grow: 1;
   flex-basis: 0;
-}
-
-.hidden-input {
-  display: none;
 }
 
 .filter-hint-tooltip {
