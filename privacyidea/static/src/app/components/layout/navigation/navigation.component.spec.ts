@@ -725,7 +725,15 @@ describe("NavigationComponent secondary toolbar (rendered template)", () => {
     it("keeps the footer, the help buttons and the version outside the sub nav", () => {
       const root = render(url, onDashboard);
       const toolbar = root.querySelector(".secondary-toolbar") as HTMLElement;
-      for (const selector of [".footer-text", ".footer-icons", ".spacer", ".docs-button-full", ".translate-button", ".version-text"]) {
+      const outsideSelectors = [
+        ".footer-text",
+        ".footer-icons",
+        ".spacer",
+        ".docs-button-full",
+        ".translate-button",
+        ".version-text"
+      ];
+      for (const selector of outsideSelectors) {
         const el = toolbar.querySelector(selector);
         expect({ selector, present: !!el }).toEqual({ selector, present: true });
         expect({ selector, inSubNav: !!el?.closest("nav.sub-nav") }).toEqual({ selector, inSubNav: false });
