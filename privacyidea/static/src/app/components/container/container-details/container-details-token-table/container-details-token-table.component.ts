@@ -220,7 +220,16 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     const dataSource = this.dataSource();
     dataSource.filterPredicate = (data: ContainerDetailTokenData, filter: string) => {
       const row = data.token;
-      const haystack = [row.serial, row.tokentype, row.username, String(row.active)].join(" ").toLowerCase();
+      // The realm only for those who see its column, so no row matches on something not shown.
+      const haystack = [
+        row.serial,
+        row.tokentype,
+        row.username,
+        this.showsRealm ? row.user_realm : "",
+        String(row.active)
+      ]
+        .join(" ")
+        .toLowerCase();
       return haystack.includes(filter);
     };
   }

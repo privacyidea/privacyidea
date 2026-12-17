@@ -138,6 +138,35 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(cells.includes("realm1")).toBe(shown);
   });
 
+  describe("filtering by realm", () => {
+    const serialsMatching = (role: "admin" | "user", filter: string): string[] => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        role,
+        rights: ["container_list"]
+      });
+      const table = TestBed.createComponent(ContainerDetailsTokenTableComponent);
+      table.componentRef.setInput(
+        "containerTokenData",
+        new MatTableDataSource([
+          { serial: "T-1", username: "alice", user_realm: "north" },
+          { serial: "T-2", username: "bob", user_realm: "south" }
+        ] as ContainerDetailToken[])
+      );
+      table.detectChanges();
+      table.componentInstance.handleFilterInput({ target: { value: filter } } as unknown as Event);
+      return table.componentInstance.dataSource().filteredData.map((row) => row.token.serial);
+    };
+
+    it("finds a token by the realm of its user for an admin", () => {
+      expect(serialsMatching("admin", "north")).toEqual(["T-1"]);
+    });
+
+    it("does not match a self-service user's filter on the realm, whose column they do not see", () => {
+      expect(serialsMatching("user", "north")).toEqual([]);
+    });
+  });
+
   describe("token rows", () => {
     const showTokens = (role: "admin" | "user") => {
       (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
