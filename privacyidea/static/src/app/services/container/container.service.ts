@@ -264,7 +264,6 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
   }) => Observable<PiResponse<boolean>>;
   setContainerInfos: (containerSerial: string, infos: Record<string, string>) => Observable<PiResponse<boolean>>[];
   deleteInfo: (containerSerial: string, key: string) => Observable<PiResponse<boolean>>;
-  addTokenToContainer: (containerSerial: string, tokenSerial: string) => Observable<PiResponse<boolean>>;
   addTokensToContainer: (
     containerSerial: string,
     tokenSerials: string[],
@@ -1007,26 +1006,6 @@ export class ContainerService extends FilterableTableService implements Containe
           const message = error.error?.result?.error?.message || "";
           this.notificationService.error(
             $localize`:@@container.failedToDeleteInfo:Failed to delete info. ${message}:MESSAGE:`
-          );
-          return throwError(() => error);
-        })
-      );
-  }
-
-  addTokenToContainer(containerSerial: string, tokenSerial: string): Observable<PiResponse<boolean>> {
-    const headers = this.authService.getHeaders();
-    return this.http
-      .post<PiResponse<boolean>>(
-        `${this.containerBaseUrl}${encodeURIComponent(containerSerial)}/add`,
-        { serial: tokenSerial },
-        { headers }
-      )
-      .pipe(
-        catchError((error) => {
-          console.error("Failed to add token to container.", error);
-          const message = error.error?.result?.error?.message || "";
-          this.notificationService.error(
-            $localize`:@@container.failedToAddTokenTo:Failed to add token to container. ${message}:MESSAGE:`
           );
           return throwError(() => error);
         })

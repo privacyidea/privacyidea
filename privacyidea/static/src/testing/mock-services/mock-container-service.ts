@@ -139,7 +139,6 @@ export class MockContainerService implements ContainerServiceInterface {
   assignUser = jest.fn().mockReturnValue(of(null));
   setContainerInfos = jest.fn().mockReturnValue(of({}));
   deleteInfo = jest.fn().mockReturnValue(of({}));
-  addTokenToContainer = jest.fn().mockReturnValue(of(null));
   addTokensToContainer = jest.fn().mockReturnValue(of(MockPiResponse.fromValue({})));
   removeTokenFromContainer = jest.fn().mockReturnValue(of(null));
   toggleAll = jest.fn().mockReturnValue(of(null));

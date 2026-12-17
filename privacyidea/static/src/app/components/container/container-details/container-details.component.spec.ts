@@ -127,7 +127,6 @@ describe("ContainerDetailsComponent", () => {
         result: { value: { containers: { serial: string }[] } };
       }>
     ).value()!.result.value.containers[0].serial;
-    component.tokenSerial = signal(mockSerial);
     component.containerSerial = signal(mockSerial);
     userService = TestBed.inject(UserService);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;

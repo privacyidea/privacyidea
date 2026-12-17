@@ -61,7 +61,6 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
-import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -109,7 +108,6 @@ const containerUserDetailsKeyMap = [
 export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
-  protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -126,7 +124,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
   readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
-  tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
   containerDetailResource = this.containerService.containerDetailsResource;
   protected readonly descriptionMaxLength = this.containerService.maxDescriptionLength;

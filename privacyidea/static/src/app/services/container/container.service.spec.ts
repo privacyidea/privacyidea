@@ -708,22 +708,20 @@ describe("ContainerService", () => {
     expect(authHeader).toMatch(/^Bearer /);
   });
 
-  it("addTokenToContainer/ removeTokenFromContainer / assignUser / unassignUser error paths surface snackbar", async () => {
+  it("removeTokenFromContainer / assignUser / unassignUser error paths surface snackbar", async () => {
     jest
       .spyOn(http, "post")
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
-      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 
-    await expect(lastValueFrom(containerService.addTokenToContainer("c", "t"))).rejects.toBeDefined();
     await expect(lastValueFrom(containerService.removeTokenFromContainer("c", "t"))).rejects.toBeDefined();
     await expect(
       lastValueFrom(containerService.assignUser({ containerSerial: "c", username: "u", userRealm: "r" }))
     ).rejects.toBeDefined();
     await expect(lastValueFrom(containerService.unassignUser("c", "u", "r"))).rejects.toBeDefined();
 
-    expect(notificationServiceMock.error).toHaveBeenCalledTimes(4);
+    expect(notificationServiceMock.error).toHaveBeenCalledTimes(3);
   });
 
   it("deleteInfo / deleteAllTokens error paths surface snackbar", async () => {
