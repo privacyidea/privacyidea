@@ -22,6 +22,7 @@ import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
 import { DialogService } from "@services/dialog/dialog.service";
 import { AdditionalCondition, PolicyService, SectionOptionKey } from "@services/policies/policies.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
@@ -167,26 +168,84 @@ describe("EditAdditionalConditionsComponent", () => {
     expect(component.availableKeys()).toEqual([]);
   });
 
-  it("names each delete button after its condition", () => {
+  it("renders named edit and delete buttons that are not nested in another control", () => {
+    const row: HTMLElement = fixture.nativeElement.querySelector(".additional-condition-row");
+    expect(row.getAttribute("role")).toBeNull();
+    expect(row.querySelector('button[aria-label="Edit condition Token serial Equals 12345"]')).toBeTruthy();
+    expect(row.querySelector('button[aria-label="Delete condition Token serial Equals 12345"]')).toBeTruthy();
+  });
+
+  it("gives conditions that share a key different button names", () => {
     const other: AdditionalCondition = ["token", "serial", "equals", "ABC", true, "condition_is_false"];
     fixture.componentRef.setInput("policy", { name: "test", conditions: [mockCondition, other] });
     fixture.detectChanges();
     const names = Array.from(
       fixture.nativeElement.querySelectorAll(".additional-condition-row button[mat-icon-button]")
     ).map((b) => (b as HTMLElement).getAttribute("aria-label"));
-    expect(names).toEqual(["Delete condition Token serial Equals 12345", "Delete condition Token serial Equals ABC"]);
+    expect(names).toEqual([
+      "Edit condition Token serial Equals 12345",
+      "Delete condition Token serial Equals 12345",
+      "Edit condition Token serial Equals ABC",
+      "Delete condition Token serial Equals ABC"
+    ]);
   });
 
-  it("names the row that opens the edit form after its condition, without the delete button's name", () => {
-    const row: HTMLElement = fixture.nativeElement.querySelector(".additional-condition-row");
-    expect(row.getAttribute("aria-label")).toBe("Edit condition Token serial Equals 12345");
-  });
-
-  it("removes the condition with its delete button without starting an edit", () => {
+  it("removes the condition with the delete button", () => {
     const spy = jest.spyOn(component.policyEdit, "emit");
     fixture.nativeElement.querySelector('button[aria-label="Delete condition Token serial Equals 12345"]').click();
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ conditions: [] }));
+  });
+
+  it("does not start an edit when the row itself is clicked", () => {
+    fixture.nativeElement.querySelector(".additional-condition-row").click();
+    fixture.detectChanges();
     expect(component.editIndex()).toBeNull();
+  });
+
+  it("toggles the edit form with the edit button", () => {
+    const edit: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label="Edit condition Token serial Equals 12345"]'
+    );
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBe(0);
+    expect(edit.getAttribute("aria-pressed")).toBe("true");
+    edit.click();
+    fixture.detectChanges();
+    expect(component.editIndex()).toBeNull();
+  });
+
+  it(
+    "passes the axe accessibility checks with a condition listed",
+    async () => {
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
+
+  it(
+    "passes the axe accessibility checks with the edit form open",
+    async () => {
+      fixture.nativeElement.querySelector('button[aria-label="Edit condition Token serial Equals 12345"]').click();
+      await flush();
+      expect(fixture.nativeElement.querySelectorAll(".new-condition-form mat-select").length).toBe(3);
+      expect(fixture.nativeElement.querySelectorAll(".new-condition-form input").length).toBe(2);
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
+
+  it("should remove a condition and emit the updated list", () => {
+    const spy = jest.spyOn(component.policyEdit, "emit");
+
+    // There is one mockCondition from beforeEach
+    component.removeCondition(0);
+
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conditions: []
+      })
+    );
   });
 
   describe("removing a condition while another one is edited", () => {
@@ -203,9 +262,9 @@ describe("EditAdditionalConditionsComponent", () => {
       const spy = jest.spyOn(component.policyEdit, "emit");
       component.startEditCondition(second, 1);
       component.removeCondition(0);
+      expect(component.editIndex()).toBe(0);
       fixture.componentRef.setInput("policy", { name: "test", conditions: [second, third] });
       fixture.detectChanges();
-      expect(component.editIndex()).toBe(0);
 
       setCondition({ value: "B-edited" });
       component.saveCondition();
@@ -221,25 +280,18 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(component.editIndex()).toBe(0);
     });
 
-    it("closes the form when the condition being edited is removed", () => {
+    it("closes the form without a prompt when the edited condition is removed", async () => {
       component.startEditCondition(second, 1);
+      await flush();
+      const keyInput = fixture.debugElement.queryAll(By.css(".new-condition-form input"))[0].nativeElement;
+      keyInput.value = "other";
+      keyInput.dispatchEvent(new Event("input"));
+      expect(component.isFormDirty()).toBe(true);
       component.removeCondition(1);
       expect(component.editIndex()).toBeNull();
       expect(component.showAddConditionForm()).toBe(false);
+      expect(dialogServiceMock.openDialog).not.toHaveBeenCalled();
     });
-  });
-
-  it("should remove a condition and emit the updated list", () => {
-    const spy = jest.spyOn(component.policyEdit, "emit");
-
-    // There is one mockCondition from beforeEach
-    component.removeCondition(0);
-
-    expect(spy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        conditions: []
-      })
-    );
   });
 
   it("should cancel editing and reset form signals without dialog when form is not dirty", () => {
