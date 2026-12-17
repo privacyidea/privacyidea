@@ -50,6 +50,7 @@
         class="additional-condition-row"
         tabindex="0"
         role="button"
+        [attr.aria-label]="editLabel(condition)"
         [class.selected]="editIndex() === $index"
         (click)="editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)"
         (keydown.enter)="editIndex() === $index ? cancelEdit() : startEditCondition(condition, $index)"
@@ -75,6 +76,7 @@
         <div class="center">
           <button
             mat-icon-button
+            [attr.aria-label]="deleteLabel(condition)"
             (click)="removeCondition($index); $event.stopPropagation()">
             <mat-icon>delete</mat-icon>
           </button>
@@ -170,7 +172,6 @@
         <button
           mat-stroked-button
           class="action-button-primary button-width-m"
-          [disabled]="!canSaveCondition()"
           (click)="saveCondition()">
           @if (editIndex() !== null) {
             <span i18n="@@policy.updateCondition">Update Condition</span>

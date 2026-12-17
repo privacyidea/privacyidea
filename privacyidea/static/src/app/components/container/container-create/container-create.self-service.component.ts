@@ -69,4 +69,6 @@ export class ContainerCreateSelfServiceComponent extends ContainerCreateComponen
     assert(userName != "", "User must be authenticated to create a container in self-service");
     return userName;
   });
+  // The server assigns a container created in self-service to the logged-in user, so there is no user to choose.
+  protected override readonly showUserAssignment = computed(() => false);
 }

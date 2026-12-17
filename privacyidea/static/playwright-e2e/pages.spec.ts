@@ -88,6 +88,9 @@ const tierWidths = (page: Page) =>
 
 const isTable = (name: string) => TABLE_PAGES.some((r) => r.name === name);
 
+// Pages whose secondary toolbar is checked as a navigation landmark of its own, named after the section.
+const SECTION_NAV_LABELS: Record<string, string> = { tokens: "Token", audit: "Audit" };
+
 for (const route of ALL_PAGES) {
   test.describe(`page: ${route.name}`, () => {
     // One worker runs the page's tests in turn, so they share the one load; a failure only costs a reload.
@@ -112,6 +115,13 @@ for (const route of ALL_PAGES) {
       expect((await page.title()).trim()).not.toBe("");
       expect(await page.locator("main, [role='main']").count(), "one main landmark").toBe(1);
       expect(await page.locator("nav, [role='navigation']").count()).toBeGreaterThan(0);
+    });
+
+    test("the main navigation and the section navigation are separate named landmarks", async () => {
+      const sectionLabel = SECTION_NAV_LABELS[route.name];
+      test.skip(!sectionLabel, "the section navigation is checked on a sample of pages");
+      await expect(page.getByRole("navigation", { name: "Main navigation", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: sectionLabel, exact: true })).toBeVisible();
     });
 
     test("the table has a name and its sortable headers say how they are sorted", async () => {
@@ -143,9 +153,13 @@ for (const route of ALL_PAGES) {
       const snapshot = await page.locator("body").ariaSnapshot();
       expect.soft(snapshot.match(UNNAMED) ?? [], "controls without a name").toEqual([]);
 
-      // The h1 is read, not drawn: a clipped 1px box that takes no room.
       const h1Box = await page.getByRole("heading", { level: 1 }).first().boundingBox();
-      expect.soft(h1Box?.height ?? 0, "the h1 is hidden visually").toBeLessThanOrEqual(2);
+      if (route.ownHeading) {
+        expect.soft(h1Box?.height ?? 0, "the page's own h1 is visible").toBeGreaterThan(2);
+      } else {
+        // The h1 is read, not drawn: a clipped 1px box that takes no room.
+        expect.soft(h1Box?.height ?? 0, "the h1 is hidden visually").toBeLessThanOrEqual(2);
+      }
       const levels = [...snapshot.matchAll(HEADING)].map((m) => Number(m[1]));
       expect.soft(levels.filter((l) => l === 1).length, "one h1").toBe(1);
       expect.soft(levels[0], "the h1 comes first").toBe(1);

@@ -25,10 +25,14 @@
     i18n="@@token.enrollNewToken"
     >Enroll a New Token</h3
   >
-  <form (submit)="$event.preventDefault(); enrollToken()">
+  <!-- novalidate: the browser checks required fields before it submits and would block the submit silently, so the
+       enrollment shows and focuses the field errors itself. -->
+  <form
+    novalidate
+    (submit)="$event.preventDefault(); enrollToken()">
     <app-token-enrollment-type-selector
       [canReopenDialog]="canReopenEnrollmentDialog()"
-      [formInvalid]="isFormInvalid()"
+      [enrollBlocked]="!!enrollmentBlockedReason()"
       [enrolling]="enrolling()"
       [enrollBlockedReason]="enrollmentBlockedReason()"
       [scrollContainer]="scrollContainer"

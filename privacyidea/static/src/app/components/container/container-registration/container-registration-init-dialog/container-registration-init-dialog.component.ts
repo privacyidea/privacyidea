@@ -22,11 +22,12 @@ import {
   ContainerRegistrationConfigComponent,
   emptyRegistration,
   registrationRules
+  // eslint-disable-next-line @stylistic/max-len
 } from "@components/container/container-registration/container-registration-config/container-registration-config.component";
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
-import { touchAll } from "@utils/form-state.utils";
+import { injectRevealInvalid } from "@utils/form-state.utils";
 
 export interface ContainerRegistrationInitDialogData {
   rollover: boolean;
@@ -57,7 +58,6 @@ export class ContainerRegistrationInitDialogComponent
         label: $localize`:@@common.rollover:Rollover`,
         value: "rollover",
         type: "confirm",
-        disabled: !this.form().valid(),
         primary: true
       };
     } else {
@@ -65,11 +65,13 @@ export class ContainerRegistrationInitDialogComponent
         label: $localize`:@@container.register:Register`,
         value: "register",
         type: "confirm",
-        disabled: !this.form().valid(),
         primary: true
       };
     }
   }
+
+  private readonly revealInvalid = injectRevealInvalid();
+
   onAction(value: "register" | "rollover") {
     switch (value) {
       case "register":
@@ -85,7 +87,7 @@ export class ContainerRegistrationInitDialogComponent
 
   onRegister() {
     if (!this.form().valid()) {
-      void touchAll(this.form);
+      this.revealInvalid(this.form);
       return;
     }
     const registration = this.registration();

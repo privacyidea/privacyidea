@@ -53,8 +53,10 @@ import { loadedRows, RowSelector } from "@services/table-utils/row-selector";
 import { FilterCaseNote } from "@utils/filter-hint.utils";
 import { filterParamsEqual, splitExactMatch, toBooleanParam, withDefaultRealm } from "@utils/filter.utils";
 import { formatList, pluralize } from "@utils/i18n.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { StringUtils } from "@utils/string.utils";
 import { tokenTypeDisplayLabel, tokenTypes } from "@utils/token.utils";
+import { TokenRolloutState } from "@utils/value-label.utils";
 import {
   catchError,
   filter,
@@ -261,7 +263,7 @@ export interface TokenDetails {
   readonly_info_keys?: string[];
   resolver: string;
   revoked: boolean;
-  rollout_state: string;
+  rollout_state: TokenRolloutState;
   serial: string;
   sync_window: number;
   tokengroup: TokenGroup[];
@@ -606,6 +608,7 @@ export class TokenService extends FilterableTableService implements TokenService
 
   constructor() {
     super();
+    reloadOnNavigation(this.tokenTypesResource);
     effect(() => {
       if (this.tokenResource.error()) {
         const tokensResourceError = this.tokenResource.error() as HttpErrorResponse;
@@ -648,15 +651,23 @@ export class TokenService extends FilterableTableService implements TokenService
     };
   });
 
-  selectedTokenType = linkedSignal({
+  selectedTokenType = linkedSignal<{ tokenTypeOptions: TokenType[]; routeUrl: string }, TokenType>({
     source: () => ({
       tokenTypeOptions: this.tokenTypeOptions(),
       routeUrl: this.contentService.routeUrl()
     }),
-    computation: (source) =>
-      source.tokenTypeOptions.find((type) => type.key === this.authService.defaultTokentype()) ||
-      source.tokenTypeOptions[0] ||
-      ({ key: "hotp", info: "", text: "" } as TokenType)
+    computation: (source, previous) => {
+      // A reload of the token types on the same page keeps the type the user picked while it is still offered.
+      if (previous && previous.source.routeUrl === source.routeUrl && previous.source.tokenTypeOptions.length > 0) {
+        const kept = source.tokenTypeOptions.find((type) => type.key === previous.value.key);
+        if (kept) return kept;
+      }
+      return (
+        source.tokenTypeOptions.find((type) => type.key === this.authService.defaultTokentype()) ||
+        source.tokenTypeOptions[0] ||
+        ({ key: "hotp", info: "", text: "" } as TokenType)
+      );
+    }
   });
 
   // The token endpoint filters by realm exactly, so an input without a realm keyword is
@@ -691,7 +702,6 @@ export class TokenService extends FilterableTableService implements TokenService
   tokenTypesResource = httpResource<PiResponse<Record<string, string>>>(() => {
     // Only load token types on routes with a tokentype list or selection.
     const onAllowedRoute =
-      this.contentService.onTokens() ||
       this.contentService.onTokensEnrollment() ||
       this.contentService.onTokensGetSerial() ||
       this.contentService.onContainersCreate() ||

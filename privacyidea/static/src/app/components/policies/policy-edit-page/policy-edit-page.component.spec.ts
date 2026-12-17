@@ -36,13 +36,23 @@ import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { PolicyDetail, PolicyService } from "@services/policies/policies.service";
+import { ClientsService } from "@services/clients/clients.service";
+import { IntegrationsService } from "@services/integrations/integrations.service";
+import { RealmService } from "@services/realm/realm.service";
+import { ResolverService } from "@services/resolver/resolver.service";
+import { SystemService } from "@services/system/system.service";
 import {
+  MockClientsService,
   MockContentService,
+  MockIntegrationsService,
   MockNotificationService,
   MockPendingChangesService,
   MockPiResponse,
-  MockPolicyService
+  MockPolicyService,
+  MockRealmService,
+  MockSystemService
 } from "@testing/mock-services";
+import { MockResolverService } from "@testing/mock-services/mock-resolver-service";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { of } from "rxjs";
@@ -66,6 +76,8 @@ class MockPanel {
   actionsValid = signal(true);
   /** A name collision of the page invalidates the name field of the real panel. */
   valid = computed(() => this.fieldsValid() && this.actionsValid() && !this.nameTaken());
+  /** Stands for showing the errors of the real panel. */
+  touchAll = jest.fn();
 }
 
 function createTestBed(paramName: string | null, extraProviders: Provider[] = []) {
@@ -167,7 +179,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(component.canSave()).toBe(true);
   });
 
-  it("shows why Save is disabled next to the button while check_all_resolvers is set without a resolver", () => {
+  it("shows why Save is blocked next to the button while check_all_resolvers is set without a resolver", () => {
     const saveReason = (): HTMLElement | null => fixture.nativeElement.querySelector("#save-blocked-reason");
     const saveButton = (): HTMLButtonElement =>
       Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".sticky-controls button")).find((button) =>
@@ -182,7 +194,8 @@ describe("PolicyEditPageComponent – create mode", () => {
     component.addPolicyEdit({ resolver: [] });
     fixture.detectChanges();
     expect(saveReason()?.textContent).toContain("Check all possible resolvers of a user");
-    expect(saveButton().disabled).toBe(true);
+    expect(component.canSave()).toBe(false);
+    expect(saveButton().disabled).toBe(false);
     expect(saveButton().getAttribute("aria-describedby")).toBe("save-blocked-reason");
   });
 
@@ -206,7 +219,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(component.canSave()).toBe(true);
   });
 
-  it("registers the validity of the added actions with the pending changes, so that leaving the page cannot save it", () => {
+  it("registers the added actions' validity with the pending changes, so leaving the page cannot save it", () => {
     component.addPolicyEdit({ name: "ValidName" });
     mockPanel().actionsValid.set(false);
 
@@ -215,7 +228,7 @@ describe("PolicyEditPageComponent – create mode", () => {
     expect(registered()).toBe(false);
   });
 
-  it("disables the save button while the panel reports invalid fields", () => {
+  it("keeps the save button enabled with invalid fields in the panel, saves nothing and reveals them", async () => {
     const saveButton = () =>
       fixture.debugElement.query(By.css(".sticky-controls .action-button-primary")).nativeElement as HTMLButtonElement;
     component.addPolicyEdit({ name: "ValidName" });
@@ -225,7 +238,11 @@ describe("PolicyEditPageComponent – create mode", () => {
     mockPanel().fieldsValid.set(false);
     fixture.detectChanges();
 
-    expect(saveButton().disabled).toBe(true);
+    expect(component.canSave()).toBe(false);
+    expect(saveButton().disabled).toBe(false);
+    expect(await component.onSave()).toBe(false);
+    expect(policyService.saveNewPolicy).not.toHaveBeenCalled();
+    expect(mockPanel().touchAll).toHaveBeenCalled();
   });
 
   const mockPanel = (): MockPanel => fixture.debugElement.query(By.directive(MockPanel)).componentInstance;
@@ -290,7 +307,7 @@ describe("PolicyEditPageComponent – create mode", () => {
       expect(hasValidChanges()).toBe(false);
     });
 
-    it("does not report a collision while the save is pending, when the service already lists the new policy", async () => {
+    it("reports no collision while saving, when the service already lists the new policy", async () => {
       component.addPolicyEdit({ name: "new-policy" });
       let nameTakenDuringSave: boolean | undefined;
       jest.spyOn(policyService, "saveNewPolicy").mockImplementation(async () => {
@@ -369,7 +386,7 @@ describe("PolicyEditPageComponent – create mode", () => {
       expect(notificationService.error).toHaveBeenCalledWith("A policy with this name already exists.");
     });
 
-    it("does not save a name that the policy list reveals as taken after the pending-changes dialog opened", async () => {
+    it("does not save a name the policy list reveals as taken after the pending-changes dialog opened", async () => {
       const pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       const hasValidChanges = pendingChangesService.registerValidChanges.mock.calls[0][0] as () => boolean;
       const saveFromDialog = pendingChangesService.registerSave.mock.calls[0][0] as () => Promise<boolean>;
@@ -651,7 +668,7 @@ describe("PolicyEditPageComponent – edit mode", () => {
       expect(component.canSave()).toBe(false);
     });
 
-    it("registers the colliding rename as invalid with the pending changes, so that leaving the page cannot save it", () => {
+    it("registers the colliding rename as invalid with the pending changes, so leaving the page cannot save it", () => {
       component.addPolicyEdit({ name: "helpdesk", description: "changed" });
       const pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
       fixture.detectChanges();
@@ -659,7 +676,7 @@ describe("PolicyEditPageComponent – edit mode", () => {
       expect(hasValidChanges()).toBe(false);
     });
 
-    it("does not report a collision while the save is pending, when the service already lists the renamed policy", async () => {
+    it("reports no collision while saving, when the service already lists the renamed policy", async () => {
       component.addPolicyEdit({ name: "renamed" });
       let nameTakenDuringSave: boolean | undefined;
       jest.spyOn(policyService, "savePolicyEdits").mockImplementation(async () => {
@@ -899,5 +916,100 @@ describe("PolicyEditPageComponent – copy", () => {
     it("is not offered, because the save already creates a new policy", () => {
       expect(copyButton()).toBeUndefined();
     });
+  });
+});
+
+/**
+ * The page with its real panel: a click on Save of an invalid policy saves nothing, shows the errors and brings the
+ * user to the first invalid field, also on a tab the user has left.
+ */
+describe("PolicyEditPageComponent – Save of an invalid policy", () => {
+  let fixture: ComponentFixture<PolicyEditPageComponent>;
+  let component: PolicyEditPageComponent;
+  let policyService: MockPolicyService;
+
+  const saveButton = (): HTMLButtonElement =>
+    fixture.debugElement.query(By.css(".sticky-controls .action-button-primary")).nativeElement;
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const setUp = async (
+    paramName: string | null,
+    stored: (service: MockPolicyService) => PolicyDetail[] = () => []
+  ): Promise<void> => {
+    await TestBed.configureTestingModule({
+      imports: [PolicyEditPageComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of({ get: (key: string) => (key === "name" ? paramName : null) }) }
+        },
+        { provide: Router, useValue: { navigateByUrl: jest.fn(), events: of(), url: ROUTE_PATHS.POLICIES } },
+        { provide: PolicyService, useClass: MockPolicyService },
+        { provide: ContentService, useClass: MockContentService },
+        { provide: DialogService, useClass: MockDialogService },
+        { provide: PendingChangesService, useClass: MockPendingChangesService },
+        { provide: NotificationService, useClass: MockNotificationService },
+        { provide: AuthService, useClass: MockAuthService },
+        { provide: RealmService, useClass: MockRealmService },
+        { provide: ResolverService, useClass: MockResolverService },
+        { provide: SystemService, useClass: MockSystemService },
+        { provide: ClientsService, useClass: MockClientsService },
+        { provide: IntegrationsService, useClass: MockIntegrationsService }
+      ]
+    }).compileComponents();
+
+    policyService = TestBed.inject(PolicyService) as unknown as MockPolicyService;
+    policyService.allPolicies.set(stored(policyService));
+    policyService.getDetailsOfAction.mockReturnValue({ type: "int", desc: "Maximum number of tokens." });
+    fixture = TestBed.createComponent(PolicyEditPageComponent);
+    component = fixture.componentInstance;
+    await settle();
+    await settle();
+  };
+
+  it("keeps Save enabled on a new policy and focuses the empty name on click", async () => {
+    await setUp(null);
+    const nameInput = (): HTMLInputElement => fixture.nativeElement.querySelector("app-policy-name-edit input");
+    expect(saveButton().disabled).toBe(false);
+
+    saveButton().click();
+    await settle();
+
+    expect(policyService.saveNewPolicy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector("app-policy-name-edit mat-error")?.textContent).toContain(
+      "Policy name is required."
+    );
+    expect(document.activeElement).toBe(nameInput());
+  });
+
+  it("switches to the Actions tab when Save is clicked with an invalid action value", async () => {
+    await setUp("limits", (service) => [
+      {
+        ...service.getEmptyPolicy(),
+        name: "limits",
+        scope: "enrollment",
+        priority: 1,
+        action: { max_token_per_user: "5" }
+      }
+    ]);
+    const numberInput = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector("app-policy-action-item-edit input[type=number]");
+    component.addPolicyEdit({ description: "limits per user" });
+    await settle();
+    numberInput().value = "";
+    numberInput().dispatchEvent(new Event("input"));
+    await settle();
+    component.activeTab.set("conditions");
+    await settle();
+
+    saveButton().click();
+    await settle();
+
+    expect(policyService.savePolicyEdits).not.toHaveBeenCalled();
+    expect(component.activeTab()).toBe("actions");
   });
 });

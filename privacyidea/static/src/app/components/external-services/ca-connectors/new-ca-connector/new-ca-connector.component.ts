@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { isTrue } from "@utils/parse-boolean-value";
 import { Component, computed, effect, inject, OnDestroy, signal, untracked } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { disabled, form, FormField, required } from "@angular/forms/signals";
@@ -43,7 +44,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { ERR, identifierName } from "@utils/form-rules.utils";
-import { clearField, hasError } from "@utils/form-state.utils";
+import { clearField, hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 interface CaConnectorFormModel {
   connectorname: string;
@@ -120,6 +121,7 @@ export class NewCaConnectorComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly pendingChangesService = inject(PendingChangesService);
+  private readonly revealInvalid = injectRevealInvalid();
   protected readonly authService: AuthServiceInterface = inject(AuthService);
 
   isEditMode = signal(false);
@@ -205,7 +207,8 @@ export class NewCaConnectorComponent implements OnDestroy {
 
   private loadData(connector: CaConnector | null): void {
     const connectorData = connector?.data || {};
-    const asString = (v: CaConnectorConfigValue): string => (v === undefined || v === null || v === "" ? "" : String(v));
+    const asString = (v: CaConnectorConfigValue): string =>
+      v === undefined || v === null || v === "" ? "" : String(v);
     this.caConnectorModel.set({
       connectorname: connector?.connectorname || "",
       type: connector?.type || "local",
@@ -221,8 +224,8 @@ export class NewCaConnectorComponent implements OnDestroy {
       CRL_Overlap_Period: asString(connectorData["CRL_Overlap_Period"]),
       hostname: asString(connectorData["hostname"]),
       port: asString(connectorData["port"]),
-      http_proxy: Boolean(connectorData["http_proxy"]),
-      use_ssl: Boolean(connectorData["use_ssl"]),
+      http_proxy: isTrue(connectorData["http_proxy"]),
+      use_ssl: isTrue(connectorData["use_ssl"]),
       ssl_ca_cert: asString(connectorData["ssl_ca_cert"]),
       ssl_client_cert: asString(connectorData["ssl_client_cert"]),
       ssl_client_key: asString(connectorData["ssl_client_key"]),
@@ -238,6 +241,7 @@ export class NewCaConnectorComponent implements OnDestroy {
 
   loadAvailableCas(): void {
     if (!this.canLoadAvailableCas()) {
+      this.revealInvalid(this.caConnectorForm.hostname, this.caConnectorForm.port);
       return;
     }
     const model = this.caConnectorModel();
@@ -267,6 +271,7 @@ export class NewCaConnectorComponent implements OnDestroy {
 
   async save(): Promise<boolean> {
     if (!this.caConnectorForm().valid()) {
+      this.revealInvalid(this.caConnectorForm);
       return false;
     }
     const model = this.caConnectorModel();

@@ -70,6 +70,7 @@ describe("DetailsDescriptionCardComponent", () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput("description", "some description");
     fixture.componentRef.setInput("maxLength", limit);
+    fixture.componentRef.setInput("label", "Token Description");
     fixture.componentRef.setInput("editable", true);
     saved = jest.fn().mockResolvedValue(true);
     fixture.componentRef.setInput("save", saved);
@@ -94,12 +95,13 @@ describe("DetailsDescriptionCardComponent", () => {
     expect(button("Edit")).toBeNull();
   });
 
-  it("opens a textarea with 3 rows, a placeholder and the focus, starting from the description", async () => {
+  it("opens a textarea with 3 rows, its label and the focus, starting from the description", async () => {
     clickButton("Edit");
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(textarea()!.getAttribute("rows")).toBe("3");
-    expect(textarea()!.getAttribute("placeholder")).toBe("Enter description");
+    expect(fixture.nativeElement.querySelector("mat-label")?.textContent?.trim()).toBe("Token Description");
+    expect(textarea()!.getAttribute("placeholder")).toBeNull();
     expect(textarea()!.value).toBe("some description");
     expect(document.activeElement).toBe(textarea());
   });
@@ -195,15 +197,21 @@ describe("DetailsDescriptionCardComponent", () => {
     expect(registry.anyInvalid()).toBe(false);
   });
 
-  it("blocks a longer text: shows the error, disables Save and ignores Ctrl+Enter", async () => {
+  it("blocks a longer text: shows the error, saves nothing on Save or Ctrl+Enter", async () => {
     clickButton("Edit");
     type("x".repeat(limit + 1));
     textarea()!.dispatchEvent(new Event("blur"));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("mat-error").textContent).toContain(`${limit} characters`);
-    expect(button("Save")!.disabled).toBe(true);
+    expect(button("Save")!.disabled).toBe(false);
     expect(registry.anyInvalid()).toBe(true);
+
+    clickButton("Save");
+    await fixture.whenStable();
+
+    expect(saved).not.toHaveBeenCalled();
+    expect(textarea()).not.toBeNull();
 
     await press("Enter", { ctrlKey: true });
 

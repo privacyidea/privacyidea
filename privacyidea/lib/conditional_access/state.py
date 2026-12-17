@@ -32,12 +32,13 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, delete, false, func, or_, select, ColumnElement
 
 from privacyidea.lib.conditional_access.authentication_event_types import AuthLogUserRole, RestrictionCause
-from privacyidea.lib.conditional_access.authentication_log import excluded_accounts_condition, match_condition
+from privacyidea.lib.conditional_access.authentication_log import excluded_accounts_condition
 from privacyidea.lib.conditional_access.engine import (LockSubject, canonical_block_identifier, get_user_lock,
                                                        is_ip_never_block)
 from privacyidea.lib.conditional_access.session import get_ca_session, guarded_write
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.log import log_with
+from privacyidea.lib.sqlutils import match_condition
 from privacyidea.lib.user import User
 from privacyidea.models.conditional_access_policy import BlockList, UserLockState
 from privacyidea.models.utils import utc_now
@@ -420,14 +421,19 @@ def _restriction_expiry(duration_seconds: int | None, moment: datetime) -> datet
     """
     The expiry of a manually imposed restriction: ``None`` for a permanent one, otherwise *moment* plus the
     duration. A non-positive or non-integer duration is a :class:`ParameterError` rather than a silently
-    permanent restriction - the two are the opposite of each other, so guessing is not an option.
+    permanent restriction - the two are the opposite of each other, so guessing is not an option. A duration whose
+    expiry no date can hold is a :class:`ParameterError` too.
     """
     if duration_seconds is None:
         return None
     if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or duration_seconds <= 0:
         raise ParameterError("'duration_seconds' must be a positive number of seconds, or be omitted for a "
                              "restriction that does not expire.")
-    return moment + timedelta(seconds=duration_seconds)
+    try:
+        return moment + timedelta(seconds=duration_seconds)
+    except OverflowError as error:
+        raise ParameterError("'duration_seconds' is too large. Omit it for a restriction that does not "
+                             "expire.") from error
 
 
 @log_with(log)

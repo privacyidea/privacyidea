@@ -29,7 +29,8 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { EMPTY_PERIODIC_TASK, PeriodicTask, PeriodicTaskService } from "@services/periodic-task/periodic-task.service";
 import { SystemService } from "@services/system/system.service";
-import { MockAuthService, MockDialogService, MockPiResponse } from "@testing/mock-services";
+import { MockAuthService, MockDialogService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
+import { NotificationService } from "@services/notification/notification.service";
 import { MockPendingChangesService } from "@testing/mock-services/mock-pending-changes-service";
 import { MockPeriodicTaskService } from "@testing/mock-services/mock-periodic-task-service";
 import { expectedLocalDateTimeFromInput } from "@testing/expected-local-date-time";
@@ -54,7 +55,8 @@ describe("PeriodicTaskEditComponent", () => {
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         { provide: DialogService, useClass: MockDialogService },
         { provide: AuthService, useClass: MockAuthService },
-        { provide: SystemService, useClass: MockSystemService }
+        { provide: SystemService, useClass: MockSystemService },
+        { provide: NotificationService, useClass: MockNotificationService }
       ]
     }).compileComponents();
 
@@ -113,6 +115,30 @@ describe("PeriodicTaskEditComponent", () => {
       expect(result).toBe(false);
       expect(periodicTaskService.savePeriodicTask).not.toHaveBeenCalled();
       expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("revealing the invalid fields", () => {
+    it("keeps Save enabled on a new task and focuses the name on click", async () => {
+      const { fixture } = await createComponent({}, [], true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const saveButton = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Save")
+      )!;
+      expect(saveButton.disabled).toBe(false);
+
+      saveButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const nameInput = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("mat-form-field"))
+        .find((field) => field.querySelector("mat-label")?.textContent?.trim() === "Name")!
+        .querySelector("input");
+      expect(periodicTaskService.savePeriodicTask).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(nameInput);
     });
   });
 
@@ -819,6 +845,34 @@ describe("PeriodicTaskEditComponent", () => {
       expect(periodicTaskService.periodicTasksResource.reload).toHaveBeenCalled();
       expect(pendingChangesService.clearAllRegistrations).toHaveBeenCalled();
       expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.CONFIGURATION_PERIODIC_TASKS);
+    });
+  });
+  describe("Stored option values", () => {
+    const renderWithOptions = async (options: Record<string, string>) => {
+      const { fixture, component } = await createComponent({});
+      component.editTask.set({ ...EMPTY_PERIODIC_TASK, taskmodule: "EventCounter", options });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const box = (name: string) =>
+        fixture.nativeElement.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement;
+      return { fixture, component, box };
+    };
+
+    it.each(["False", "0"])("shows a bool option stored as %p as unchecked", async (stored) => {
+      const { box } = await renderWithOptions({ event_counter: "logins", reset_event_counter: stored });
+      expect(box("reset_event_counter").checked).toBe(false);
+    });
+
+    it("shows a bool option stored as True as checked (guard)", async () => {
+      const { box } = await renderWithOptions({ event_counter: "logins", reset_event_counter: "True" });
+      expect(box("reset_event_counter").checked).toBe(true);
+    });
+
+    it("shows a non-bool option as checked as soon as the key is present, whatever its value (guard)", async () => {
+      const { box } = await renderWithOptions({ event_counter: "logins", stats_key: "False" });
+      expect(box("stats_key").checked).toBe(true);
+      expect(box("reset_event_counter").checked).toBe(false);
     });
   });
 });

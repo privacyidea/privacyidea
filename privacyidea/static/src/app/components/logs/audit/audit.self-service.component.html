@@ -31,7 +31,7 @@
             [showClearButton]="auditService.filterDraft().isNotEmpty">
             <input
               #filterHTMLInputElement
-              [appFilterAutocomplete]="auditService.apiFilterKeys"
+              [appFilterAutocomplete]="filterKeys"
               (input)="auditService.handleFilterInput($event)"
               [value]="auditService.filterDraft().value"
               i18n-placeholder="@@audit.exampleQueryAction"
@@ -138,18 +138,28 @@
                   }
                   @case ("serial-link") {
                     @if (element.serial) {
-                      <app-copyable [copyText]="element.serial">
-                        <a
-                          [appTruncationTooltip]="element.serial"
-                          [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.serial]"
-                          class="cell-truncate">
-                          {{ element[column.key] }}
-                        </a>
-                        <app-filter-value-button
-                          column="serial"
-                          [value]="element.serial"
-                          (filterValue)="addFilterValue('serial', $event)" />
-                      </app-copyable>
+                      @for (serial of splitSerials(element.serial); track $index) {
+                        <app-copyable [copyText]="serial">
+                          @if (isShortenedSerial(serial)) {
+                            <span
+                              [appTruncationTooltip]="serial"
+                              class="cell-truncate"
+                              >{{ serial }}</span
+                            >
+                          } @else {
+                            <a
+                              [appTruncationTooltip]="serial"
+                              [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, serial]"
+                              class="cell-truncate">
+                              {{ serial }}
+                            </a>
+                            <app-filter-value-button
+                              column="serial"
+                              [value]="serial"
+                              (filterValue)="addFilterValue('serial', $event)" />
+                          }
+                        </app-copyable>
+                      }
                     }
                   }
                   @case ("container-link") {
@@ -165,22 +175,6 @@
                           column="container_serial"
                           [value]="element.container_serial"
                           (filterValue)="addFilterValue('container_serial', $event)" />
-                      </app-copyable>
-                    }
-                  }
-                  @case ("user-link") {
-                    @if (element[column.key]) {
-                      <app-copyable [copyText]="element[column.key]">
-                        <a
-                          [appTruncationTooltip]="element[column.key]"
-                          [routerLink]="ROUTE_PATHS.USERS_DETAILS"
-                          class="cell-truncate">
-                          {{ element[column.key] }}
-                        </a>
-                        <app-filter-value-button
-                          column="user"
-                          [value]="element[column.key]"
-                          (filterValue)="addFilterValue('user', $event)" />
                       </app-copyable>
                     }
                   }

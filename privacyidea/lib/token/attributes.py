@@ -15,6 +15,7 @@ from privacyidea.lib.error import (TokenAdminError,
                                    ParameterError)
 from privacyidea.lib.log import log_with
 from privacyidea.lib.realm import realm_is_defined
+from privacyidea.lib.utils import refuse_unencodable_pin
 from privacyidea.models import (db, TokenOwner)
 
 from privacyidea.lib.token.query import get_one_token, get_tokens_from_serial_or_user
@@ -115,7 +116,10 @@ def assign_token(serial: str, user: "User", pin: str | None = None, encrypt_pin:
     :type encrypt_pin: bool
     :param error_message: The error message, that is displayed in case the token is already assigned
     :type error_message: basestring
+    :raises PolicyError: if UTF-8 cannot encode the PIN. The token stays unassigned.
     """
+    # Checked before the token gets the user, so a refused PIN changes nothing
+    refuse_unencodable_pin(pin)
     token = get_one_token(serial=serial)
 
     # Check if the token already belongs to another user

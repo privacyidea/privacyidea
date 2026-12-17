@@ -83,7 +83,7 @@ from privacyidea.api.lib.policyhelper import (get_init_tokenlabel_parameters,
                                               get_container_user_attributes,
                                               get_request_identity)
 from privacyidea.api.lib.utils import (attestation_certificate_allowed, is_fqdn, get_optional,
-                                      log_authentication)
+                                      log_authentication, resolve_token_owner)
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventReason, AuthEventType
 from privacyidea.lib.conditional_access.request_context import confirm_attempt_for_serials
 from privacyidea.lib.auth import ROLE
@@ -106,6 +106,7 @@ from privacyidea.lib.resolver import get_resolver_list
 from privacyidea.lib.token import get_one_token
 from privacyidea.lib.token import (get_tokens, get_realms_of_token, get_token_type,
                                    get_token_owner)
+from privacyidea.lib.tokenclass import TokenClass
 from privacyidea.lib.tokenrolloutstate import RolloutState
 from privacyidea.lib.tokens.certificatetoken import ACTION as CERTIFICATE_ACTION
 from privacyidea.lib.tokens.indexedsecrettoken import PIIXACTION
@@ -129,7 +130,7 @@ from privacyidea.lib.user import (get_user_from_param, get_default_realm,
 from privacyidea.lib.utils import (parse_timedelta, is_true,
                                    generate_charlists_from_pin_policy,
                                    get_module_class, check_module_allowed,
-                                   determine_logged_in_userparams, parse_string_to_dict)
+                                   determine_logged_in_userparams, parse_string_to_dict, refuse_unencodable_pin)
 from privacyidea.lib.pinhandling.base import PIN_HANDLERS
 from privacyidea.config import ConfigKey
 
@@ -244,7 +245,38 @@ def set_random_pin(request=None, action=None):
     return True
 
 
-def init_random_pin(request=None, action=None):
+def _get_single_token(serial: str | None) -> TokenClass | None:
+    """
+    Return the token with the given serial, or None if there is not exactly one.
+    """
+    if serial:
+        tokensobject_list = get_tokens(serial=serial)
+        if len(tokensobject_list) == 1:
+            return tokensobject_list[0]
+    return None
+
+
+def _continues_enrollment(token: TokenClass | None, params: dict) -> bool:
+    """
+    Check if the request continues the enrollment of an existing token.
+
+    A request against a token in a pending enrollment state (the second step of a two-step enrollment, the
+    verification of the enrollment) continues the enrollment that started with the first request. It keeps the
+    PIN of that first request. A restart of a two-step enrollment (``2stepinit`` and ``rollover`` for a token in
+    the state clientwait) starts the enrollment anew, like :meth:`TokenClass.update` does.
+
+    :param token: The token of the request, None if the request names no single existing token
+    :param params: The request data
+    :return: True if the token of the request exists and its enrollment is pending
+    """
+    if token is None or token.rollout_state not in RolloutState.enrollment_pending_states():
+        return False
+    restart = (token.rollout_state == RolloutState.CLIENTWAIT
+               and is_true(get_optional(params, "2stepinit")) and is_true(get_optional(params, "rollover")))
+    return not restart
+
+
+def init_random_pin(request: Request = None, action: str = None) -> bool:
     """
     This policy function is to be used as a decorator in the API init function
     If the policy is set accordingly it adds a random PIN to the
@@ -252,18 +284,28 @@ def init_random_pin(request=None, action=None):
 
     It uses the policy SCOPE.ENROLL, ACTION.OTPPINRANDOM and ACTION.OTPPINCONTENTS
     to set a random OTP PIN during Token enrollment
+
+    These policies and the pinhandling policy are matched for the owner of an existing token, otherwise for the
+    user of the request parameters. A request that continues an enrollment keeps the PIN of the first request.
     """
     params = request.all_data
-    user_object = get_user_from_param(params)
+    token = _get_single_token(get_optional(params, "serial"))
+    owner = resolve_token_owner(token.get_serial()) if token is not None else None
+    user_object = owner or get_user_from_param(params)
     # get the length of the random PIN from the policies
     pin_pols = Match.user(g, scope=SCOPE.ENROLL, action=PolicyAction.OTPPINRANDOM,
                           user_object=user_object).action_values(unique=True)
     if len(pin_pols) == 1:
+        if _continues_enrollment(token, params):
+            # The random PIN was created and handled with the first request of the enrollment. A PIN in this
+            # request must not replace it.
+            log.debug("The request continues the enrollment, keeping the random PIN of the first request.")
+            request.all_data.pop("pin", None)
+            return True
         # check pin contents policy per token type, otherwise fall back.
         # Use the same user_object the OTPPINRANDOM/PINHANDLING lookups use
-        # (derived from the request params), so all of this enrollment's PIN
-        # policies resolve the user consistently and pick up a realm injected
-        # by a preceding decorator (e.g. realmadmin).
+        # (the owner of an existing token, else the user of the request params),
+        # so all of this enrollment's PIN policies resolve the same user.
         # Token types are stored in lower case, and so are the names of the type-specific PIN policy actions
         tokentype = (request.all_data.get("type") or "hotp").lower()
         pol_contents = Match.admin_or_user(g, action=f"{tokentype!s}_{PolicyAction.OTPPINCONTENTS!s}",
@@ -634,7 +676,7 @@ def _restrict_user_list(request: Request) -> None:
         request.pi_user_filter = user_allowed
 
 
-def check_otp_pin(request=None, action=None):
+def check_otp_pin(request: Request | None = None, action: str | None = None) -> bool:
     """
     This policy function checks if the OTP PIN that is about to be set
     follows the OTP PIN policies ACTION.OTPPINMAXLEN, ACTION.OTPPINMINLEN and
@@ -643,8 +685,8 @@ def check_otp_pin(request=None, action=None):
 
     The PIN that is checked is the parameter the endpoint stores: "otppin" for setting the PIN
     (``action`` SETPIN), "pin" everywhere else. A PIN that is not given is checked as an empty one.
-    For a rollover or the verification of an enrollment, the PIN policies only apply when a PIN
-    is given.
+    For a rollover, the verification of an enrollment or the continuation of an enrollment (the second
+    step of a two-step enrollment, only for ``action`` INIT), the PIN policies only apply when a PIN is given.
 
     Token types that do not use a PIN at all (``using_pin = False``) are exempt, whether the
     request identifies the token by serial or, as at enrollment, only by its type. The
@@ -653,8 +695,12 @@ def check_otp_pin(request=None, action=None):
     with the PIN when one is given, so a PIN that is actually sent still has to satisfy the
     policies.
 
-    In case the given OTP PIN does not match the requirements an exception is
-    raised.
+    :param request: The request that is intercepted during the API call
+    :param action: The action of the endpoint: INIT for the enrollment (/token/init and the container template
+        enrollment), SETPIN for /token/setpin, ASSIGN for /token/assign. Only INIT may continue a pending
+        enrollment, so any other value (including None) always applies the PIN policies.
+    :return: True if the PIN policies are met or do not apply
+    :raises PolicyError: If the PIN does not match the minimum length, maximum length or contents policy
     """
     params = request.all_data
     pin_parameter = "otppin" if action == PolicyAction.SETPIN else "pin"
@@ -663,29 +709,34 @@ def check_otp_pin(request=None, action=None):
     tokentype = params.get("type")
     rollover = params.get("rollover")
     verify = params.get("verify")
-    if (rollover or verify) and params.get(pin_parameter) is None:
-        log.debug(f"No PIN given for the rollover ({rollover}) or verification ({verify}), skipping the PIN "
-                  f"policies.")
+    # Only the enrollment (/token/init and the container template enrollment) passes the action INIT and may
+    # continue a pending enrollment. Every other caller always applies the PIN policies: /token/assign and
+    # /token/setpin store the PIN they are given, and an unknown caller must not skip them by accident.
+    token = _get_single_token(serial)
+    continues_enrollment = action == PolicyAction.INIT and _continues_enrollment(token, params)
+    if (rollover or verify or continues_enrollment) and params.get(pin_parameter) is None:
+        log.debug(f"No PIN given for the rollover ({rollover}), verification ({verify}) or continued enrollment, "
+                  f"skipping the PIN policies.")
         return True
     if not serial and action == PolicyAction.SETPIN:
         path_elems = request.path.split("/")
         serial = path_elems[-1]
         # Also set it for later use
         request.all_data["serial"] = serial
+        token = _get_single_token(serial)
     pin_user = request.User
     if serial:
         # if this is a token, that does not use a pin, we ignore this check
         # And immediately return true
-        tokensobject_list = get_tokens(serial=serial)
-        if len(tokensobject_list) == 1:
-            if tokensobject_list[0].using_pin is False:
+        if token is not None:
+            if token.using_pin is False:
                 return True
-            tokentype = tokensobject_list[0].token.tokentype
+            tokentype = token.token.tokentype
             # Fall back to the token owner only when no user was supplied, so an admin setting a
             # PIN by serial still gets the owner's realm/user-scoped PIN policy. Guarding on
             # token_owner matters: for an unowned token .user is None, and passing None to
             # check_pin would match every policy instead of only the unscoped ones.
-            token_owner = tokensobject_list[0].user
+            token_owner = token.user
             if token_owner and not request.User:
                 pin_user = token_owner
     # the default tokentype is still HOTP. Token types are stored in lower case, and so are the names of the
@@ -851,6 +902,47 @@ def enroll_pin(request=None, action=None):
     return True
 
 
+def refuse_unencodable_pins(request: Request = None, action: str = None) -> bool:
+    """
+    This policy function refuses a request that sets a PIN that UTF-8 cannot encode, for example with a lone surrogate
+    character. The PIN is refused like a character that the PIN contents policy does not allow.
+
+    It decorates ``/token/init``, ``/token/assign`` and ``/token/setpin``, and checks only the parameters that the
+    endpoint stores as a PIN: "otppin", "userpin" and "sopin" for setting the PIN (``action`` SETPIN), "pin"
+    everywhere else, and also "motppin" for an mOTP token (``action`` "init"). The endpoint ignores the other
+    parameters, so their values are not checked. The passkey token ignores "pin" at enrollment, so it is not checked
+    there.
+
+    On ``/token/assign`` and ``/token/setpin`` it runs before the other policy functions. On ``/token/init`` it runs
+    after check_token_init, which checks the rights on an existing token and writes the type of the token to the
+    request data: the type of an existing token, else the requested type or hotp. So the type of a token is not told
+    to a caller without rights on it. It also runs after init_random_pin, which replaces the PIN of the request with
+    a random PIN, so only the PIN that the token gets is checked. In both cases it runs before the pre event
+    handlers, so a refused request changes nothing. Because of this, a pre event handler that removes or replaces
+    the PIN of the request does not prevent the refusal.
+
+    :raises PolicyError: if one of the checked parameters cannot be encoded
+    """
+    params = request.all_data
+    # Only /token/init reads the type. The PIN check on /token/assign and /token/setpin does not depend on a type, so a
+    # type value in their request data does not change the check. On /token/init, check_token_init wrote the type in
+    # lower case.
+    if action == PolicyAction.SETPIN:
+        pin_parameters = ["otppin", "userpin", "sopin"]
+    elif action != "init":
+        pin_parameters = ["pin"]
+    elif params.get("type") == "passkey":
+        pin_parameters = []
+    elif params.get("type") == "motp":
+        # The mOTP token stores the parameter motppin as its user PIN
+        pin_parameters = ["pin", "motppin"]
+    else:
+        pin_parameters = ["pin"]
+    for key in pin_parameters:
+        refuse_unencodable_pin(params.get(key))
+    return True
+
+
 def init_token_defaults(request=None, action=None):
     """
     This policy function is used as a decorator for the API init function.
@@ -860,6 +952,8 @@ def init_token_defaults(request=None, action=None):
     params = request.all_data
     ttype = params.get("type") or "hotp"
     token_class = get_token_class(ttype)
+    if token_class is None:
+        raise ParameterError(f"Unknown token type: {ttype}")
     default_settings = token_class.get_default_settings(g, params)
     log.debug(f"Adding default settings {default_settings!s} for token type {ttype!s}")
     request.all_data.update(default_settings)
@@ -1016,11 +1110,7 @@ def twostep_enrollment_activation(request=None, action=None):
     serial = get_optional(request.all_data, "serial")
     # check_token_init runs before and writes the type of an existing token to the request data
     token_type = get_optional(request.all_data, "type", default="hotp").lower()
-    token = None
-    if serial:
-        tokensobject_list = get_tokens(serial=serial)
-        if len(tokensobject_list) == 1:
-            token = tokensobject_list[0]
+    token = _get_single_token(serial)
     # Differentiate between an admin enrolling a token for the
     # user and a user self-enrolling a token.
     # In any case, the policy's user attribute is matched against the

@@ -22,10 +22,10 @@
   @if (tableState.showTable()) {
     <div class="filter-paginator-container">
       <div class="filter-actions-group">
-        <h3
+        <h2
           class="selfservice-paginator-label"
           i18n="@@container.yourContainers"
-          >Your Containers</h3
+          >Your Containers</h2
         >
         @if (authService.rights().includes("container_create")) {
           <button
@@ -147,7 +147,8 @@
                   <div class="expanded-token-list-self-serivce">
                     @for (token of element.tokens; track token) {
                       <div class="token-item">
-                        @if (containerService.containerBelongsToUser(token.container_serial)) {
+                        <!-- The backend returns the tokens the user does not own as {serial} only. -->
+                        @if (token.container_serial) {
                           <a [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, token.serial]">
                             {{ token.serial }}
                           </a>

@@ -76,11 +76,13 @@ import { DetailsUserCardComponent } from "@components/shared/details-shared/deta
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "@components/shared/overflow-more-menu/overflow-more-menu.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
 import { PolicyAction } from "@services/auth/policy-actions";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { MachineService, MachineServiceInterface } from "@services/machine/machine.service";
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { TokenDetailsActionsComponent } from "./token-details-actions/token-details-actions.component";
 import { TokenDetailsAssignmentsComponent } from "./token-details-assignments/token-details-assignments.component";
@@ -93,9 +95,11 @@ import {
   SshMachineAssignDialogData,
   TokenSshMachineAssignDialogComponent
 } from "./token-machine-attach-dialog/token-ssh-machine-attach-dialog/token-ssh-machine-attach-dialog";
+import { DetailsNotFoundComponent } from "@components/shared/details-not-found/details-not-found.component";
 
 @Component({
   imports: [
+    DetailsNotFoundComponent,
     StickyHeaderDirective,
     MatIcon,
     NgClass,
@@ -113,6 +117,7 @@ import {
     TokenDetailsMachineComponent,
     DetailsHeaderComponent,
     OverflowNavDirective,
+    OverflowMoreMenuComponent,
     MatProgressSpinner,
     CertificateDataComponent,
     DetailsCardComponent
@@ -132,6 +137,7 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly machineService: MachineServiceInterface = inject(MachineService);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly auditService: AuditServiceInterface = inject(AuditService);
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly router = inject(Router);
@@ -176,6 +182,19 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
   protected readonly showInitialLoading = computed(
     () => this.tokenDetailResource.isLoading() && !this.tokenDetailResource.hasValue()
   );
+  // The token does not exist or the user may not see it: the answer is a refusal or does not hold exactly this
+  // serial, so a wildcard serial that matches tokens also shows the notice. The compare ignores case because,
+  // depending on the database, the backend may match serials without regard to case. A transient failure (network,
+  // server error) is reported by the service and keeps the page.
+  protected readonly tokenNotFound = computed(() => {
+    const error = this.tokenDetailResource.error();
+    if (error) {
+      return (error as { status?: number }).status === 403 || (error as { status?: number }).status === 404;
+    }
+    if (!this.tokenDetailResource.hasValue()) return false;
+    const tokens = this.tokenDetailResource.value()?.result?.value?.tokens ?? [];
+    return tokens.length !== 1 || tokens[0].serial?.toLowerCase() !== this.tokenSerial().toLowerCase();
+  });
   tokenDetails: WritableSignal<TokenDetails> = linkedSignal({
     source: () => (this.tokenDetailResource.hasValue() ? this.tokenDetailResource.value() : undefined),
     computation: (tokenDetailResource) => {
@@ -563,6 +582,7 @@ export class TokenDetailsComponent implements OnInit, OnDestroy {
           if (result) {
             this.tokenService.unassignUser(this.tokenSerial()).subscribe({
               next: () => {
+                this.notificationService.success($localize`:@@token.tokenUnassigned:Token unassigned successfully.`);
                 this.router.navigateByUrl(ROUTE_PATHS.TOKENS).then();
                 this.tokenSerial.set("");
               }

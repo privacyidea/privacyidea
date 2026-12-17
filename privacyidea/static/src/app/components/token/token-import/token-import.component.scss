@@ -24,7 +24,7 @@
 }
 
 .file-input-container button :hover {
-  color: var(--red-light);
+  color: var(--red-base);
   cursor: pointer;
 }
 
@@ -36,6 +36,10 @@
 
 .not-selected {
   color: gray;
+
+  &.file-missing {
+    color: var(--mat-sys-error);
+  }
 }
 
 .file-input {
@@ -71,6 +75,7 @@
   flex-direction: column;
   border: 1px dashed var(--grey-light);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   padding: 2rem;
   text-align: center;
   position: relative;

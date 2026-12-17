@@ -18,7 +18,7 @@
       }
 
       &.comparison-status-missing {
-        background-color: color-mix(in srgb, var(--red-light), transparent 40%);
+        background-color: color-mix(in srgb, var(--red-base), transparent 40%);
       }
     }
   }

@@ -42,7 +42,7 @@ The code is tested in tests/test_lib_tokens_remote
 import logging
 import traceback
 import requests
-from privacyidea.lib.utils import is_true
+from privacyidea.lib.utils import is_true, is_utf8_encodable
 from privacyidea.lib.decorators import check_token_locked
 from privacyidea.lib.config import get_from_config
 from privacyidea.lib.params import get_optional, get_required
@@ -252,6 +252,11 @@ class RemoteTokenClass(TokenClass):
         :rtype: int
         """
         otp_count = -1
+        if not is_utf8_encodable(otpval):
+            # The request to the remote server can not carry a value that UTF-8 cannot encode, and it can not be a
+            # valid OTP value
+            log.info(f"The value for token {self.token.serial} contains characters that UTF-8 cannot encode.")
+            return otp_count
         pi_server_obj = None
         remoteServer = None
 

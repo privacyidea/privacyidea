@@ -36,11 +36,7 @@
   @if (info(); as info) {
     <dl class="info-grid">
       @for (key of visibleKeys(info); track key; let index = $index) {
-        <dt
-          [id]="keyId(index)"
-          class="info-key"
-          >{{ key }}:</dt
-        >
+        <dt class="info-key"><span [id]="keyId(index)">{{ key }}</span>:</dt>
         <dd class="info-value">
           @if (isEditing() && (isKeyEditable(key) || isKeyDeletable(key))) {
             <div class="info-edit-row">
@@ -83,16 +79,15 @@
         <mat-form-field
           class="input-width-s"
           subscriptSizing="dynamic">
+          <mat-label i18n="@@common.key">Key</mat-label>
           <input
             (keydown.control.enter)="saveByKeys()"
             (keydown.meta.enter)="saveByKeys()"
             (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.key"
-            i18n-placeholder="@@common.addNewKey"
-            matInput
-            placeholder="Add new key" />
+            matInput />
           @if (hasError(newInfoForm.key, ERR.required)) {
-            <mat-error i18n="@@common.infoKeyRequired">Key is required.</mat-error>
+            <mat-error i18n="@@common.infoKeyRequired">Key is <strong>required</strong>.</mat-error>
           }
           @if (hasError(newInfoForm.key, INFO_KEY_EXISTS)) {
             <mat-error i18n="@@common.infoKeyExists">This key already exists.</mat-error>
@@ -102,18 +97,17 @@
         <mat-form-field
           class="input-width-xl"
           subscriptSizing="dynamic">
+          <mat-label i18n="@@audit.info">Info</mat-label>
           <textarea
             (keydown.control.enter)="saveByKeys()"
             (keydown.meta.enter)="saveByKeys()"
             (keydown.escape)="cancelByKeys()"
             [formField]="newInfoForm.value"
-            i18n-placeholder="@@common.addNewInfo"
             matInput
-            placeholder="Add new info"
             rows="1"></textarea>
           <mat-hint i18n="@@common.saveCancelKeysHint">Ctrl+Enter saves, Escape cancels.</mat-hint>
           @if (hasError(newInfoForm.value, ERR.required)) {
-            <mat-error i18n="@@common.infoValueRequired">Value is required.</mat-error>
+            <mat-error i18n="@@common.infoValueRequired">Info is <strong>required</strong>.</mat-error>
           }
         </mat-form-field>
       </div>

@@ -39,7 +39,7 @@ from privacyidea.lib.machine import attach_token, detach_token
 from privacyidea.lib.machineresolver import save_resolver as save_machine_resolver
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.policies.conditions import ConditionHandleMissingData, ConditionSection
-from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, AUTHORIZED
+from privacyidea.lib.policy import SCOPE, set_policy, delete_policy, AUTHORIZED, AUTOASSIGNVALUE
 from privacyidea.lib.radiusserver import add_radius
 from privacyidea.lib.realm import set_realm, set_default_realm, delete_realm
 from privacyidea.lib.autoresync import LOG_AUTORESYNC_KEY
@@ -4565,3 +4565,110 @@ class AuthenticationPolicyWithoutActionsTestCase(MyApiTestCase):
         self.assertEqual(200, response.status_code, response.json)
         self.assertFalse(response.json["result"]["value"], response.json)
         self.assertEqual("The user has no tokens assigned", response.json["detail"]["message"], response.json)
+
+
+class PinThatUtf8CanNotEncodeTestCase(MyApiTestCase):
+    """A PIN with a lone surrogate character, which JSON allows but UTF-8 can not encode, is a wrong PIN."""
+
+    def test_01_validate_check_answers_like_a_wrong_pin(self):
+        serial = "SURROGATE1"
+        init_token({"serial": serial, "type": "hotp", "otpkey": self.otpkey, "pin": "test"})
+        self.addCleanup(remove_token, serial)
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"serial": serial, "pass": "\ud800" + self.valid_otp_values[0]}):
+            response = self.app.full_dispatch_request()
+        self.assertEqual(200, response.status_code, response.json)
+        self.assertFalse(response.json["result"]["value"], response.json)
+        self.assertEqual("wrong otp pin", response.json["detail"]["message"], response.json)
+        self.assertEqual(1, get_one_token(serial=serial).token.failcount)
+
+        # The same OTP value with the right PIN still works
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"serial": serial, "pass": "test" + self.valid_otp_values[0]}):
+            response = self.app.full_dispatch_request()
+        self.assertTrue(response.json["result"]["value"], response.json)
+
+
+class ValidateCheckWithoutPassTestCase(MyApiTestCase):
+    """A request without pass gets the same answer and audit entry as the same request with an empty pass."""
+
+    serial = "NOPASS1"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.setUp_user_realms()
+        init_token({"serial": self.serial, "type": "hotp", "otpkey": self.otpkey, "pin": "pin"},
+                   user=User("cornelius", self.realm1))
+        self.addCleanup(remove_token, self.serial)
+
+    def answer(self, path: str, data: dict, headers: dict | None = None) -> tuple:
+        # Each request starts with the fail counter 0, so the answer does not depend on the requests before it
+        reset_token(self.serial)
+        with self.app.test_request_context(path, method="POST", json=data, headers=headers or {}):
+            response = self.app.full_dispatch_request()
+        body = response.json if response.is_json else {}
+        result = body.get("result", {})
+        entry = self.find_most_recent_audit_entry(action=f"POST {path}")
+        return (response.status_code, result.get("value"), result.get("authentication"),
+                body.get("detail", {}).get("message"), entry.get("success"), entry.get("info"))
+
+    def assert_answer_of_empty_pass(self, path: str, data: dict, headers: dict | None = None) -> tuple:
+        without_pass = self.answer(path, data, headers)
+        self.assertEqual(self.answer(path, {**data, "pass": ""}, headers), without_pass)
+        # null in JSON is the same as no pass
+        self.assertEqual(self.answer(path, {**data, "pass": None}, headers), without_pass)
+        return without_pass
+
+    def test_01_user_and_serial(self):
+        user = {"user": "cornelius", "realm": self.realm1}
+        for data, headers in ((user, None),
+                              ({"serial": self.serial}, None),
+                              ({"serial": self.serial, "otponly": "1"}, {"Authorization": self.at})):
+            with self.subTest(data=data):
+                status, value, authentication, _message, success, _info = self.assert_answer_of_empty_pass(
+                    "/validate/check", data, headers)
+                self.assertEqual((200, False, AUTH_RESPONSE.REJECT, 0), (status, value, authentication, success))
+        # The RADIUS adapter answers a rejection with an empty 400
+        status = self.assert_answer_of_empty_pass("/validate/radiuscheck", user)[0]
+        self.assertEqual(400, status)
+
+    def test_02_answer_to_a_challenge(self):
+        set_policy("nopass_challenge", scope=SCOPE.AUTH, action=f"{PolicyAction.CHALLENGERESPONSE}=hotp")
+        self.addCleanup(delete_policy, "nopass_challenge")
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"user": "cornelius", "realm": self.realm1, "pass": "pin"}):
+            response = self.app.full_dispatch_request()
+        self.assertEqual(AUTH_RESPONSE.CHALLENGE, response.json["result"]["authentication"], response.json)
+        transaction_id = response.json["detail"]["transaction_id"]
+        for data in ({"user": "cornelius", "realm": self.realm1, "transaction_id": transaction_id},
+                     {"serial": self.serial, "transaction_id": transaction_id}):
+            with self.subTest(data=data):
+                status, value, authentication = self.assert_answer_of_empty_pass("/validate/check", data)[:3]
+                self.assertEqual((200, False, AUTH_RESPONSE.REJECT), (status, value, authentication))
+        # The challenge stays open for the right answer
+        with self.app.test_request_context("/validate/check", method="POST",
+                                           json={"user": "cornelius", "realm": self.realm1,
+                                                 "transaction_id": transaction_id, "pass": self.valid_otp_values[0]}):
+            response = self.app.full_dispatch_request()
+        self.assertTrue(response.json["result"]["value"], response.json)
+
+    def test_03_passthru(self):
+        # The user selfservice has no token, so passthru checks the password in the user store
+        set_policy("nopass_passthru", scope=SCOPE.AUTH, action=PolicyAction.PASSTHRU)
+        self.addCleanup(delete_policy, "nopass_passthru")
+        status, value, authentication = self.assert_answer_of_empty_pass(
+            "/validate/check", {"user": "selfservice", "realm": self.realm1})[:3]
+        self.assertEqual((200, False, AUTH_RESPONSE.REJECT), (status, value, authentication))
+
+    def test_04_cancellation_with_autoassignment(self):
+        # The refused cancellation is a failed request of a user without tokens, so the autoassignment reads pass
+        set_policy("nopass_autoassign", scope=SCOPE.ENROLL,
+                   action=f"{PolicyAction.AUTOASSIGN}={AUTOASSIGNVALUE.NONE}")
+        self.addCleanup(delete_policy, "nopass_autoassign")
+        init_token({"serial": "NOPASSFREE", "type": "hotp", "otpkey": self.otpkey}, tokenrealms=[self.realm1])
+        self.addCleanup(remove_token, "NOPASSFREE")
+        status, value = self.assert_answer_of_empty_pass(
+            "/validate/check", {"user": "selfservice", "realm": self.realm1, "cancel_enrollment": "1",
+                                "transaction_id": "123456"})[:2]
+        self.assertEqual((200, False), (status, value))
+        self.assertIsNone(get_one_token(serial="NOPASSFREE").user)

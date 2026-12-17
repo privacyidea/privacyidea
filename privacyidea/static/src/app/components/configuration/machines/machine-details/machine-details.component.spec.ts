@@ -19,7 +19,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
-import { ActivatedRoute, convertToParamMap, Router } from "@angular/router";
+import { ActivatedRoute, convertToParamMap, provideRouter } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { ApplicationService } from "@services/application/application.service";
@@ -34,7 +34,6 @@ import {
   MockDialogService,
   MockMachineService,
   MockPendingChangesService,
-  MockRouter,
   MockTokenService
 } from "@testing/mock-services";
 import { of } from "rxjs";
@@ -63,7 +62,7 @@ describe("MachineDetailsComponent", () => {
         { provide: DialogService, useClass: MockDialogService },
         { provide: ContentService, useClass: MockContentService },
         { provide: TokenService, useClass: MockTokenService },
-        { provide: Router, useClass: MockRouter },
+        provideRouter([]),
         { provide: PendingChangesService, useClass: MockPendingChangesService },
         {
           provide: ActivatedRoute,
@@ -164,12 +163,25 @@ describe("MachineDetailsComponent", () => {
       expect(component.attachForm().valid()).toBe(false);
       expect(errorKinds(component.attachForm.serial)).toEqual(["required"]);
       expect(errorKinds(component.attachForm.application)).toEqual(["required"]);
-      expect(attachButton().disabled).toBe(true);
+      expect(attachButton().disabled).toBe(false);
+    });
+
+    it("keeps Attach enabled with empty fields and focuses the serial on click", async () => {
+      await flush();
+      expect(attachButton().disabled).toBe(false);
+
+      attachButton().click();
+      await flush();
+      await fixture.whenStable();
+
+      expect(machineServiceMock.postAssignMachineToToken).not.toHaveBeenCalled();
+      expect(component.attachForm.serial().touched()).toBe(true);
+      expect(document.activeElement).toBe(serialInput());
     });
 
     it("enables the button once serial and application are set", async () => {
       component.attachForm.serial().value.set("S2");
-      expect(attachButton().disabled).toBe(true);
+      expect(component.attachForm().valid()).toBe(false);
       component.attachForm.application().value.set("ssh");
       await flush();
       expect(component.attachForm().valid()).toBe(true);
@@ -281,14 +293,20 @@ describe("MachineDetailsComponent", () => {
     );
   });
 
-  it("should call tokenSelected when token is clicked", () => {
-    component.onTokenClick("S1");
-    expect(contentServiceMock.tokenSelected).toHaveBeenCalledWith("S1");
+  it("links the token serial to the token details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "S1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.TOKENS_DETAILS + "S1");
+    expect(link?.hasAttribute("role")).toBe(false);
   });
 
-  it("should call machineResolverSelected when machine resolver is clicked", () => {
-    component.onMachineResolverClick("res1");
-    expect(contentServiceMock.machineResolverSelected).toHaveBeenCalledWith("res1");
+  it("links the machine resolver name to the machine resolver details page", () => {
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "res1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.MACHINE_RESOLVER_DETAILS + "res1");
+    expect(link?.hasAttribute("role")).toBe(false);
   });
 
   it("should register hasChanges based on editingIds in ngOnInit", () => {

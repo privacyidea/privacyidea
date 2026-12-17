@@ -50,8 +50,12 @@ import { PaginatorPageSizeTooltipDirective } from "@components/shared/directives
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
-import { AuditComponent } from "./audit.component";
+import { AuditComponent, columnKeysMap } from "./audit.component";
 import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
+
+// In self-service the server lists only the logged-in user's own entries, so these columns and filter keywords
+// would only repeat their identity.
+const OWN_IDENTITY_COLUMNS = new Set(["user", "realm", "resolver"]);
 
 @Component({
   selector: "app-audit-self-service",
@@ -93,6 +97,10 @@ import { FilterByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
     TruncationTooltipDirective
   ],
   templateUrl: "./audit.self-service.component.html",
-  styleUrl: "./audit.component.scss"
+  styleUrls: ["./audit.component.scss", "./audit.self-service.component.scss"]
 })
-export class AuditSelfServiceComponent extends AuditComponent {}
+export class AuditSelfServiceComponent extends AuditComponent {
+  override readonly columnKeysMap = columnKeysMap.filter((column) => !OWN_IDENTITY_COLUMNS.has(column.key));
+  override readonly columnKeys = this.columnKeysMap.map((column) => column.key);
+  override readonly filterKeys = this.auditService.apiFilterKeys.filter((key) => !OWN_IDENTITY_COLUMNS.has(key));
+}

@@ -57,7 +57,9 @@ export class TotpConfigComponent {
   protected readonly hasError = hasError;
 
   config = input.required<TokenTypeConfigForm>();
-  protected readonly panel = panelCompleteness(this.config, () => TOTP_KEYS);
+  /** Rises with each refused save, which reopens this panel while it is incomplete. */
+  refusedSaves = input(0);
+  protected readonly panel = panelCompleteness(this.config, () => TOTP_KEYS, this.refusedSaves);
   totpSteps = input.required<string[]>();
   hashLibs = input.required<string[]>();
   readonly hashLibOptions = computed(() => labeledOptions(this.hashLibs(), { vocabulary: true }));

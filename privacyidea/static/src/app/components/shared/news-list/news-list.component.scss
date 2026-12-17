@@ -51,6 +51,7 @@
   white-space: nowrap;
   padding: 0 8px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8em;

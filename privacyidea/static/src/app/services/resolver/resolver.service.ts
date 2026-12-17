@@ -24,7 +24,8 @@ import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
-import { parseBooleanValue } from "@utils/parse-boolean-value";
+import { isTrue } from "@utils/parse-boolean-value";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, Observable, throwError } from "rxjs";
 
 export type ResolverType =
@@ -291,9 +292,8 @@ export class ResolverService implements ResolverServiceInterface {
     if (!resolvers) return [];
     const editableResolverNames: string[] = [];
     for (const [name, resolver] of Object.entries(resolvers)) {
-      const editable =
-        resolver.data?.["Editable"] || resolver.data?.["editable"] || resolver.data?.["EDITABLE"] || false;
-      if (parseBooleanValue(editable)) {
+      const d = resolver.data;
+      if (isTrue(d?.["Editable"]) || isTrue(d?.["editable"]) || isTrue(d?.["EDITABLE"])) {
         editableResolverNames.push(name);
       }
     }
@@ -333,6 +333,7 @@ export class ResolverService implements ResolverServiceInterface {
   });
 
   constructor() {
+    reloadOnNavigation(this.resolversResource);
     effect(() => {
       this.notificationService.handleResourceError(this.resolversResource.error(), "resolvers");
     });
@@ -398,9 +399,9 @@ export class ResolverService implements ResolverServiceInterface {
 
   getDefaultResolverConfig(resolverType: string): Observable<PiResponse<unknown>> {
     return this.http
-      .get<
-        PiResponse<unknown>
-      >(this.resolverBaseUrl + encodeURIComponent(resolverType) + "/default", { headers: this.authService.getHeaders() })
+      .get<PiResponse<unknown>>(this.resolverBaseUrl + encodeURIComponent(resolverType) + "/default", {
+        headers: this.authService.getHeaders()
+      })
       .pipe(
         catchError((error) => {
           console.error(`Error during getting default resolver config for ${resolverType}:`, error);

@@ -6,25 +6,28 @@
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
-.actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 1rem;
+// The standard table layout: the filter and paginator row above, and a scroll region around the table. The region has
+// no height of its own, so the page scrolls as before and the region only scrolls a table wider than the card.
+@include table.base-table-structure(".remembered-devices-table");
+
+// The shared group may grow wider than the filter field it holds, for buttons kept inside it. Revoke All sits outside
+// it, so the group stops at the field's own maximum and the button follows the field directly.
+// The shared group may also shrink below the field's minimum width, letting the field spill over the button next to it
+// (e.g. at a heavy browser zoom). Holding it at that minimum makes the row wrap instead.
+.filter-paginator-container > .filter-actions-group {
+  max-width: var(--input-width-xxl);
+  min-width: min(300px, 100%);
 }
 
-.realm-filter {
-  min-width: 200px;
-}
-
-.remembered-devices-table {
-  @include table.details-key-value-table;
-  width: 100%;
-  border-collapse: collapse;
-
-  td,
-  th {
-    border: 1px solid var(--mat-sys-outline-variant);
-  }
+// Between the filter field and the paginator, outside .filter-actions-group, whose buttons are drawn as round icon
+// buttons. Centred on the input box like the paginator: that box starts below the room for the field's label.
+// The row spreads its children apart (space-between); the auto margin takes that free space, so it all goes to the
+// right of the button.
+.revoke-all-button {
+  flex-shrink: 0;
+  margin-top: calc(
+    var(--filter-row-label-room) + (#{table.$field-input-height} - var(--mat-button-outlined-container-height, 40px)) / 2
+  );
+  margin-left: 16px;
+  margin-right: auto;
 }

@@ -27,7 +27,7 @@ import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dial
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { DialogAction } from "@models/dialog";
 import { ERR, mustEqual } from "@utils/form-rules.utils";
-import { hasError } from "@utils/form-state.utils";
+import { hasError, injectRevealInvalid } from "@utils/form-state.utils";
 
 @Component({
   selector: "app-user-details-pin-dialog",
@@ -53,6 +53,7 @@ export class UserDetailsPinDialogComponent extends AbstractDialogComponent<void,
   hidePin = signal(true);
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
+  private readonly revealInvalid = injectRevealInvalid();
 
   dialogActions = computed((): DialogAction<string>[] => {
     return [
@@ -60,7 +61,6 @@ export class UserDetailsPinDialogComponent extends AbstractDialogComponent<void,
         label: $localize`:@@user.confirm:Confirm`,
         value: "confirm",
         type: "confirm",
-        disabled: !this.pinForm().valid(),
         primary: true
       }
     ];
@@ -71,8 +71,13 @@ export class UserDetailsPinDialogComponent extends AbstractDialogComponent<void,
   }
 
   onAction(actionValue: string): void {
-    if (actionValue === "confirm" && this.pinForm().valid()) {
-      this.dialogRef.close(this.pinModel().pin);
+    if (actionValue !== "confirm") {
+      return;
     }
+    if (!this.pinForm().valid()) {
+      this.revealInvalid(this.pinForm);
+      return;
+    }
+    this.dialogRef.close(this.pinModel().pin);
   }
 }

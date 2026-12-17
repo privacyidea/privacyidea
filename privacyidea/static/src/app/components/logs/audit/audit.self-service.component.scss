@@ -1,0 +1,8 @@
+@use "table";
+
+// The tiers of audit.component.scss without user, realm and resolver, which self-service does not show.
+.audit-table-container {
+  @include table.page-table-state-size(
+    calc(#{table.table-width(s, l, s, m, m, m, l, s, s, m, s, l, s, m, s, s, s, s, m, s)} + 3 * 200px)
+  );
+}

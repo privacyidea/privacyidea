@@ -24,7 +24,7 @@ __doc__ = """This is the implementation of the VASCO token"""
 
 import logging
 from privacyidea.lib.params import get_optional
-from privacyidea.lib.utils import is_true
+from privacyidea.lib.utils import is_true, is_utf8_encodable
 from privacyidea.lib.decorators import check_token_locked
 from privacyidea.lib.error import ParameterError
 from privacyidea.lib.log import log_with
@@ -156,6 +156,11 @@ class VascoTokenClass(TokenClass):
 
     @check_token_locked
     def check_otp(self, otpval, counter=None, window=None, options=None):
+        if not is_utf8_encodable(otpval):
+            # The VASCO library takes the value in UTF-8, and a value that UTF-8 cannot encode can not be a valid OTP
+            # value. The library does not run, so the token data stays as it is.
+            log.info(f"The value for token {self.token.serial} contains characters that UTF-8 cannot encode.")
+            return -1
         secret = self.token.get_otpkey().getKey()
         # vasco_otp_check expects a bytestring, so we encode ``otpval`` to bytes (should be ASCII anyway)
         result, new_secret = vasco_otp_check(secret, otpval.encode("utf-8"))

@@ -106,6 +106,10 @@ export const ROLLOUT_STATE_VALUES = [
   "denied"
 ] as const;
 
+// The rollout states of the server (RolloutState in privacyidea/lib/tokenrolloutstate.py); empty for a token without a
+// rollout. A state added there has to be added to ROLLOUT_STATE_VALUES as well.
+export type TokenRolloutState = (typeof ROLLOUT_STATE_VALUES)[number] | "";
+
 function normalizeValue(value: DisplayableValue): string {
   return String(value).toLowerCase();
 }

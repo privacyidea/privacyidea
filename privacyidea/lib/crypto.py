@@ -70,7 +70,7 @@ from privacyidea.lib.error import HSMException, ParameterError
 from privacyidea.lib.framework import (get_app_local_store, get_app_config_value,
                                        get_app_config)
 from privacyidea.lib.utils import (to_unicode, to_bytes, hexlify_and_unicode,
-                                   b64encode_and_unicode)
+                                   b64encode_and_unicode, is_utf8_encodable)
 
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.asymmetric import rsa, ec
@@ -313,6 +313,11 @@ def verify_pass_hash(password, hvalue):
     :return: True if the password matches
     :rtype: bool
     """
+    if not is_utf8_encodable(password):
+        # A password that UTF-8 cannot encode, for example with a lone surrogate character, can not be hashed, so
+        # it can not match any stored hash
+        log.info("The given password contains characters that UTF-8 cannot encode.")
+        return False
     try:
         return _get_pass_context().verify(password, hvalue)
     except PasswordSizeError:

@@ -36,6 +36,7 @@ class PolicyAction:
     GETRANDOM = "getrandom"
     HIDE_AUDIT_COLUMNS = "hide_audit_columns"
     IMPORT = "importtokens"
+    INIT = "init"
     LASTAUTH = "last_auth"
     LOGINMODE = "login_mode"
     LOGOUT_REDIRECT = "logout_redirect"

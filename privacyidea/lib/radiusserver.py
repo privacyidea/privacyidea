@@ -48,7 +48,8 @@ from privacyidea.lib.crypto import (decryptPassword, encryptPassword,
 from privacyidea.lib.error import (ConfigAdminError, PrivacyIDEAError,
                                    ResourceNotFoundError)
 from privacyidea.lib.log import log_with
-from privacyidea.lib.utils import check_stored_secret_settings, fetch_one_resource, to_bytes, validate_path_identifier
+from privacyidea.lib.utils import (check_stored_secret_settings, fetch_one_resource, is_utf8_encodable, to_bytes,
+                                   validate_path_identifier)
 from privacyidea.lib.utils.export import (register_import, register_export, get_import_names, import_entries)
 from privacyidea.models import db, RADIUSServer as RADIUSServerDB
 
@@ -91,6 +92,12 @@ class RADIUSServer:
         :param radius_state: Challenge attribute for the RADIUS request
         :return: The response object from the RADIUS request
         """
+        if not is_utf8_encodable(password):
+            # The RADIUS packet carries the password in UTF-8, so such a password is not sent. The callers treat the
+            # missing response like a server that does not answer.
+            log.info(f"The password for the RADIUS server {self.config.identifier} contains characters that UTF-8 "
+                     "cannot encode. The request is not sent.")
+            return None
         # TODO: Identifier and dictionary should be part of the server configuration
         #       and not initialized when running the request
         nas_identifier = get_from_config("radius.nas_identifier",

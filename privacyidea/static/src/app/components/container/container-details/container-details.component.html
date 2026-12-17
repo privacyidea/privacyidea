@@ -30,6 +30,15 @@
       i18n-aria-label="@@common.loading"
       mode="indeterminate" />
   </div>
+} @else if (containerNotFound()) {
+  <div class="details-container details-container--not-found">
+    <app-details-not-found
+      heading="Container not found"
+      i18n="@@container.details.notFound"
+      i18n-heading="@@container.details.notFoundHeading">
+      The container with the serial {{ containerSerial() }} does not exist or you are not allowed to see it.
+    </app-details-not-found>
+  </div>
 } @else {
   <div
     #scrollContainer
@@ -102,20 +111,25 @@
         </div>
       </app-details-card>
 
-      <app-details-user-card
-        class="details-card--user"
-        userKey="user_name"
-        [userData]="userData()"
-        [assignAllowed]="authService.actionAllowed('container_assign_user')"
-        [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
-        [blockEditing]="isAnyEditing()"
-        [(isEditing)]="isEditingUser"
-        [saving]="isAssigningUser()"
-        (assign)="saveUser()"
-        (unassign)="unassignUser()" />
+      <!-- A user only sees their own containers, so the card would only repeat who they are. -->
+      @if (!authService.isSelfServiceUser()) {
+        <app-details-user-card
+          class="details-card--user"
+          userKey="user_name"
+          [userData]="userData()"
+          [assignAllowed]="authService.actionAllowed('container_assign_user')"
+          [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+          [blockEditing]="isAnyEditing()"
+          [(isEditing)]="isEditingUser"
+          [saving]="isAssigningUser()"
+          (assign)="saveUser()"
+          (unassign)="unassignUser()" />
+      }
 
 
       <app-details-description-card
+        i18n-label="@@container.descriptionLabel"
+        label="Container Description"
         [description]="str(containerDetails().description)"
         [maxLength]="descriptionMaxLength"
         [editable]="authService.actionAllowed('container_description')"

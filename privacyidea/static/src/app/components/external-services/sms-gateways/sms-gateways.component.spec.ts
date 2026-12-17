@@ -107,11 +107,13 @@ describe("SmsGatewaysComponent", () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith(ROUTE_PATHS.EXTERNAL_SERVICES_SMS_NEW);
   });
 
-  it("should navigate to edit page when editing a gateway", () => {
-    jest.spyOn(router, "navigate").mockResolvedValue(true);
-    const gateway = smsGatewayServiceMock.smsGateways()[0];
-    component.onEditGateway(gateway);
-    expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS, gateway.name]);
+  it("links each gateway name to its details page", () => {
+    setRights(fixture, ["smsgateway_read"]);
+    const item = smsGatewayServiceMock.smsGateways()[0];
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === item.name
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS + item.name);
   });
 
   it("should only select the gateways left by the filter", async () => {
