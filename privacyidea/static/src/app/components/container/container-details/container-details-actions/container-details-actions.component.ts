@@ -92,11 +92,16 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   unassignSelfAllowed = computed(
     () => this.authService.isSelfServiceUser() && this.authService.actionAllowed("container_unassign_user")
   );
+  templateComparisonAllowed = computed(
+    () =>
+      !!this.containerService.containerDetail()?.template && this.authService.actionAllowed("container_template_list")
+  );
   anyActionsAllowed = computed(() => {
     const container_delete_allowed = this.authService.actionAllowed("container_delete");
     return (
       container_delete_allowed ||
       this.unassignSelfAllowed() ||
+      this.templateComparisonAllowed() ||
       (this.containerType() === "smartphone" &&
         (this.registrationAllowed() || this.rolloverAllowed() || this.unregisterAllowed()))
     );

@@ -102,6 +102,15 @@ describe("ContainerDetailsActionsComponent", () => {
     }
   );
 
+  it("offers the comparison with the template to an admin who may do nothing else with the container", () => {
+    authServiceMock.actionAllowed.mockImplementation((action: string) => action === "container_template_list");
+    mockContainerService.containerDetail.set({ serial: "SMPH-1", template: "tpl" } as ContainerDetailData);
+    fixture.detectChanges();
+
+    const buttons = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".container-actions-row button"));
+    expect(buttons.some((button) => button.textContent!.includes("Compare to Template"))).toBe(true);
+  });
+
   it("opens the comparison with the container's template in a dialog", () => {
     const container = { serial: "SMPH-1", template: "tpl", tokens: [] } as unknown as ContainerDetailData;
     mockContainerService.containerDetail.set(container);

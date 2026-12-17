@@ -39,7 +39,7 @@
         <span i18n="@@common.delete">Delete</span>
       </button>
     }
-    @if (containerService.containerDetail()?.template && authService.actionAllowed("container_template_list")) {
+    @if (templateComparisonAllowed()) {
       <button
         (click)="openTemplateComparison()"
         class="action-button-secondary button-width-l"

@@ -136,7 +136,7 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
     expect(rows()).toEqual([
       ["hotp", "2 more than in the template"],
       ["push", "1 more than in the template"],
-      ["Unknown type", "1 hidden token"]
+      ["Unknown Type", "1 hidden token"]
     ]);
     expect(text(".comparison-hidden-note")).toBe(
       "The container holds tokens that are hidden from you, so their type is unknown. The differences include them, " +
