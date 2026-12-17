@@ -20,7 +20,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatDialog } from "@angular/material/dialog";
-import { ActivatedRoute, Router } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
@@ -34,9 +34,11 @@ import { MockResolverService } from "@testing/mock-services/mock-resolver-servic
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { MockTableUtilsService } from "@testing/mock-services/mock-table-utils-service";
 import { ROUTE_PATHS } from "@app/route_paths";
+import { setRights } from "@testing/toolbar-actions";
 import { of, throwError } from "rxjs";
 import { UserResolversComponent } from "./user-resolver.component";
 import { axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 class LocalMockMatDialog {
   result$ = of(true);
@@ -66,21 +68,7 @@ describe("UserSourcesComponent", () => {
         { provide: AuthService, useClass: MockAuthService },
         { provide: ContentService, useClass: MockContentService },
         { provide: MatDialog, useValue: dialog },
-        {
-          provide: Router,
-          useValue: {
-            navigate: jest.fn(),
-            navigateByUrl: jest.fn(),
-            events: of(),
-            url: ""
-          }
-        },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { paramMap: { get: () => null } }
-          }
-        }
+        provideRouter([])
       ]
     })
       .overrideComponent(UserResolversComponent, {
@@ -150,12 +138,24 @@ describe("UserSourcesComponent", () => {
     expect(ds.filterPredicate(resolvers[0], "  ")).toBeTruthy();
   });
 
-  it("onEditResolver should open dialog", () => {
+  it("onEditResolver should navigate to the resolver's details page", () => {
     jest.spyOn(router, "navigate").mockResolvedValue(true);
     const resolver = { resolvername: "res1", type: "sqlresolver", censor_keys: [], data: {} } as Resolver;
     component.onEditResolver(resolver);
 
     expect(router.navigate).toHaveBeenCalledWith([ROUTE_PATHS.USERS_RESOLVERS_DETAILS, "res1"]);
+  });
+
+  it("links each resolver name to its details page", () => {
+    resolverService.setResolvers([
+      { resolvername: "res1", type: "sqlresolver", censor_keys: [], data: {} }
+    ] as Resolver[]);
+    setRights(fixture, ["resolverread"]);
+
+    const link = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll("td a[href]")).find(
+      (anchor) => anchor.textContent?.trim() === "res1"
+    );
+    expect(link?.getAttribute("href")).toBe(ROUTE_PATHS.USERS_RESOLVERS_DETAILS + "res1");
   });
 
   it("onDeleteResolver should delete after confirmation", () => {
@@ -217,6 +217,20 @@ describe("UserSourcesComponent", () => {
     component.onDeleteResolver(resolver);
 
     expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("Server error message"));
+  });
+
+  it("moves the focus to the next resolver when one is deleted with the keyboard", () => {
+    setRights(fixture, ["resolverread", "resolverdelete"]);
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        resolverService.setResolvers(
+          ids.map(
+            (id) => ({ resolvername: `res-${id}`, type: "passwdresolver", censor_keys: [], data: {} }) as Resolver
+          )
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

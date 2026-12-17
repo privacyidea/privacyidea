@@ -37,8 +37,6 @@
               (input)="columnFilter.onFilterInput($event)"
               (keyup.enter)="tokenService.applyFilterInput($event)"
               [value]="tokenService.filterDraft().filterString"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@token.exampleQueryType"
               id="token-filter-input"
               matInput
@@ -92,6 +90,8 @@
         aria-label="Token Data Table"
         class="token-table"
         i18n-aria-label="@@token.tokenDataTable"
+        appFocusAfterRowRemoval
+        [trackBy]="trackBySerial"
         mat-table>
         @for (column of columnKeysMap; track column) {
           <ng-container [matColumnDef]="column.key">
@@ -110,6 +110,7 @@
               </th>
             } @else {
               <th
+                [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
                 [ngClass]="'col-width-' + column.width"
                 mat-header-cell>
@@ -128,7 +129,7 @@
                       } @else if (apiFilterKeyMap[column.key] === "type") {
                         <app-multi-select-filter
                           [label]="column.label"
-                          [options]="tokenTypeFilterOptions()"
+                          [options]="tokenTypeFilterOptions"
                           [selected]="columnFilter.selectedValues('type')"
                           (selectionChange)="columnFilter.setValues('type', $event)" />
                       } @else if (apiFilterKeyMap[column.key] === "realm") {

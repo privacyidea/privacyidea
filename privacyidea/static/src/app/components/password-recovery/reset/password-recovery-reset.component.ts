@@ -26,6 +26,7 @@ import { MatError, MatFormField, MatInput, MatLabel, MatSuffix } from "@angular/
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { LoginLogoComponent } from "@components/shared/login-logo/login-logo.component";
+import { PageHeadingComponent } from "@components/shared/page-heading/page-heading.component";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { RecoverService, RecoverServiceInterface } from "@services/recover/recover.service";
 
@@ -48,6 +49,7 @@ export function splitUserAndRealm(userAndRealm: string): { user: string; realm?:
   imports: [
     FormField,
     LoginLogoComponent,
+    PageHeadingComponent,
     MatButtonModule,
     MatError,
     MatFormField,

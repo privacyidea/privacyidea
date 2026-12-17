@@ -20,7 +20,8 @@
   <!-- Buttons that do not fit the row collapse into its "More" menu. -->
   <div
     class="container-actions-row"
-    appOverflowNav>
+    appOverflowNav
+    #overflow="appOverflowNav">
     @if (unassignSelfAllowed()) {
       <button
         (click)="unassignContainerFromSelf()"
@@ -76,5 +77,8 @@
         </button>
       }
     }
+    <app-overflow-more-menu
+      data-overflow-more
+      [items]="overflow.hiddenItems()" />
   </div>
 }

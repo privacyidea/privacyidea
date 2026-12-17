@@ -22,6 +22,7 @@ import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
 import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "@components/shared/overflow-more-menu/overflow-more-menu.component";
 import { Router } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -54,7 +55,7 @@ export interface ContainerRegisterFinalizeData {
 @Component({
   selector: "app-container-details-actions",
   templateUrl: "./container-details-actions.component.html",
-  imports: [MatButton, MatIcon, OverflowNavDirective],
+  imports: [MatButton, MatIcon, OverflowNavDirective, OverflowMoreMenuComponent],
   styleUrl: "./container-details-actions.component.scss"
 })
 export class ContainerDetailsActionsComponent implements OnDestroy {

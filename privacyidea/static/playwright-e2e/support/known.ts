@@ -31,7 +31,6 @@ export const KNOWN: Known = {
       "clients",
       "token enrollment",
       "token applications",
-      "token get serial",
       "token import",
       "container create",
       "container template create",

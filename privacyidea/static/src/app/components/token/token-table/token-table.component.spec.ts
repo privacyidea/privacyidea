@@ -52,6 +52,7 @@ import { TokenTableComponent } from "./token-table.component";
 import { TokenTableSelfServiceComponent } from "./token-table.self-service.component";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { tokenTypes } from "@utils/token.utils";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
 
 class MatDialogMock {
@@ -498,8 +499,14 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     expect(tokenService.activeFilter().hasKey("type")).toBe(false);
   });
 
-  it("tokenTypeFilterOptions offers the token type keys", () => {
-    expect(table.tokenTypeFilterOptions()).toEqual(["hotp", "totp", "push"]);
+  it("tokenTypeFilterOptions offers all token types, not only the enrollable ones", () => {
+    expect(table.tokenTypeFilterOptions).toEqual([
+      ...tokenTypes.map((type) => type.key),
+      "daplug",
+      "deprecated",
+      "ocra",
+      "pw"
+    ]);
   });
 
   describe("filterColumnTooltip", () => {

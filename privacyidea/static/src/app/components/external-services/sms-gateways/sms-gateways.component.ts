@@ -34,7 +34,7 @@ import { MatFormField, MatInput, MatLabel } from "@angular/material/input";
 import { MatPaginator } from "@angular/material/paginator";
 import { MatSort, MatSortModule } from "@angular/material/sort";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
@@ -50,6 +50,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
   selector: "app-sms-gateways",
   standalone: true,
   imports: [
+    RouterLink,
     TableActionsComponent,
     TableActionsTriggerComponent,
     RefocusAfterReloadDirective,
@@ -156,10 +157,6 @@ export class SmsGatewaysComponent {
 
   onCreateNewGateway(): void {
     this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_SMS_NEW);
-  }
-
-  onEditGateway(gateway: SmsGateway): void {
-    this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_SMS_DETAILS, gateway.name]);
   }
 
   deleteSelected(): void {

@@ -27,10 +27,14 @@ import { Sort } from "@angular/material/sort";
 import { PiResponse } from "@app/app.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { environment } from "@env/environment";
-import { FilterableTableService, FilterableTableServiceInterface } from "@services/table-utils/filterable-table-service";
+import {
+  FilterableTableService,
+  FilterableTableServiceInterface
+} from "@services/table-utils/filterable-table-service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { buildFilterParams, filterParamsEqual } from "@utils/filter.utils";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { catchError, Observable, shareReplay, throwError } from "rxjs";
 
 export type TokenApplications = TokenApplication[];
@@ -260,6 +264,11 @@ export class MachineService extends FilterableTableService implements MachineSer
     };
   });
 
+  constructor() {
+    super();
+    reloadOnNavigation(this.machinesResource);
+  }
+
   readonly canListTokenApplications = computed<boolean>(() => this.authService.actionAllowed("manage_machine_tokens"));
 
   tokenApplicationResource = httpResource<PiResponse<TokenApplications>>(() => {
@@ -324,10 +333,11 @@ export class MachineService extends FilterableTableService implements MachineSer
     mtid: string;
   }): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(args.serial)}/` +
+      `${encodeURIComponent(args.application)}/${encodeURIComponent(args.mtid)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(args.serial)}/${encodeURIComponent(args.application)}/${encodeURIComponent(args.mtid)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(
         catchError((error) => {
           const message = error.error?.result?.error?.message || "";
@@ -438,19 +448,21 @@ export class MachineService extends FilterableTableService implements MachineSer
     application: string
   ): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(machineid)}/` +
+      `${encodeURIComponent(resolver)}/${encodeURIComponent(application)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(machineid)}/${encodeURIComponent(resolver)}/${encodeURIComponent(application)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(shareReplay(1));
   }
 
   deleteTokenById(serial: string, application: string, id: string): Observable<PiResponse<number>> {
     const headers = this.authService.getHeaders();
+    const url =
+      `${this.baseUrl}token/${encodeURIComponent(serial)}/` +
+      `${encodeURIComponent(application)}/${encodeURIComponent(id)}`;
     return this.http
-      .delete<
-        PiResponse<number>
-      >(`${this.baseUrl}token/${encodeURIComponent(serial)}/${encodeURIComponent(application)}/${encodeURIComponent(id)}`, { headers })
+      .delete<PiResponse<number>>(url, { headers })
       .pipe(shareReplay(1));
   }
 

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -140,7 +141,7 @@ describe("SetPinActionComponent", () => {
     component.repeatPinValue.set("4321");
     component.setPin();
     expect(tokenServiceStub.setPin).not.toHaveBeenCalled();
-    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.");
+    expect(notificationServiceStub.warning).toHaveBeenCalledWith("PINs do not match.", { persistent: false });
     expect(component.repeatPinForm().touched()).toBe(true);
   });
 
@@ -199,4 +200,10 @@ describe("SetPinActionComponent", () => {
     expect(matDialogStub.open).toHaveBeenCalled();
     expect(tokenServiceStub.setRandomPin).toHaveBeenCalled();
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

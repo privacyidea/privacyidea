@@ -1,0 +1,18 @@
+<div
+  class="notification-message"
+  appScrollFocusable
+  matSnackBarLabel>
+  @for (line of data.lines(); track line.key) {
+    <div class="notification-line">{{ line.text }}</div>
+  }
+</div>
+<div class="notification-actions" matSnackBarActions>
+  <button
+    class="notification-close"
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="closeLabel"
+    (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>

@@ -60,8 +60,6 @@
                 [appFilterAutocomplete]="filterKeywords()"
                 (input)="userService.handleFilterInput($event)"
                 [value]="userService.filterDraft().filterString"
-                aria-label="Filter Input"
-                i18n-aria-label="@@common.filterInput"
                 i18n-placeholder="@@user.searchAllColumns"
                 matInput
                 placeholder="Search all columns, or by column e.g. 'root email: @acme'" />
@@ -99,6 +97,7 @@
           @for (column of columnKeysMap; track column) {
             <ng-container [matColumnDef]="column.key">
               <th
+                [attr.aria-sort]="tableUtilsService.ariaSort(column.key, userService.sort())"
                 *matHeaderCellDef
                 [ngClass]="'col-width-' + column.width"
                 mat-header-cell>

@@ -178,9 +178,9 @@ describe("TokenImportComponent", () => {
 
     expect(spy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector(".file-name.not-selected").getAttribute("role")).toBe("alert");
-    const browse = (Array.from(fixture.nativeElement.querySelectorAll(".drag-and-drop-zone button")) as HTMLElement[]).find(
-      (b) => b.textContent?.includes("Browse Files")
-    );
+    const browse = (
+      Array.from(fixture.nativeElement.querySelectorAll(".drag-and-drop-zone button")) as HTMLElement[]
+    ).find((b) => b.textContent?.includes("Browse Files"));
     expect(document.activeElement).toBe(browse);
   });
 
@@ -199,6 +199,42 @@ describe("TokenImportComponent", () => {
     const input: HTMLInputElement = fixture.nativeElement.querySelector("input[type=file]");
     expect(input).not.toBeNull();
     expect(input.required).toBe(true);
+  });
+
+  describe("missing file", () => {
+    const missing = (): HTMLElement | null => fixture.nativeElement.querySelector("#import-file-missing");
+    const browse = (): HTMLButtonElement =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Browse Files")
+      )!;
+
+    it("inserts an alert that the Browse button references while the file is missing", () => {
+      fixture.detectChanges();
+      expect(missing()).toBeNull();
+      expect(browse().getAttribute("aria-describedby")).toBeNull();
+
+      component.importTokens();
+      fixture.detectChanges();
+
+      expect(missing()).not.toBeNull();
+      expect(missing()!.getAttribute("role")).toBe("alert");
+      expect(missing()!.textContent).toContain("No file selected yet");
+      expect(browse().getAttribute("aria-describedby")).toBe("import-file-missing");
+    });
+
+    it("removes the alert once a file is chosen", () => {
+      component.importTokens();
+      fixture.detectChanges();
+      expect(missing()).not.toBeNull();
+
+      const input: HTMLInputElement = fixture.nativeElement.querySelector("input[type=file]");
+      Object.defineProperty(input, "files", { value: [new File(["data"], "import.csv")], configurable: true });
+      input.dispatchEvent(new Event("change"));
+      fixture.detectChanges();
+
+      expect(missing()).toBeNull();
+      expect(browse().getAttribute("aria-describedby")).toBeNull();
+    });
   });
 
   it("does not import with an invalid preSharedKey", () => {

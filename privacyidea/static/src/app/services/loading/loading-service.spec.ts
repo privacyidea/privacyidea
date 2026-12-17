@@ -52,7 +52,9 @@ describe("LoadingService", () => {
   });
 
   it("groups requests to the same endpoint regardless of query parameters", () => {
-    ["/token/?page=1", "/token/?page=2", "/token/"].forEach((url, index) => loadingService.addLoading(`k${index}`, url));
+    ["/token/?page=1", "/token/?page=2", "/token/"].forEach((url, index) =>
+      loadingService.addLoading(`k${index}`, url)
+    );
     loadingService.addLoading("other", "/realm/");
 
     expect(loadingService.getLoadingGroups()).toEqual([

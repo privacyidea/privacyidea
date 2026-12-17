@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TableActionsTriggerComponent } from "@components/shared/table-actions/table-actions-trigger.component";
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
@@ -41,7 +42,12 @@ import { ROUTE_PATHS } from "@app/route_paths";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import {
+  TableUtilsService,
+  TableUtilsServiceInterface,
+  trackBySerial
+} from "@services/table-utils/table-utils.service";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 
@@ -66,6 +72,7 @@ import { injectTokenColumnFilter } from "@services/token/token-column-filter";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { filterColumnHint, filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { withUser } from "@utils/filter.utils";
+import { displayOnlyTokenTypeKeys, tokenTypes } from "@utils/token.utils";
 import { ROLLOUT_STATE_VALUES, valueDisplayLabel } from "@utils/value-label.utils";
 import { TokenTableActionsComponent } from "./token-table-actions/token-table-actions.component";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
@@ -95,6 +102,7 @@ const columnKeysMap = [
   selector: "app-token-table",
   standalone: true,
   imports: [
+    FocusAfterRowRemovalDirective,
     TokenActiveToggleComponent,
     TableActionsTriggerComponent,
     ScrollFocusableDirective,
@@ -135,11 +143,13 @@ const columnKeysMap = [
   styleUrl: "./token-table.component.scss"
 })
 export class TokenTableComponent implements OnDestroy {
+  protected readonly trackBySerial = trackBySerial;
   protected selectRowLabel(serial: string): string {
     return $localize`:@@token.selectTokenNamed:Select token ${serial}:SERIAL:`;
   }
 
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
@@ -162,7 +172,7 @@ export class TokenTableComponent implements OnDestroy {
       (key) => this.tokenService.exactMatchKeys.has(key)
     )
   );
-  readonly tokenTypeFilterOptions = computed(() => this.tokenService.tokenTypeOptions().map((type) => type.key));
+  readonly tokenTypeFilterOptions = [...tokenTypes.map((type) => type.key), ...displayOnlyTokenTypeKeys];
   readonly rolloutStateFilterOptions = ROLLOUT_STATE_VALUES.map((value) => ({
     value,
     label: valueDisplayLabel(value, ROLLOUT_STATE_VALUES, { vocabulary: true })
@@ -248,6 +258,7 @@ export class TokenTableComponent implements OnDestroy {
     if (!tokenDetails.revoked && !tokenDetails.locked && this.authService.actionAllowed("reset")) {
       this.tokenService.resetFailCount(tokenDetails.serial).subscribe({
         next: () => {
+          this.stateAnnouncer.failCountReset(tokenDetails.serial);
           this.tokenResource.reload();
         }
       });

@@ -34,8 +34,6 @@
               [appRefocusAfterReload]="casService.lockedUsersResource.isLoading()"
               (input)="handleFilterInput($event)"
               [value]="casService.lockedUsersFilter().value"
-              aria-label="Filter Input"
-              i18n-aria-label="@@common.filterInput"
               i18n-placeholder="@@lockedUsers.exampleQueryUsernamesAlice"
               matInput
               placeholder="Example query: 'usernames: alice realms: myrealm'" />
@@ -108,6 +106,7 @@
 
         <ng-container matColumnDef="username">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('username', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -142,11 +141,8 @@
             <span class="username-cell">
               @if (authService.actionAllowed("userlist") && row.username && !isLocalAdmin(row)) {
                 <a
-                  (click)="contentService.userSelected(row.username, row.realm)"
-                  (keydown.enter)="contentService.userSelected(row.username, row.realm)"
-                  (keydown.space)="contentService.userSelected(row.username, row.realm)"
-                  role="button"
-                  tabindex="0">
+                  [queryParams]="{ realm: row.realm ?? '' }"
+                  [routerLink]="[ROUTE_PATHS.USERS_DETAILS, row.username]">
                   {{ displayLogin(row) }}
                 </a>
               } @else {
@@ -183,6 +179,7 @@
 
         <ng-container matColumnDef="realm">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('realm', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -221,6 +218,7 @@
 
         <ng-container matColumnDef="resolver">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('resolver', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -307,6 +305,7 @@
         <!-- Lock expiry column -->
         <ng-container matColumnDef="lock_expires_at">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('lock_expires_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>
@@ -337,6 +336,7 @@
 
         <ng-container matColumnDef="locked_at">
           <th
+            [attr.aria-sort]="tableUtilsService.ariaSort('locked_at', sort())"
             *matHeaderCellDef
             class="col-width-m"
             mat-header-cell>

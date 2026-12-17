@@ -79,14 +79,6 @@
   width: min(var(--pi-dialog-width), calc(100vw - 2 * 32px));
 }
 
-.cancel-button-host {
-  display: inline-flex;
-
-  button:disabled {
-    pointer-events: none;
-  }
-}
-
 .pi-dialog-s {
   --pi-dialog-width: var(--dialog-width-s);
 }

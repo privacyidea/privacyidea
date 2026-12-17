@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { By } from "@angular/platform-browser";
@@ -145,7 +146,8 @@ describe("EditUserConditionsComponent", () => {
       expect(checkbox().getAttribute("aria-describedby")).toContain("check-all-resolvers-description");
       expect(description().classList).toContain("checkbox-hint");
       expect(description().textContent!.trim()).toBe(
-        "Also match users who are contained in one of the selected resolvers, but were found in another resolver of the realm."
+        "Also match users who are contained in one of the selected resolvers, " +
+          "but were found in another resolver of the realm."
       );
     });
 
@@ -241,4 +243,10 @@ describe("EditUserConditionsComponent", () => {
       expect(spy).not.toHaveBeenCalled();
     });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

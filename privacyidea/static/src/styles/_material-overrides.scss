@@ -423,6 +423,10 @@ mat-datepicker-toggle .mdc-icon-button.mat-mdc-icon-button {
     )
   );
 
+  .mat-mdc-dialog-surface {
+    mask: var(--squircle-mask);
+  }
+
   max-height: calc(100vh - 2 * 32px);
 }
 
@@ -460,10 +464,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
       outline: 1px solid var(--green-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.error-snackbar {
@@ -478,10 +478,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
     .mdc-snackbar__surface {
       outline: 1px solid var(--red-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 
@@ -498,10 +494,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
       outline: 1px solid var(--yellow-edge);
       outline-offset: -1px;
     }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
-    }
   }
 
   &.info-snackbar {
@@ -516,10 +508,6 @@ body:has(.self-service-layout) .cdk-overlay-pane:not(.mat-mdc-snack-bar-handset)
     .mdc-snackbar__surface {
       outline: 1px solid var(--blue-edge);
       outline-offset: -1px;
-    }
-
-    .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled).mat-unthemed {
-      color: var(--status-ink);
     }
   }
 }
@@ -641,11 +629,13 @@ mat-chip.mat-mdc-chip {
 .mat-datepicker-content:has(.mat-calendar.auth-log-datepicker) {
   background-color: var(--mat-sys-surface-container-lowest);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   border: 1px solid var(--mat-sys-surface-container-highest);
 }
 
 .mat-calendar.auth-log-datepicker {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .mat-drawer-backdrop {

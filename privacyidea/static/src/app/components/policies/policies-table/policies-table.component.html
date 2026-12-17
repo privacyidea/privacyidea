@@ -85,7 +85,7 @@
             *matHeaderCellDef
             [class]="'col-' + column.key"
             [ngClass]="column.value.width ? 'col-width-' + column.value.width : null"
-            [attr.aria-sort]="column.value.sortable ? ariaSort(column.key) : null"
+            [attr.aria-sort]="column.value.sortable ? tableUtilsService.ariaSort(column.key, sort()) : null"
             mat-header-cell>
             <div class="table-header-container">
               @if (column.value.label) {
@@ -144,15 +144,13 @@
                     <div class="name-wrapper">
                       @if (authService.actionAllowed("policywrite")) {
                         <a
-                          (click)="$event.stopPropagation(); editPolicy(policy)"
-                          (keydown.enter)="$event.stopPropagation(); editPolicy(policy)"
-                          (keydown.space)="$event.stopPropagation(); $event.preventDefault(); editPolicy(policy)"
-                          tabindex="0"
-                          role="button"
+                          [routerLink]="[ROUTE_PATHS.POLICIES_DETAILS, policy.name]"
                           class="flex ali-center">
                           {{ policy.name }}
                         </a>
-                        <app-copy-button [copyText]="policy.name" />
+                        <app-copy-button
+                          [copyText]="policy.name"
+                          [label]="policy.name" />
                       } @else {
                         {{ policy.name }}
                       }

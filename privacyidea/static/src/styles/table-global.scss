@@ -49,10 +49,24 @@ mat-paginator .mat-mdc-paginator-container {
   );
 }
 
+// Links in running text (hints, dialogs, descriptions) are underlined, since colour alone does not mark them
+// as links (WCAG 1.4.1). Where the position already does - table cells, menus - and on links styled as buttons,
+// the underline is left off. The navigation and the dashboard widget titles set their own.
 a {
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
   color: table.$link-color;
   cursor: pointer;
+}
+
+td a,
+th a,
+.mat-mdc-cell a,
+.mat-mdc-header-cell a,
+a.mat-mdc-menu-item,
+a.mat-mdc-button-base,
+a.mat-mdc-fab-base {
+  text-decoration: none;
 }
 
 // A table picks its striping mode by class; each mode is applied here exactly once, so a table
@@ -79,6 +93,12 @@ table.column-striped-explicit {
 
 // "unstriped" needs no rules of its own: excluded from the default mode above, its cells keep
 // whatever background the table itself gives them.
+
+// Material renders a tbody even without rows. Firefox then drops the collapsed side and bottom borders of the rows
+// after it (e.g. an add row in the tfoot); without the empty row group it draws them.
+table.mat-mdc-table > tbody:empty {
+  display: none;
+}
 
 // The table itself is transparent so it blends with the ancestor card's gradient (see the
 // table-bg variable in table.scss), but a sticky header cell scrolls over the rows beneath it
@@ -344,6 +364,7 @@ table.mat-mdc-table.column-striped-explicit .mat-mdc-header-cell.col-stripe::bef
 .highlight-false-clickable,
 .highlight-disabled {
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   padding: table.$highlight-padding;
   color: var(--status-ink);
   display: inline-block;
@@ -486,6 +507,7 @@ table.mat-mdc-table {
   min-width: 0;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   background: var(--mat-sys-surface-container-lowest);
   padding: 8px 12px 12px;
 }
@@ -564,10 +586,16 @@ app-details-card .details-header {
 }
 
 app-details-card .details-header {
+  h2,
   h3,
   h4 {
     margin: 0;
   }
+}
+
+// A card's own section heading (an h2, beside the cards' titles) at the size of the card titles.
+.details-section-title {
+  font-size: 1em;
 }
 
 .details-cards-column {
@@ -666,7 +694,9 @@ app-details-card .details-header {
   }
 }
 
+// An h2 below the page's hidden h1, at the size of an h3.
 .selfservice-paginator-label {
+  font-size: 1.17em;
   flex: 1;
   margin-right: 16px;
 }
@@ -676,12 +706,14 @@ app-details-card .details-header {
   background: var(--mat-sys-surface-container-low);
   margin: 0 1px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
 }
 
 .token-option-span {
   background: var(--mat-sys-surface-container-lowest);
   padding: 6px;
   border-radius: var(--border-radius);
+  mask: var(--squircle-mask);
   margin-right: 8px;
 }
 

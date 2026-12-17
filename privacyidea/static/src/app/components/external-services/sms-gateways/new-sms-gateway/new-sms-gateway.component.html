@@ -180,7 +180,7 @@
         <div class="table-wrapper">
           <table
             [dataSource]="optionRows"
-            class="width-full mat-elevation-z0"
+            class="sms-gateway-table mat-elevation-z0"
             mat-table>
             <ng-container matColumnDef="key">
               <th
@@ -201,14 +201,14 @@
             <ng-container matColumnDef="value">
               <th
                 *matHeaderCellDef
-                class="col-width-l"
+                class="value-column"
                 i18n="@@common.value"
                 mat-header-cell
                 >Value</th
               >
               <td
                 *matCellDef="let row"
-                class="col-width-l"
+                class="value-column"
                 mat-cell>
                 {{ row.value }}
               </td>
@@ -217,37 +217,39 @@
             <ng-container matColumnDef="actions">
               <th
                 *matHeaderCellDef
-                class="col-width-s"
+                class="fit-column"
                 i18n="@@common.actions"
                 mat-header-cell
                 >Actions</th
               >
               <td
                 *matCellDef="let row"
-                class="actions-cell col-width-s"
+                class="fit-column"
                 mat-cell>
-                <button
-                  (click)="deleteOption(row.key)"
-                  aria-label="Delete"
-                  color="warn"
-                  i18n-aria-label="@@common.delete"
-                  mat-icon-button>
-                  <mat-icon>delete</mat-icon>
-                </button>
+                <div class="icon-button-cell">
+                  <button
+                    (click)="deleteOption(row.key)"
+                    aria-label="Delete"
+                    color="warn"
+                    i18n-aria-label="@@common.delete"
+                    mat-icon-button>
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="secret">
               <th
                 *matHeaderCellDef
-                class="col-width-s"
+                class="fit-column"
                 i18n="@@common.secret"
                 mat-header-cell
                 >Secret</th
               >
               <td
                 *matCellDef="let row"
-                class="col-width-s"
+                class="fit-column"
                 mat-cell>
                 <mat-checkbox
                   (change)="toggleOptionSecret(row.key)"
@@ -291,7 +293,7 @@
             <ng-container matColumnDef="footerValue">
               <td
                 *matFooterCellDef
-                class="col-width-l"
+                class="value-column"
                 mat-footer-cell>
                 <mat-form-field
                   appearance="fill"
@@ -311,7 +313,7 @@
             <ng-container matColumnDef="footerSecret">
               <td
                 *matFooterCellDef
-                class="col-width-s"
+                class="fit-column"
                 mat-footer-cell>
                 <mat-checkbox
                   [formField]="optionDraftForm.secret"
@@ -323,9 +325,9 @@
             <ng-container matColumnDef="footerActions">
               <td
                 *matFooterCellDef
-                class="col-width-s"
+                class="fit-column"
                 mat-footer-cell>
-                <div class="add-button">
+                <div class="icon-button-cell">
                   <button
                     (click)="addOption()"
                     aria-label="Add"
@@ -352,7 +354,7 @@
         <div class="table-wrapper margin-bottom-16">
           <table
             [dataSource]="headerRows"
-            class="width-full mat-elevation-z0 sms-kv-table"
+            class="sms-gateway-table mat-elevation-z0"
             mat-table>
             <ng-container matColumnDef="key">
               <th
@@ -373,14 +375,14 @@
             <ng-container matColumnDef="value">
               <th
                 *matHeaderCellDef
-                class="col-width-l"
+                class="value-column"
                 i18n="@@common.value"
                 mat-header-cell
                 >Value</th
               >
               <td
                 *matCellDef="let row"
-                class="col-width-l"
+                class="value-column"
                 mat-cell>
                 {{ row.value }}
               </td>
@@ -389,37 +391,39 @@
             <ng-container matColumnDef="actions">
               <th
                 *matHeaderCellDef
-                class="col-width-s"
+                class="fit-column"
                 i18n="@@common.actions"
                 mat-header-cell
                 >Actions</th
               >
               <td
                 *matCellDef="let row"
-                class="actions-cell col-width-s"
+                class="fit-column"
                 mat-cell>
-                <button
-                  (click)="deleteHeader(row.key)"
-                  aria-label="Delete"
-                  color="warn"
-                  i18n-aria-label="@@common.delete"
-                  mat-icon-button>
-                  <mat-icon>delete</mat-icon>
-                </button>
+                <div class="icon-button-cell">
+                  <button
+                    (click)="deleteHeader(row.key)"
+                    aria-label="Delete"
+                    color="warn"
+                    i18n-aria-label="@@common.delete"
+                    mat-icon-button>
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="secret">
               <th
                 *matHeaderCellDef
-                class="col-width-s"
+                class="fit-column"
                 i18n="@@common.secret"
                 mat-header-cell
                 >Secret</th
               >
               <td
                 *matCellDef="let row"
-                class="col-width-s"
+                class="fit-column"
                 mat-cell>
                 <mat-checkbox
                   (change)="toggleHeaderSecret(row.key)"
@@ -463,7 +467,7 @@
             <ng-container matColumnDef="footerValue">
               <td
                 *matFooterCellDef
-                class="col-width-l"
+                class="value-column"
                 mat-footer-cell>
                 <mat-form-field
                   appearance="fill"
@@ -483,7 +487,7 @@
             <ng-container matColumnDef="footerSecret">
               <td
                 *matFooterCellDef
-                class="col-width-s"
+                class="fit-column"
                 mat-footer-cell>
                 <mat-checkbox
                   [formField]="headerDraftForm.secret"
@@ -495,9 +499,9 @@
             <ng-container matColumnDef="footerActions">
               <td
                 *matFooterCellDef
-                class="col-width-s"
+                class="fit-column"
                 mat-footer-cell>
-                <div class="flex ali-center just-center">
+                <div class="icon-button-cell">
                   <button
                     (click)="addHeader()"
                     aria-label="Add"

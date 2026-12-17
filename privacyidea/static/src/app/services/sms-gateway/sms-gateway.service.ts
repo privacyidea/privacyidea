@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom, Observable } from "rxjs";
 
 export interface SmsProviderParameter {
@@ -96,6 +97,10 @@ export class SmsGatewayService implements SmsGatewayServiceInterface {
       headers: this.authService.getHeaders()
     };
   });
+
+  constructor() {
+    reloadOnNavigation(this.smsGatewayResource);
+  }
 
   readonly smsProvidersResource = httpResource<PiResponse<SmsProviders>>(() => {
     if (!this.contentService.onExternalSms() || !this.canListSmsGateways()) {

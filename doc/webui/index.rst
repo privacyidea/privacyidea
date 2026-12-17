@@ -161,8 +161,10 @@ privacyIDEA includes a dashboard. The WebUI always shows the dashboard to admini
 policy :ref:`webui_admin_dashboard` only affects the previous WebUI. The dashboard is the default starting page for
 administrators; another one can be chosen as *Landing Page* in the *UI Settings* (gear icon next to the user name).
 The dashboard is made of panels that each administrator arranges for themselves: with *Edit Dashboard*, panels can be
-added (*Add Widget*), removed, moved and resized, and *Save* stores the layout for that administrator. By default it
-shows *Authentication Activity*, *Token Usage*, *Tokens by Type*, *Certificate Health*, *Resolver Timing*,
+added (*Add Widget*), removed, moved and resized, and *Save* stores the layout for that administrator. In edit mode,
+panels can also be arranged with the keyboard: *Tab* moves to a panel, the arrow keys move it, and *Shift* with the
+arrow keys resizes it; each change is announced to screen readers. By default it shows *Authentication Activity*,
+*Token Usage*, *Tokens by Type*, *Certificate Health*, *Resolver Timing*,
 *Notification Delivery*, *Conditional Access Enforcements* and *Policies*, plus *News* and *Subscriptions*, which keep
 a fixed place and cannot be removed. Panels that need a right the administrator does not have are left out. Further
 panels, such as *Administration* (recent administrative changes) and *Events* (event handler definitions), can be

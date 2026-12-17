@@ -68,6 +68,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -86,6 +87,7 @@ interface ContainerDetailTokenData {
   imports: [
     MatMenuModule,
     NgTemplateOutlet,
+    FocusAfterRowRemovalDirective,
     DetailsCardComponent,
     TruncationTooltipDirective,
     TokenActiveToggleComponent,
@@ -117,6 +119,7 @@ interface ContainerDetailTokenData {
   styleUrl: "./container-details-token-table.component.scss"
 })
 export class ContainerDetailsTokenTableComponent implements AfterViewInit {
+  protected readonly trackByTokenSerial = (_index: number, row: ContainerDetailTokenData): string => row.columnKey;
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);

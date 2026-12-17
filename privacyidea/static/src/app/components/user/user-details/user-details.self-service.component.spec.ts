@@ -427,7 +427,7 @@ describe("UserDetailsSelfServiceComponent", () => {
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
-    expect(host.querySelector(".details-header h3")?.textContent).toContain("Your Details");
+    expect(host.querySelector(".details-header h1")?.textContent).toContain("Your Details");
     const labels = host.querySelectorAll(".detail-field-label");
     const values = host.querySelectorAll(".detail-field-value");
     expect(labels.length).toBe(component.detailsEntries().length);

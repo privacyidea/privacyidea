@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { CdkCopyToClipboard } from "@angular/cdk/clipboard";
-import { Component, input, output, signal } from "@angular/core";
+import { Component, computed, DestroyRef, inject, input, output, signal } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
 
 @Component({
@@ -29,12 +29,44 @@ import { MatIcon } from "@angular/material/icon";
 })
 export class CopyButtonComponent {
   copyText = input.required<string>();
+  /**
+   * The copied value when it is shown next to the button: it names the button ("Copy OATH0001") and tells the copy
+   * buttons of a page apart. Long or multi-line values are left out of the name. Never pass a secret.
+   */
+  label = input<string | null | undefined>("");
   copyClicked = output<void>();
+
+  protected readonly name = computed(() => {
+    const label = String(this.label() ?? "").trim();
+    return label && label.length <= 64 && !/[\r\n]/.test(label)
+      ? $localize`:@@common.copyValue:Copy ${label}:value:`
+      : $localize`:@@common.copy:Copy`;
+  });
+
   copied = signal(false);
+  /** Fills the live region. It empties on each copy and fills again a moment later, so every copy is announced. */
+  protected readonly announced = signal(false);
+  private announceTimer?: ReturnType<typeof setTimeout>;
+  private resetTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearTimers());
+  }
 
   onCopy(): void {
     this.copyClicked.emit();
+    this.clearTimers();
     this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1600);
+    this.announced.set(false);
+    this.announceTimer = setTimeout(() => this.announced.set(true), 100);
+    this.resetTimer = setTimeout(() => {
+      this.copied.set(false);
+      this.announced.set(false);
+    }, 1600);
+  }
+
+  private clearTimers(): void {
+    clearTimeout(this.announceTimer);
+    clearTimeout(this.resetTimer);
   }
 }

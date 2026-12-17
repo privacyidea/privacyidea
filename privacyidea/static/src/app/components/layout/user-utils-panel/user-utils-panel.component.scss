@@ -40,7 +40,9 @@ $font-size-default: 14px;
   // at the bar rather than reaching into the toolbar below.
   clip-path: inset(0 0 1px -40px);
   border-top-right-radius: var(--border-radius);
+  mask: var(--squircle-mask-top);
   border-top-left-radius: var(--border-radius);
+  mask: var(--squircle-mask-top);
 }
 
 // Unlike .utils-group above, this one is a card of its own on the self-service rail rather than a
@@ -63,6 +65,7 @@ $font-size-default: 14px;
   app-session-timer {
     flex-basis: 100%;
     width: 100%;
+    justify-content: center;
     text-align: center;
     white-space: nowrap;
   }

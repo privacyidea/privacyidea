@@ -170,7 +170,7 @@ describe("TokenDetailsComponent", () => {
     jest.spyOn(component["authService"], "actionAllowed").mockReturnValue(true);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('.details-card--description button[aria-label="Edit"]').click();
+    fixture.nativeElement.querySelector('.details-card--description button[aria-label="Edit Description"]').click();
     fixture.detectChanges();
 
     const textarea = fixture.nativeElement.querySelector(".details-card--description textarea");
@@ -503,7 +503,8 @@ describe("TokenDetailsComponent", () => {
       .mockImplementation((action) => action === "enable" || action === "disable");
     const activationButton = (): HTMLButtonElement | undefined =>
       Array.from(fixture.nativeElement.querySelectorAll(".header-status-actions button") as HTMLButtonElement[]).find(
-        (button) => button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
+        (button) =>
+          button.querySelector("mat-icon")?.textContent?.trim() === (component.tokenIsActive() ? "lock" : "play_circle")
       );
 
     // The mocked rights are no signal, so each step changes the state signal to re-render the header.
@@ -1037,7 +1038,10 @@ describe("TokenDetailsComponent", () => {
     const saveUserSpy = jest.spyOn(component, "saveUser").mockImplementation(() => undefined);
     component.isEditingUser.set(true);
 
-    component.infoChild = { canSave: signal(true), saveInfo: jest.fn() } as unknown as TokenDetailsComponent["infoChild"];
+    component.infoChild = {
+      canSave: signal(true),
+      saveInfo: jest.fn()
+    } as unknown as TokenDetailsComponent["infoChild"];
     component.isEditingInfo.set(true);
 
     await expect(component.saveAllInlineEdits()).resolves.toBe(true);

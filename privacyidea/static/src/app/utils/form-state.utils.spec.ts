@@ -261,7 +261,7 @@ describe("form-state.utils", () => {
     });
 
     describe("focusFirstInvalid", () => {
-      it("focusFirstInvalid focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
+      it("focuses the first invalid control in DOM order and skips valid and disabled ones", async () => {
         host.model.set({ first: "ok", second: "", third: "" });
         await touchAll(host.form);
         await render();
@@ -295,7 +295,7 @@ describe("form-state.utils", () => {
         }
       });
 
-      it("does not skip a control in a closed expansion panel, whose content is inert only until the panel opens", () => {
+      it("does not skip a control in a closed expansion panel, whose content is inert only until it opens", () => {
         const panel = document.createElement("div");
         panel.className = "mat-expansion-panel";
         panel.innerHTML =
@@ -376,7 +376,7 @@ describe("form-state.utils", () => {
         host.reveal(host.form);
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
-        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.", { persistent: false });
       });
 
       it("names both when an empty required field comes with a filled invalid one", () => {
@@ -384,7 +384,8 @@ describe("form-state.utils", () => {
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
         expect(notification.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
       });
 
@@ -392,7 +393,7 @@ describe("form-state.utils", () => {
         host.reveal(host.invalidOnlyForm);
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
-        expect(notification.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+        expect(notification.warning).toHaveBeenCalledWith("Please correct invalid entries.", { persistent: false });
       });
 
       it("shows the combined warning when the only target is a callback", () => {
@@ -400,7 +401,8 @@ describe("form-state.utils", () => {
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
         expect(notification.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
       });
 
@@ -409,7 +411,8 @@ describe("form-state.utils", () => {
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
         expect(notification.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
       });
 
@@ -418,7 +421,8 @@ describe("form-state.utils", () => {
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
         expect(notification.warning).toHaveBeenCalledWith(
-          "Please fill in all required fields or correct invalid entries."
+          "Please fill in all required fields or correct invalid entries.",
+          { persistent: false }
         );
       });
 
@@ -426,7 +430,7 @@ describe("form-state.utils", () => {
         host.reveal(host.form, jest.fn());
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
-        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+        expect(notification.warning).toHaveBeenCalledWith("Please fill in all required fields.", { persistent: false });
       });
 
       it("shows no warning when the warning is turned off", () => {
@@ -440,7 +444,7 @@ describe("form-state.utils", () => {
         host.revealCustom(host.form);
 
         expect(notification.warning).toHaveBeenCalledTimes(1);
-        expect(notification.warning).toHaveBeenCalledWith("Custom warning.");
+        expect(notification.warning).toHaveBeenCalledWith("Custom warning.", { persistent: false });
       });
     });
   });

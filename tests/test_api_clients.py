@@ -3,6 +3,7 @@ from unittest import mock
 from .base import MyApiTestCase, PWFILE
 
 from privacyidea.lib.clients import hash_api_key, create_client
+from privacyidea.lib.config import get_from_config, set_privacyidea_config, SYSCONF
 from privacyidea.lib.conditional_access.authentication_event_types import AuthEventType
 from privacyidea.lib.conditional_access.authentication_log import get_authentication_logs
 from privacyidea.lib.remembered_device import create_remembered_device, user_identity
@@ -10,6 +11,7 @@ from privacyidea.lib.policy import set_policy, delete_policy, SCOPE
 from privacyidea.lib.policies.actions import PolicyAction
 from privacyidea.lib.params import MAX_PAGE_SIZE
 from privacyidea.lib.realm import set_realm, delete_realm
+from privacyidea.lib.resolver import save_resolver, delete_resolver
 from privacyidea.lib.user import User
 from privacyidea.models import Client, RememberedDevice
 
@@ -524,6 +526,103 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
             res = self.app.full_dispatch_request()
             self.assertEqual(400, res.status_code, res)
 
+    def _list_client_devices_response(self, client_id, **params):
+        with self.app.test_request_context(f'/clients/{client_id}/remembered_devices', query_string=params,
+                                           method='GET', headers={'Authorization': self.at}):
+            return self.app.full_dispatch_request()
+
+    def _list_client_devices(self, client_id, **params):
+        res = self._list_client_devices_response(client_id, **params)
+        self.assertEqual(200, res.status_code, res.json)
+        return {entry["device_id"] for entry in res.json['result']['value']['devices']}
+
+    def test_01e_list_devices_username_filter(self):
+        set_realm("xcuserfilter", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "xcuserfilter")
+        client, _key = create_client("user filtered client", "privacyidea-cp")
+        self._device(client.id, "cornelius")
+        cornelius_other_realm = self._device(client.id, "cornelius", realm="xcuserfilter").device_id
+        self._device(client.id, "selfservice", realm="xcuserfilter")
+
+        self.assertSetEqual({cornelius_other_realm},
+                            self._list_client_devices(client.id, username="cornelius", realm="xcuserfilter"))
+        # A login that does not resolve, or a wildcard, matches no device instead of failing the request
+        self.assertSetEqual(set(), self._list_client_devices(client.id, username="nobody-has-this-login",
+                                                             realm="xcuserfilter"))
+        self.assertSetEqual(set(), self._list_client_devices(client.id, username="corn*", realm="xcuserfilter"))
+        # The login is only looked up in one realm
+        res = self._list_client_devices_response(client.id, username="cornelius")
+        self.assertEqual(400, res.status_code, res.json)
+        self.assertIn("A 'realm' is required when filtering by 'username'", res.json["result"]["error"]["message"])
+
+    def test_01f_list_devices_ip_address_and_user_agent_filter(self):
+        client, _key = create_client("ip filtered client", "privacyidea-cp")
+        office, _cookie = create_remembered_device(self.identity, client.id, ip_address="10.0.0.1",
+                                                   user_agent="Mozilla/5.0")
+        remote, _cookie = create_remembered_device(self.identity, client.id, ip_address="192.168.1.1",
+                                                   user_agent="curl/8.5")
+
+        self.assertSetEqual({office.device_id}, self._list_client_devices(client.id, ip_address="10.0.0.1"))
+        self.assertSetEqual({remote.device_id}, self._list_client_devices(client.id, user_agent="CURL*"))
+        self.assertSetEqual(set(), self._list_client_devices(client.id, ip_address="10.*", user_agent="curl*"))
+
+    def test_01g_list_devices_sorted(self):
+        client, _key = create_client("sorted client", "privacyidea-cp")
+        office, _cookie = create_remembered_device(self.identity, client.id, ip_address="10.0.0.1")
+        remote, _cookie = create_remembered_device(self.identity, client.id, ip_address="192.168.1.1")
+
+        for sort_dir, expected in [("asc", [office.device_id, remote.device_id]),
+                                   ("desc", [remote.device_id, office.device_id])]:
+            with self.subTest(sort_dir=sort_dir):
+                res = self._list_client_devices_response(client.id, sortby="ip_address", sortdir=sort_dir)
+                self.assertEqual(200, res.status_code, res.json)
+                self.assertListEqual(expected, [entry["device_id"]
+                                                for entry in res.json['result']['value']['devices']])
+
+    def test_01h_list_devices_refuses_an_unknown_sort_order(self):
+        client, _key = create_client("unsortable client", "privacyidea-cp")
+        # Also when the user does not resolve and no device is read
+        for params, message in [
+                ({"sortby": "user"}, "Remembered devices cannot be sorted by 'user'"),
+                ({"sortdir": "up"}, "The sort direction must be 'asc' or 'desc', not 'up'"),
+                ({"sortby": "user", "username": "nobody-has-this-login", "realm": self.realm1},
+                 "Remembered devices cannot be sorted by 'user'")]:
+            with self.subTest(params=params):
+                res = self._list_client_devices_response(client.id, **params)
+                self.assertEqual(400, res.status_code, res.json)
+                self.assertIn(message, res.json["result"]["error"]["message"])
+
+    def test_01i_list_devices_username_resolved_as_the_revoke_resolves_user(self):
+        # hans is in the realm's first resolver, hans@corp in the second, so the login names a different user depending
+        # on whether SplitAtSign splits off the realm
+        save_resolver({"resolver": "suffixres", "type": "passwdresolver",
+                       "fileName": "tests/testdata/passwd-login-with-realm-suffix"})
+        self.addCleanup(delete_resolver, "suffixres")
+        set_realm("corp", [{"name": self.resolvername1}, {"name": "suffixres"}])
+        self.addCleanup(delete_realm, "corp")
+        split_at_sign = get_from_config(SYSCONF.SPLITATSIGN, return_bool=True)
+        self.addCleanup(set_privacyidea_config, SYSCONF.SPLITATSIGN, split_at_sign)
+
+        def assert_list_and_revoke_act_on(owner: str, split: bool) -> None:
+            set_privacyidea_config(SYSCONF.SPLITATSIGN, split)
+            client, _key = create_client(f"split {split} client", "privacyidea-cp")
+            devices = {}
+            for login, resolver in [("hans", self.resolvername1), ("hans@corp", "suffixres")]:
+                identity = user_identity(User(login=login, realm="corp", resolver=resolver))
+                device, _cookie = create_remembered_device(identity, client.id)
+                devices[login] = device.device_id
+
+            self.assertSetEqual({devices[owner]},
+                                self._list_client_devices(client.id, username="hans@corp", realm="corp"))
+            res = self._revoke_all(client.id, user="hans@corp", realm="corp")
+            self.assertEqual(200, res.status_code, res.json)
+            remaining = {login for login, device_id in devices.items()
+                         if RememberedDevice.query.filter_by(device_id=device_id).first()}
+            self.assertSetEqual({"hans", "hans@corp"} - {owner}, remaining)
+
+        assert_list_and_revoke_act_on("hans", split=True)
+        assert_list_and_revoke_act_on("hans@corp", split=False)
+
     def test_02_revoke_device(self):
         client, _key = create_client("revoke client", "privacyidea-cp")
         device, _cookie = create_remembered_device(self.identity, client.id)
@@ -864,6 +963,22 @@ class APIClientRememberedDevicesTestCase(MyApiTestCase):
             self.assertNotIn(out_scope, listed)
         finally:
             delete_policy("clients_list_scoped")
+
+    def test_20a_username_filter_respects_admin_realm_scope(self):
+        set_realm("xcuserscope", [{"name": self.resolvername1}])
+        self.addCleanup(delete_realm, "xcuserscope")
+        client, _ = create_client("scoped user filter client", "privacyidea-cp")
+        in_scope = self._device(client.id, "cornelius", realm="xcuserscope").device_id
+        self._device(client.id, "cornelius", realm=self.realm1)
+        set_policy("clients_user_filter_scoped", scope=SCOPE.ADMIN,
+                   action=PolicyAction.REMEMBERED_DEVICE_LIST, realm="xcuserscope")
+        try:
+            self.assertSetEqual({in_scope}, self._list_client_devices(client.id, username="cornelius",
+                                                                      realm="xcuserscope"))
+            res = self._list_client_devices_response(client.id, username="cornelius", realm=self.realm1)
+            self.assertEqual(403, res.status_code, res.json)
+        finally:
+            delete_policy("clients_user_filter_scoped")
 
 
     def test_18_list_the_devices_of_a_user_across_clients(self):

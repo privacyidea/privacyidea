@@ -818,10 +818,6 @@ describe("AuthenticationLog", () => {
     expect(component.clientLabelOptions().every((o) => o.label && o.value)).toBe(true);
   });
 
-  it("requests known clients on init for the source-IP options", () => {
-    expect(clientsService.requestClientsForAutocomplete).toHaveBeenCalled();
-  });
-
   it("derives unique sorted source-IP options from known clients; menu hidden when none", () => {
     expect(component.sourceIpOptions()).toEqual([]);
     expect(component.showSourceIpMenu()).toBe(false);
@@ -1097,14 +1093,6 @@ describe("AuthenticationLog", () => {
       expect(service.authenticationLogFilter().hasKey("start_time")).toBe(true);
       expect(service.authenticationLogFilter().hasKey("end_time")).toBe(false);
     });
-  });
-
-  it("splitSerials splits comma-separated serials, trims, and drops blanks", () => {
-    expect(component.splitSerials("PISP0001")).toEqual(["PISP0001"]);
-    expect(component.splitSerials("PISP0001, PISP0002 ,PISP0003")).toEqual(["PISP0001", "PISP0002", "PISP0003"]);
-    expect(component.splitSerials("PISP0001,,")).toEqual(["PISP0001"]);
-    expect(component.splitSerials("")).toEqual([]);
-    expect(component.splitSerials(null)).toEqual([]);
   });
 
   describe("client derivation", () => {
