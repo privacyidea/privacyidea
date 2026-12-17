@@ -29,7 +29,7 @@ type Row = Record<string, unknown>;
 export type ListRows = Row[] | Record<string, unknown>;
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyzäöüßÄÖÜ0123456789";
-const WORDS = ["Prüfung", "Schlüssel", "token", "Größe", "überlang", "realm", "Zugriff", "Ausnahme", "Ölfeld", "login"];
+const WORDS = ["check", "secret", "token", "size", "overlong", "realm", "access", "exception", "policy", "login"];
 
 // A value of `length` characters without a space, different per row.
 export function longWord(i: number, length = 120): string {
@@ -42,7 +42,7 @@ export function longWord(i: number, length = 120): string {
 
 // A sentence of about `length` characters with spaces, different per row.
 export function longText(i: number, length = 120): string {
-  const words: string[] = [`Zeile ${i}:`];
+  const words: string[] = [`Row ${i}:`];
   for (let k = 0; words.join(" ").length < length; k++) {
     words.push(WORDS[(i + k * 3) % WORDS.length]);
   }
@@ -113,7 +113,7 @@ export function tokenRow(i: number): Row {
     tokentype: pick(i, TOKEN_TYPES),
     user_id: assigned ? String(1000 + (i % 30)) : "",
     user_realm: assigned ? "e2e-realm" : "",
-    username: assigned ? `benutzer-${i % 30}-${longWord(i, 40)}` : ""
+    username: assigned ? `user-${i % 30}-${longWord(i, 40)}` : ""
   };
 }
 
@@ -149,9 +149,9 @@ export function containerRow(i: number): Row {
     tokens: Array.from({ length: i % 4 }, (_, k) => ({ ...tokenRow(i + k), container_serial: containerSerial(i) })),
     type: pick(i, ["generic", "smartphone", "yubikey"]),
     users: user
-      ? [{ user_name: `benutzer-${i % 30}`, user_realm: "e2e-realm", user_resolver: "e2e-users", user_id: "1000" }]
+      ? [{ user_name: `user-${i % 30}`, user_realm: "e2e-realm", user_resolver: "e2e-users", user_id: "1000" }]
       : [],
-    user_name: user ? `benutzer-${i % 30}` : "",
+    user_name: user ? `user-${i % 30}` : "",
     user_realm: user ? "e2e-realm" : ""
   };
 }
@@ -181,7 +181,7 @@ export function auditRow(i: number): Row {
     success: i % 3 !== 0,
     thread_id: String(140000000 + i),
     token_type: pick(i, TOKEN_TYPES),
-    user: sometimes(i, `benutzer-${i % 30}`, ""),
+    user: sometimes(i, `user-${i % 30}`, ""),
     user_agent: sometimes(i, "privacyidea-cp", ""),
     user_agent_version: sometimes(i, "3.14", "")
   };
@@ -194,7 +194,7 @@ export function authenticationLogRow(i: number): Row {
     resolver: sometimes(i, "e2e-users", null),
     uid: sometimes(i, String(1000 + (i % 30)), null),
     realm: sometimes(i, "e2e-realm", null),
-    username: sometimes(i, `benutzer-${i % 30}-${longWord(i, 40)}`, null),
+    username: sometimes(i, `user-${i % 30}-${longWord(i, 40)}`, null),
     user_role: "user",
     event_type: pick(i, ["LOGIN_SUCCESS", "PASSWORD_FAIL", "PIN_FAIL", "CHALLENGE_TRIGGERED", "USER_UNKNOWN"]),
     reasons: i % 2 === 0 ? [] : [longText(i, 60), longWord(i, 60)],
@@ -222,7 +222,7 @@ export function lockedUserRow(i: number): Row {
     resolver: "e2e-users",
     uid: String(1000 + i),
     realm: "e2e-realm",
-    username: `benutzer-${i}-${longWord(i, 60)}`,
+    username: `user-${i}-${longWord(i, 60)}`,
     permanent,
     lock_expires_at: permanent ? null : date(i + 1),
     seconds_remaining: permanent ? null : 3600 + i,
@@ -280,7 +280,7 @@ export function resolversByName(n: number): Record<string, Row> {
 // PolicyDetail (services/policies/policies.service.ts), the rows of policy/.
 export function policyRow(i: number): Row {
   return {
-    action: { [longWord(i, 40)]: true, otppin: "userstore", [`hinweis_${i}`]: longText(i) },
+    action: { [longWord(i, 40)]: true, otppin: "userstore", [`note_${i}`]: longText(i) },
     active: i % 4 !== 3,
     adminrealm: sometimes(i, realms(i, 3), []),
     adminuser: [],
@@ -295,7 +295,7 @@ export function policyRow(i: number): Row {
     resolver: sometimes(i, ["e2e-users"], []),
     scope: pick(i, ["admin", "user", "authentication", "enrollment", "webui", "authorization"]),
     time: "",
-    user: sometimes(i, [`benutzer-${i % 30}`], []),
+    user: sometimes(i, [`user-${i % 30}`], []),
     user_agents: [],
     user_case_insensitive: false
   };
@@ -350,7 +350,7 @@ export function periodicTaskRow(i: number): Row {
     retry_if_failed: i % 2 === 0,
     last_update: date(i),
     ordering: i % 10,
-    options: { total_tokens: "True", [`hinweis_${i}`]: longText(i) },
+    options: { total_tokens: "True", [`note_${i}`]: longText(i) },
     last_runs: { [`node-${i % 3}`]: date(i) }
   };
 }
@@ -375,14 +375,14 @@ export function userRow(i: number): Row {
   return {
     description: i % 2 === 0 ? longWord(i) : sometimes(i, longText(i), ""),
     editable: false,
-    email: sometimes(i, `benutzer.${i}@${longWord(i, 40)}.example.com`, ""),
+    email: sometimes(i, `user.${i}@${longWord(i, 40)}.example.com`, ""),
     givenname: pick(i, ["Jürgen", "Ölaf", "Anna", "Zoë", ""]),
     mobile: sometimes(i, `+49 170 ${String(i).padStart(7, "0")}`, ""),
     phone: sometimes(i, `+49 30 ${String(i).padStart(7, "0")}`, ""),
     resolver: "e2e-users",
     surname: pick(i, ["Müller", "Groß", longWord(i, 60), ""]),
     userid: String(1000 + i),
-    username: `benutzer-${i}-${longWord(i, 40)}`
+    username: `user-${i}-${longWord(i, 40)}`
   };
 }
 
@@ -399,7 +399,7 @@ export function eventRow(i: number): Row {
     event: [pick(i, ["validate_check", "token_init", "auth"]), longWord(i, 40)],
     action: pick(i, ["sendmail", "delete", "set description"]),
     options: i % 5 === 4 ? null : { body: longText(i), subject: longWord(i, 80) },
-    conditions: { realm: realms(i, 5).join(","), [`hinweis_${i}`]: longWord(i, 60) }
+    conditions: { realm: realms(i, 5).join(","), [`note_${i}`]: longWord(i, 60) }
   };
 }
 
