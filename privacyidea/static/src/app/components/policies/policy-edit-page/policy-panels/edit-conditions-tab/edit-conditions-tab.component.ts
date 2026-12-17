@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { Component, inject, input, output } from "@angular/core";
+import { Component, computed, inject, input, output } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
 import { DocumentationService, DocumentationServiceInterface } from "@services/documentation/documentation.service";
 import { PolicyDetail, PolicyService, PolicyServiceInterface } from "@services/policies/policies.service";
@@ -47,10 +47,7 @@ export class EditConditionsTabComponent {
   readonly policy = input.required<PolicyDetail>();
   readonly policyEdit = output<Partial<PolicyDetail>>();
 
-  /** Not awaited: the promise of openDocumentationPage never settles, the page opens in a new tab on its own. */
-  openConditionChecksDocumentation(): void {
-    void this.documentationService.openDocumentationPage("policies/condition_checks.html");
-  }
+  readonly docsUrl = computed(() => this.documentationService.getVersionUrl("policies/condition_checks.html"));
 
   onPolicyEdit($event: Partial<PolicyDetail>): void {
     this.policyEdit.emit($event);

@@ -607,6 +607,12 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
     });
 
+    it("explains the section in general without pointing to the documentation", () => {
+      expect(hintOf("Section").text()).toBe(
+        "The kind of data that the condition reads. Not every request has this data. For example, a request that lists tokens has no single token."
+      );
+    });
+
     it("follows the selected section", async () => {
       setCondition({ section: "userinfo" });
       await flush();
@@ -617,12 +623,20 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
     });
 
-    it("explains the token type of an enrollment in the Request Data section", async () => {
+    it("explains the Request Data section without the token type", async () => {
       setCondition({ section: "Request Data" });
       await flush();
-      expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
-      expect(hintOf("Section").text()).toContain("hotp");
-      expect(hintOf("Section").text()).toContain("existing token");
+      expect(hintOf("Section").text()).toBe(
+        "A parameter as the client sent it. Changes by privacyIDEA, like the realm of a set_realm policy, are not visible. A client can send any value, so never use this section to grant a right."
+      );
+    });
+
+    it("explains how to compare numbers and yes-or-no values of a token", async () => {
+      setCondition({ section: "token" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(
+        "A value of the token of the request, like active or failcount. Compare numbers with Less than and Greater than. For yes-or-no values, yes is 1 and no is 0: active Less than 1 matches an inactive token."
+      );
     });
 
     it("follows the selected comparator and shares the text of a pair", async () => {
@@ -642,6 +656,28 @@ describe("EditAdditionalConditionsComponent", () => {
         expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["!date_within_last"]);
         expect(hintOf("Comparator").text()).toContain("Not within last is true");
       }
+    });
+
+    it("explains string_contains without the other comparators", async () => {
+      setCondition({ comparator: "string_contains" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(
+        "True if the value contains the text. Upper and lower case do not matter. If the value is not text, the request stops with an error."
+      );
+    });
+
+    it("spells out the time units for both within-last comparators", async () => {
+      for (const comparator of ["!date_within_last", "date_within_last"] as const) {
+        setCondition({ comparator });
+        await flush();
+        expect(hintOf("Comparator").text()).toBe(
+          "True if the date is in the time span before now, like 7d. The units are s (seconds), m (minutes), h (hours), d (days) and y (years). A date in the future is not in this time span, so Within last is false and Not within last is true."
+        );
+      }
+    });
+
+    it("explains the value without repeating that it is required", () => {
+      expect(hintOf("Value").text()).toBe("The text that the comparator compares with.");
     });
 
     it("falls back to the general text when the selection is cleared", async () => {

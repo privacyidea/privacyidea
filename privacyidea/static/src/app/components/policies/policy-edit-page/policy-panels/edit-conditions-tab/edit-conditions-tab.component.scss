@@ -22,17 +22,13 @@
 .conditions-intro {
   margin: 0 0 12px;
 
-  .text-link-button {
-    background: none;
-    border: none;
+  .conditions-docs-link {
     color: var(--mat-sys-primary);
-    cursor: pointer;
-    font: inherit;
     margin: 0 0 0 4px;
-    padding: 0;
     text-decoration: underline;
 
     mat-icon {
+      display: inline-flex;
       font-size: 1em;
       height: 1em;
       width: 1em;

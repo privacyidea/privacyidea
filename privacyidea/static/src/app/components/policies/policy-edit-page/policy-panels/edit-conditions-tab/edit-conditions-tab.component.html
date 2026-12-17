@@ -22,10 +22,11 @@
     active policy, the scopes admin and user allow everything. With any active policy, even one that does not match the
     request, an action needs a matching policy that allows it.</span
   >
-  <button
-    type="button"
-    class="text-link-button conditions-docs-link"
-    (click)="openConditionChecksDocumentation()">
+  <a
+    class="conditions-docs-link"
+    [href]="docsUrl()"
+    target="_blank"
+    rel="noopener">
     <span i18n="@@policy.whereConditionsAreChecked">Where Policy Conditions Are Checked</span>
     <mat-icon aria-hidden="true">open_in_new</mat-icon>
     <span
@@ -33,7 +34,7 @@
       i18n="@@common.opensInNewTab"
       >(opens in a new tab)</span
     >
-  </button>
+  </a>
 </p>
 
 <div class="conditions-grid">

@@ -104,7 +104,6 @@ $input-focus-outline: theme.$focus-outline;
 
 // Places the text directly below the label of the mat-checkbox above it: the label starts after the state layer of
 // the checkbox and the 4px padding of the label.
-.checkbox-hint.below-checkbox,
 .checkbox-error.below-checkbox {
   margin: 0;
   padding-left: calc(var(--mat-checkbox-state-layer-size, 40px) + 4px);

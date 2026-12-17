@@ -17,6 +17,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import * as fs from "fs";
+import * as path from "path";
 import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
@@ -94,7 +96,7 @@ describe("EditConditionsTabComponent", () => {
 
   describe("general rules", () => {
     const link = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(".conditions-docs-link")!;
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(".conditions-docs-link")!;
 
     it("states the general rules at the top", () => {
       const text = (fixture.nativeElement as HTMLElement).querySelector(".conditions-intro")!.textContent;
@@ -111,10 +113,23 @@ describe("EditConditionsTabComponent", () => {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
     });
 
-    it("opens the documentation page of the condition checks", () => {
+    it("links to the documentation page of the condition checks", () => {
       const docs = TestBed.inject(DocumentationService) as unknown as MockDocumentationService;
-      link().click();
-      expect(docs.openDocumentationPage).toHaveBeenCalledWith("policies/condition_checks.html");
+      const anchor = link();
+      expect(anchor.tagName).toBe("A");
+      expect(anchor.getAttribute("href")).toBe("https://example.com/versioned-docs/");
+      expect(anchor.getAttribute("target")).toBe("_blank");
+      expect(anchor.getAttribute("rel")).toBe("noopener");
+      expect(docs.getVersionUrl).toHaveBeenCalledWith("policies/condition_checks.html");
+      expect(docs.openDocumentationPage).not.toHaveBeenCalled();
+      expect(anchor.textContent).toContain("(opens in a new tab)");
+      expect(anchor.querySelector("mat-icon")!.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("keeps the icon of the documentation link in the text line", () => {
+      const scss = fs.readFileSync(path.resolve(__dirname, "edit-conditions-tab.component.scss"), "utf8");
+      const iconRule = scss.match(/mat-icon\s*\{([^}]*)\}/)![1];
+      expect(iconRule).toMatch(/display:\s*inline-flex/);
     });
   });
 

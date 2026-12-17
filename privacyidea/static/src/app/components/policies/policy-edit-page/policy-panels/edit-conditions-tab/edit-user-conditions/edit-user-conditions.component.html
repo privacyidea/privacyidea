@@ -53,34 +53,25 @@
         [checked]="checkAllResolvers()"
         [disabled]="selectedResolvers().length === 0 && !checkAllResolvers()"
         (change)="toggleCheckAllResolvers()"
-        aria-describedby="check-all-resolvers-description"
+        [aria-describedby]="checkAllResolversWithoutResolver() ? 'check-all-resolvers-description' : ''"
         color="primary">
         <span i18n="@@policy.checkAllResolvers">Check all possible resolvers of a user</span>
       </mat-checkbox>
       <app-info-hint
         fieldLabel="Check all possible resolvers of a user"
         i18n-fieldLabel="@@policy.checkAllResolvers"
-        text="An empty user, like an action on a token without an owner, does not match a policy with this option. A request without any user, like the WebUI start page, does not check it."
+        text="Also matches users who are contained in one of the selected resolvers, but were found in another resolver of the realm. Select a resolver to use this option. An empty user, like an action on a token without an owner, does not match a policy with this option. A request without any user, like the WebUI start page, does not check it."
         i18n-text="@@policy.conditionInfo.checkAllResolvers" />
     </div>
-    <p
-      id="check-all-resolvers-description"
-      class="below-checkbox"
-      [class.checkbox-error]="checkAllResolversWithoutResolver()"
-      [class.checkbox-hint]="!checkAllResolversWithoutResolver()">
-      @if (checkAllResolversWithoutResolver()) {
+    @if (checkAllResolversWithoutResolver()) {
+      <p
+        id="check-all-resolvers-description"
+        class="below-checkbox checkbox-error">
         <span i18n="@@policy.checkAllResolversWithoutResolver"
           >Without a resolver, a policy with this option matches no user. Select a resolver or clear this option.</span
         >
-      } @else if (selectedResolvers().length > 0) {
-        <span i18n="@@policy.checkAllResolversDescription"
-          >Also match users who are contained in one of the selected resolvers, but were found in another resolver of
-          the realm.</span
-        >
-      } @else {
-        <span i18n="@@policy.checkAllResolversNeedsResolver">Select a resolver to use this option.</span>
-      }
-    </p>
+      </p>
+    }
   </div>
 
   <app-chip-list-input
@@ -89,7 +80,7 @@
     i18n-label="@@policy.addUser"
     gridLabel="Users"
     i18n-gridLabel="@@policy.usersGrid"
-    infoText="The login name of the request's user, never the administrator. A leading ! or - excludes exactly that name, without a regular expression. Other values are regular expressions for the whole name: corn.* matches cornelius, corn* does not. Group alternatives, like (a|b). Case insensitive ignores upper and lower case."
+    infoText="The login name of the user of the request, never the administrator. privacyIDEA compares the first login name that the resolver returns, also if the user logs in with another one, like the email address. Each value is a regular expression that must match the whole name: corn.* matches cornelius, corn* does not. A value with a leading ! or - excludes exactly this name, without a regular expression."
     i18n-infoText="@@policy.conditionInfo.addUser"
     [values]="selectedUsers()"
     (valuesChange)="emitEdits({ user: $event })">
