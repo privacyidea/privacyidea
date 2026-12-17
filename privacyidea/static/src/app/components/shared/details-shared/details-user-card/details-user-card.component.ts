@@ -42,10 +42,11 @@ import { DetailsCardComponent } from "@components/shared/details-shared/details-
 import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
 import { TruncationTooltipDirective } from "@components/shared/directives/truncation-tooltip.directive";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
-import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
+import { RouterLink } from "@angular/router";
+import { ROUTE_PATHS } from "@app/route_paths";
 
 // The User card of the token and container details. It shows the owner, or that there is none with the action to
 // choose one; the page sends the assign and unassign requests, so the card works for any object a user can own.
@@ -53,6 +54,7 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
   selector: "app-details-user-card",
   standalone: true,
   imports: [
+    RouterLink,
     AutofocusDirective,
     ClearableInputComponent,
     CopyableComponent,
@@ -73,9 +75,9 @@ import { UserService, UserServiceInterface } from "@services/user/user.service";
   styleUrl: "./details-user-card.component.scss"
 })
 export class DetailsUserCardComponent {
+  protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly userService: UserServiceInterface = inject(UserService);
-  protected readonly contentService: ContentServiceInterface = inject(ContentService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
   private readonly injector = inject(Injector);
   private readonly userTrigger = viewChild(MatAutocompleteTrigger);

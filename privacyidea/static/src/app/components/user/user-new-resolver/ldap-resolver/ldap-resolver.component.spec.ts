@@ -219,7 +219,12 @@ describe("LdapResolverComponent", () => {
     );
 
     it("should show an error under an empty group field once it was touched", () => {
-      componentRef.setInput("data", { ...userSearch, ...groupSearch, group_name_attribute: "", recursive_group_search: true });
+      componentRef.setInput("data", {
+        ...userSearch,
+        ...groupSearch,
+        group_name_attribute: "",
+        recursive_group_search: true
+      });
       fixture.detectChanges();
 
       const input: HTMLInputElement = fixture.nativeElement.querySelector("input[placeholder='distinguishedName']");

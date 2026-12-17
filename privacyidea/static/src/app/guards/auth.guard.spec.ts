@@ -156,7 +156,7 @@ describe("AuthGuard class", () => {
     expect(notificationService.warning).toHaveBeenNthCalledWith(2, "Navigation blocked by AuthGuard!");
   });
 
-  it("does not show snackbar if router.navigate never resolves (simulates failure without unhandled rejection)", async () => {
+  it("shows no snackbar if router.navigate never resolves (failure without unhandled rejection)", async () => {
     authService.isAuthenticated.set(false);
 
     (routerMock.navigate as jest.Mock).mockImplementationOnce(() => new Promise<boolean>(() => undefined));

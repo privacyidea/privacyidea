@@ -147,10 +147,6 @@ export class ServiceIdsComponent {
     this.router.navigateByUrl(ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_NEW);
   }
 
-  onEditServiceId(serviceId: ServiceId): void {
-    this.router.navigate([ROUTE_PATHS.EXTERNAL_SERVICES_SERVICE_IDS_DETAILS, serviceId.servicename]);
-  }
-
   deleteSelected(): void {
     const selected = this.selector.selectedRows();
     if (selected.length === 0) {

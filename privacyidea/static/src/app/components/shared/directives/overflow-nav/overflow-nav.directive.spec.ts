@@ -17,8 +17,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { Component, ElementRef, ViewChild } from "@angular/core";
-import { TestBed } from "@angular/core/testing";
-import { OverflowNavDirective } from "./overflow-nav.directive";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
+import { OverflowNavDirective, OverflowNavItem } from "./overflow-nav.directive";
 import { MatIcon } from "@angular/material/icon";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -89,6 +90,9 @@ interface OverflowNavTestHost {
         id="btn4">
         <mat-icon class="mat-icon material-icons">settings</mat-icon><span>Config</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
       <button
         class="nav-button"
@@ -102,29 +106,6 @@ class TestHostComponent {
   @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
 }
 
-// A table's action row: the "More" button takes the actions trigger's menu icon and wrench badge.
-@Component({
-  standalone: true,
-  imports: [OverflowNavDirective],
-  template: `
-    <nav
-      #nav
-      appOverflowNav
-      overflowNavIcon="menu"
-      overflowNavBadgeIcon="build">
-      <button
-        class="nav-button"
-        id="btn1">
-        <span>Create</span>
-      </button>
-      <div class="spacer"></div>
-    </nav>
-  `
-})
-class ActionRowHostComponent {
-  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
-}
-
 @Component({
   standalone: true,
   imports: [OverflowNavDirective],
@@ -132,6 +113,9 @@ class ActionRowHostComponent {
     <nav
       #nav
       appOverflowNav>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
@@ -162,6 +146,9 @@ class EmptyHostComponent {
         id="btn3">
         <span>Users</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
@@ -187,6 +174,9 @@ class ActiveHostComponent {
         id="btn2">
         <span>Tokens</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
     </nav>
   `
 })
@@ -227,6 +217,9 @@ class NoSpacerHostComponent {
         id="btn5">
         <span>Events</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
@@ -268,6 +261,9 @@ class OverflowChildHostComponent {
         id="btn5">
         <span>Events</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
@@ -310,6 +306,9 @@ class FirstActiveOverflowChildHostComponent {
         id="btn3">
         <span>Action3</span>
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
@@ -338,11 +337,236 @@ class PinnedHostComponent {
         id="direct-text-btn">
         Direct Text
       </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more></div>
       <div class="spacer"></div>
     </nav>
   `
 })
 class MaterialButtonHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
+// A toolbar whose links sit in their own item wrapper, between a leading block and a trailing block.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      #nav
+      appOverflowNav>
+      <div
+        class="leading-block"
+        id="leading">
+        Leading notes
+      </div>
+      <nav
+        class="sub-nav"
+        data-overflow-items
+        aria-label="Orchard">
+        <a
+          class="nav-button"
+          id="link-apple"
+          href="#apple">
+          <span>Apple</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-birch"
+          href="#birch">
+          <span>Birch</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-cedar"
+          href="#cedar">
+          <span>Cedar</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-damson"
+          href="#damson">
+          <span>Damson</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-elder"
+          href="#elder">
+          <span>Elder</span>
+        </a>
+        <div
+          class="overflow-more-btn"
+          data-overflow-more></div>
+      </nav>
+      <span class="spacer"></span>
+      <span
+        class="trailing-block"
+        id="trailing">
+        Build 7.3.1
+      </span>
+    </div>
+  `
+})
+class ItemWrapperHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
+// The item wrapper toolbar with one more block between the wrapper and the spacer, like the dashboard's edit buttons
+// after its sub-navigation.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      #nav
+      appOverflowNav>
+      <div
+        class="leading-block"
+        id="leading">
+        Leading notes
+      </div>
+      <nav
+        class="sub-nav"
+        data-overflow-items
+        aria-label="Orchard">
+        <a
+          class="nav-button"
+          id="link-apple"
+          href="#apple">
+          <span>Apple</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-birch"
+          href="#birch">
+          <span>Birch</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-cedar"
+          href="#cedar">
+          <span>Cedar</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-damson"
+          href="#damson">
+          <span>Damson</span>
+        </a>
+        <a
+          class="nav-button"
+          id="link-elder"
+          href="#elder">
+          <span>Elder</span>
+        </a>
+        <div
+          class="overflow-more-btn"
+          data-overflow-more></div>
+      </nav>
+      <div id="between"></div>
+      <span class="spacer"></span>
+      <span
+        class="trailing-block"
+        id="trailing">
+        Build 7.3.1
+      </span>
+    </div>
+  `
+})
+class ItemWrapperWithBlockAfterHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+}
+
+// A flat row whose host gives its own More trigger, a direct child marked data-overflow-more before the spacer, and
+// whose originals carry what the menu shows of them: an icon, the current page, a disabled state.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective, MatIcon],
+  template: `
+    <nav
+      #nav
+      appOverflowNav
+      #ov="appOverflowNav">
+      <button
+        class="nav-button"
+        id="btn1">
+        <mat-icon class="mat-icon material-icons">home</mat-icon><span>Home</span>
+      </button>
+      <a
+        class="nav-button sub-nav-active"
+        id="btn2"
+        href="#tokens"
+        aria-current="page">
+        <mat-icon class="mat-icon material-icons">list</mat-icon><span>Tokens</span>
+      </a>
+      <button
+        class="nav-button"
+        id="btn3">
+        <mat-icon class="mat-icon mdi--github"></mat-icon><span>Users</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn4">
+        <span>Config</span>
+      </button>
+      <div
+        id="more"
+        data-overflow-more>
+        More
+      </div>
+      <div class="spacer"></div>
+      <button
+        class="nav-button"
+        id="right1">
+        <span>Profile</span>
+      </button>
+    </nav>
+  `
+})
+class OwnTriggerHostComponent {
+  @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
+  @ViewChild(OverflowNavDirective) overflowNav!: OverflowNavDirective;
+}
+
+// A flat row whose trigger holds a real button, as app-overflow-more-menu does, for where the focus goes.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <nav
+      #nav
+      appOverflowNav>
+      <button
+        class="nav-button"
+        id="btn1">
+        <span>Home</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn2">
+        <span>Tokens</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn3">
+        <span>Users</span>
+      </button>
+      <button
+        class="nav-button"
+        id="btn4">
+        <span>Config</span>
+      </button>
+      <div
+        class="overflow-more-btn"
+        data-overflow-more>
+        <button id="moreButton">More</button>
+      </div>
+      <div class="spacer"></div>
+    </nav>
+  `
+})
+class FocusedItemHostComponent {
   @ViewChild("nav", { read: ElementRef }) navRef!: ElementRef<HTMLElement>;
 }
 
@@ -355,9 +579,15 @@ describe("OverflowNavDirective", () => {
     restoreGetComputedStyle();
   });
 
-  afterEach(() => {
-    document.querySelectorAll(".overflow-dropdown").forEach((el) => el.remove());
-  });
+  // The directive of a host, whose hiddenItems() the host's More menu shows.
+  function overflowNavOf(fixture: ComponentFixture<unknown>): OverflowNavDirective {
+    return fixture.debugElement.query(By.directive(OverflowNavDirective)).injector.get(OverflowNavDirective);
+  }
+
+  const hiddenLabels = (fixture: ComponentFixture<unknown>) =>
+    overflowNavOf(fixture)
+      .hiddenItems()
+      .map((item) => item.label);
 
   function setUpWidths(container: HTMLElement, containerWidth: number, buttonWidth: number): void {
     mockClientWidth(container, containerWidth);
@@ -389,83 +619,6 @@ describe("OverflowNavDirective", () => {
     return { fixture, navEl };
   }
 
-  describe("with a custom icon and badge", () => {
-    beforeEach(async () => {
-      await TestBed.configureTestingModule({
-        imports: [ActionRowHostComponent]
-      }).compileComponents();
-    });
-
-    it("shows the given icon with the given badge on the more button", async () => {
-      const { navEl, fixture } = await setup(ActionRowHostComponent, 2000, 100);
-      const icons = Array.from(navEl.querySelectorAll(".overflow-more-btn .icon-badge mat-icon"));
-      expect(icons.map((icon) => icon.textContent)).toEqual(["menu", "build"]);
-      expect(icons[1].classList).toContain("icon-badge-overlay");
-      expect(icons[1].classList).toContain("icon-badge-corner");
-      fixture.destroy();
-    });
-  });
-
-  describe("creation", () => {
-    beforeEach(async () => {
-      await TestBed.configureTestingModule({
-        imports: [TestHostComponent]
-      }).compileComponents();
-    });
-
-    it("should create a more button inside the container", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      expect(navEl.querySelector(".overflow-more-btn")).toBeTruthy();
-      fixture.destroy();
-    });
-
-    it("should create a dropdown container in the document body", async () => {
-      const { fixture } = await setup(TestHostComponent, 2000, 100);
-      expect(document.querySelector(".overflow-dropdown")).toBeTruthy();
-      fixture.destroy();
-    });
-
-    it("should insert more button before the spacer", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      const spacer = navEl.querySelector(".spacer") as HTMLElement;
-      expect(moreBtn.compareDocumentPosition(spacer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      fixture.destroy();
-    });
-
-    it("should have the correct classes on more button", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      expect(moreBtn.classList.contains("nav-button")).toBe(true);
-      expect(moreBtn.classList.contains("mdc-button")).toBe(true);
-      expect(moreBtn.classList.contains("mat-mdc-button")).toBe(true);
-      expect(moreBtn.getAttribute("type")).toBe("button");
-      fixture.destroy();
-    });
-
-    it("should contain an icon with more_horiz text", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      const icon = navEl.querySelector(".overflow-more-btn mat-icon");
-      expect(icon).toBeTruthy();
-      expect(icon!.textContent).toBe("more_horiz");
-      fixture.destroy();
-    });
-
-    it("should not badge the default icon", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      expect(navEl.querySelector(".overflow-more-btn .icon-badge")).toBeNull();
-      fixture.destroy();
-    });
-
-    it("should contain a label span with 'More' text", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 2000, 100);
-      const span = navEl.querySelector(".overflow-more-btn span");
-      expect(span).toBeTruthy();
-      expect(span!.textContent).toBe("More");
-      fixture.destroy();
-    });
-  });
-
   describe("no spacer", () => {
     beforeEach(async () => {
       await TestBed.configureTestingModule({
@@ -473,10 +626,12 @@ describe("OverflowNavDirective", () => {
       }).compileComponents();
     });
 
-    it("should append more button at end when no spacer", async () => {
-      const { navEl, fixture } = await setup(NoSpacerHostComponent, 2000, 100);
+    it("shows the trigger at the end of a row without spacer once items fold away", async () => {
+      const { navEl, fixture } = await setup(NoSpacerHostComponent, 100, 100);
       const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
       expect(navEl.lastElementChild).toBe(moreBtn);
+      expect(moreBtn.classList.contains("overflow-more-hidden")).toBe(false);
+      expect(hiddenLabels(fixture).length).toBeGreaterThan(0);
       fixture.destroy();
     });
   });
@@ -515,13 +670,9 @@ describe("OverflowNavDirective", () => {
       fixture.destroy();
     });
 
-    it("should not include buttons after spacer in overflow menu", async () => {
-      const { fixture } = await setup(TestHostComponent, 100, 100);
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const menuTexts = Array.from(dropdown.querySelectorAll(".overflow-menu-item")).map((el) =>
-        el.textContent?.trim()
-      );
-      expect(menuTexts).not.toContain("Profile");
+    it("should not include buttons after spacer in the hidden items", async () => {
+      const { fixture } = await setup(TestHostComponent, 200, 100);
+      expect(hiddenLabels(fixture)).not.toContain("Profile");
       fixture.destroy();
     });
   });
@@ -557,155 +708,72 @@ describe("OverflowNavDirective", () => {
     });
   });
 
-  describe("dropdown menu", () => {
+  describe("hidden items", () => {
     beforeEach(async () => {
       await TestBed.configureTestingModule({
         imports: [TestHostComponent]
       }).compileComponents();
     });
 
-    it("should populate dropdown with hidden button labels", async () => {
+    it("should list the hidden buttons by their labels", async () => {
       const { fixture } = await setup(TestHostComponent, 200, 100);
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const items = dropdown.querySelectorAll(".overflow-menu-item");
-      expect(items.length).toBeGreaterThan(0);
-      items.forEach((item) => {
-        const span = item.querySelector("span");
-        expect(span).toBeTruthy();
-        expect(span!.textContent!.trim().length).toBeGreaterThan(0);
-      });
+      expect(hiddenLabels(fixture)).toEqual(["Home", "Tokens", "Users", "Config"]);
       fixture.destroy();
     });
 
-    it("should copy icons to menu items", async () => {
+    it("should take the icon of each hidden button", async () => {
       const { fixture } = await setup(TestHostComponent, 200, 100);
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const items = dropdown.querySelectorAll(".overflow-menu-item");
-      items.forEach((item) => {
-        const icon = item.querySelector("mat-icon");
-        expect(icon).toBeTruthy();
-        expect(icon!.classList.contains("mat-icon")).toBe(true);
-        expect(icon!.classList.contains("material-icons")).toBe(true);
-      });
-      fixture.destroy();
-    });
-
-    it("should open dropdown on more button click", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.click();
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.display).toBe("block");
-      fixture.destroy();
-    });
-
-    it("should close dropdown on second click (toggle)", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.click();
-      moreBtn.click();
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.display).toBe("none");
-      fixture.destroy();
-    });
-
-    it("should close dropdown on document click", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.click();
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.display).toBe("block");
-      document.dispatchEvent(new Event("click"));
-      expect(dropdown.style.display).toBe("none");
-      fixture.destroy();
-    });
-
-    it("should trigger original button click when menu item is clicked", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const hiddenBtn = navEl.querySelector(".sub-overflow-hidden") as HTMLElement;
-      expect(hiddenBtn).toBeTruthy();
-
-      const clickSpy = jest.fn();
-      hiddenBtn.addEventListener("click", clickSpy);
-
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.click();
-
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const firstItem = dropdown.querySelector(".overflow-menu-item") as HTMLElement;
-      firstItem.click();
-
-      expect(clickSpy).toHaveBeenCalled();
-      expect(dropdown.style.display).toBe("none");
-      fixture.destroy();
-    });
-
-    it("should open dropdown on Enter key", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.display).toBe("block");
-      fixture.destroy();
-    });
-
-    it("should open dropdown on Space key", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.display).toBe("block");
+      const icons = overflowNavOf(fixture)
+        .hiddenItems()
+        .map((item) => item.icon);
+      expect(icons).toEqual(["home", "list", "people", "settings"]);
       fixture.destroy();
     });
   });
 
-  describe("dropdown positioning", () => {
-    beforeEach(async () => {
-      await TestBed.configureTestingModule({
-        imports: [TestHostComponent]
-      }).compileComponents();
-    });
-
-    it("should position dropdown below the more button", async () => {
-      const { navEl, fixture } = await setup(TestHostComponent, 200, 100);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      jest.spyOn(moreBtn, "getBoundingClientRect").mockReturnValue({
-        top: 50,
-        bottom: 90,
-        left: 100,
-        right: 180,
-        width: 80,
-        height: 40,
-        x: 100,
-        y: 50,
-        toJSON: () => ({})
-      });
-
-      moreBtn.click();
-
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      expect(dropdown.style.position).toBe("fixed");
-      expect(dropdown.style.top).toBe("94px");
-      expect(dropdown.style.left).toBe("100px");
-      fixture.destroy();
-    });
-  });
-
-  describe("active items in dropdown", () => {
+  describe("active items in the hidden items", () => {
     beforeEach(async () => {
       await TestBed.configureTestingModule({
         imports: [ActiveHostComponent]
       }).compileComponents();
     });
 
-    it("should mark active items in dropdown with overflow-menu-item-active", async () => {
+    it("should mark the hidden item of an active button as active", async () => {
       const { navEl, fixture } = await setup(ActiveHostComponent, 100, 100);
       const btn2 = navEl.querySelector("#btn2") as HTMLElement;
       if (btn2.classList.contains("sub-overflow-hidden")) {
-        const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-        const activeItems = dropdown.querySelectorAll(".overflow-menu-item-active");
-        expect(activeItems.length).toBe(1);
+        const active = overflowNavOf(fixture)
+          .hiddenItems()
+          .filter((item) => item.active);
+        expect(active.map((item) => item.element)).toEqual([btn2]);
       }
+      fixture.destroy();
+    });
+  });
+
+  describe("menu copy of the current page's item", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ActiveHostComponent]
+      }).compileComponents();
+    });
+
+    it("carries aria-current like the item it stands in for", async () => {
+      const { navEl, fixture } = await setup(ActiveHostComponent, 2000, 100);
+      const active = navEl.querySelector("#btn2") as HTMLElement;
+      active.setAttribute("aria-current", "page");
+      const directive = fixture.debugElement
+        .query(By.directive(OverflowNavDirective))
+        .injector.get(OverflowNavDirective);
+
+      const toItem = (btn: HTMLElement) =>
+        (directive as unknown as { toItem(btn: HTMLElement): OverflowNavItem }).toItem(btn);
+
+      expect(toItem(active).ariaCurrent).toBe("page");
+      expect(toItem(navEl.querySelector("#btn1") as HTMLElement).ariaCurrent).toBeNull();
+      // An active item without its own aria-current still marks the current page.
+      active.removeAttribute("aria-current");
+      expect(toItem(active).ariaCurrent).toBe("page");
       fixture.destroy();
     });
   });
@@ -717,7 +785,7 @@ describe("OverflowNavDirective", () => {
       }).compileComponents();
     });
 
-    it("should copy ms-- and mdi-- classes to menu item icons", async () => {
+    it("should take the ms-- and mdi-- classes of a hidden button's icon", async () => {
       const fixture = TestBed.createComponent(TestHostComponent);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -732,14 +800,11 @@ describe("OverflowNavDirective", () => {
       fixture.detectChanges();
 
       const btn1 = navEl.querySelector("#btn1") as HTMLElement;
-      if (btn1.classList.contains("sub-overflow-hidden")) {
-        const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-        const menuIcons = Array.from(dropdown.querySelectorAll("mat-icon"));
-        const matchingIcon = menuIcons.find(
-          (icon) => icon.classList.contains("ms--custom-icon") && icon.classList.contains("mdi--other")
-        );
-        expect(matchingIcon).toBeTruthy();
-      }
+      expect(btn1.classList.contains("sub-overflow-hidden")).toBe(true);
+      const item = overflowNavOf(fixture)
+        .hiddenItems()
+        .find((hidden) => hidden.element === btn1);
+      expect(item?.iconClasses).toEqual(["ms--custom-icon", "mdi--other"]);
       fixture.destroy();
     });
   });
@@ -767,11 +832,9 @@ describe("OverflowNavDirective", () => {
       await waitForInit();
       fixture.detectChanges();
 
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const items = dropdown.querySelectorAll(".overflow-menu-item");
-      items.forEach((item) => {
-        expect(item.textContent).not.toContain("IGNORE");
-      });
+      const labels = hiddenLabels(fixture);
+      expect(labels.length).toBeGreaterThan(0);
+      labels.forEach((label) => expect(label).not.toContain("IGNORE"));
       fixture.destroy();
     });
   });
@@ -781,13 +844,6 @@ describe("OverflowNavDirective", () => {
       await TestBed.configureTestingModule({
         imports: [TestHostComponent]
       }).compileComponents();
-    });
-
-    it("should remove dropdown from body on destroy", async () => {
-      const { fixture } = await setup(TestHostComponent, 2000, 100);
-      expect(document.querySelector(".overflow-dropdown")).toBeTruthy();
-      fixture.destroy();
-      expect(document.querySelector(".overflow-dropdown")).toBeFalsy();
     });
 
     it("should not throw on destroy", async () => {
@@ -848,16 +904,11 @@ describe("OverflowNavDirective", () => {
       fixture.destroy();
     });
 
-    it("should include non-pinned hidden buttons in the overflow menu", async () => {
-      const { navEl, fixture } = await setup(PinnedHostComponent, 300, 60);
-      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
-      moreBtn.click();
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const menuTexts = Array.from(dropdown.querySelectorAll(".overflow-menu-item")).map((el) =>
-        el.textContent?.trim()
-      );
-      expect(menuTexts).not.toContain("Primary");
-      expect(menuTexts).not.toContain("Filter");
+    it("should list only non-pinned buttons in the hidden items", async () => {
+      const { fixture } = await setup(PinnedHostComponent, 300, 60);
+      const labels = hiddenLabels(fixture);
+      expect(labels).not.toContain("Primary");
+      expect(labels).not.toContain("Filter");
       fixture.destroy();
     });
   });
@@ -871,22 +922,17 @@ describe("OverflowNavDirective", () => {
 
     it("should extract text from mdc-button__label excluding mat-icon content", async () => {
       const { fixture } = await setup(MaterialButtonHostComponent, 100, 100);
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const items = Array.from(dropdown.querySelectorAll(".overflow-menu-item"));
-      const mdcItem = items.find((item) => item.querySelector("span")?.textContent?.includes("Delete"));
-      if (mdcItem) {
-        const labelSpan = mdcItem.querySelector("span");
-        expect(labelSpan?.textContent?.trim()).toBe("Delete");
+      const labels = hiddenLabels(fixture);
+      const mdcLabel = labels.find((label) => label.includes("Delete"));
+      if (mdcLabel) {
+        expect(mdcLabel).toBe("Delete");
       }
       fixture.destroy();
     });
 
     it("should extract direct text nodes from buttons without spans", async () => {
       const { fixture } = await setup(MaterialButtonHostComponent, 100, 100);
-      const dropdown = document.querySelector(".overflow-dropdown") as HTMLElement;
-      const items = Array.from(dropdown.querySelectorAll(".overflow-menu-item"));
-      const directTextItem = items.find((item) => item.querySelector("span")?.textContent?.includes("Direct Text"));
-      expect(directTextItem).toBeTruthy();
+      expect(hiddenLabels(fixture).some((label) => label.includes("Direct Text"))).toBe(true);
       fixture.destroy();
     });
   });
@@ -904,5 +950,431 @@ describe("OverflowNavDirective", () => {
       expect(activeChild.classList.contains("sub-overflow-hidden")).toBe(false);
       fixture.destroy();
     });
+  });
+
+  describe("links inside an item wrapper", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ItemWrapperHostComponent]
+      }).compileComponents();
+    });
+
+    // 700 wide: 16 + leading 100 + 8 on the left, 16 + trailing 50 + 8 on the right and 40 extra leave 462 for the
+    // links. Five links of 100 need 532, so with the 80 wide More button three links stay and two fold away. If the
+    // wrapper itself (532 wide) counted as reserved width on the left, no link would stay.
+    async function setUpWrapper() {
+      const fixture = TestBed.createComponent(ItemWrapperHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const navEl = fixture.componentInstance.navRef.nativeElement;
+      setUpWidths(navEl, 700, 100);
+      mockElementWidth(navEl.querySelector("#leading") as HTMLElement, 100);
+      mockElementWidth(navEl.querySelector("#trailing") as HTMLElement, 50);
+      mockElementWidth(navEl.querySelector("nav.sub-nav") as HTMLElement, 532);
+      await waitForInit();
+      fixture.detectChanges();
+      return { fixture, navEl, wrapper: navEl.querySelector("nav.sub-nav") as HTMLElement };
+    }
+
+    it("folds the links that do not fit into the More menu and keeps the ones that fit", async () => {
+      const { fixture, navEl } = await setUpWrapper();
+      const hiddenIds = Array.from(navEl.querySelectorAll(".sub-overflow-hidden")).map((el) => el.id);
+      expect(hiddenIds).toEqual(["link-damson", "link-elder"]);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(moreBtn.classList.contains("overflow-more-hidden")).toBe(false);
+      fixture.destroy();
+    });
+
+    it("lists only the folded links, nothing from outside the wrapper", async () => {
+      const { fixture } = await setUpWrapper();
+      expect(hiddenLabels(fixture)).toEqual(["Damson", "Elder"]);
+      fixture.destroy();
+    });
+  });
+
+  describe("a block between the item wrapper and the spacer", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [ItemWrapperWithBlockAfterHostComponent]
+      }).compileComponents();
+    });
+
+    // As in "links inside an item wrapper", plus a 200 wide block after the wrapper: 700 - 124 on the left - 74 on the
+    // right - 40 extra - 208 for the block - 80 for the More button leave 174, so only Apple (108) stays.
+    it("counts an element between the item wrapper and the spacer as reserved width", async () => {
+      const fixture = TestBed.createComponent(ItemWrapperWithBlockAfterHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const navEl = fixture.componentInstance.navRef.nativeElement;
+      setUpWidths(navEl, 700, 100);
+      mockElementWidth(navEl.querySelector("#leading") as HTMLElement, 100);
+      mockElementWidth(navEl.querySelector("#trailing") as HTMLElement, 50);
+      mockElementWidth(navEl.querySelector("nav.sub-nav") as HTMLElement, 532);
+      mockElementWidth(navEl.querySelector("#between") as HTMLElement, 200);
+      await waitForInit();
+      fixture.detectChanges();
+
+      const hiddenIds = Array.from(navEl.querySelectorAll(".sub-overflow-hidden")).map((el) => el.id);
+      expect(hiddenIds).toEqual(["link-birch", "link-cedar", "link-damson", "link-elder"]);
+      const moreBtn = navEl.querySelector(".overflow-more-btn") as HTMLElement;
+      expect(moreBtn.classList.contains("overflow-more-hidden")).toBe(false);
+      // The folded links stay reachable: the trigger shows, and the hidden items its menu lists hold all four.
+      expect(hiddenLabels(fixture)).toEqual(["Birch", "Cedar", "Damson", "Elder"]);
+      fixture.destroy();
+    });
+  });
+
+  describe("an item that folds away while it has the focus", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [FocusedItemHostComponent]
+      }).compileComponents();
+    });
+
+    // 2000 wide all four items fit. At 250 (16 + 16 + 40 reserved, 80 for the trigger) all four fold away, the
+    // focused Config among them.
+    it("moves the focus to the More trigger's button", async () => {
+      const { fixture, navEl } = await setup(FocusedItemHostComponent, 2000, 100);
+      const config = navEl.querySelector("#btn4") as HTMLElement;
+      expect(config.classList.contains("sub-overflow-hidden")).toBe(false);
+      config.focus();
+      expect(document.activeElement).toBe(config);
+
+      mockClientWidth(navEl, 250);
+      // jest.setup mocks ResizeObserver, so the directive's callback is called by hand with the resize.
+      const calls = (ResizeObserver as unknown as jest.Mock).mock.calls;
+      (calls[calls.length - 1][0] as ResizeObserverCallback)([], {} as ResizeObserver);
+
+      expect(config.classList.contains("sub-overflow-hidden")).toBe(true);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(navEl.querySelector("#moreButton"));
+      fixture.destroy();
+    });
+  });
+
+  describe("hidden items for the More menu of the host", () => {
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [OwnTriggerHostComponent]
+      }).compileComponents();
+    });
+
+    // Like setup(), with the host's own trigger measured at 80. 250 wide with four buttons of 100 and "Profile" after
+    // the spacer: 16 + 16 + 100 + 8 + 40 reserved leave 70, so all four fold away.
+    async function setUpOwnTrigger(containerWidth: number) {
+      const fixture = TestBed.createComponent(OwnTriggerHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const navEl = fixture.componentInstance.navRef.nativeElement;
+      setUpWidths(navEl, containerWidth, 100);
+      const trigger = navEl.querySelector("#more") as HTMLElement;
+      mockElementWidth(trigger, 80);
+      await waitForInit();
+      fixture.detectChanges();
+      return { fixture, navEl, trigger, overflowNav: fixture.componentInstance.overflowNav };
+    }
+
+    // jest.setup mocks the observers, so their callbacks are taken from the last construction and called by hand.
+    function lastCallback<T>(observer: unknown): T {
+      const calls = (observer as jest.Mock).mock.calls;
+      return calls[calls.length - 1][0] as T;
+    }
+
+    it("lists every hidden original with what the menu shows of it", async () => {
+      const { fixture, navEl, overflowNav } = await setUpOwnTrigger(250);
+      const items = overflowNav.hiddenItems();
+      expect(items.map((item) => item.label)).toEqual(["Home", "Tokens", "Users", "Config"]);
+      expect(items.map((item) => item.element)).toEqual(
+        ["#btn1", "#btn2", "#btn3", "#btn4"].map((sel) => navEl.querySelector(sel))
+      );
+      expect(items[0]).toEqual(
+        expect.objectContaining({ icon: "home", active: false, disabled: false, ariaCurrent: null })
+      );
+      expect(items[1]).toEqual(expect.objectContaining({ icon: "list", active: true, ariaCurrent: "page" }));
+      expect(items[2].iconClasses).toEqual(["mdi--github"]);
+      fixture.destroy();
+    });
+
+    it("empties the hidden items after a resize from narrow to wide", async () => {
+      const { fixture, navEl, overflowNav } = await setUpOwnTrigger(250);
+      expect(overflowNav.hiddenItems().length).toBe(4);
+      mockClientWidth(navEl, 2000);
+      lastCallback<ResizeObserverCallback>(ResizeObserver)([], {} as ResizeObserver);
+      expect(navEl.querySelectorAll(".sub-overflow-hidden").length).toBe(0);
+      expect(overflowNav.hiddenItems()).toEqual([]);
+      fixture.destroy();
+    });
+
+    it("marks a hidden item disabled when its original gets aria-disabled, with the menu closed", async () => {
+      const { fixture, navEl, overflowNav } = await setUpOwnTrigger(250);
+      const config = navEl.querySelector("#btn4") as HTMLElement;
+      expect(overflowNav.hiddenItems()[3]?.disabled).toBe(false);
+      config.setAttribute("aria-disabled", "true");
+      const record = {
+        type: "attributes",
+        target: config,
+        attributeName: "aria-disabled",
+        oldValue: null
+      } as unknown as MutationRecord;
+      lastCallback<MutationCallback>(MutationObserver)([record], {} as MutationObserver);
+      expect(overflowNav.hiddenItems()[3]).toEqual(expect.objectContaining({ label: "Config", disabled: true }));
+      fixture.destroy();
+    });
+
+    it("uses the data-overflow-more child as its trigger and appends no menu to the body", async () => {
+      const { fixture, navEl, trigger } = await setUpOwnTrigger(250);
+      expect(document.querySelector(".overflow-dropdown")).toBeNull();
+      expect(document.querySelectorAll("body > [role='menu']").length).toBe(0);
+      expect(navEl.querySelectorAll(".overflow-more-btn").length).toBe(0);
+      expect(trigger.classList.contains("overflow-more-hidden")).toBe(false);
+      expect(trigger.classList.contains("sub-overflow-hidden")).toBe(false);
+      fixture.destroy();
+    });
+
+    it("hides the data-overflow-more trigger by class when everything fits", async () => {
+      const { fixture, trigger, overflowNav } = await setUpOwnTrigger(2000);
+      expect(trigger.classList.contains("overflow-more-hidden")).toBe(true);
+      expect(trigger.isConnected).toBe(true);
+      expect(overflowNav.hiddenItems()).toEqual([]);
+      fixture.destroy();
+    });
+  });
+});
+
+// ── The dashboard's edit actions: a shrinking overflow row inside the secondary toolbar ─────────────────────────────
+
+// Widths measured live on the dashboard in edit mode (Chrome, 2026-12-14): the secondary toolbar's children and the
+// edit actions with Save, Cancel, Reset, the widget palette and their own More trigger.
+const LIVE_WIDTH: Record<string, number> = {
+  footerIcons: 80,
+  overview: 113.5,
+  news: 91,
+  outerMore: 96.9,
+  sup: 40,
+  docs: 40,
+  tr: 40,
+  ver: 27.3,
+  save: 120,
+  cancel: 120,
+  reset: 180,
+  paletteBtn: 180,
+  innerMore: 96.9,
+  a: 100,
+  b: 100,
+  c: 100,
+  d: 100,
+  inner: 150,
+  rowMore: 80
+};
+const LIVE_MARGIN_LEFT: Record<string, number> = { edit: 4, ver: 16 };
+const LIVE_MARGIN_RIGHT: Record<string, number> = { footerIcons: 9, ver: 113 };
+// Elements laid out with display: contents, which measure 0 themselves: the palette host and its stand-in.
+const DISPLAY_CONTENTS = new Set(["palette", "contents"]);
+
+const isFolded = (el: Element) =>
+  (el as HTMLElement).style?.display === "none" ||
+  el.classList.contains("sub-overflow-hidden") ||
+  el.classList.contains("overflow-more-hidden");
+
+// The secondary toolbar of the dashboard in edit mode, with the edit actions as their own overflow row that shrinks.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      id="bar"
+      appOverflowNav>
+      <div
+        class="footer-text"
+        style="display: none">
+        OSS
+      </div>
+      <div id="footerIcons">icons</div>
+      <nav
+        class="sub-nav"
+        data-overflow-items>
+        <a
+          class="nav-button sub-nav-active"
+          id="overview"
+          href="#o">
+          Overview
+        </a>
+        <a
+          class="nav-button"
+          id="news"
+          href="#n">
+          News
+        </a>
+        <div
+          id="outerMore"
+          data-overflow-more></div>
+      </nav>
+      <div
+        id="edit"
+        appOverflowNav
+        data-overflow-shrinks>
+        <button id="save">Save</button>
+        <button id="cancel">Cancel</button>
+        <button id="reset">Reset</button>
+        <span id="palette"><button id="paletteBtn">Add Widget</button></span>
+        <div
+          id="innerMore"
+          data-overflow-more></div>
+      </div>
+      <span class="spacer"></span>
+      <button id="sup">S</button>
+      <button id="docs">D</button>
+      <button id="tr">T</button>
+      <span id="ver">3.14</span>
+    </div>
+  `
+})
+class DashboardEditToolbarHostComponent {}
+
+// A flat row whose items are followed by a display: contents block before its trigger and spacer.
+@Component({
+  standalone: true,
+  imports: [OverflowNavDirective],
+  template: `
+    <div
+      id="row"
+      appOverflowNav>
+      <button id="a">A</button>
+      <button id="b">B</button>
+      <button id="c">C</button>
+      <button id="d">D</button>
+      <span id="contents"><button id="inner">Inner</button></span>
+      <div
+        id="rowMore"
+        data-overflow-more></div>
+      <span class="spacer"></span>
+    </div>
+  `
+})
+class ContentsBlockHostComponent {}
+
+describe("OverflowNavDirective with live widths", () => {
+  let toolbarWidth = 900;
+  let root: HTMLElement;
+  const descriptors = new Map<string, PropertyDescriptor | undefined>();
+
+  const outerOf = (el: Element): number =>
+    DISPLAY_CONTENTS.has(el.id)
+      ? Array.from(el.children).reduce((sum, child) => sum + outerOf(child), 0)
+      : (LIVE_WIDTH[el.id] ?? 0) + (LIVE_MARGIN_LEFT[el.id] ?? 0) + (LIVE_MARGIN_RIGHT[el.id] ?? 0);
+  const rowWidth = (els: Element[], gap: number) => {
+    const shown = els.filter((el) => !isFolded(el));
+    return shown.reduce((sum, el) => sum + outerOf(el), 0) + gap * Math.max(0, shown.length - 1);
+  };
+
+  // A flex layout of the toolbar: the edit actions get what the other children leave (room), at most their content.
+  // 16 + footer icons 89 + gaps of 4 + sub-nav + (4 + edit actions) + spacer + three icon buttons of 40 + version
+  // 156.3 + 16.
+  function geometry() {
+    const navWidth = rowWidth(Array.from(root.querySelector("nav")!.children), 4);
+    const content = rowWidth(Array.from(root.querySelector("#edit")!.children), 8);
+    const room = toolbarWidth - 32 - 89 - navWidth - 7 * 4 - 4 - (120 + 156.3);
+    return { content, room, edit: Math.max(0, Math.min(room, content)) };
+  }
+
+  function override(proto: object, name: string, get: (this: HTMLElement) => number): void {
+    descriptors.set(name, Object.getOwnPropertyDescriptor(proto, name));
+    Object.defineProperty(proto, name, { configurable: true, get });
+  }
+
+  beforeAll(() => {
+    window.getComputedStyle = (el: Element) =>
+      new Proxy(originalGetComputedStyle(el), {
+        get(target, prop) {
+          if (prop === "display") return isFolded(el) ? "none" : DISPLAY_CONTENTS.has(el.id) ? "contents" : "block";
+          if (prop === "visibility") return "visible";
+          if (prop === "marginLeft") return String(LIVE_MARGIN_LEFT[el.id] ?? 0);
+          if (prop === "marginRight") return String(LIVE_MARGIN_RIGHT[el.id] ?? 0);
+          return Reflect.get(target, prop);
+        }
+      }) as CSSStyleDeclaration;
+    override(HTMLElement.prototype, "offsetWidth", function () {
+      if (isFolded(this) || DISPLAY_CONTENTS.has(this.id)) return 0;
+      if (this.id === "edit") return geometry().edit;
+      return LIVE_WIDTH[this.id] ?? 0;
+    });
+    override(HTMLElement.prototype, "clientWidth", function () {
+      if (this.id === "bar") return toolbarWidth;
+      if (this.id === "row") return 600;
+      if (this.id === "edit") return geometry().edit;
+      return 0;
+    });
+  });
+
+  afterAll(() => {
+    window.getComputedStyle = originalGetComputedStyle;
+    for (const [name, descriptor] of descriptors) {
+      if (descriptor) {
+        Object.defineProperty(HTMLElement.prototype, name, descriptor);
+      } else {
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+      }
+    }
+  });
+
+  // jest.setup mocks the observers, so the two rows are recalculated by hand, the outer one first, until neither
+  // changes any more: what the browser's resize observers do in turn.
+  function settle(outer: OverflowNavDirective, inner: OverflowNavDirective): void {
+    const calculate = (dir: OverflowNavDirective) =>
+      (dir as unknown as { calculateOverflow(): void }).calculateOverflow();
+    let last = "";
+    for (let round = 0; round < 8; round++) {
+      calculate(outer);
+      calculate(inner);
+      const now = foldedIds();
+      if (now === last) return;
+      last = now;
+    }
+  }
+
+  const ITEMS = ["overview", "news", "save", "cancel", "reset"];
+  const foldedIds = () => ITEMS.filter((id) => isFolded(root.querySelector(`#${id}`)!)).join(",");
+
+  it("folds the edit actions before the sub-navigation links and fits every width it can", async () => {
+    await TestBed.configureTestingModule({ imports: [DashboardEditToolbarHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(DashboardEditToolbarHostComponent);
+    fixture.detectChanges();
+    root = fixture.nativeElement.querySelector("#bar");
+    const directives = fixture.debugElement.queryAll(By.directive(OverflowNavDirective));
+    const directiveOn = (id: string) =>
+      directives.find((d) => d.nativeElement.id === id)!.injector.get(OverflowNavDirective);
+    const [outer, inner] = [directiveOn("bar"), directiveOn("edit")];
+    await waitForInit();
+
+    const visits = [1400, 1100, 900, 1400, 900].map((width) => {
+      toolbarWidth = width;
+      settle(outer, inner);
+      const { content, room, edit } = geometry();
+      return { width, folded: foldedIds(), contentFits: content <= edit + 0.01, roomFits: room >= edit && room >= 0 };
+    });
+    const fits = { contentFits: true, roomFits: true };
+    expect(visits).toEqual([
+      { width: 1400, folded: "", ...fits },
+      { width: 1100, folded: "cancel,reset", ...fits },
+      { width: 900, folded: "overview,news,save,cancel,reset", ...fits },
+      { width: 1400, folded: "", ...fits },
+      { width: 900, folded: "overview,news,save,cancel,reset", ...fits }
+    ]);
+    fixture.destroy();
+  });
+
+  // 600 wide: 16 + the block of 150 (+ 8) + 16 + 40 reserved leave 370 for four items of 100 (424 with gaps), so with
+  // the trigger of 80 two items stay. Counted as 0, the block would leave room for all four.
+  it("counts a display: contents block after the items by the width of its children", async () => {
+    await TestBed.configureTestingModule({ imports: [ContentsBlockHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(ContentsBlockHostComponent);
+    fixture.detectChanges();
+    root = fixture.nativeElement.querySelector("#row");
+    await waitForInit();
+    fixture.detectChanges();
+    const folded = ["a", "b", "c", "d"].filter((id) => isFolded(root.querySelector(`#${id}`)!));
+    expect(folded).toEqual(["c", "d"]);
+    expect(isFolded(root.querySelector("#inner")!)).toBe(false);
+    fixture.destroy();
   });
 });

@@ -165,7 +165,12 @@ describe("EnrollTotpComponent", () => {
   });
 
   it("keeps enrollment data values that equal the preset when the system config loads later", () => {
-    fixture.componentRef.setInput("enrollmentData", { type: "totp", otpLength: 6, hashAlgorithm: "sha1", timeStep: 30 });
+    fixture.componentRef.setInput("enrollmentData", {
+      type: "totp",
+      otpLength: 6,
+      hashAlgorithm: "sha1",
+      timeStep: 30
+    });
     fixture.detectChanges();
     expect(component.otpLength()).toBe(6);
     expect(component.hashAlgorithm()).toBe("sha1");
