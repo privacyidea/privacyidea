@@ -51,19 +51,22 @@ export const DETAIL_PAGES: DetailPage[] = [
 // The address of a record's page: the detail (or edit) route of its list.
 const RECORD_URL = /\/(details|edit)\//;
 
-// Opens the first row's record the way a user does: through the link or button in the row's name cell. Returns why
-// that is not possible (no rows, or a name without a control, as on a list the user may only read); a click that
-// leads nowhere fails the test.
+// Opens the first row's record the way a user does: through the control in the row's name cell, its link to a detail
+// or edit page when it has one (a cell can hold other buttons before it, such as the expand button of the container
+// list), else its first link or button. Returns why that is not possible (no rows, or a name without a control, as on
+// a list the user may only read); a click that leads nowhere fails the test.
 export async function openFirstRecord(page: Page, detail: DetailPage): Promise<string | undefined> {
   await openPage(page, detail.list);
   const row = page.locator("tr.mat-mdc-row, mat-row, .event-handler-row, .mat-mdc-row").first();
   if ((await row.count()) === 0) {
     return "no record to open";
   }
-  const link = row
-    .locator(`td.mat-column-${detail.column}`)
-    .locator("a, button:not(.copy-button):not(.sort-button):not(.filter-button)")
-    .first();
+  const cell = row.locator(`td.mat-column-${detail.column}`);
+  const recordLink = cell.locator('a[href*="/details/"], a[href*="/edit/"]').first();
+  const link =
+    (await recordLink.count()) > 0
+      ? recordLink
+      : cell.locator("a, button:not(.copy-button):not(.sort-button):not(.filter-button):not([aria-expanded])").first();
   if ((await link.count()) === 0) {
     return "the record's name opens nothing here";
   }
