@@ -39,19 +39,19 @@
     novalidate
     (submit)="$event.preventDefault(); enrollToken()">
     <div class="enroll-button-container margin-top-16">
-      <!-- A disabled button fires no hover events, so the wrapper carries the tooltip. -->
-      <span
+      <!-- Enroll stays clickable when the enrollment is blocked: the click names the reason, the tooltip shows it beforehand.
+           While the request runs the button is aria-disabled but keeps focus. -->
+      <button
+        [disabled]="enrolling()"
+        disabledInteractive
         [matTooltip]="enrollmentBlockedReason() ?? ''"
-        [matTooltipDisabled]="!enrollmentBlockedReason()">
-        <button
-          [disabled]="!!enrollmentBlockedReason() || enrolling()"
-          class="action-button-primary button-width-m"
-          mat-stroked-button
-          type="submit">
-          <mat-icon>add_moderator</mat-icon>
-          <span i18n="@@common.enrollToken">Enroll Token</span>
-        </button>
-      </span>
+        [matTooltipDisabled]="!enrollmentBlockedReason()"
+        class="action-button-primary button-width-m"
+        mat-stroked-button
+        type="submit">
+        <mat-icon>add_moderator</mat-icon>
+        <span i18n="@@common.enrollToken">Enroll Token</span>
+      </button>
       <button
         (click)="reopenEnrollmentDialog()"
         matTooltip="Reopen enrollment dialog"

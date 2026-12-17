@@ -70,48 +70,34 @@ describe("TokenEnrollmentTypeSelectorComponent", () => {
       expect(selectInstance.options.length).toBe(tokenService.tokenTypeOptions().length);
     });
 
-    it("enroll button is disabled when enrollBlocked is true", () => {
-      fixture.componentRef.setInput("enrollBlocked", true);
-      fixture.detectChanges();
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-      expect(button.disabled).toBe(true);
-    });
-
-    it("enroll button is disabled while the enrollment request runs", () => {
-      fixture.componentRef.setInput("enrollBlocked", false);
-      fixture.componentRef.setInput("enrolling", true);
-      fixture.detectChanges();
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-      expect(button.disabled).toBe(true);
-    });
-
-    it("shows the reason on the enroll button while the enrollment is blocked", () => {
-      fixture.componentRef.setInput("enrollBlocked", true);
+    it("keeps the enroll button enabled while the enrollment is blocked", () => {
       fixture.componentRef.setInput("enrollBlockedReason", "needs privacyideaserver_read");
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-      const tooltip: MatTooltip = fixture.debugElement
-        .queryAll(By.directive(MatTooltip))
-        .find((el) => el.nativeElement.contains(button))!
-        .injector.get(MatTooltip);
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("enroll button is disabled while the enrollment request runs", () => {
+      fixture.componentRef.setInput("enrolling", true);
+      fixture.detectChanges();
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.focus();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it("shows the reason on the enroll button while the enrollment is blocked", () => {
+      fixture.componentRef.setInput("enrollBlockedReason", "needs privacyideaserver_read");
+      fixture.detectChanges();
+      const tooltip: MatTooltip = fixture.debugElement.query(By.css("button[type='submit']")).injector.get(MatTooltip);
       expect(tooltip.message).toBe("needs privacyideaserver_read");
       expect(tooltip.disabled).toBe(false);
     });
 
     it("shows no tooltip on the enroll button without a blocking reason", () => {
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-      const tooltip: MatTooltip = fixture.debugElement
-        .queryAll(By.directive(MatTooltip))
-        .find((el) => el.nativeElement.contains(button))!
-        .injector.get(MatTooltip);
+      const tooltip: MatTooltip = fixture.debugElement.query(By.css("button[type='submit']")).injector.get(MatTooltip);
       expect(tooltip.disabled).toBe(true);
-    });
-
-    it("enroll button is enabled when the enrollment is not blocked and a token type is selected", () => {
-      fixture.componentRef.setInput("enrollBlocked", false);
-      fixture.detectChanges();
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector("button[type='submit']");
-      expect(button.disabled).toBe(false);
     });
   });
 
