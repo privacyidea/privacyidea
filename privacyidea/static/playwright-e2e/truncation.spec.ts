@@ -86,7 +86,8 @@ test.describe("detail pages: no control is clipped or covered", () => {
 // A user name far longer than any cell: the edit and unassign buttons of the container's user row must not cover it.
 const LONG_USER = "a.very.long.user.name.of.a.person.with.a.long.last.name@example-company-department.example.org";
 // A serial far longer than its cell: the copy button of the container's token row must stay reachable. The token is
-// injected so the check has a row even when the first container holds no token.
+// injected as the container's only token, so the check has its row on the first page of the table (which pages and
+// sorts by serial), whatever tokens the first container holds.
 const LONG_SERIAL = "TOTP0000LONGSERIAL0000000000000000000000000000000000000000000000000001";
 const LONG_SERIAL_TOKEN = {
   active: true,
@@ -114,7 +115,7 @@ test.describe("container details with a long user name and serial", () => {
       const body = await response.json();
       const container = body.result.value.containers[0];
       container.users = [{ user_name: LONG_USER, user_realm: "realm1", user_resolver: "resolver1", user_id: "0" }];
-      container.tokens = [{ ...LONG_SERIAL_TOKEN, container_serial: container.serial }, ...(container.tokens ?? [])];
+      container.tokens = [{ ...LONG_SERIAL_TOKEN, container_serial: container.serial }];
       await route.fulfill({ response, json: body });
     });
     await openPage(page, "containers");
