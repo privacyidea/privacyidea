@@ -617,55 +617,6 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.containerTokenData().filter).toBe("testfilter");
   });
 
-  it("isAssignableToAllToken true when assigned user is set and at least one token is unassigned", () => {
-    containerServiceMock.containerDetails.set({
-      containers: [
-        {
-          serial: "CONT-1",
-          users: [{ user_name: "alice", user_realm: "r1", user_resolver: "", user_id: "" }],
-          tokens: [],
-          realms: [],
-          states: [],
-          type: "",
-          select: "",
-          description: ""
-        }
-      ],
-      count: 1
-    });
-
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "bob", active: true },
-      { serial: "S2", username: "", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isAssignableToAllToken()).toBe(true);
-  });
-
-  it("isUnassignableFromAllToken true when any token has a username", () => {
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "", active: true },
-      { serial: "S2", username: "bob", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isUnassignableFromAllToken()).toBe(true);
-  });
-
-  it("isUnassignableFromAllToken false when all tokens are unassigned", () => {
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "", active: true },
-      { serial: "S2", username: "", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isUnassignableFromAllToken()).toBe(false);
-  });
-
   it("removeTokenFromContainer confirms and removes on confirm=true", () => {
     jest
       .spyOn(containerServiceMock, "removeTokenFromContainer")

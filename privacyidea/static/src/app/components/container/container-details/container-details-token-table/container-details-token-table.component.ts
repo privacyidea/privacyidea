@@ -142,8 +142,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly showsRealm = !this.authService.isSelfServiceUser();
   displayedColumns: string[] = [...this.columnKeys.filter((key) => this.showsRealm || key !== "user_realm"), "actions"];
   pageSize = 5;
-  pageSizeOptions = this.tableUtilsService.pageSizeOptions;
-  pageIndex = this.tokenService.pageIndex;
   containerTokenData = input.required<MatTableDataSource<ContainerDetailToken, MatPaginator>>();
 
   filterValue = signal("");
@@ -164,7 +162,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
         user_id: ""
       }
   });
-  tokenSerial = this.tokenService.tokenSerial;
   // The paginator shows only while there is more than one row, so it comes and goes with the rows. The table pages
   // with the one currently shown, and with none while it is hidden: added rows are then paged, and a paginator that
   // went away does not stay. A decorator query on purpose: the table renders its rows while the data source is
@@ -173,7 +170,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     this.tableDataSource.paginator = paginator ?? null;
   }
   sort = signal({ active: "serial", direction: "asc" } as Sort);
-  apiFilterKeys = this.tokenService.apiFilterKeys;
   @ViewChild("filterInput", { static: false }) filterInput!: ElementRef<HTMLInputElement>;
 
   protected readonly sortedData = computed(() => {
@@ -203,20 +199,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     count: () => this.dataSource().data.length,
     allowed: () => this.authService.actionAllowed("container_list"),
     resetFilter: () => this.clearFilter()
-  });
-
-  isAssignableToAllToken = computed<boolean>(() => {
-    const assignedUser = this.assignedUser();
-    if (assignedUser.user_name === "") {
-      return false;
-    }
-    const tokens = this.containerTokenData().data;
-    return tokens.some((token) => token.username === "");
-  });
-
-  isUnassignableFromAllToken = computed<boolean>(() => {
-    const tokens = this.containerTokenData().data;
-    return tokens.some((token) => token.username !== "");
   });
 
   containerHasSingleUser = computed<boolean>(
@@ -348,11 +330,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
           }
         }
       });
-  }
-
-  deleteAllTokens() {
-    const serialList = this.containerTokenData().data.map((token) => token.serial);
-    this.tokenService.bulkDeleteWithConfirmDialog(serialList, this.containerService.containerDetailsResource.reload);
   }
 
   deleteTokenFromContainer(tokenSerial: string) {
