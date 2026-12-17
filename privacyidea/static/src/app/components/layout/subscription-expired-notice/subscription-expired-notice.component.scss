@@ -16,13 +16,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+// A sentence of body text, so it sits on the card surface like .inline-callout instead of on a status fill, whose ink
+// holds no contrast guarantee at the status-colors level A (white on the old orange, 1.95:1). The warn tone marks it as
+// a warning in the border and a 10% tint; the text keeps the surface's ink, 11:1 or more in both themes.
 .subscription-expired-notice {
   padding: 8px 16px;
+  border: 1px solid var(--warn-base);
   border-radius: var(--border-radius);
   mask: var(--squircle-mask);
-  background-color: var(--yellow-fill);
-  box-shadow: inset 0 0 0 1px var(--yellow-edge);
-  color: var(--status-ink);
+  background-color: color-mix(in srgb, var(--warn-base) 10%, var(--mat-sys-surface-container-lowest));
+  color: var(--mat-sys-on-surface);
 
   a {
     color: inherit;
