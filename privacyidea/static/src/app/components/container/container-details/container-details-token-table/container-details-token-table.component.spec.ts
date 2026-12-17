@@ -520,6 +520,35 @@ describe("ContainerDetailsTokenTableComponent", () => {
       );
     });
 
+    it("moves the focus to the empty panel's first action when the last token leaves the container", async () => {
+      grant(["container_list", "container_add_token", "container_remove_token"]);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector("td button[aria-label='Remove Token from Container']").focus();
+
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector(".table-state-actions button"));
+    });
+
+    it("leaves the focus where the user put it when the last token leaves the container", async () => {
+      grant(["container_list", "container_add_token"]);
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      elsewhere.focus();
+
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
     it.each<{ name: string; result: string[] | undefined }>([
       { name: "cancelled", result: undefined },
       { name: "empty", result: [] }

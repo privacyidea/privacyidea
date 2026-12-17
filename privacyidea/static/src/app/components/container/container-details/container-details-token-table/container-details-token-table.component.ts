@@ -314,6 +314,25 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     );
   });
 
+  // Removing the last tokens, by a row's Remove or Delete or by Remove All or Delete All, replaces the table and the
+  // action row with the empty panel, taking the focused button with them. The focus then goes to the panel's first
+  // action instead of the page. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private tableWasShown = false;
+  private readonly keepFocusWhenEmptied = effect(() => {
+    const shown = this.tableState.showTable();
+    const wasShown = this.tableWasShown;
+    this.tableWasShown = shown;
+    if (shown || !wasShown) return;
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        this.host.querySelector<HTMLElement>(".table-state-actions button")?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
+
   removeTokenFromContainer(containerSerial: string, tokenSerial: string) {
     this.dialogService
       .openDialog({
