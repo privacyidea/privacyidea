@@ -23,6 +23,8 @@ import { By } from "@angular/platform-browser";
 import { ERR } from "@utils/form-rules.utils";
 import { UserDetailsPinDialogComponent } from "./user-details-pin-dialog.component";
 import { axe } from "@testing/axe";
+import { NotificationService } from "@services/notification/notification.service";
+import { MockNotificationService } from "@testing/mock-services";
 
 describe("UserDetailsPinDialogComponent", () => {
   let component: UserDetailsPinDialogComponent;
@@ -58,6 +60,7 @@ describe("UserDetailsPinDialogComponent", () => {
       imports: [UserDetailsPinDialogComponent],
       providers: [
         { provide: MatDialogRef, useValue: dialogRefMock },
+        { provide: NotificationService, useClass: MockNotificationService },
         { provide: MAT_DIALOG_DATA, useValue: {} }
       ]
     }).compileComponents();
@@ -187,6 +190,17 @@ describe("UserDetailsPinDialogComponent", () => {
     component.onAction("confirm");
 
     expect(dialogRefMock.close).not.toHaveBeenCalled();
+  });
+
+  it("warns once that the PINs do not match when confirming differing PINs", async () => {
+    const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+    const [pin] = inputs();
+    await type(pin, "1234");
+
+    component.onAction("confirm");
+
+    expect(notificationService.warning).toHaveBeenCalledTimes(1);
+    expect(notificationService.warning).toHaveBeenCalledWith("PINs do not match.");
   });
 
   it("ignores an action other than confirm", () => {

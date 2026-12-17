@@ -29,6 +29,8 @@ import { PolicyDetail, PolicyService } from "@services/policies/policies.service
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { CopyPolicyDialogComponent } from "./copy-policy-dialog.component";
 import { axe } from "@testing/axe";
+import { NotificationService } from "@services/notification/notification.service";
+import { MockNotificationService } from "@testing/mock-services";
 
 class MockMatDialogRef {
   close = jest.fn();
@@ -60,6 +62,7 @@ describe("CopyPolicyDialogComponent", () => {
       imports: [CopyPolicyDialogComponent],
       providers: [
         { provide: MatDialogRef, useClass: MockMatDialogRef },
+        { provide: NotificationService, useClass: MockNotificationService },
         { provide: MAT_DIALOG_DATA, useValue: initialPolicyName },
         { provide: PolicyService, useClass: MockPolicyService }
       ]
@@ -275,6 +278,18 @@ describe("CopyPolicyDialogComponent", () => {
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(component.nameField().touched()).toBe(true);
       expect(document.activeElement).toBe(fixture.nativeElement.querySelector("input"));
+    });
+
+    it("warns once with the invalid-entries text when confirming an unchanged name", () => {
+      const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+      component.nameSignal.set(initialPolicyName);
+
+      component.onAction("submit");
+
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith(
+        "Please fill in all required fields or correct invalid entries."
+      );
     });
 
     it("should keep the dialog open on submit if the name is already taken", () => {
