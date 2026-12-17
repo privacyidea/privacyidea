@@ -188,9 +188,13 @@ export class NotificationService implements NotificationServiceInterface {
       if (!shown.some((s) => same(s, m)) && !added.some((a) => same(a, m))) added.push(m);
     }
     // Every queued message is already on screen: reopening the same text would animate and announce it again. A timed
-    // message among them that is reported again stays for its full time from now on.
+    // message among them that is reported again stays for its full time from now on; the timed messages that are not
+    // reported again leave the snackbar in place, as they would with a new message.
     if (added.length === 0) {
-      if (current && shown.some((m) => !m.persistent && queue.some((q) => same(q, m)))) this._restartCountdown(current);
+      if (current && shown.some((m) => !m.persistent && queue.some((q) => same(q, m)))) {
+        if (kept.length < shown.length) this._removeInPlace(current, kept);
+        this._restartCountdown(current);
+      }
       return;
     }
     this._show([...kept, ...added]);

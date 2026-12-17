@@ -468,7 +468,7 @@ describe("NotificationService", () => {
 
       jest.advanceTimersByTime(60_000);
 
-      // The same line objects with the same keys: the rendered elements of the error stay as they are.
+      // Lines with the same keys and texts: the rendered elements of the error stay as they are.
       expect(snackBar.call(1).config.data!.lines()).toEqual(before.slice(0, 2));
     });
 
@@ -608,6 +608,24 @@ describe("NotificationService", () => {
 
       jest.advanceTimersByTime(1);
       expect(snackBar.call(1).message).toBe("1 error:\n• Could not save");
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops a merged success that is not reported again when another merged success is", () => {
+      service.error("Could not save");
+      flushDebounce();
+      service.success("Saved A");
+      service.success("Saved B");
+      flushDebounce();
+      const duration = service.remainingTime;
+      jest.advanceTimersByTime(duration - 1000);
+
+      service.success("Saved A");
+      flushDebounce();
+
+      expect(snackBar.call(1).message).toContain("Saved A");
+      expect(snackBar.call(1).message).not.toContain("Saved B");
+      expect(snackBar.call(1).message).toContain("Could not save");
       expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
     });
 
