@@ -157,7 +157,9 @@ describe("NewSmtpServerComponent", () => {
       expect(success).toBe(false);
       expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
       expect(notificationService.warning).toHaveBeenCalledTimes(1);
-      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
     });
 
     it("warns once with the invalid-entries text when Test is refused for an invalid recipient", async () => {
@@ -174,7 +176,9 @@ describe("NewSmtpServerComponent", () => {
 
       expect(smtpServiceMock.testSmtpServer).not.toHaveBeenCalled();
       expect(notificationService.warning).toHaveBeenCalledTimes(1);
-      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.");
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
     });
 
     it("should call save when form is valid", async () => {

@@ -384,7 +384,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
       this.revealInvalid();
       this.notificationService.warning(
         this.enrollmentBlockedReason() ??
-          $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+          $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }
@@ -433,7 +434,8 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
     if (!enrollmentArgs) {
       this.revealInvalid();
       this.notificationService.warning(
-        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+        $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`,
+        { persistent: false }
       );
       return false;
     }

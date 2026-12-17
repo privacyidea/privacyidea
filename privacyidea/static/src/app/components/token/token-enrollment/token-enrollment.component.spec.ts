@@ -398,7 +398,7 @@ describe("TokenEnrollmentComponent", () => {
 
       expect(tokenService.enrollToken).not.toHaveBeenCalled();
       expect(notificationServiceMock.warning).toHaveBeenCalledTimes(1);
-      expect(notificationServiceMock.warning).toHaveBeenCalledWith("no right");
+      expect(notificationServiceMock.warning).toHaveBeenCalledWith("no right", { persistent: false });
     });
 
     it("Setting validity dates works", () => {
