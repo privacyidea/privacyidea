@@ -431,6 +431,15 @@ describe("MachineService resources and signals", () => {
       expect(applicationRequests()).toEqual([]);
     });
 
+    it("loads for a URL that spells the serial in another case", () => {
+      tokenService.tokenSerial.set("serial1");
+      showToken("SERIAL1", "sshkey");
+      TestBed.tick();
+      const requests = applicationRequests();
+      expect(requests.length).toBe(1);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue([])));
+    });
+
     it.each(["sshkey", "hotp", "passkey"])("loads for a %s token", (tokentype) => {
       showToken("SERIAL1", tokentype);
       TestBed.tick();

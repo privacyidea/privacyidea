@@ -302,7 +302,8 @@ export class MachineService extends FilterableTableService implements MachineSer
       const token = this.tokenService.tokenDetailResourceValue()?.tokens?.[0];
       if (
         !token ||
-        token.serial !== this.tokenService.tokenSerial() ||
+        // The details page matches the serial in the URL case-insensitively, so this gate does as well.
+        token.serial?.toLowerCase() !== this.tokenService.tokenSerial().toLowerCase() ||
         !TOKEN_TYPES_WITH_MACHINES.includes(token.tokentype)
       ) {
         return undefined;
