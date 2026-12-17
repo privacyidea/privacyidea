@@ -55,7 +55,8 @@ describe("SessionTimerComponent", () => {
 
   describe("hiding the countdown", () => {
     const countdown = (): HTMLButtonElement | null => fixture.nativeElement.querySelector("button.session-timer");
-    const showButton = (): HTMLButtonElement | null => fixture.nativeElement.querySelector("button.session-timer-toggle");
+    const showButton = (): HTMLButtonElement | null =>
+      fixture.nativeElement.querySelector("button.session-timer-toggle");
 
     it("shows the countdown as a button named after its action and the visible time", () => {
       sessionTimerService.remainingTime.set(299_000);
