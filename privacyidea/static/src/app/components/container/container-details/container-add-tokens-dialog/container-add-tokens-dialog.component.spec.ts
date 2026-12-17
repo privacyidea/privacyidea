@@ -374,7 +374,7 @@ describe("ContainerAddTokensDialogComponent", () => {
     expect(tokenService.sort()).toEqual({ active: "serial", direction: "asc" });
   });
 
-  it("filters the container column only while it is shown", () => {
+  it("offers the container filter button only while the column is shown", () => {
     setup([free]);
 
     expect(filterButton("Container")).toBeNull();

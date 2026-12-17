@@ -854,6 +854,23 @@ describe("TokenService", () => {
 
       expect(hasContainerFilter()).toBe(false);
     });
+
+    it("sends the empty hidden container_serial filter", () => {
+      contentServiceMock.routeUrl.set(containerRoute);
+      TestBed.tick();
+
+      expect(tokenService.filterParams()).toEqual({ container_serial: "" });
+    });
+
+    it("does not send a typed container_serial filter without a serial", () => {
+      contentServiceMock.routeUrl.set(containerRoute);
+      tokenService.showOnlyTokenInContainer.set(true);
+      TestBed.tick();
+
+      tokenService.activeFilter.set(tokenService.activeFilter().addKey("container_serial"));
+
+      expect(tokenService.filterParams()).toEqual({});
+    });
   });
 
   describe("revokeToken()", () => {

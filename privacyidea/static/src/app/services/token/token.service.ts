@@ -567,9 +567,11 @@ export class TokenService extends FilterableTableService implements TokenService
         .filter(([key]) => allowed.includes(key) && key !== "type" && key !== "type_list")
         // Normalize values
         .map(([key, value]) => [key, (value ?? "").toString().trim()] as const)
-        // Remove empty values
-        .filter(([key, v]) =>
-          key === "container_serial" ? true : StringUtils.validFilterValue(splitExactMatch(v).text)
+        // Remove empty values; an empty hidden container_serial limits the list to tokens in no container
+        .filter(
+          ([key, v]) =>
+            StringUtils.validFilterValue(splitExactMatch(v).text) ||
+            (key === "container_serial" && activeFilter.hiddenFilterMap.has(key))
         )
         // Convert to query param values
         // A value handed over by another view counts exactly what that view counted.
