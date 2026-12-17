@@ -56,6 +56,8 @@
         class="table-scroll-region">
         <table
           [dataSource]="resolversDataSource()"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByResolverName"
           i18n-aria-label="@@resolver.tableLabel"
           aria-label="Resolvers Table"
           class="user-sources-table"

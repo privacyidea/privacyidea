@@ -44,6 +44,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { Resolver, ResolverService } from "@services/resolver/resolver.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
@@ -62,6 +63,7 @@ const columnKeysMap = [
     TableActionsTriggerComponent,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     NgClass,
     MatTableModule,
     MatPaginatorModule,
@@ -84,6 +86,7 @@ const columnKeysMap = [
   styleUrl: "./user-resolver.component.scss"
 })
 export class UserResolversComponent {
+  protected readonly trackByResolverName = (_index: number, row: Resolver): string => row.resolvername;
   protected readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = this.columnKeysMap.map((column) => column.key);
 

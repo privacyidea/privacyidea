@@ -35,6 +35,7 @@ import { MachineResolverComponent } from "./machine-resolver.component";
 import { TableAction } from "@components/shared/table-actions/table-actions.component";
 import { grantRights, toolbarActions, toolbarButton } from "@testing/toolbar-actions";
 import { axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 class LocalMockMatDialog {
   result$ = of(true);
@@ -198,6 +199,24 @@ describe("MachineResolverComponent", () => {
       fixture.detectChanges();
 
       expect(toolbarButton(fixture, "New Machine Resolver")).toBeUndefined();
+    });
+  });
+
+  it("moves the focus to the next machine resolver when one is deleted with the keyboard", () => {
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        machineResolverServiceMock.machineResolvers.set(
+          ids.map(
+            (id) =>
+              ({
+                resolvername: `hosts-${id}`,
+                type: "hosts",
+                data: { resolver: `hosts-${id}`, type: "hosts" }
+              }) as MachineResolver
+          )
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
     });
   });
 

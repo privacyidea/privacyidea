@@ -63,6 +63,11 @@ tr.example-element-row:active {
   border-bottom-width: 0;
 }
 
+// The expand button's 40px hover area already insets the serial from the cell edge.
+.example-element-row td.mat-column-serial {
+  padding-left: 0;
+}
+
 tr.example-detail-row td {
   border-top-width: 0;
 }

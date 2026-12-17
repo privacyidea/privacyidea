@@ -38,6 +38,7 @@ import { setRights } from "@testing/toolbar-actions";
 import { of, throwError } from "rxjs";
 import { UserResolversComponent } from "./user-resolver.component";
 import { axe } from "@testing/axe";
+import { expectsFocusAfterRowRemoval, rowButtonWithIcon } from "@testing/focus-after-row-removal";
 
 class LocalMockMatDialog {
   result$ = of(true);
@@ -216,6 +217,20 @@ describe("UserSourcesComponent", () => {
     component.onDeleteResolver(resolver);
 
     expect(notificationService.error).toHaveBeenCalledWith(expect.stringContaining("Server error message"));
+  });
+
+  it("moves the focus to the next resolver when one is deleted with the keyboard", () => {
+    setRights(fixture, ["resolverread", "resolverdelete"]);
+    expectsFocusAfterRowRemoval({
+      fixture,
+      load: (ids) =>
+        resolverService.setResolvers(
+          ids.map(
+            (id) => ({ resolvername: `res-${id}`, type: "passwdresolver", censor_keys: [], data: {} }) as Resolver
+          )
+        ),
+      deleteButton: (row) => rowButtonWithIcon(row, "delete")
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

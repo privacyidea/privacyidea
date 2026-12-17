@@ -74,6 +74,8 @@
         aria-label="API Clients"
         i18n-aria-label="@@common.apiClients"
         [dataSource]="apiClientDataSource()"
+        appFocusAfterRowRemoval
+        [trackBy]="trackByApiClientId"
         class="api-clients-table"
         mat-table
         matSort>
