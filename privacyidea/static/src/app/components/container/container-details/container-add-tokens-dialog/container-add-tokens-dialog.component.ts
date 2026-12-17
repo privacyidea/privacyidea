@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, DestroyRef, ElementRef, inject, viewChild } from "@angular/core";
+import { Component, computed, DestroyRef, effect, ElementRef, inject, untracked, viewChild } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
@@ -97,11 +97,21 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
     visibleRows: computed(() => this.rows().filter((token) => !this.isInThisContainer(token)))
   });
 
+  // The list waits for the container types, which limit it to the token types the container supports, so their
+  // failure is the list's failure.
+  private readonly containerTypes = this.containerService.containerTypesResource;
   protected readonly tableState = new TableState({
-    resource: this.tokenService.tokenResource,
+    resource: {
+      hasValue: () => this.tokenService.tokenResource.hasValue(),
+      error: () => this.containerTypes.error() ?? this.tokenService.tokenResource.error(),
+      reload: () =>
+        this.containerTypes.error() ? this.containerTypes.reload() : this.tokenService.tokenResource.reload(),
+      isLoading: () => this.containerTypes.isLoading() || this.tokenService.tokenResource.isLoading()
+    },
     count: () => this.rows().length,
     filterActive: () => this.tokenService.activeFilter().isNotEmpty,
-    allowed: () => this.authService.actionAllowed("tokenlist"),
+    // GET /token/ asks only admins for tokenlist, which does not exist in the user scope.
+    allowed: () => this.authService.role() !== "admin" || this.authService.actionAllowed("tokenlist"),
     resetFilter: () => this.tokenService.clearFilter()
   });
 
@@ -152,9 +162,17 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
     inject(DestroyRef).onDestroy(() => this.sort.set(previousSort));
     // Each opening starts from the full list; the scope the route and the container put on it stays.
     this.tokenService.clearFilter();
-    this.applyCompatibleTokenTypesFilter();
-    // The container details load the token list only while this dialog is open, with the filter above.
-    this.tokenService.tokenPickerOpen.set(true);
+    // The container details load the token list only while this dialog is open, and only once the token types the
+    // container supports limit it: unlimited, it would offer tokens the container refuses. They follow from the
+    // container types and the container's own type.
+    effect(() => {
+      if (!this.containerTypes.hasValue() || !this.containerService.containerDetailsResource.hasValue()) return;
+      const compatibleTokenTypes = this.containerService.supportedTokenTypes();
+      untracked(() => {
+        this.applyCompatibleTokenTypesFilter(compatibleTokenTypes);
+        this.tokenService.tokenPickerOpen.set(true);
+      });
+    });
     inject(DestroyRef).onDestroy(() => this.tokenService.tokenPickerOpen.set(false));
   }
 
@@ -181,8 +199,7 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
     this.tokenService.pageIndex.set(event.pageIndex);
   }
 
-  applyCompatibleTokenTypesFilter(): void {
-    const compatibleTokenTypes = this.containerService.supportedTokenTypes();
+  private applyCompatibleTokenTypesFilter(compatibleTokenTypes: string[]): void {
     this.tokenService.updateFilter((filter) =>
       compatibleTokenTypes.length > 0
         ? filter.updateHiddenEntry("type_list", compatibleTokenTypes.join(","))

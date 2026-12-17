@@ -21,14 +21,14 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MAT_DIALOG_DATA, MatDialogRef } from "@angular/material/dialog";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuthService } from "@services/auth/auth.service";
-import { ContainerService } from "@services/container/container.service";
+import { ContainerService, ContainerTypes } from "@services/container/container.service";
 import { RealmService } from "@services/realm/realm.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { TokenDetails, Tokens, TokenService } from "@services/token/token.service";
 import { axe } from "@testing/axe";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { MockAuthService, MockContainerService, MockRealmService, MockTokenService } from "@testing/mock-services";
-import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { failResourceLoad, MockPiResponse } from "@testing/mock-services/mock-utils";
 import { mockTokenDetails } from "@testing/mock-token-details";
 import { ContainerAddTokensDialogComponent } from "./container-add-tokens-dialog.component";
 
@@ -97,7 +97,7 @@ describe("ContainerAddTokensDialogComponent", () => {
       (cell.firstChild?.textContent ?? "").trim()
     );
 
-  it("starts from the full list but keeps the scope the route put on it", () => {
+  it("starts each opening from the full list", () => {
     setup([free], () => tokenService.activeFilter.set(new FilterValue({ value: "serial: OLD" })));
 
     expect(tokenService.clearFilter).toHaveBeenCalledTimes(1);
@@ -122,6 +122,45 @@ describe("ContainerAddTokensDialogComponent", () => {
     setup([free], () => tokenService.activeFilter.set(new FilterValue().updateHiddenEntry("type_list", "hotp")));
 
     expect(tokenService.activeFilter().hiddenFilterMap.has("type_list")).toBe(false);
+  });
+
+  it("loads the list only once the container types limit it to the supported token types", () => {
+    setup([free], () => {
+      containerService.containerTypesResource.set(undefined);
+      containerService.supportedTokenTypes.set(["hotp"]);
+    });
+
+    expect(tokenService.tokenPickerOpen()).toBe(false);
+
+    containerService.containerTypesResource.set(MockPiResponse.fromValue<ContainerTypes>(new Map()));
+    fixture.detectChanges();
+
+    expect(tokenService.activeFilter().hiddenFilterMap.get("type_list")).toBe("hotp");
+    expect(tokenService.tokenPickerOpen()).toBe(true);
+  });
+
+  it("shows the error state instead of an unlimited list when the container types fail to load", () => {
+    setup([], () => failResourceLoad(containerService.containerTypesResource, new Error("types failed")));
+
+    expect(tokenService.tokenPickerOpen()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain("The data could not be loaded");
+  });
+
+  // tokenlist only exists in the admin policy scope, so a user never has it.
+  it("shows a self-service user without free tokens the empty list, not a missing right", () => {
+    setup([], () => {
+      authService.role.set("user");
+      authService.actionAllowed.mockImplementation((action: string) => action !== "tokenlist");
+    });
+
+    expect(fixture.nativeElement.textContent).toContain("No tokens to add");
+    expect(fixture.nativeElement.textContent).not.toContain("Not allowed");
+  });
+
+  it("tells an admin without tokenlist that the list is not allowed", () => {
+    setup([], () => authService.actionAllowed.mockImplementation((action: string) => action !== "tokenlist"));
+
+    expect(fixture.nativeElement.textContent).toContain("Not allowed");
   });
 
   it("keeps Add disabled until a token is selected", () => {
