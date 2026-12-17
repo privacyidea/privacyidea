@@ -66,12 +66,15 @@
         aria-label="Event Handlers"
         i18n-aria-label="@@common.eventHandlers"
         [dataSource]="eventHandlerDataSource()"
+        appFocusAfterRowRemoval
+        [trackBy]="trackByEventHandlerId"
         class="event-handler-table row-striped"
         mat-table>
         @for (column of Object.keys(columnKeysMap); track column) {
         @if (column !== "delete" || authService.actionAllowed("eventhandling_write")) {
           <ng-container [matColumnDef]="column">
             <th
+              [attr.aria-sort]="column === 'delete' ? null : tableUtilsService.ariaSort(column, sort())"
               *matHeaderCellDef
               [ngClass]="columnWidths[column] ? 'col-width-' + columnWidths[column] : 'column-max-width'"
               mat-header-cell>
@@ -194,7 +197,9 @@
                     (click)="onDeleteEventHandler(element); $event.stopPropagation()"
                     i18n-matTooltip="@@event.deleteEventHandler"
                     mat-icon-button
-                    matTooltip="Delete Event Handler">
+                    matTooltip="Delete Event Handler"
+                    aria-label="Delete Event Handler"
+                    i18n-aria-label="@@event.deleteEventHandler">
                     <mat-icon>delete</mat-icon>
                   </button>
                 }

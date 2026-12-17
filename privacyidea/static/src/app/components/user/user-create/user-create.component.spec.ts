@@ -199,7 +199,9 @@ describe("UserCreateComponent", () => {
     fixture.detectChanges();
     component.onSave();
     expect(mockNotificationService.warning).toHaveBeenCalledTimes(1);
-    expect(mockNotificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+    expect(mockNotificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.", {
+      persistent: false
+    });
   });
 
   it("should call userService.createUser on valid form", async () => {

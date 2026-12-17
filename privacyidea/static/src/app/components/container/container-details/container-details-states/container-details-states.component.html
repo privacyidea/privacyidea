@@ -44,6 +44,8 @@
     @if (editable()) {
       <app-edit-buttons
         [element]="field.editButtonsElement"
+        label="States"
+        i18n-label="@@container.states"
         [toggleEdit]="field.toggle"
         [saveEdit]="field.commit"
         [cancelEdit]="field.cancel"

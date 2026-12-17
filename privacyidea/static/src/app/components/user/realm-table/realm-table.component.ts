@@ -91,6 +91,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
 import { concat, last, lastValueFrom, take } from "rxjs";
 import { RealmDeleteAttributesDialogComponent } from "./realm-delete-attributes-dialog/realm-delete-attributes-dialog.component";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { ERR, identifierName } from "@utils/form-rules.utils";
@@ -134,6 +135,7 @@ const columnKeysMap = [
     SortByLabelPipe,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     ClearableInputComponent,
     CopyableComponent,
     FormField,
@@ -169,6 +171,8 @@ const columnKeysMap = [
   styleUrl: "./realm-table.component.scss"
 })
 export class RealmTableComponent implements OnDestroy, OnInit {
+  protected readonly trackByRealmName = (_index: number, row: RealmRow): string => row.name;
+  protected readonly unsortableColumnKeys = ["actions", "resolvers"];
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   // Services
   protected readonly authService: AuthServiceInterface = inject(AuthService);
@@ -181,7 +185,9 @@ export class RealmTableComponent implements OnDestroy, OnInit {
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   private readonly _notificationService: NotificationServiceInterface = inject(NotificationService);
   private readonly pendingChangesService = inject(PendingChangesService);
-  private readonly revealInvalid = injectRevealInvalid();
+  private readonly revealInvalid = injectRevealInvalid({
+    warning: $localize`:@@token.pleaseFillAll:Please fill in all required fields or correct invalid entries.`
+  });
   // Table Config
   protected readonly columnKeysMap = columnKeysMap;
   readonly columnKeys: string[] = this.columnKeysMap.map((column) => column.key);
@@ -552,7 +558,9 @@ export class RealmTableComponent implements OnDestroy, OnInit {
     const nodeEntries = Object.entries(current).filter(([nodeId]) => nodeId !== NO_NODE_ID);
 
     if (!hasGlobalGroup && nodeEntries.length === 0) {
-      this._notificationService.warning($localize`:@@realm.noResolversConfigured:No resolvers configured.`);
+      this._notificationService.warning($localize`:@@realm.noResolversConfigured:No resolvers configured.`, {
+        persistent: false
+      });
       this.isSavingEditedRealm.set(false);
       return;
     }

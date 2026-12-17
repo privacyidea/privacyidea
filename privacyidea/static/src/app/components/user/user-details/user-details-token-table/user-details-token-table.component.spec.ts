@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { of, throwError } from "rxjs";
 
@@ -41,6 +42,7 @@ import { DialogService } from "@services/dialog/dialog.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 import { MatTableDataSource } from "@angular/material/table";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TokenDetails, Tokens, TokenService } from "@services/token/token.service";
 import { UserService } from "@services/user/user.service";
 
@@ -120,6 +122,31 @@ describe("UserDetailsTokenTableComponent", () => {
       state: component.tableState,
       right: "tokenlist"
     });
+  });
+
+  it("keys its rows by serial and keeps the focus in the table when a row goes", () => {
+    const authServiceMock = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["tokenlist"] });
+    tokenServiceMock.userTokenResource.value.set(
+      MockPiResponse.fromValue<Tokens>({
+        count: 1,
+        current: 1,
+        tokens: [{ serial: "T-1", tokentype: "hotp", active: true } as TokenDetails]
+      })
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector("table").getAttribute("tabindex")).toBe("-1");
+    expect(component["trackBySerial"](0, { serial: "T-1" })).toBe("T-1");
+  });
+
+  it("announces that the fail counter was reset", () => {
+    const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "failCountReset").mockImplementation();
+    const authServiceMock = TestBed.inject(AuthService) as unknown as MockAuthService;
+    authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["reset"] });
+    component.resetFailCount({ serial: "TOK1", revoked: false, locked: false } as TokenDetails);
+    expect(tokenServiceMock.resetFailCount).toHaveBeenCalledWith("TOK1");
+    expect(announce).toHaveBeenCalledWith("TOK1");
   });
 
   it("should create", () => {
@@ -446,6 +473,43 @@ describe("UserDetailsTokenTableComponent", () => {
 
     expect(tokenServiceMock.userTokenResource.reload).toHaveBeenCalledTimes(1);
     expect(notificationServiceMock.error).toHaveBeenCalledWith("1/2 reset fail count failed: A");
+  });
+
+  it("toggleActiveSelected announces how many tokens were toggled", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens(
+      { serial: "A", active: true } as unknown as ContainerDetailToken,
+      { serial: "B", active: false } as unknown as ContainerDetailToken
+    );
+    component.selector.selectAllRows();
+
+    component.toggleActiveSelected();
+
+    expect(announce).toHaveBeenCalledWith("The active state of 2 tokens was toggled.", "polite");
+  });
+
+  it("resetFailcountSelected announces only the tokens whose fail counter was reset", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens({ serial: "A" } as unknown as ContainerDetailToken, { serial: "B" } as unknown as ContainerDetailToken);
+    component.selector.selectAllRows();
+    tokenServiceMock.resetFailCount.mockImplementation((serial: string) =>
+      serial === "A" ? throwError(() => new Error("failed")) : of(null)
+    );
+
+    component.resetFailcountSelected();
+
+    expect(announce).toHaveBeenCalledWith("The fail counter of 1 token was reset.", "polite");
+  });
+
+  it("announces nothing when every bulk request fails", () => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce").mockResolvedValue();
+    showTokens({ serial: "A", active: true } as unknown as ContainerDetailToken);
+    component.selector.selectAllRows();
+    tokenServiceMock.toggleActive.mockReturnValue(throwError(() => new Error("failed")));
+
+    component.toggleActiveSelected();
+
+    expect(announce).not.toHaveBeenCalled();
   });
 
   describe("addToContainerSelected", () => {

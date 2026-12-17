@@ -180,19 +180,31 @@ describe("DialogWrapperComponent", () => {
     const cancelButton = nativeElement.querySelector(".pi-dialog-footer button:first-child");
     expect(cancelButton?.hasAttribute("cdkfocusinitial")).toBe(true);
   });
-  it("should disable the cancel button and expose the reason as its tooltip", () => {
+  it("should keep the disabled cancel button focusable and expose the reason as its own tooltip", () => {
     fixture.componentRef.setInput("cancelButtonDisabled", true);
     fixture.componentRef.setInput("cancelButtonTooltip", "Still open: the download");
     fixture.detectChanges();
-    const cancelButton = nativeElement.querySelector<HTMLButtonElement>(".cancel-button-host button");
-    expect(cancelButton?.disabled).toBe(true);
-    // The tooltip sits on the host, because a disabled button dispatches no mouse events.
-    const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
+    const cancelButton = nativeElement.querySelector<HTMLButtonElement>(".pi-dialog-footer button:first-child")!;
+    expect(cancelButton.getAttribute("aria-disabled")).toBe("true");
+    expect(cancelButton.disabled).toBe(false);
+    cancelButton.focus();
+    expect(document.activeElement).toBe(cancelButton);
+    const tooltipElement = fixture.debugElement.query(By.directive(MatTooltip));
+    expect(tooltipElement.nativeElement).toBe(cancelButton);
+    const tooltip = tooltipElement.injector.get(MatTooltip);
     expect(tooltip.message).toBe("Still open: the download");
     expect(tooltip.disabled).toBe(false);
   });
+  it("should not close when the disabled cancel button is clicked", () => {
+    fixture.componentRef.setInput("cancelButtonDisabled", true);
+    fixture.detectChanges();
+    const emit = jest.spyOn(component.wrapperClose, "emit");
+    nativeElement.querySelector<HTMLButtonElement>(".pi-dialog-footer button:first-child")!.click();
+    expect(emit).not.toHaveBeenCalled();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
   it("should leave the cancel button enabled and its tooltip off by default", () => {
-    const cancelButton = nativeElement.querySelector<HTMLButtonElement>(".cancel-button-host button");
+    const cancelButton = nativeElement.querySelector<HTMLButtonElement>(".pi-dialog-footer button:first-child");
     expect(cancelButton?.disabled).toBe(false);
     const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
     expect(tooltip.disabled).toBe(true);

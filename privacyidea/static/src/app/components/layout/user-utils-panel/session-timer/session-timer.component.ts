@@ -17,21 +17,40 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { DatePipe, NgClass } from "@angular/common";
-import { Component, computed, inject } from "@angular/core";
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, viewChild } from "@angular/core";
+import { MatIconButton } from "@angular/material/button";
+import { MatIcon } from "@angular/material/icon";
 import { MatTooltip } from "@angular/material/tooltip";
 import { SessionTimerService, SessionTimerServiceInterface } from "@services/session-timer/session-timer.service";
+import { UiPreferencesService, UiPreferencesServiceInterface } from "@services/user-settings/ui-preferences.service";
 
 const TEN_MINUTES_MS = 600_000;
 const ONE_HOUR_MS = 3_600_000;
 
 @Component({
   selector: "app-session-timer",
-  imports: [MatTooltip, NgClass, DatePipe],
+  imports: [MatTooltip, NgClass, DatePipe, MatIconButton, MatIcon],
   templateUrl: "./session-timer.component.html",
   styleUrl: "./session-timer.component.scss"
 })
 export class SessionTimerComponent {
   protected readonly sessionTimerService: SessionTimerServiceInterface = inject(SessionTimerService);
+  protected readonly uiPreferencesService: UiPreferencesServiceInterface = inject(UiPreferencesService);
+
+  // The countdown updates on its own, so a click on it hides it (WCAG 2.2.2). The expiry warning still comes.
+  protected readonly hidden = this.uiPreferencesService.hideSessionTimer;
+  private readonly injector = inject(Injector);
+  private readonly countdownButton = viewChild<ElementRef<HTMLButtonElement>>("countdownButton");
+  private readonly showButton = viewChild("showButton", { read: ElementRef<HTMLButtonElement> });
+
+  // The clicked button is replaced by the other one, so focus moves there instead of falling back to the page.
+  protected toggle(): void {
+    const hide = !this.hidden();
+    this.uiPreferencesService.setHideSessionTimer(hide);
+    afterNextRender(() => (hide ? this.showButton() : this.countdownButton())?.nativeElement.focus(), {
+      injector: this.injector
+    });
+  }
 
   /**
    * The displayed time rounded up to the minute, once minutes are the smallest unit shown.

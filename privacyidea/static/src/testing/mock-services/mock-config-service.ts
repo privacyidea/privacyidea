@@ -28,6 +28,7 @@ export class MockConfigService implements ConfigServiceInterface {
     customization: "",
     realms: "",
     logo: "",
+    page_title: "",
     show_node: "",
     external_links: false,
     has_job_queue: "false",
