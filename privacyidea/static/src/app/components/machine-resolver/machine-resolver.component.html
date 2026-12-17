@@ -60,6 +60,8 @@
         class="table-scroll-region">
         <table
           [dataSource]="machineResolversDataSource()"
+          appFocusAfterRowRemoval
+          [trackBy]="trackByMachineResolverName"
           i18n-aria-label="@@machineResolver.tableLabel"
           aria-label="Machine Resolvers Table"
           class="machine-resolver-table"
