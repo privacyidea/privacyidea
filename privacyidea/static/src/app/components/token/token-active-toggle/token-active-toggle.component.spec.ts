@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatTooltip } from "@angular/material/tooltip";
 import { By } from "@angular/platform-browser";
@@ -110,5 +111,17 @@ describe("TokenActiveToggleComponent", () => {
 
     expect(tokenService.toggleActive).toHaveBeenCalledWith("T-1", true);
     expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [true, "Token T-1 is now deactivated."],
+    [false, "Token T-1 is now active."]
+  ])("announces the new state of a token with active=%s", (active, message) => {
+    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), "announce");
+    show({ serial: "T-1", active }, [active ? "disable" : "enable"]);
+
+    button()!.click();
+
+    expect(announce).toHaveBeenCalledWith(message, "polite");
   });
 });

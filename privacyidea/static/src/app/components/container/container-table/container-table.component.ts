@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TableActionsTriggerComponent } from "@components/shared/table-actions/table-actions-trigger.component";
 import { MatSuffix } from "@angular/material/form-field";
 import { MatTooltip } from "@angular/material/tooltip";
@@ -47,7 +48,12 @@ import {
   TEMPLATE_FILTER_NONE
 } from "@services/container/container.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import {
+  TableUtilsService,
+  TableUtilsServiceInterface,
+  trackBySerial
+} from "@services/table-utils/table-utils.service";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 
@@ -109,6 +115,7 @@ const comparisonColumnsKeyMap = [
   selector: "app-container-table",
   standalone: true,
   imports: [
+    FocusAfterRowRemovalDirective,
     TableActionsTriggerComponent,
     ScrollFocusableDirective,
     FilterByLabelPipe,
@@ -145,6 +152,7 @@ const comparisonColumnsKeyMap = [
   styleUrl: "./container-table.component.scss"
 })
 export class ContainerTableComponent implements OnDestroy {
+  protected readonly trackBySerial = trackBySerial;
   protected selectRowLabel(serial: string): string {
     return $localize`:@@container.selectContainerNamed:Select container ${serial}:SERIAL:`;
   }
@@ -154,6 +162,7 @@ export class ContainerTableComponent implements OnDestroy {
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
 
   readonly columnsKeyMap = columnsKeyMap;
@@ -250,6 +259,24 @@ export class ContainerTableComponent implements OnDestroy {
   filterInput!: ElementRef<HTMLInputElement>;
   expandedElement: ContainerDetailData | null = null;
 
+  isExpanded(element: ContainerDetailData): boolean {
+    return this.expandedElement?.serial === element.serial;
+  }
+
+  toggleExpanded(element: ContainerDetailData): void {
+    this.expandedElement = this.isExpanded(element) ? null : element;
+  }
+
+  detailId(serial: string): string {
+    return `container-tokens-${serial}`;
+  }
+
+  expandLabel(element: ContainerDetailData): string {
+    return this.isExpanded(element)
+      ? $localize`:@@container.hideTokensOf:Hide tokens of ${element.serial}:serial:`
+      : $localize`:@@container.showTokensOf:Show tokens of ${element.serial}:serial:`;
+  }
+
   readonly apiFilterKeyMap: Record<string, string> = {
     serial: "container_serial",
     type: "type",
@@ -267,6 +294,7 @@ export class ContainerTableComponent implements OnDestroy {
   handleStateClick(element: ContainerDetailData) {
     this.containerService.toggleActive(element.serial, element.states).subscribe({
       next: () => {
+        this.stateAnnouncer.containerActiveChanged(element.serial, !element.states.includes("active"));
         this.containerResource.reload();
       },
       error: (error) => {
