@@ -85,7 +85,7 @@
             *matHeaderCellDef
             [class]="'col-' + column.key"
             [ngClass]="column.value.width ? 'col-width-' + column.value.width : null"
-            [attr.aria-sort]="column.value.sortable ? ariaSort(column.key) : null"
+            [attr.aria-sort]="column.value.sortable ? tableUtilsService.ariaSort(column.key, sort()) : null"
             mat-header-cell>
             <div class="table-header-container">
               @if (column.value.label) {

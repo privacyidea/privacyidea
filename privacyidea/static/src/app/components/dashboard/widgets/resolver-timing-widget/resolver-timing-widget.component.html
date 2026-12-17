@@ -34,14 +34,14 @@
     <table class="resolver-timing-table">
       <thead>
         <tr>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('resolver')">
             <app-table-sort-header
               key="resolver"
               [sortState]="sort"
               label="Resolver"
               i18n-label="@@common.resolver" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('op')">
             <app-table-sort-header
               key="op"
               [sortState]="sort"
@@ -49,6 +49,7 @@
               i18n-label="@@dashboard.operation" />
           </th>
           <th
+            [attr.aria-sort]="sort.ariaSort('count')"
             matTooltip="Number of requests in the selected time window."
             i18n-matTooltip="@@dashboard.numberRequestsInWindow">
             <app-table-sort-header
@@ -58,7 +59,7 @@
               i18n-label="@@dashboard.requests"
               [hasHintTooltip]="true" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('avgMs')">
             <app-table-sort-header
               key="avgMs"
               [sortState]="sort"
@@ -66,6 +67,7 @@
               i18n-label="@@dashboard.avgMs" />
           </th>
           <th
+            [attr.aria-sort]="sort.ariaSort('p95Ms')"
             matTooltip="95% of requests in the selected time window completed within this time."
             i18n-matTooltip="@@dashboard.requestsWithinWindow">
             <app-table-sort-header
@@ -75,7 +77,7 @@
               i18n-label="@@dashboard.p95Ms"
               [hasHintTooltip]="true" />
           </th>
-          <th>
+          <th [attr.aria-sort]="sort.ariaSort('maxMs')">
             <app-table-sort-header
               key="maxMs"
               [sortState]="sort"

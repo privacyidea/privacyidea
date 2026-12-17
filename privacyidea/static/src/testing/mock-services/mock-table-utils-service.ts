@@ -53,6 +53,7 @@ export class MockTableUtilsService implements TableUtilsServiceInterface {
   }
 
   getSortIcon = jest.fn().mockReturnValue("");
+  ariaSort = jest.fn().mockReturnValue("none");
   onSortButtonClick = jest.fn();
   clientsideSortTokenData(data: ContainerDetailToken[], _s: Sort): ContainerDetailToken[] {
     void _s;

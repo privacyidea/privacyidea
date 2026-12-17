@@ -16,6 +16,8 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
   Component,
@@ -59,7 +61,11 @@ import {
 } from "@services/container/container.service";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { RowSelector } from "@services/table-utils/row-selector";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import {
+  TableUtilsService,
+  TableUtilsServiceInterface,
+  trackBySerial
+} from "@services/table-utils/table-utils.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { forkJoin } from "rxjs";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -70,6 +76,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
 @Component({
   selector: "app-user-details-container-table",
   imports: [
+    FocusAfterRowRemovalDirective,
     RouterLink,
     ScrollFocusableDirective,
     SortByLabelPipe,
@@ -107,6 +114,8 @@ export class UserDetailsContainerTableComponent {
   readonly createAction = input<TemplateRef<unknown> | undefined>(undefined);
 
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
+  protected readonly trackBySerial = trackBySerial;
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly userService: UserServiceInterface = inject(UserService);
@@ -226,13 +235,19 @@ export class UserDetailsContainerTableComponent {
     forkJoin(
       selected.map((container) => this.containerService.toggleActive(container.serial, container.states))
     ).subscribe({
-      next: () => this.containerService.userContainersResource.reload()
+      next: () => {
+        this.stateAnnouncer.containersActiveToggled(selected.length);
+        this.containerService.userContainersResource.reload();
+      }
     });
   }
 
   handleStateClick(element: ContainerDetailData) {
     this.containerService.toggleActive(element.serial, element.states).subscribe({
-      next: () => this.containerService.userContainersResource.reload()
+      next: () => {
+        this.stateAnnouncer.containerActiveChanged(element.serial, !element.states.includes("active"));
+        this.containerService.userContainersResource.reload();
+      }
     });
   }
 

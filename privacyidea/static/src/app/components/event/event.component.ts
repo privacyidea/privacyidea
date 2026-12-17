@@ -56,6 +56,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
 import { exactMatch, matchesFilterTerm, splitExactMatch } from "@utils/filter.utils";
 import { of } from "rxjs";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -69,6 +70,7 @@ import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
     SortByLabelPipe,
     TooltipAriaLabelDirective,
     RefocusAfterReloadDirective,
+    FocusAfterRowRemovalDirective,
     CommonModule,
     MatTableModule,
     MatButtonModule,
@@ -92,6 +94,7 @@ import { SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
   styleUrl: "./event.component.scss"
 })
 export class EventComponent {
+  protected readonly trackByEventHandlerId = (_index: number, row: EventHandler): number | null => row.id;
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService = inject(AuthService);
   protected readonly eventService = inject(EventService);

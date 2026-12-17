@@ -120,9 +120,24 @@ describe("ContainerTableComponent (Jest)", () => {
       })
     );
     fixture.detectChanges();
-    fixture.nativeElement.querySelector("tr[mat-row]").click();
+    fixture.nativeElement.querySelector("tr[mat-row] button.expand-button").click();
     fixture.detectChanges();
   };
+
+  it("expands a container with a named button instead of a row click", () => {
+    showExpandedContainer();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector("tr[mat-row] button.expand-button");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-label")).toMatch(/^Hide tokens of /);
+
+    button.click();
+    fixture.detectChanges();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+
+    fixture.nativeElement.querySelector("tr[mat-row]").click();
+    fixture.detectChanges();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
 
   it(
     "passes the axe accessibility checks with an expanded container row",
@@ -343,9 +358,7 @@ describe("ContainerTableComponent (Jest)", () => {
         await fixture.whenStable();
 
         expect(containerService.compareContainersWithTemplates).toHaveBeenCalledTimes(1);
-        expect(containerService.compareContainersWithTemplates).toHaveBeenCalledWith(
-          newRows.result?.value?.containers
-        );
+        expect(containerService.compareContainersWithTemplates).toHaveBeenCalledWith(newRows.result?.value?.containers);
         expect(component.comparisonVisible()).toBe(true);
         expect(Object.keys(component.comparisonByContainerSerial())).toEqual(["C-9"]);
       });
