@@ -215,6 +215,40 @@ describe("ContainerAddTokensDialogComponent", () => {
     expect(addAction().value).toEqual(["FREE-1"]);
   });
 
+  it("recognises the tokens of this container when the page has its serial in another letter case", () => {
+    setup([free, own], () => {
+      tokenService.showOnlyTokenInContainer.set(true);
+      containerService.containerSerial.set("cont-1");
+    });
+
+    expect(rowCheckbox("OWN-1").disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain("In this container");
+  });
+
+  it("keeps the total in the paginator while the next page loads", () => {
+    const rangeLabel = (): string =>
+      fixture.nativeElement.querySelector(".mat-mdc-paginator-range-label").textContent.trim();
+    setup([free], () => tokenService.tokenResourceValue.set({ count: 45, current: 1, tokens: [free] }));
+    expect(rangeLabel()).toContain("of 45");
+
+    tokenService.tokenResource.isLoading.set(true);
+    tokenService.tokenResourceValue.set(null);
+    fixture.detectChanges();
+
+    expect(rangeLabel()).toContain("of 45");
+  });
+
+  it("shows no total once the token list has no value and is not loading", () => {
+    const rangeLabel = (): string =>
+      fixture.nativeElement.querySelector(".mat-mdc-paginator-range-label").textContent.trim();
+    setup([free], () => tokenService.tokenResourceValue.set({ count: 45, current: 1, tokens: [free] }));
+
+    tokenService.tokenResourceValue.set(null);
+    fixture.detectChanges();
+
+    expect(rangeLabel()).not.toContain("of 45");
+  });
+
   it("shows the container column and the move hint only while tokens in a container are included", () => {
     setup([free]);
 

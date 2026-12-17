@@ -23,6 +23,7 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   LOCALE_ID,
   untracked,
   viewChild
@@ -101,7 +102,14 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   protected readonly moveHintId = "add-tokens-move-hint";
 
   protected readonly rows = loadedRows(this.tokenService.tokenResource, (response) => response.result?.value?.tokens);
-  protected readonly total = computed(() => this.tokenService.tokenResourceValue()?.count ?? 0);
+  // A reload clears the value until the answer arrives; the paginator keeps the previous total meanwhile.
+  protected readonly total = linkedSignal({
+    source: () => ({
+      value: this.tokenService.tokenResourceValue(),
+      loading: this.tokenService.tokenResource.isLoading()
+    }),
+    computation: (source, previous) => source.value?.count ?? (source.loading ? (previous?.value ?? 0) : 0)
+  });
 
   // Tokens already in this container are listed, but adding them again changes nothing, so they cannot be selected.
   protected readonly selection = new RowSelector<TokenDetails>({
@@ -203,7 +211,8 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   }
 
   protected isInThisContainer(token: TokenDetails): boolean {
-    return token.container_serial === this.containerSerial();
+// The details page also opens for the serial in another letter case.
+    return token.container_serial?.toLowerCase() === this.containerSerial().toLowerCase();
   }
 
   protected selectRowLabel(serial: string): string {
