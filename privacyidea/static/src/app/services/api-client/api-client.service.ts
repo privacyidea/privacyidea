@@ -24,6 +24,7 @@ import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { pluralize } from "@utils/i18n.utils";
+import { LoadError } from "@utils/load-error.utils";
 import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
@@ -67,15 +68,7 @@ export const POLICY_ERROR_CODE = 303;
 export const PARAMETER_ERROR_CODE = 905;
 
 /** A failed listing of remembered devices, after the service has notified the user of it */
-export class RememberedDevicesLoadError extends Error {
-  constructor(
-    readonly status: number,
-    // The privacyIDEA error code from the response, undefined when the response carries none
-    readonly code?: number
-  ) {
-    super("remembered-devices-load-failed");
-  }
-}
+export class RememberedDevicesLoadError extends LoadError {}
 
 export interface RememberedDevicesPage {
   devices: RememberedDevice[];
@@ -326,7 +319,7 @@ export class ApiClientService implements ApiClientServiceInterface {
         this.notificationService.error(
           $localize`:@@apiClient.failedToLoadRememberedDevices:Failed to load remembered devices. ${message}:MESSAGE:`
         );
-        throw new RememberedDevicesLoadError(error.status, error.error?.result?.error?.code);
+        throw new RememberedDevicesLoadError(error.status, error.error?.result?.error?.code, message || undefined);
       });
   }
 

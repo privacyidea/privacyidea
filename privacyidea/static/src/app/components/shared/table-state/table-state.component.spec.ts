@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { HttpErrorResponse } from "@angular/common/http";
 import { Component, signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { TableState } from "@core/models/table_state/table-state";
@@ -162,6 +163,36 @@ describe("TableStateComponent", () => {
   });
 
   describe("when the request failed", () => {
+    const connectionHint = "Check the connection to the privacyIDEA server";
+
+    it("points at the connection when the privacyIDEA server gave no answer", () => {
+      error.set(new HttpErrorResponse({ status: 0 }));
+      render(buildState());
+
+      expect(text()).toContain(connectionHint);
+    });
+
+    it("names the error the server answered with instead of the connection", () => {
+      error.set(
+        new HttpErrorResponse({
+          status: 400,
+          error: { result: { status: false, error: { code: 907, message: "The user store is not available" } } }
+        })
+      );
+      render(buildState());
+
+      expect(text()).toContain("The server answered with an error: The user store is not available");
+      expect(text()).not.toContain(connectionHint);
+    });
+
+    it("says that the server answered with an error when the error names no cause", () => {
+      error.set(new HttpErrorResponse({ status: 500, error: "Internal Server Error" }));
+      render(buildState());
+
+      expect(text()).toContain("The server answered with an error.");
+      expect(text()).not.toContain(connectionHint);
+    });
+
     it("offers a retry", () => {
       error.set(new Error("boom"));
       const state = buildState();

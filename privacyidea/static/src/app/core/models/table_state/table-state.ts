@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { computed, linkedSignal, Signal, WritableSignal } from "@angular/core";
+import { LoadErrorDetails, loadErrorDetails } from "@utils/load-error.utils";
 
 export type TableStatus = "denied" | "loading" | "cancelled" | "error" | "empty" | "filtered" | "ready";
 
@@ -116,6 +117,12 @@ export class TableState {
    * request cannot clear it.
    */
   readonly isFiltered: Signal<boolean>;
+
+  /** What the failed request tells about its cause, for the error panel. Undefined while no request failed. */
+  readonly errorDetails: Signal<LoadErrorDetails | undefined> = computed(() => {
+    const error = this.options.resource.error();
+    return error == null ? undefined : loadErrorDetails(error);
+  });
 
   get canResetFilter(): boolean {
     return this.options.resetFilter !== undefined;

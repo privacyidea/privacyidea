@@ -78,11 +78,27 @@
       }
       @case ("error") {
         <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.error }" />
-        <p
-          class="table-state-hint"
-          i18n="@@common.theRequestFailedCheckThe"
-          >The request failed. Check the connection to the privacyIDEA server and try again.</p
-        >
+        <!-- Only a request that got no answer from the privacyIDEA server points at the connection; any other failure
+             was answered, usually by an error of a user store or of the request itself, which the server names. -->
+        @if (table().errorDetails()?.unreachable) {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theRequestFailedCheckThe"
+            >The request failed. Check the connection to the privacyIDEA server and try again.</p
+          >
+        } @else if (table().errorDetails()?.message; as message) {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theServerAnsweredWithMessage"
+            >The server answered with an error: {{ message }}</p
+          >
+        } @else {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theServerAnsweredWithAnError"
+            >The server answered with an error.</p
+          >
+        }
         <div class="table-state-actions">
           <button
             (click)="table().retry()"

@@ -26,7 +26,7 @@ import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { MockAuthService, MockContentService, MockNotificationService, MockPiResponse } from "@testing/mock-services";
 import { lastValueFrom, of } from "rxjs";
-import { ApiClientService } from "./api-client.service";
+import { ApiClientService, RememberedDevicesLoadError } from "./api-client.service";
 
 describe("ApiClientService", () => {
   let service: ApiClientService;
@@ -261,8 +261,10 @@ describe("ApiClientService", () => {
       statusText: "Bad Request"
     });
 
-    await expect(promise).rejects.toEqual(expect.objectContaining({ status: 400, code: 905 }));
-    await expect(promise).rejects.toThrow("remembered-devices-load-failed");
+    await expect(promise).rejects.toBeInstanceOf(RememberedDevicesLoadError);
+    await expect(promise).rejects.toEqual(
+      expect.objectContaining({ status: 400, code: 905, backendMessage: "Something went wrong" })
+    );
     expect(notifyMock.error).toHaveBeenCalledWith("Failed to load remembered devices. Something went wrong");
   });
 
