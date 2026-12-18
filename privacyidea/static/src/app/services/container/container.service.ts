@@ -347,7 +347,9 @@ export class ContainerService extends FilterableTableService implements Containe
     if (!details || !serial) {
       return null;
     }
-    return details.containers.find((container) => container.serial === serial) ?? null;
+    // The backend finds the serial in any letter case, so a link may name it in another one than the stored serial.
+    const wanted = serial.toLowerCase();
+    return details.containers.find((container) => container.serial.toLowerCase() === wanted) ?? null;
   });
   containerTemplateBaseUrl = environment.proxyUrl + "/container/template/";
 

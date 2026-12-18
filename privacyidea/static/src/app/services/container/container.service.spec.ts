@@ -974,6 +974,25 @@ describe("ContainerService", () => {
       });
     });
 
+    it("finds the container of a serial given in another letter case", async () => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS);
+      containerService.containerSerial.set("smph0001");
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url === "/container/" && r.params.get("container_serial") === "smph0001")
+        .flush(
+          MockPiResponse.fromValue({
+            count: 1,
+            containers: [{ serial: "SMPH0001", type: "smartphone", realms: [], states: [], tokens: [], users: [] }]
+          })
+        );
+      await Promise.resolve();
+
+      expect(containerService.containerDetail()?.serial).toBe("SMPH0001");
+    });
+
     it("should handle error state from containerDetailResource", async () => {
       authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
       contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS);
