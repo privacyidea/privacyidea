@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { Browser, BrowserContext } from "@playwright/test";
+import { Browser, BrowserContext, Page } from "@playwright/test";
 import * as path from "path";
 
 // What global-setup saves after the administrator's login: the browser state and the session.
@@ -25,17 +25,20 @@ export const ADMIN_STATE_FILE = path.join(__dirname, "..", ".auth", "admin.json"
 export const ADMIN_SESSION_FILE = path.join(__dirname, "..", ".auth", "session.json");
 
 // Logs `user` in through the login form and returns the session the WebUI keeps in sessionStorage, as JSON. With
-// `stateFile`, the browser state (cookies, localStorage) is saved there as well.
+// `stateFile`, the browser state (cookies, localStorage) is saved there as well. `prepare` runs on the login page
+// before it loads, for example to change what the backend answers to the login.
 export async function login(
   browser: Browser,
   baseURL: string,
   user: string,
   password: string,
-  stateFile?: string
+  stateFile?: string,
+  prepare?: (page: Page) => Promise<void>
 ): Promise<string> {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   try {
     const page = await context.newPage();
+    await prepare?.(page);
     await page.goto("login");
     await page.fill("#username", user);
     await page.fill("#password", password);

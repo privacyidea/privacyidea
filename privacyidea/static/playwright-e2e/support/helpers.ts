@@ -224,7 +224,7 @@ const SHELL_ENDPOINTS = [
 
 // The API path of a request (no query): the part after the /proxy/ prefix of the dev server, or after the root of an
 // instance that serves the WebUI and the API from one origin. Null for other origins and for the WebUI's own files.
-function apiEndpoint(url: URL): string | null {
+export function apiEndpoint(url: URL): string | null {
   if (url.origin !== new URL(BASE_URL).origin) {
     return null;
   }
@@ -316,14 +316,18 @@ export async function tabStops(page: Page, presses: number): Promise<TabStop[]> 
 
 const PAGED = { count: 0, current: 1, next: null, prev: null };
 
-// The GET request each table page loads its rows with (its API path, see apiEndpoint) and what a privacyIDEA
-// instance without data answers to it. Requests of the same page for other things (realms, resolvers, filter
-// choices) are left alone.
-const EMPTY_LISTS: Record<string, { endpoint: string; value: unknown }> = {
-  tokens: { endpoint: "token/", value: { ...PAGED, tokens: [] } },
-  challenges: { endpoint: "token/challenges/", value: { ...PAGED, challenges: [], redis_cache_enabled: false } },
-  containers: { endpoint: "container/", value: { ...PAGED, containers: [] } },
-  "container templates": { endpoint: "container/templates", value: { templates: [] } },
+// The GET request each table page loads its rows with (its API path, see apiEndpoint), what a privacyIDEA
+// instance without data answers to it and, for an answer that wraps its rows in an object, the field that holds
+// them. Requests of the same page for other things (realms, resolvers, filter choices) are left alone.
+const EMPTY_LISTS: Record<string, { endpoint: string; value: unknown; field?: string }> = {
+  tokens: { endpoint: "token/", value: { ...PAGED, tokens: [] }, field: "tokens" },
+  challenges: {
+    endpoint: "token/challenges/",
+    value: { ...PAGED, challenges: [], redis_cache_enabled: false },
+    field: "challenges"
+  },
+  containers: { endpoint: "container/", value: { ...PAGED, containers: [] }, field: "containers" },
+  "container templates": { endpoint: "container/templates", value: { templates: [] }, field: "templates" },
   users: { endpoint: "user/", value: [] },
   resolvers: { endpoint: "resolver/", value: {} },
   policies: { endpoint: "policy/", value: [] },
@@ -333,10 +337,14 @@ const EMPTY_LISTS: Record<string, { endpoint: string; value: unknown }> = {
   machines: { endpoint: "machine/", value: [] },
   "machine resolvers": { endpoint: "machineresolver/", value: {} },
   "periodic tasks": { endpoint: "periodictask/", value: [] },
-  audit: { endpoint: "audit/", value: { ...PAGED, auditcolumns: [], auditdata: [] } },
-  "authentication log": { endpoint: "authenticationlog/", value: { ...PAGED, auth_logs: [] } },
+  audit: { endpoint: "audit/", value: { ...PAGED, auditcolumns: [], auditdata: [] }, field: "auditdata" },
+  "authentication log": { endpoint: "authenticationlog/", value: { ...PAGED, auth_logs: [] }, field: "auth_logs" },
   clients: { endpoint: "client/", value: {} },
-  "locked users": { endpoint: "conditionalaccess/lock/users", value: { ...PAGED, locked_users: [] } },
+  "locked users": {
+    endpoint: "conditionalaccess/lock/users",
+    value: { ...PAGED, locked_users: [] },
+    field: "locked_users"
+  },
   blocklist: { endpoint: "conditionalaccess/blocklist", value: [] },
   "smtp servers": { endpoint: "smtpserver/", value: {} },
   "radius servers": { endpoint: "radiusserver/", value: {} },
@@ -352,12 +360,30 @@ export function hasEmptyList(name: string): boolean {
   return name in EMPTY_LISTS;
 }
 
-// Answers the list request of the table page `name` with a valid response that holds no rows, so the page shows the
-// panel of an instance without data (app-table-state, status "empty"). The rest of the backend stays real.
-export async function emptyApi(page: Page, name: string): Promise<void> {
+// The list value of the table page `name` holding `rows`: in the field of a wrapped answer (with `count`, where the
+// answer has one, set to the number of rows), as the list itself, or as the dictionary of a page whose endpoint
+// answers with one keyed by name (no rows, [], is the empty dictionary there).
+function listValue(name: string, rows: unknown[] | Record<string, unknown>): unknown {
   const list = EMPTY_LISTS[name];
+  if (list.field) {
+    const value = list.value as Record<string, unknown>;
+    const count = Array.isArray(rows) ? rows.length : Object.keys(rows).length;
+    return { ...value, [list.field]: rows, ...("count" in value ? { count } : {}) };
+  }
+  if (Array.isArray(rows) && rows.length === 0 && !Array.isArray(list.value)) {
+    return list.value;
+  }
+  if (Array.isArray(list.value) !== Array.isArray(rows)) {
+    throw new Error(`fakeList: the list of "${name}" is ${Array.isArray(list.value) ? "a list" : "a dictionary"}`);
+  }
+  return rows;
+}
+
+// Answers every GET of the API path `endpoint` (see apiEndpoint) with `value` as the result. The rest of the backend
+// stays real.
+export async function fakeAnswer(page: Page, endpoint: string, value: unknown): Promise<void> {
   await page.route(
-    (url) => apiEndpoint(url) === list.endpoint,
+    (url) => apiEndpoint(url) === endpoint,
     (route) => {
       const request = route.request();
       if (request.method() !== "GET") {
@@ -369,11 +395,23 @@ export async function emptyApi(page: Page, name: string): Promise<void> {
         body: JSON.stringify({
           id: 1,
           jsonrpc: "2.0",
-          result: { status: true, value: list.value },
+          result: { status: true, value },
           time: 0,
           version: "e2e"
         })
       });
     }
   );
+}
+
+// Answers the list request of the table page `name` with `rows` (a dictionary for the pages whose endpoint answers
+// with one), whatever page size or page it asks for, so that a test decides how many rows the table gets.
+export async function fakeList(page: Page, name: string, rows: unknown[] | Record<string, unknown>): Promise<void> {
+  await fakeAnswer(page, EMPTY_LISTS[name].endpoint, listValue(name, rows));
+}
+
+// Answers the list request of the table page `name` with a valid response that holds no rows, so the page shows the
+// panel of an instance without data (app-table-state, status "empty"). The rest of the backend stays real.
+export async function emptyApi(page: Page, name: string): Promise<void> {
+  await fakeList(page, name, []);
 }
