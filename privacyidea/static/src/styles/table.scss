@@ -456,8 +456,10 @@ $filter-row-min-width: calc(616px + #{$filter-trigger-reserve} + 475px + 8px + 2
 // leaving PaginatorCompactRangeDirective no slack at all - it would show the compact range with no
 // total even on a full HD screen with plenty of room to spare. Only the card grows for it: the
 // table's own scroll region keeps to the table's width (scroll-region-fits-table above).
-@mixin paginator-range-floor($min-width: 1520px) {
-  min-width: min(max($min-width, $filter-row-min-width), 100cqw);
+//
+// A card nested inside a padded page container passes $max-width: the container's width less that padding.
+@mixin paginator-range-floor($min-width: 1520px, $max-width: 100cqw) {
+  min-width: min(max($min-width, $filter-row-min-width), $max-width);
 }
 
 // For a table narrower than its filter/paginator row: the card takes the floor as its width, not only as its minimum.

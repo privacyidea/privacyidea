@@ -18,7 +18,7 @@
  **/
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal, Type } from "@angular/core";
+import { Signal, signal, Type } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { EditableElement } from "@components/shared/edit-buttons/edit-buttons.component";
 import { ContentService } from "@services/content/content.service";
@@ -213,6 +213,21 @@ describe("DetailsUserCardComponent", () => {
       expect(button("Save")!.closest(".user-assign-form")).toBe(form);
       expect(button("Cancel")!.closest(".user-assign-form")).toBe(form);
       expect(icons()).toEqual([]);
+    });
+
+    it("needs the user list only while the assign form is open", () => {
+      render({ userData: noUser, assignAllowed: true });
+      expect(userService.useUserListWhile).toHaveBeenCalledTimes(1);
+      const needed: Signal<boolean> = userService.useUserListWhile.mock.calls[0][0];
+      expect(needed()).toBe(false);
+
+      button("Assign User")!.click();
+      fixture.detectChanges();
+      expect(needed()).toBe(true);
+
+      button("Cancel")!.click();
+      fixture.detectChanges();
+      expect(needed()).toBe(false);
     });
 
     it("moves the focus back to Assign User after cancelling", async () => {

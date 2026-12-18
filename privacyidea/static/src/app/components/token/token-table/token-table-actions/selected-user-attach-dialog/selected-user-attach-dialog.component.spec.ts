@@ -55,7 +55,6 @@ describe("SelectedUserAssignDialogComponent", () => {
   };
 
   const fillValid = (): void => {
-    component.selectedUser.set(testUser);
     component.model.set({ realm: "testrealm", userText: "testuser", pin: "123456", pinRepeat: "123456" });
   };
 
@@ -86,6 +85,11 @@ describe("SelectedUserAssignDialogComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("needs the user list while it is open", () => {
+    expect(userService.useUserListWhile).toHaveBeenCalledTimes(1);
+    expect(userService.useUserListWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("should close the dialog with null on cancel", () => {
     component.onCancel();
     expect(component.dialogRef.close).toHaveBeenCalledWith(null);
@@ -94,7 +98,6 @@ describe("SelectedUserAssignDialogComponent", () => {
   it("starts with the service realm and the service user filter", () => {
     expect(component.model().realm).toBe("testrealm");
     expect(component.model().userText).toBe("");
-    expect(component.selectedUser()).toBeNull();
   });
 
   describe("validation", () => {
@@ -105,22 +108,12 @@ describe("SelectedUserAssignDialogComponent", () => {
       expect(kinds(component.form.realm)).toEqual([]);
     });
 
-    it("requires a user chosen from the list", () => {
+    it("requires a user name, which may be typed rather than picked from the list", () => {
+      expect(kinds(component.form.userText)).toEqual([ERR.required]);
+      component.model.update((m) => ({ ...m, userText: "   " }));
+      expect(kinds(component.form.userText)).toEqual([ERR.required]);
       component.model.update((m) => ({ ...m, userText: "typed" }));
-      expect(kinds(component.form.userText)).toEqual([ERR.required]);
-      component.selectedUser.set(testUser);
-      component.model.update((m) => ({ ...m, userText: "testuser" }));
       expect(kinds(component.form.userText)).toEqual([]);
-    });
-
-    it("does not count a chosen user once the text names someone else", () => {
-      fillValid();
-      expect(component.form().valid()).toBe(true);
-
-      component.model.update((m) => ({ ...m, userText: "bob" }));
-
-      expect(kinds(component.form.userText)).toEqual([ERR.required]);
-      expect(component.form().valid()).toBe(false);
     });
 
     it("reports a PIN mismatch only on the repeated PIN", () => {
@@ -174,9 +167,16 @@ describe("SelectedUserAssignDialogComponent", () => {
       expect(component.form.pinRepeat().touched()).toBe(true);
     });
 
-    it("does not close when no user is selected", () => {
+    it("closes with a typed user name that the user list does not hold, without surrounding blanks", () => {
       fillValid();
-      component.selectedUser.set(null);
+      component.model.update((m) => ({ ...m, userText: " typed " }));
+      component.onConfirm();
+      expect(component.dialogRef.close).toHaveBeenCalledWith({ username: "typed", realm: "testrealm", pin: "123456" });
+    });
+
+    it("does not close with a blank user name", () => {
+      fillValid();
+      component.model.update((m) => ({ ...m, userText: "   " }));
       component.onConfirm();
       expect(component.dialogRef.close).not.toHaveBeenCalled();
     });
@@ -227,7 +227,6 @@ describe("SelectedUserAssignDialogComponent", () => {
 
   describe("realm and user filter interactions", () => {
     it("onRealmChange resets user and filter and persists the realm in the user service", () => {
-      component.selectedUser.set(testUser);
       component.model.update((m) => ({ ...m, userText: "testuser" }));
       userService.selectionFilter.set("testuser");
 
@@ -235,51 +234,25 @@ describe("SelectedUserAssignDialogComponent", () => {
       component.onRealmChange();
 
       expect(userService.selectedUserRealm()).toBe("otherrealm");
-      expect(component.selectedUser()).toBeNull();
       expect(component.model().userText).toBe("");
       expect(userService.selectionFilter()).toBe("");
     });
 
-    it("onUserFilterInput forwards the filter and keeps the selection while the text names the chosen user", () => {
-      component.selectedUser.set(testUser);
-      component.onUserFilterInput("testuser");
-      expect(userService.selectionFilter()).toBe("testuser");
-      expect(component.selectedUser()).toBe(testUser);
-    });
-
-    it("onUserFilterInput clears the selection once the text names someone else", () => {
-      component.selectedUser.set(testUser);
+    it("onUserFilterInput forwards the filter", () => {
       component.onUserFilterInput("bob");
       expect(userService.selectionFilter()).toBe("bob");
-      expect(component.selectedUser()).toBeNull();
     });
 
-    it("onUserFilterInput clears the selection when the text is emptied", () => {
-      component.selectedUser.set(testUser);
-      component.onUserFilterInput("");
-      expect(component.selectedUser()).toBeNull();
-    });
-
-    it("clearUser empties the user text and the selection", () => {
-      component.selectedUser.set(testUser);
+    it("clearUser empties the user text and the filter", () => {
       component.model.update((m) => ({ ...m, userText: "testuser" }));
       component.clearUser();
       expect(component.model().userText).toBe("");
-      expect(component.selectedUser()).toBeNull();
       expect(userService.selectionFilter()).toBe("");
     });
 
-    it("onUserSelected picks the user from the filtered list", () => {
-      userService.selectionFilteredUsers.set([testUser]);
+    it("onUserSelected forwards the picked user name as the filter", () => {
       component.onUserSelected("testuser");
-      expect(component.selectedUser()).toBe(testUser);
       expect(userService.selectionFilter()).toBe("testuser");
-    });
-
-    it("onUserSelected clears the selection for an unknown username", () => {
-      component.selectedUser.set(testUser);
-      component.onUserSelected("ghost");
-      expect(component.selectedUser()).toBeNull();
     });
   });
 
@@ -296,19 +269,17 @@ describe("SelectedUserAssignDialogComponent", () => {
       expect(userService.selectionFilter()).toBe("tes");
     });
 
-    it("the clear button empties the user input and the selection", () => {
-      component.selectedUser.set(testUser);
+    it("the clear button empties the user input", () => {
       component.model.update((m) => ({ ...m, userText: "testuser" }));
       userService.selectionFilter.set("testuser");
       fixture.detectChanges();
       (fixture.nativeElement.querySelector("app-clear-button button") as HTMLElement).click();
       fixture.detectChanges();
       expect(component.model().userText).toBe("");
-      expect(component.selectedUser()).toBeNull();
       expect(input("app-clearable-input input").value).toBe("");
     });
 
-    it("picking an option selects the user", () => {
+    it("picking an option fills in the user name", () => {
       userService.selectionFilteredUsers.set([testUser]);
       fixture.detectChanges();
       const trigger = fixture.debugElement
@@ -318,12 +289,12 @@ describe("SelectedUserAssignDialogComponent", () => {
       fixture.detectChanges();
       (document.querySelector("mat-option") as HTMLElement).click();
       fixture.detectChanges();
-      expect(component.selectedUser()).toBe(testUser);
       expect(component.model().userText).toBe("testuser");
+      expect(userService.selectionFilter()).toBe("testuser");
     });
 
     it("choosing a realm in the select writes the model and resets the user", () => {
-      component.selectedUser.set(testUser);
+      component.model.update((m) => ({ ...m, userText: "testuser" }));
       const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
       select.open();
       fixture.detectChanges();
@@ -331,7 +302,7 @@ describe("SelectedUserAssignDialogComponent", () => {
       fixture.detectChanges();
       expect(component.model().realm).toBe("otherrealm");
       expect(userService.selectedUserRealm()).toBe("otherrealm");
-      expect(component.selectedUser()).toBeNull();
+      expect(component.model().userText).toBe("");
     });
 
     it("renders the realm and user errors once the fields are touched", () => {

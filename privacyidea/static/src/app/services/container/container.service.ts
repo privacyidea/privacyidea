@@ -40,6 +40,7 @@ import { loadedRows, RowSelector } from "@services/table-utils/row-selector";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { buildFilterParams, filterParamsEqual, toWildcardParam, withDefaultRealm } from "@utils/filter.utils";
+import { NeedRegistry } from "@utils/need-registry.utils";
 import { StringUtils } from "@utils/string.utils";
 import { CONTAINER_STATE_VALUES, containerStateLabel, TokenRolloutState } from "@utils/value-label.utils";
 import { catchError, forkJoin, lastValueFrom, Observable, of, Subject, throwError } from "rxjs";
@@ -235,6 +236,7 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
   ownContainerSerials: Signal<Set<string> | undefined>;
   containersForTokenTypeResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   containersForTokenType: Signal<string[]>;
+  useContainersForTokenTypeWhile(needed: Signal<boolean>): void;
   containerPickerFilter: WritableSignal<string | null>;
   containerPickerResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   pickableContainerDetails: Signal<ContainerDetailData[]>;
@@ -579,9 +581,23 @@ export class ContainerService extends FilterableTableService implements Containe
     return new Set((this.ownContainersResource.value()?.result?.value?.containers ?? []).map((c) => c.serial));
   });
 
+  // The container pickers of the token details, each with whether it needs the containers right now.
+  private readonly pickerNeedsContainersForTokenType = new NeedRegistry();
+
+  /**
+   * On the token details, loads the containers the token could be added to while `needed` is true, until the calling
+   * component is destroyed. The container picker calls it from its injection context. The enrollment form shows its
+   * picker from the start and needs no call.
+   *
+   * @param needed Whether the picker currently needs the containers.
+   */
+  useContainersForTokenTypeWhile(needed: Signal<boolean>): void {
+    this.pickerNeedsContainersForTokenType.register(needed);
+  }
+
   containersForTokenTypeResource = httpResource<PiResponse<ContainerDetails>>(() => {
-    // Do not load containers if the action is not allowed, or we are not on the container details page
-    if (!this.authService.actionAllowed("container_list")) {
+    // Listing needs container_list, and both pickers that offer the containers show only with container_add_token.
+    if (!this.authService.actionAllowed("container_list") || !this.authService.actionAllowed("container_add_token")) {
       return undefined;
     }
 
@@ -593,6 +609,10 @@ export class ContainerService extends FilterableTableService implements Containe
     // for token details: only load containers if details are available and the token is not already in a container.
     if (this.contentService.onTokenDetails()) {
       if (!this.tokenService.tokenDetailResource.hasValue() || this.tokenInContainer()) {
+        return undefined;
+      }
+      // Only the container field offers them, once it is open.
+      if (!this.pickerNeedsContainersForTokenType.anyNeeded()) {
         return undefined;
       }
     }

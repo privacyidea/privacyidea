@@ -31,6 +31,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { FilterValue } from "@core/models/filter_value/filter_value";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
 import { ContentService } from "@services/content/content.service";
@@ -41,7 +42,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MachineService } from "./machine.service";
 import { PageEvent } from "@angular/material/paginator";
 import { Sort } from "@angular/material/sort";
-import { TokenService } from "@services/token/token.service";
+import { Tokens, TokenService } from "@services/token/token.service";
 
 environment.proxyUrl = "/api";
 
@@ -325,6 +326,33 @@ describe("MachineService resources and signals", () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
+  describe("machinesResource on token details", () => {
+    const machineRequests = () => httpMock.match((r) => r.url === environment.proxyUrl + "/machine/");
+
+    beforeEach(() => {
+      authService.actionAllowed = jest.fn().mockImplementation((action: string) => action === "machinelist");
+      contentService.routeUrl.set(ROUTE_PATHS.TOKENS_DETAILS + "SERIAL1");
+    });
+
+    it("does not load while no machine picker needs the machines", () => {
+      TestBed.tick();
+      expect(machineRequests()).toEqual([]);
+    });
+
+    it("loads while the machine picker needs the machines", () => {
+      const needed = signal(false);
+      TestBed.runInInjectionContext(() => machineService.useMachinesWhile(needed));
+      TestBed.tick();
+      expect(machineRequests()).toEqual([]);
+
+      needed.set(true);
+      TestBed.tick();
+      const requests = machineRequests();
+      expect(requests.map((r) => r.request.method)).toEqual(["GET"]);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue([])));
+    });
+  });
+
   describe("machines signal", () => {
     it("Fallback should be undefined", () => {
       expect(machineService.machines()).toBeUndefined();
@@ -378,6 +406,52 @@ describe("MachineService resources and signals", () => {
       await Promise.resolve();
 
       expect(machineService.machines()).toBeUndefined();
+    });
+  });
+
+  describe("tokenApplicationResource on token details", () => {
+    let tokenService: MockTokenService;
+    const applicationRequests = () => httpMock.match((r) => r.url === environment.proxyUrl + "/machine/token");
+    const showToken = (serial: string, tokentype: string) =>
+      tokenService.tokenDetailResourceValue.set({ tokens: [{ serial, tokentype }] } as unknown as Tokens);
+
+    beforeEach(() => {
+      tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["manage_machine_tokens"] });
+      contentService.routeUrl.set(ROUTE_PATHS.TOKENS_DETAILS + "SERIAL1");
+      tokenService.tokenSerial.set("SERIAL1");
+    });
+
+    it("waits for the details of the shown token", () => {
+      TestBed.tick();
+      expect(applicationRequests()).toEqual([]);
+
+      showToken("SERIAL0", "hotp");
+      TestBed.tick();
+      expect(applicationRequests()).toEqual([]);
+    });
+
+    it("loads for a URL that spells the serial in another case", () => {
+      tokenService.tokenSerial.set("serial1");
+      showToken("SERIAL1", "sshkey");
+      TestBed.tick();
+      const requests = applicationRequests();
+      expect(requests.length).toBe(1);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue([])));
+    });
+
+    it.each(["sshkey", "hotp", "passkey"])("loads for a %s token", (tokentype) => {
+      showToken("SERIAL1", tokentype);
+      TestBed.tick();
+      const requests = applicationRequests();
+      expect(requests.length).toBe(1);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue([])));
+    });
+
+    it.each(["totp", "webauthn"])("does not load for a %s token, whose details show no machines", (tokentype) => {
+      showToken("SERIAL1", tokentype);
+      TestBed.tick();
+      expect(applicationRequests()).toEqual([]);
     });
   });
 

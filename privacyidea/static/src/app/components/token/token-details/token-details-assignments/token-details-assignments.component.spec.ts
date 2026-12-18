@@ -20,7 +20,7 @@ import { provideRouter } from "@angular/router";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { WritableSignal } from "@angular/core";
+import { Signal, WritableSignal } from "@angular/core";
 import { FieldTree } from "@angular/forms/signals";
 import { DetailsEditRegistry } from "@components/shared/details-shared/field-editing/details-edit-registry.service";
 import { EditableField } from "@components/shared/details-shared/field-editing/editable-field";
@@ -122,6 +122,23 @@ describe("TokenDetailsAssignmentsComponent", () => {
       { value: "realm1", label: "realm1", disabled: false },
       { value: "realm2", label: "realm2", disabled: true }
     ]);
+  });
+
+  it.each([
+    [["tokengroups", "tokengroup_list"], true],
+    [["tokengroups"], false],
+    [["tokengroup_list"], false]
+  ])("with the rights %j offers editing the token groups: %s", (rights, editable) => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      rights
+    });
+    fixture.detectChanges();
+
+    const tokengroupRow = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>("app-detail-field-row")
+    ).find((row) => row.querySelector(".detail-field-label")?.textContent?.trim() === "Token Groups");
+    expect(!!tokengroupRow?.querySelector("app-edit-buttons")).toBe(editable);
   });
 
   it("computes tokengroupSelectOptions from tokengroupOptions, disabling the current user realm", () => {
@@ -309,6 +326,18 @@ describe("TokenDetailsAssignmentsComponent", () => {
         .containerForm()
         .errors()
         .map((error) => error.kind);
+
+    it("needs the containers for the token type only while the container field is open", () => {
+      expect(containerService.useContainersForTokenTypeWhile).toHaveBeenCalledTimes(1);
+      const needed: Signal<boolean> = containerService.useContainersForTokenTypeWhile.mock.calls[0][0];
+      expect(needed()).toBe(false);
+
+      openContainerEditing();
+      expect(needed()).toBe(true);
+
+      internals.containerField.cancel();
+      expect(needed()).toBe(false);
+    });
 
     it("containerField.toggle() clears the typed container and the service selection when entering edit mode", () => {
       containerService.selectedContainerSerial.set("preset");

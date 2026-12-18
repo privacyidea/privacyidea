@@ -109,7 +109,10 @@ export class TokenDetailsAssignmentsComponent {
   );
 
   protected readonly realmsEditable = computed(() => this.authService.actionAllowed("tokenrealms"));
-  protected readonly tokengroupEditable = computed(() => this.authService.actionAllowed("tokengroups"));
+  // Editing offers the existing token groups, and listing them needs its own right.
+  protected readonly tokengroupEditable = computed(
+    () => this.authService.actionAllowed("tokengroups") && this.authService.actionAllowed("tokengroup_list")
+  );
   protected readonly containerEditable = computed(() => this.authService.actionAllowed("container_add_token"));
   protected readonly containerCanRemove = computed(() => this.authService.actionAllowed("container_remove_token"));
   protected readonly containerCreatable = computed(() => this.authService.actionAllowed("container_create"));
@@ -162,6 +165,7 @@ export class TokenDetailsAssignmentsComponent {
   });
 
   constructor() {
+    this.containerService.useContainersForTokenTypeWhile(this.containerField.isEditing);
     effect(() => {
       const typed = this.containerInput();
       if (untracked(this.containerField.isEditing)) {

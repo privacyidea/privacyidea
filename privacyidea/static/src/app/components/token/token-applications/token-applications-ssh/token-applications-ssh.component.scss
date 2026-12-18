@@ -6,7 +6,11 @@
   @include styles.card-recessed(3);
   @include table.base-table-structure(".token-table", ".token-table-filter", ".table-scroll-container");
   // Room for the paginator's full range label beside the filter, as wide as the columns' tiers.
-  @include table.paginator-range-floor(table.table-width(m, m, m));
+  // Capped inside the page container's 16px padding, so the card narrows with the window before the page scrolls.
+  @include table.paginator-range-floor(table.table-width(m, m, m), calc(100cqw - 2 * 16px));
+
+  box-sizing: border-box;
+  padding: 16px;
 
   .application-table-filter {
     width: 32.7rem;

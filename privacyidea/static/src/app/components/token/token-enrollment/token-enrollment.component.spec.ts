@@ -344,6 +344,20 @@ describe("TokenEnrollmentComponent", () => {
       expect(enrollmentArgsGetterSpy).toHaveBeenCalledWith(expect.objectContaining({ pin: "" }));
     });
 
+    it.each([
+      [["container_add_token"], "CONT0001"],
+      [["container_list"], ""]
+    ])("with the rights %j submits the preset container %j", (rights, containerSerial) => {
+      const enrollmentArgsGetterSpy = jest.fn().mockReturnValue({ data: {}, mapper: {} });
+      installStrategy(component, { buildEnrollmentArgs: enrollmentArgsGetterSpy });
+      authServiceMock.authData.set({ ...authServiceMock.authData()!, rights });
+      component.selectedContainer.set("CONT0001");
+
+      component.enrollToken();
+
+      expect(enrollmentArgsGetterSpy).toHaveBeenCalledWith(expect.objectContaining({ containerSerial }));
+    });
+
     it("Submits the PIN and enforces the repeat for a type that uses one", () => {
       const enrollmentArgsGetterSpy = jest.fn().mockReturnValue({ data: {}, mapper: {} });
       installStrategy(component, { buildEnrollmentArgs: enrollmentArgsGetterSpy });
@@ -1448,10 +1462,19 @@ describe("TokenEnrollmentComponent", () => {
     beforeEach(async () => {
       authServiceMock.authData.set({
         ...authServiceMock.authData()!,
-        rights: ["userlist", "container_list", "enrollpin"],
+        rights: ["userlist", "container_add_token", "enrollpin"],
         require_description: ["hotp"]
       });
       await flushFixture(fixture);
+    });
+
+    it("offers adding the token to a container only with container_add_token", async () => {
+      const heading = () => (fixture.nativeElement as HTMLElement).textContent?.includes("Add Token to a Container");
+      expect(heading()).toBe(true);
+
+      authServiceMock.authData.set({ ...authServiceMock.authData()!, rights: ["userlist", "container_list"] });
+      await flushFixture(fixture);
+      expect(heading()).toBe(false);
     });
 
     it("reports no changes before any control is touched", () => {

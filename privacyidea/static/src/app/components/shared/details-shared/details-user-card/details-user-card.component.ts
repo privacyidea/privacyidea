@@ -141,6 +141,8 @@ export class DetailsUserCardComponent {
   }
 
   constructor() {
+    // The users of the realm are offered only in the assignment form.
+    this.userService.useUserListWhile(this.isEditing);
     // A capture listener on the card runs before the trigger on the input, which closes the list on Escape or Enter
     // and prevents the default of every Escape, so only here the state before the key is still known.
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(

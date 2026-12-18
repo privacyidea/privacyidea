@@ -146,6 +146,8 @@ export class MockUserService implements UserServiceInterface {
 
   selectionFilteredUsers = signal<UserData[]>([]);
 
+  useUserListWhile = jest.fn();
+
   displayUser = jest.fn().mockImplementation((user: UserData | string): string => {
     const name = typeof user === "string" ? user : (user?.username ?? "");
     this.selectedUsername.set(name);

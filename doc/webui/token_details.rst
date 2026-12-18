@@ -241,12 +241,15 @@ Add to Container
 ----------------
 
 A token can be added to a container in the row *Container Serial* of the *Assignments* card and during the enrollment in
-*Add Token to a Container* by selecting an existing container. The *Create new container* entry at the top of the
-container selection opens a dialog for a basic container creation: It allows defining the container type, setting a
-description, and optionally assigning the token owner to the new container. After the creation, the new container is
-preselected. The *Create new container* entry requires the right ``container_create`` (:ref:`admin
-<policy_container_create>` or user policy). Assigning the new container to the token owner additionally requires the
-right ``container_assign_user`` (:ref:`admin <policy_container_assign_user>` or user policy) and a token owner.
+*Add Token to a Container* by selecting an existing container. Both require the right ``container_add_token``
+(:ref:`admin <policy_container_add_token>` or user policy). The existing containers are only suggested with the right
+``container_list`` (:ref:`admin <policy_container_list>` or user policy); without it, the container serial has to be
+typed. The *Create new container* entry at the top of the container selection opens a dialog for a basic container
+creation: It allows defining the container type, setting a description, and optionally assigning the token owner to the
+new container. After the creation, the new container is preselected. The *Create new container* entry requires the right
+``container_create`` (:ref:`admin <policy_container_create>` or user policy). Assigning the new container to the token
+owner additionally requires the right ``container_assign_user`` (:ref:`admin <policy_container_assign_user>` or user
+policy) and a token owner.
 
 Remove from Container
 ---------------------

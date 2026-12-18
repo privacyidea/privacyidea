@@ -1068,7 +1068,10 @@ describe("ContainerService", () => {
       mockableService.containerTypeOptions = containerTypeOptionsSignal;
       mockableService.compatibleWithSelectedTokenType = compatibleWithSelectedTokenTypeSignal;
 
-      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+      authServiceMock.authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["container_list", "container_add_token"]
+      });
       contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
     });
 
@@ -1188,7 +1191,10 @@ describe("ContainerService", () => {
         containerTypeOptions: WritableSignal<ContainerType[]>;
         compatibleWithSelectedTokenType: WritableSignal<string>;
       };
-      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+      authServiceMock.authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["container_list", "container_add_token"]
+      });
       // Make sure compatibleTypes() is non-empty so the resource fires by default —
       // individual tests can override these signals as needed.
       mockableService.containerTypeOptions = signal([
@@ -1207,6 +1213,13 @@ describe("ContainerService", () => {
         .forEach((r) => r.flush(MockPiResponse.fromValue({ containers: [], count: 0 })));
     });
 
+    it("does not load on enrollment route for an admin who may list containers but not add the token to one", () => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
+      TestBed.tick();
+      httpMock.expectNone((r) => r.url === "/container/" && r.params.get("no_token") === "1");
+    });
+
     it("loads on enrollment route with no_token param", async () => {
       contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
       TestBed.tick();
@@ -1215,16 +1228,44 @@ describe("ContainerService", () => {
       req.flush(MockPiResponse.fromValue({ containers: [], count: 0 }));
     });
 
-    it("loads on token details route when token is available and not in a container", async () => {
-      jest.spyOn(tokenServiceMock.tokenDetailResource, "hasValue").mockReturnValue(true);
-      jest.spyOn(tokenServiceMock.tokenDetailResource, "value").mockReturnValue({
-        result: { value: { tokens: [{ container_serial: "" }] } }
-      } as unknown as PiResponse<Tokens>);
-      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_DETAILS + "SERIAL1");
-      TestBed.tick();
-      const req = httpMock.expectOne((r) => r.url === "/container/" && r.params.get("no_token") === "1");
-      expect(req.request.method).toBe("GET");
-      req.flush(MockPiResponse.fromValue({ containers: [], count: 0 }));
+    describe("on token details, for a token in no container", () => {
+      const containerRequests = () =>
+        httpMock.match((r) => r.url === "/container/" && r.params.get("no_token") === "1");
+
+      beforeEach(() => {
+        authServiceMock.authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["container_list", "container_add_token"]
+        });
+        jest.spyOn(tokenServiceMock.tokenDetailResource, "hasValue").mockReturnValue(true);
+        jest.spyOn(tokenServiceMock.tokenDetailResource, "value").mockReturnValue({
+          result: { value: { tokens: [{ container_serial: "" }] } }
+        } as unknown as PiResponse<Tokens>);
+        contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS_DETAILS + "SERIAL1");
+      });
+
+      it("does not load while no container picker needs the containers", () => {
+        TestBed.runInInjectionContext(() => containerService.useContainersForTokenTypeWhile(signal(false)));
+        TestBed.tick();
+        expect(containerRequests()).toEqual([]);
+      });
+
+      it("loads while the container picker needs the containers", () => {
+        const needed = signal(false);
+        TestBed.runInInjectionContext(() => containerService.useContainersForTokenTypeWhile(needed));
+        needed.set(true);
+        TestBed.tick();
+        const requests = containerRequests();
+        expect(requests.map((r) => r.request.method)).toEqual(["GET"]);
+        requests.forEach((r) => r.flush(MockPiResponse.fromValue({ containers: [], count: 0 })));
+      });
+
+      it("does not load for an admin who may list containers but not add the token to one", () => {
+        authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+        TestBed.runInInjectionContext(() => containerService.useContainersForTokenTypeWhile(signal(true)));
+        TestBed.tick();
+        expect(containerRequests()).toEqual([]);
+      });
     });
 
     it("does not load on token details route when token is already in a container", () => {
@@ -1294,6 +1335,11 @@ describe("ContainerService", () => {
 
     describe("filterContainersByTokenOwner", () => {
       beforeEach(() => {
+        authServiceMock.authData.set({
+          ...MockAuthService.MOCK_AUTH_DATA,
+          rights: ["container_list", "container_add_token"]
+        });
+        TestBed.runInInjectionContext(() => containerService.useContainersForTokenTypeWhile(signal(true)));
         jest.spyOn(tokenServiceMock.tokenDetailResource, "hasValue").mockReturnValue(true);
         jest.spyOn(tokenServiceMock.tokenDetailResource, "value").mockReturnValue({
           result: { value: { tokens: [{ container_serial: "", username: "alice", user_realm: "realm1" }] } }

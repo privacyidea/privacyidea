@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, effect, forwardRef, inject, input, linkedSignal, signal } from "@angular/core";
+import { Component, computed, effect, forwardRef, inject, input, linkedSignal, signal, untracked } from "@angular/core";
 import { disabled, form, FormField, minLength, required } from "@angular/forms/signals";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { MatOption } from "@angular/material/core";
@@ -100,8 +100,20 @@ export class EnrollDaypasswordComponent extends EnrollTokenBase<DaypasswordEnrol
   defaultHashlib = computed(() => this.systemService.systemConfig()[DAYPASSWORD_HASHLIB] || "sha1");
   defaultTimeStep = computed(() => this.systemService.systemConfig()[DAYPASSWORD_TIME_STEP] || "24h");
 
-  hashAlgorithm = linkedSignal<string>(() => this.defaultHashlib());
-  timeStep = linkedSignal<string>(() => this.defaultTimeStep());
+  // A value set by the user, a policy or the enrollment data is kept when the preset changes later, even one that
+  // equals the preset.
+  private hashAlgorithmChosen = signal(false);
+  private timeStepChosen = signal(false);
+  hashAlgorithm = linkedSignal<string, string>({
+    source: this.defaultHashlib,
+    computation: (preset, previous): string =>
+      previous && (previous.value !== previous.source || untracked(this.hashAlgorithmChosen)) ? previous.value : preset
+  });
+  timeStep = linkedSignal<string, string>({
+    source: this.defaultTimeStep,
+    computation: (preset, previous): string =>
+      previous && (previous.value !== previous.source || untracked(this.timeStepChosen)) ? previous.value : preset
+  });
 
   protected readonly hasError = hasError;
   protected readonly ERR = ERR;
@@ -140,14 +152,26 @@ export class EnrollDaypasswordComponent extends EnrollTokenBase<DaypasswordEnrol
     // Apply policy defaults when rights load
     effect(() => {
       const hashlib = this.authService.rightsWithValues()[DAYPASSWORD_HASHLIB_POLICY];
-      if (hashlib) this.hashAlgorithm.set(hashlib);
+      if (hashlib) {
+        this.hashAlgorithm.set(hashlib);
+        this.hashAlgorithmChosen.set(true);
+      }
       const otpLengthPolicy = this.authService.rightsWithValues()[DAYPASSWORD_OTP_LENGTH_POLICY];
       if (otpLengthPolicy) {
         const parsedLength = parseInt(otpLengthPolicy, 10);
         if (!isNaN(parsedLength)) this.otpLength.set(parsedLength);
       }
       const timeStepPolicy = this.authService.rightsWithValues()[DAYPASSWORD_TIME_STEP_POLICY];
-      if (timeStepPolicy) this.timeStep.set(timeStepPolicy);
+      if (timeStepPolicy) {
+        this.timeStep.set(timeStepPolicy);
+        this.timeStepChosen.set(true);
+      }
+    });
+
+    // A pick in the select or a typed time step marks the field dirty, which keeps its value over a later preset.
+    effect(() => {
+      if (this.hashAlgorithmForm().dirty()) this.hashAlgorithmChosen.set(true);
+      if (this.timeStepForm().dirty()) this.timeStepChosen.set(true);
     });
 
     // Force generateOnServer when policy requires it
@@ -162,7 +186,9 @@ export class EnrollDaypasswordComponent extends EnrollTokenBase<DaypasswordEnrol
         this.generateOnServer.set(data.generateOnServer ?? true);
         this.otpLength.set(data.otpLength ?? 6);
         this.hashAlgorithm.set(data.hashAlgorithm ?? "sha256");
+        this.hashAlgorithmChosen.set(true);
         this.timeStep.set(data.timeStep ?? "24h");
+        this.timeStepChosen.set(true);
         if (data.otpKey) this.otpKey.set(data.otpKey);
       }
     });
