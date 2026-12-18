@@ -46,7 +46,11 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
     ...row
   });
 
-  const open = async (data: ContainerDetailData, result: Promise<ContainerTemplateComparisonRow>) => {
+  const open = async (
+    data: ContainerDetailData,
+    result: Promise<ContainerTemplateComparisonRow>,
+    configure?: () => void
+  ) => {
     TestBed.configureTestingModule({
       imports: [ContainerTemplateComparisonDialogComponent],
       providers: [
@@ -58,6 +62,7 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
     });
     containerService = TestBed.inject(ContainerService) as unknown as MockContainerService;
     containerService.compareContainersWithTemplates.mockReturnValue(result.then((row) => [row]));
+    configure?.();
     fixture = TestBed.createComponent(ContainerTemplateComparisonDialogComponent);
     fixture.detectChanges();
     // Lets the comparison's promise settle before the result is rendered.
@@ -105,6 +110,29 @@ describe("ContainerTemplateComparisonDialogComponent", () => {
       ["hotp", "1", "1", "As in the template"],
       ["totp", "1", "1", "As in the template"]
     ]);
+  });
+
+  it("counts the tokens of the container as it was reloaded when the dialog opened", async () => {
+    await open(container(), Promise.resolve(comparison({ equal: false, additional: ["totp"] })), () =>
+      containerService.containerDetail.set(container("totp"))
+    );
+
+    expect(containerService.containerDetailsResource.reload).toHaveBeenCalled();
+    expect(rows()).toEqual([["totp", "0", "1", "1 more than in the template"]]);
+  });
+
+  it("compares only once the container has been reloaded", async () => {
+    await open(container(), Promise.resolve(comparison({})), () =>
+      containerService.containerDetailsResource.isLoading.set(true)
+    );
+    expect(containerService.compareContainersWithTemplates).not.toHaveBeenCalled();
+
+    const reloaded = container("hotp");
+    containerService.containerDetail.set(reloaded);
+    containerService.containerDetailsResource.isLoading.set(false);
+    fixture.detectChanges();
+
+    expect(containerService.compareContainersWithTemplates).toHaveBeenCalledWith([reloaded]);
   });
 
   it("counts per token type what is missing and what the container holds beyond the template", async () => {

@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, effect, inject, signal, untracked } from "@angular/core";
 import { MatIcon } from "@angular/material/icon";
 import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTableModule } from "@angular/material/table";
@@ -48,8 +48,8 @@ function countByType(types: string[]): Map<string, number> {
 }
 
 /**
- * The template defines how many tokens of each type a container should hold, not which tokens, so the result is a
- * count per token type: an additional token of a type cannot be told apart from the others of that type.
+ * The container does not record which of its tokens were enrolled from the template, so the comparison can only count
+ * the tokens of each token type: an additional token of a type cannot be told apart from the others of that type.
  */
 @Component({
   selector: "app-container-template-comparison-dialog",
@@ -64,28 +64,36 @@ export class ContainerTemplateComparisonDialogComponent extends AbstractDialogCo
   readonly title = $localize`:@@container.comparisonWithTemplate:Comparison with Template ${this.templateName}:NAME:`;
   // Null while the comparison is loading.
   protected readonly comparison = signal<ContainerTemplateComparisonRow | null>(null);
+  // The container as it was reloaded when the dialog opened, so its counts match the differences the server compares.
+  private readonly comparedContainer = signal<ContainerDetailData>(this.data.container);
+  private comparisonStarted = false;
   // Tokens the viewer may not see come without a type. The server still compares them by their real type, so the
   // differences stay exact, but counts per type cannot be derived from the visible tokens.
-  protected readonly hiddenTokenCount = this.data.container.tokens.filter((token) => !token.tokentype).length;
-  protected readonly columns = this.hiddenTokenCount
-    ? ["type", "difference"]
-    : ["type", "template", "container", "difference"];
+  protected readonly hiddenTokenCount = computed(
+    () => this.comparedContainer().tokens.filter((token) => !token.tokentype).length
+  );
+  protected readonly columns = computed(() =>
+    this.hiddenTokenCount() ? ["type", "difference"] : ["type", "template", "container", "difference"]
+  );
   // The backend only names what is missing or additional; the template's count follows from the container's.
   protected readonly tokenTypes = computed<TokenTypeComparison[]>(() => {
     const comparison = this.comparison();
     if (!comparison || comparison.error) return [];
-    const visibleTypes = this.data.container.tokens.map((token) => token.tokentype).filter((type) => !!type);
+    const hiddenTokenCount = this.hiddenTokenCount();
+    const visibleTypes = this.comparedContainer()
+      .tokens.map((token) => token.tokentype)
+      .filter((type) => !!type);
     const inContainer = countByType(visibleTypes);
     const missing = countByType(comparison.missing);
     const additional = countByType(comparison.additional);
     const types = [...new Set([...inContainer.keys(), ...missing.keys(), ...additional.keys()])].sort();
     const rows: TokenTypeComparison[] = types.map((type) => {
       const difference = (additional.get(type) ?? 0) - (missing.get(type) ?? 0);
-      if (this.hiddenTokenCount) return { kind: "type", type, difference };
+      if (hiddenTokenCount) return { kind: "type", type, difference };
       const container = inContainer.get(type) ?? 0;
       return { kind: "type", type, difference, container, template: container - difference };
     });
-    if (this.hiddenTokenCount) rows.push({ kind: "hidden", count: this.hiddenTokenCount });
+    if (hiddenTokenCount) rows.push({ kind: "hidden", count: hiddenTokenCount });
     return rows;
   });
 
@@ -96,10 +104,21 @@ export class ContainerTemplateComparisonDialogComponent extends AbstractDialogCo
     return comparison?.additional.length ? "additional" : "equal";
   });
 
+  // The page may show the container as it was some time ago. It is loaded again first and then compared, so the counts
+  // and the differences describe the same tokens, apart from a change in the moment between the two requests.
   constructor() {
     super();
-    this.containerService
-      .compareContainersWithTemplates([this.data.container])
-      .then(([comparison]) => this.comparison.set(comparison));
+    const details = this.containerService.containerDetailsResource;
+    details.reload();
+    effect(() => {
+      if (this.comparisonStarted || details.isLoading()) return;
+      this.comparisonStarted = true;
+      const reloaded = untracked(() => this.containerService.containerDetail());
+      const container = reloaded?.serial === this.data.container.serial ? reloaded : this.data.container;
+      this.comparedContainer.set(container);
+      this.containerService
+        .compareContainersWithTemplates([container])
+        .then(([comparison]) => this.comparison.set(comparison));
+    });
   }
 }

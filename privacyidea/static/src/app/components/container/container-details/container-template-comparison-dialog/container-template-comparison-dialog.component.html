@@ -66,7 +66,7 @@
           }
         }
       </p>
-      @if (hiddenTokenCount) {
+      @if (hiddenTokenCount()) {
         <p
           class="comparison-hidden-note"
           i18n="@@container.comparisonHiddenTokens">
@@ -171,10 +171,10 @@
           </td>
         </ng-container>
         <tr
-          *matHeaderRowDef="columns"
+          *matHeaderRowDef="columns()"
           mat-header-row></tr>
         <tr
-          *matRowDef="let row; columns: columns"
+          *matRowDef="let row; columns: columns()"
           mat-row></tr>
       </table>
     }
