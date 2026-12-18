@@ -402,6 +402,20 @@ describe("AuditComponent (template rendering)", () => {
     it.each([
       ["admin", AuditComponent],
       ["self-service", AuditSelfServiceComponent]
+    ])("puts the filter button of a linked serial beside its copy button in the %s audit log", (_, componentType) => {
+      showRows([{ serial: "S-1,S-2+" } as AuditData]);
+      const slotFixture = TestBed.createComponent<AuditComponent>(componentType);
+      slotFixture.detectChanges();
+      const cell = slotFixture.nativeElement.querySelector("td.mat-column-serial") as HTMLElement;
+
+      const filterButtons = cell.querySelectorAll("app-filter-value-button");
+      expect(filterButtons.length).toBe(1);
+      expect(filterButtons[0].parentElement?.classList).toContain("copyable-actions");
+    });
+
+    it.each([
+      ["admin", AuditComponent],
+      ["self-service", AuditSelfServiceComponent]
     ])("passes the %s axe accessibility checks", async (_, componentType) => {
       const axeFixture = TestBed.createComponent<AuditComponent>(componentType);
       axeFixture.detectChanges();
