@@ -17,18 +17,20 @@
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 @if (qrCodes().length > 0) {
+  @if (heading()) {
+    <h4>{{ heading() }}</h4>
+  }
   <p
     class="authenticator-app-qr-intro"
     i18n="@@authenticatorAppQr.intro"
     >Scan a QR code with your phone or open a link to get the authenticator app.</p
   >
-  <div class="authenticator-app-qr-codes">
+  <ul
+    class="authenticator-app-qr-codes"
+    role="list">
     @for (qrCode of qrCodes(); track qrCode.store) {
-      <figure class="authenticator-app-qr-code">
-        <figcaption class="authenticator-app-qr-caption">
-          @if (qrCode.label) {
-            <span class="authenticator-app-qr-label">{{ qrCode.label }}</span>
-          }
+      <li class="authenticator-app-qr-code">
+        <span class="authenticator-app-qr-caption">
           @if (qrCode.url) {
             <a
               class="authenticator-app-qr-link"
@@ -52,13 +54,13 @@
               <span>{{ qrCode.linkText }}</span>
             </span>
           }
-        </figcaption>
+        </span>
         <img
           [src]="qrCode.image"
           [alt]="qrCode.alt"
           [height]="size()"
           [width]="size()" />
-      </figure>
+      </li>
     }
-  </div>
+  </ul>
 }

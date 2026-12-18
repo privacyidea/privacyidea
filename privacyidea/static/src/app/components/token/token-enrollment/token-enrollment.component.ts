@@ -212,7 +212,7 @@ export class TokenEnrollmentComponent implements OnInit, OnDestroy {
   protected readonly showOnlyAddToRealm = computed(
     () => !NO_REALM_ONLY_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? "")
   );
-  // The QR codes of the authenticator app, shown at the end of the enrollment page. The wizard does not show them.
+  // The QR codes of the authenticator app, shown at the end of the enrollment page, also in the wizard.
   protected readonly showAuthenticatorApps = computed(() =>
     AUTHENTICATOR_APP_TOKEN_TYPES.includes(this.tokenService.selectedTokenType()?.key ?? "")
   );

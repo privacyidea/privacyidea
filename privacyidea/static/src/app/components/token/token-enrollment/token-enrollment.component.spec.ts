@@ -1136,9 +1136,9 @@ describe("TokenEnrollmentComponent", () => {
         fixture.detectChanges();
 
         expect(codes(fixture.nativeElement)).not.toBeNull();
-        expect(codes(fixture.nativeElement)!.querySelector("figcaption a")!.getAttribute("href")).toBe(
-          "https://example.com/android"
-        );
+        expect(
+          codes(fixture.nativeElement)!.querySelector(".authenticator-app-qr-caption a")!.getAttribute("href")
+        ).toBe("https://example.com/android");
       }
     );
 
@@ -1196,19 +1196,74 @@ describe("TokenEnrollmentComponent", () => {
       select("hotp");
       fixture.detectChanges();
 
-      expect(codes(fixture.nativeElement)?.querySelector("figure") ?? null).toBeNull();
+      expect(codes(fixture.nativeElement)?.querySelector("li") ?? null).toBeNull();
     });
 
-    it.each(["hotp", "push"])("shows none in the wizard for the default token type %s", (defaultType) => {
+    it("puts the heading Authenticator App above them on the admin and the self-service page", () => {
+      const headings = (root: HTMLElement) =>
+        Array.from(root.querySelectorAll("h4")).filter((h) => h.textContent!.trim() === "Authenticator App");
       withQrCode();
-      select("hotp");
+      select("totp");
+      fixture.detectChanges();
+      const selfFixture = TestBed.createComponent(TokenEnrollmentSelfServiceComponent);
+      selfFixture.detectChanges();
+
+      [fixture, selfFixture].forEach((f) => {
+        const first = codes(f.nativeElement)!.firstElementChild!;
+        expect(first.tagName).toBe("H4");
+        expect(first.textContent!.trim()).toBe("Authenticator App");
+        expect(headings(f.nativeElement).length).toBe(1);
+      });
+
+      authServiceMock.authData.set({ ...authServiceMock.authData(), qr_image_android: null } as unknown as AuthData);
+      fixture.detectChanges();
+      selfFixture.detectChanges();
+      expect(headings(fixture.nativeElement).length).toBe(0);
+      expect(headings(selfFixture.nativeElement).length).toBe(0);
+    });
+
+    // The wizard enrolls the default token type, so the type selected in the token service must not decide.
+    const openWizard = (defaultType: TokenTypeKey, selected: TokenTypeKey) => {
+      select(selected);
       authServiceMock.authData.set({ ...authServiceMock.authData(), default_tokentype: defaultType } as AuthData);
       const wizardFixture = TestBed.createComponent(TokenEnrollmentWizardComponent);
       wizardFixture.detectChanges();
       httpTestingController.match(() => true).forEach((request) => request.flush(""));
-
+      wizardFixture.detectChanges();
       expect(wizardFixture.nativeElement.querySelector("app-enroll-token-type-switch")).not.toBeNull();
-      expect(codes(wizardFixture.nativeElement)).toBeNull();
+      return wizardFixture.nativeElement as HTMLElement;
+    };
+
+    it.each<TokenTypeKey>(["hotp", "totp", "daypassword", "push"])(
+      "shows them in the wizard for the default token type %s",
+      (defaultType) => {
+        withQrCode();
+        const root = openWizard(defaultType, "spass");
+
+        const wizardCodes = codes(root)!;
+        expect(wizardCodes).not.toBeNull();
+        expect(wizardCodes.querySelector("li")).not.toBeNull();
+        expect(wizardCodes.firstElementChild!.tagName).toBe("H4");
+        expect(wizardCodes.firstElementChild!.textContent!.trim()).toBe("Authenticator App");
+      }
+    );
+
+    it("leaves them out in the wizard for other default token types", () => {
+      withQrCode();
+      const root = openWizard("spass", "hotp");
+
+      expect(codes(root)).toBeNull();
+      expect(Array.from(root.querySelectorAll("h4")).some((h) => h.textContent!.includes("Authenticator App"))).toBe(
+        false
+      );
+    });
+
+    it("shows no heading in the wizard without an image", () => {
+      const root = openWizard("hotp", "hotp");
+
+      expect(Array.from(root.querySelectorAll("h4")).some((h) => h.textContent!.includes("Authenticator App"))).toBe(
+        false
+      );
     });
   });
 

@@ -84,6 +84,11 @@
         }
       </mat-form-field>
     }
+    @if (showAuthenticatorApps()) {
+      <app-authenticator-app-qr-codes
+        heading="Authenticator App"
+        i18n-heading="@@token.authenticatorApp" />
+    }
   </form>
   <div
     [innerHTML]="preBottomHtml$ | async"

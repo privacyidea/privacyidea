@@ -390,7 +390,7 @@ describe("TokenEnrollmentDialogComponent", () => {
       expect(panel()!.classList).not.toContain("mat-expanded");
       expect(panel()!.querySelector("mat-expansion-panel-header")!.textContent).toContain("No authenticator app yet?");
       expect(
-        panel()!.querySelector(".mat-expansion-panel-content app-authenticator-app-qr-codes figure")
+        panel()!.querySelector(".mat-expansion-panel-content app-authenticator-app-qr-codes ul > li")
       ).not.toBeNull();
       expect(panel()!.querySelector("img")?.getAttribute("width")).toBe("120");
     };

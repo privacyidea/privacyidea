@@ -535,7 +535,9 @@ directly install the privacyIDEA Authenticator App for Android devices.
 The link above the code is named *Google Play*.
 
 The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
-The token wizard does not show it.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 .. versionadded:: 3.3
 
@@ -550,7 +552,9 @@ can directly install the privacyIDEA Authenticator App for iOS devices.
 The link above the code is named *App Store*.
 
 The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
-The token wizard does not show it.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 .. versionadded:: 3.3
 
@@ -564,7 +568,9 @@ will contain a QR code that leads the user to the given URL.
 The link above the code shows the host of the URL.
 
 The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
-The token wizard does not show it.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 An organization running privacyIDEA can create its own URL, which could be used
 to:

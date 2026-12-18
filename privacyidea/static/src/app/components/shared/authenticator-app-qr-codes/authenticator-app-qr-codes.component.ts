@@ -26,8 +26,6 @@ interface AuthenticatorAppQrCode {
   store: AuthenticatorAppStore;
   image: string;
   url: string | null;
-  /** Visible text above the link, empty when there is none. */
-  label: string;
   /** The text of the link: the name of the store, or the host of a custom URL. */
   linkText: string;
   /** The Material icon in front of the link text, empty for none. */
@@ -49,14 +47,15 @@ export class AuthenticatorAppQrCodesComponent {
   private readonly authService = inject(AuthService);
 
   readonly size = input(160);
+  readonly heading = input("");
 
   protected readonly qrCodes = computed<AuthenticatorAppQrCode[]>(() => {
+    const customHost = this.hostOf(this.authService.qrUrlCustom());
     const candidates: (Omit<AuthenticatorAppQrCode, "image"> & { image: string | null })[] = [
       {
         store: "android",
         image: this.authService.qrImageAndroid(),
         url: this.authService.qrUrlAndroid(),
-        label: "",
         linkText: $localize`:@@authenticatorAppQr.androidLinkText:Google Play`,
         icon: "android",
         alt: $localize`:@@authenticatorAppQr.androidAlt:QR code: privacyIDEA Authenticator in Google Play`
@@ -65,7 +64,6 @@ export class AuthenticatorAppQrCodesComponent {
         store: "ios",
         image: this.authService.qrImageIOS(),
         url: this.authService.qrUrlIOS(),
-        label: "",
         linkText: $localize`:@@authenticatorAppQr.iosLinkText:App Store`,
         icon: "apple",
         alt: $localize`:@@authenticatorAppQr.iosAlt:QR code: privacyIDEA Authenticator in the App Store`
@@ -74,11 +72,10 @@ export class AuthenticatorAppQrCodesComponent {
         store: "custom",
         image: this.authService.qrImageCustom(),
         url: this.authService.qrUrlCustom(),
-        label: $localize`:@@authenticatorAppQr.customLabel:Authenticator app`,
         // The WebUI cannot know whether the URL leads to an app, a store or an info page, so the link shows the host.
-        linkText: this.hostOf(this.authService.qrUrlCustom()),
+        linkText: customHost,
         icon: "",
-        alt: $localize`:@@authenticatorAppQr.customAlt:QR code: authenticator app`
+        alt: $localize`:@@authenticatorAppQr.customAlt:QR code: ${customHost}:host:`
       }
     ];
     return candidates.flatMap(({ image, ...rest }) => (image ? [{ ...rest, image }] : []));

@@ -29,6 +29,7 @@ import { MatFormField, MatHint, MatInput, MatLabel } from "@angular/material/inp
 import { MatTooltip } from "@angular/material/tooltip";
 import { DomSanitizer } from "@angular/platform-browser";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
+import { AuthenticatorAppQrCodesComponent } from "@components/shared/authenticator-app-qr-codes/authenticator-app-qr-codes.component";
 import { EnrollTokenTypeSwitchComponent } from "@components/shared/enroll-token-type-switch/enroll-token-type-switch.component";
 import { environment } from "@env/environment";
 import { AuthService } from "@services/auth/auth.service";
@@ -44,7 +45,7 @@ import { tokenTypes } from "@utils/token.utils";
 import { map } from "rxjs";
 import { TokenEnrollmentSuccessWizardComponent } from "./token-enrollment-success/token-enrollment-success.wizard.component";
 import { TokenEnrollmentComponent } from "./token-enrollment.component";
-import { ENROLL_FORM_FIELD_OPTIONS } from "./token-enrollment.constants";
+import { AUTHENTICATOR_APP_TOKEN_TYPES, ENROLL_FORM_FIELD_OPTIONS } from "./token-enrollment.constants";
 import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip-aria-label.directive";
 
 @Component({
@@ -66,7 +67,8 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
     MatLabel,
     MatError,
     MatHint,
-    EnrollTokenTypeSwitchComponent
+    EnrollTokenTypeSwitchComponent,
+    AuthenticatorAppQrCodesComponent
   ],
   templateUrl: "./token-enrollment.wizard.component.html",
   styleUrl: "./token-enrollment.component.scss",
@@ -120,6 +122,11 @@ export class TokenEnrollmentWizardComponent extends TokenEnrollmentComponent {
   // inputs anew.
   protected override readonly resetsInputsAfterEnrollment = false;
   protected override readonly successStepComponent = TokenEnrollmentSuccessWizardComponent;
+
+  // The wizard enrolls the default token type of the user, not the type selected in the token service.
+  protected override readonly showAuthenticatorApps = computed(() =>
+    AUTHENTICATOR_APP_TOKEN_TYPES.includes(this.tokenType().key)
+  );
 
   override descriptionRequired = computed(() => {
     return this.authService.requireDescription().includes(this.tokenType().key);

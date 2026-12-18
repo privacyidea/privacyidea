@@ -27,7 +27,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
 
   const setAuth = (values: Record<string, string | null>) =>
     authServiceMock.authData.set({ ...authServiceMock.authData()!, ...values });
-  const figures = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("figure"));
+  const figures = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll("ul > li"));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -40,7 +40,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
 
   it("renders nothing without images", () => {
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector("figure")).toBeNull();
+    expect(fixture.nativeElement.querySelector("ul")).toBeNull();
     expect(fixture.nativeElement.textContent.trim()).toBe("");
   });
 
@@ -63,7 +63,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     );
   });
 
-  it("captions the images above them in the order android, ios, custom", () => {
+  it("lists one item per app in the order android, ios, custom", () => {
     setAuth({
       qr_image_custom: "data:image/png;base64,CCC",
       qr_url_custom: "https://apps.example.com/get?x=1",
@@ -74,10 +74,23 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     });
     fixture.detectChanges();
 
-    figures().forEach((figure) => expect(figure.firstElementChild?.tagName).toBe("FIGCAPTION"));
-    expect(
-      figures().map((figure) => figure.querySelector("a span:not(.visually-hidden)")!.textContent!.trim())
-    ).toEqual(["Google Play", "App Store", "apps.example.com"]);
+    const lists = fixture.nativeElement.querySelectorAll("ul");
+    expect(lists.length).toBe(1);
+    expect(lists[0].getAttribute("role")).toBe("list");
+    const items = Array.from<HTMLElement>(lists[0].querySelectorAll(":scope > li"));
+    expect(items.length).toBe(3);
+    expect(fixture.nativeElement.querySelector("figure, figcaption")).toBeNull();
+    expect(items.map((item) => item.querySelector("a span:not(.visually-hidden)")!.textContent!.trim())).toEqual([
+      "Google Play",
+      "App Store",
+      "apps.example.com"
+    ]);
+    // Each entry is read once: the link keeps its name and the new tab hint, the item has no second name.
+    const links = items.map((item) => item.querySelector("a")!);
+    expect(links[0].textContent).toContain("Google Play");
+    expect(links[1].textContent).toContain("App Store");
+    links.forEach((link) => expect(link.textContent).toContain("(opens in a new tab)"));
+    items.forEach((item) => expect(item.hasAttribute("aria-label")).toBe(false));
   });
 
   it("puts a platform icon before the store links and the new tab icon after every link", () => {
@@ -100,14 +113,16 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     );
   });
 
-  it("shows the label above the host of the custom url", () => {
+  it("shows only the host of the custom url as link and in the alt text", () => {
     setAuth({ qr_image_custom: "data:image/png;base64,CCC", qr_url_custom: "https://apps.example.com/get" });
     fixture.detectChanges();
 
-    const caption = figures()[0].querySelector("figcaption")!;
-    expect(caption.firstElementChild!.textContent!.trim()).toBe("Authenticator app");
-    expect(caption.querySelector("a")!.textContent).toContain("apps.example.com");
-    expect(caption.querySelector("a")!.textContent).not.toContain("https://");
+    const entry = figures()[0];
+    const link = entry.querySelector("a")!;
+    expect(link.textContent).toContain("apps.example.com");
+    expect(link.textContent).not.toContain("https://");
+    expect(entry.textContent).not.toContain("Authenticator app");
+    expect(entry.querySelector("img")!.getAttribute("alt")).toBe("QR code: apps.example.com");
   });
 
   it("falls back to the url as link text when it has no host", () => {
@@ -115,6 +130,22 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     fixture.detectChanges();
 
     expect(figures()[0].querySelector("a")!.textContent).toContain("not a url");
+  });
+
+  it("puts the given heading above the codes and none without codes", () => {
+    fixture.componentRef.setInput("heading", "Authenticator App");
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector("h4")).toBeNull();
+
+    setAuth({ qr_image_android: "data:image/png;base64,AAA", qr_url_android: "https://example.com/android" });
+    fixture.detectChanges();
+    const first = fixture.nativeElement.firstElementChild as HTMLElement;
+    expect(first.tagName).toBe("H4");
+    expect(first.textContent!.trim()).toBe("Authenticator App");
+
+    fixture.componentRef.setInput("heading", "");
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector("h4")).toBeNull();
   });
 
   it("renders android and ios entries in this order", () => {
@@ -148,7 +179,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
 
     expect(figures().length).toBe(3);
     const custom = figures()[2];
-    expect(custom.querySelector("img")!.getAttribute("alt")).toBe("QR code: authenticator app");
+    expect(custom.querySelector("img")!.getAttribute("alt")).toBe("QR code: example.com");
   });
 
   it("renders the image without a link when the url is missing", () => {
@@ -158,7 +189,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     expect(figures().length).toBe(1);
     expect(figures()[0].querySelector("img")).not.toBeNull();
     expect(fixture.nativeElement.querySelector("a")).toBeNull();
-    expect(figures()[0].querySelector("figcaption")!.textContent).toContain("Google Play");
+    expect(figures()[0].querySelector(".authenticator-app-qr-caption")!.textContent).toContain("Google Play");
   });
 
   it("makes the caption the link to its url and leaves the image unlinked", () => {
@@ -181,7 +212,7 @@ describe("AuthenticatorAppQrCodesComponent", () => {
     figures().forEach((figure) => {
       expect(figure.querySelector("a img")).toBeNull();
       expect(figure.querySelector("img")!.closest("a")).toBeNull();
-      expect(figure.querySelector("a")!.closest("figcaption")).not.toBeNull();
+      expect(figure.querySelector("a")!.closest(".authenticator-app-qr-caption")).not.toBeNull();
     });
     links.forEach((link) => {
       expect(link.querySelector(".visually-hidden")!.textContent).toContain("(opens in a new tab)");

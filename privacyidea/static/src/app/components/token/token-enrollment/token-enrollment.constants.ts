@@ -60,7 +60,7 @@ export const NO_QR_CODE_TOKEN_TYPES = [
 
 /**
  * Token types that are enrolled with an authenticator app. The enrollment page and the dialog of the enrolled
- * token show the QR codes of the authenticator app for them, the token wizard does not.
+ * token show the QR codes of the authenticator app for them, and so does the token wizard.
  */
 export const AUTHENTICATOR_APP_TOKEN_TYPES = ["hotp", "totp", "daypassword", "push"];
 

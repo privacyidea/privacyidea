@@ -31,6 +31,9 @@
   justify-content: space-evenly;
   align-items: flex-end;
   gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .authenticator-app-qr-code {
@@ -38,6 +41,7 @@
   flex-direction: column;
   gap: 8px;
   margin: 0;
+  padding: 0;
   align-items: center;
   text-align: center;
 }
