@@ -47,6 +47,9 @@ export class DialogWrapperComponent<R = unknown> implements OnInit {
   fixedSize = input<boolean>(false);
   // Keeps its width while the content changes, but takes the height of its content.
   fixedWidth = input<boolean>(false);
+  // The body does not scroll itself but hands its height to the content, which places its own scroll region in it,
+  // e.g. a table whose header stays while its rows scroll. Needs a height from fixedSize.
+  fillBody = input<boolean>(false);
   showCloseButton = input<boolean>(true);
   // Empty by default so the template falls back to the translated <div i18n>Cancel</div>.
   // A hardcoded "Cancel" here would bypass i18n and always render in English.

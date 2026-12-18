@@ -30,20 +30,26 @@
   }
 }
 
-// Room for the filter row and a full page of ten rows, so the dialog keeps its height when a filter or the last page
-// shows fewer rows, or the empty state takes their place. The row heights are Material's table tokens.
+// Taller than the enrollment dialog's fixed height, so a page shows more rows before the list scrolls.
+:host {
+  --dialog-height-fixed: 840px;
+}
+
+// Only the rows scroll, under their header; the checkbox, the filter and the paginator stay in place.
 .add-tokens-list {
-  $filter-row: 56px + 8px;
-  $header: var(--mat-table-header-container-height, 56px);
-  $row: var(--mat-table-row-item-container-height, 52px);
-  min-height: calc(#{$filter-row} + #{$header} + 10 * #{$row} + 11px);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .add-tokens-scope {
+  flex: none;
   margin-bottom: 8px;
 }
 
 .add-tokens-filter-row {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

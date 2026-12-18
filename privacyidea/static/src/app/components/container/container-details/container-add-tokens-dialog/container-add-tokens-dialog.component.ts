@@ -41,6 +41,7 @@ import { ClearableInputComponent } from "@components/shared/clearable-input/clea
 import { AbstractDialogComponent } from "@components/shared/dialog/abstract-dialog/abstract-dialog.component";
 import { DialogWrapperComponent } from "@components/shared/dialog/dialog-wrapper/dialog-wrapper.component";
 import { AutofocusDirective } from "@components/shared/directives/app-autofocus.directive";
+import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
 import { MultiSelectFilterComponent } from "@components/shared/multi-select-filter/multi-select-filter.component";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
 import { TableStateComponent } from "@components/shared/table-state/table-state.component";
@@ -77,6 +78,7 @@ import { pluralize } from "@utils/i18n.utils";
     MatPaginator,
     MatTableModule,
     MultiSelectFilterComponent,
+    ScrollEdgesDirective,
     SortByLabelPipe,
     TableStateComponent
   ],

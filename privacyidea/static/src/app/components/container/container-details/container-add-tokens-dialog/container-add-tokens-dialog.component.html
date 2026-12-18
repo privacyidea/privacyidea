@@ -18,8 +18,8 @@
 -->
 <app-dialog-wrapper
   [actions]="confirmActions()"
-  [fixedWidth]="true"
-  [scrollBody]="true"
+  [fillBody]="true"
+  [fixedSize]="true"
   [title]="title"
   width="xl"
   (actionTriggered)="onAction($event)">
@@ -81,131 +81,135 @@
         [pageSize]="tokenService.pageSize()" />
     </div>
 
-    <table
-      [dataSource]="rows()"
-      aria-label="Tokens to add"
-      class="add-tokens-table"
-      i18n-aria-label="@@container.tokensToAdd"
-      mat-table>
-      <ng-container matColumnDef="select">
-        <th
-          *matHeaderCellDef
-          class="table-checkbox"
-          mat-header-cell>
-          <mat-checkbox
-            (change)="$event.checked ? selection.selectAllRows() : selection.deselectAllRows()"
-            aria-label="Select all tokens"
-            i18n-aria-label="@@token.selectAllTokens"
-            [checked]="selection.allRowsSelected()"
-            [disabled]="!selection.hasVisibleRows()"
-            [indeterminate]="selection.someRowsSelected()" />
-        </th>
-        <td
-          *matCellDef="let token"
-          class="table-checkbox"
-          mat-cell>
-          <mat-checkbox
-            (change)="selection.setRowSelected(token, $event.checked)"
-            [aria-label]="selectRowLabel(token.serial)"
-            [checked]="selection.isRowSelected(token)"
-            [disabled]="isInThisContainer(token)" />
-        </td>
-      </ng-container>
-
-      @for (column of columns(); track column.key) {
-        <ng-container [matColumnDef]="column.key">
+    <div
+      appScrollEdges
+      class="table-scroll-region">
+      <table
+        [dataSource]="rows()"
+        aria-label="Tokens to add"
+        class="add-tokens-table"
+        i18n-aria-label="@@container.tokensToAdd"
+        mat-table>
+        <ng-container matColumnDef="select">
           <th
             *matHeaderCellDef
+            class="table-checkbox"
             mat-header-cell>
-            <div class="flex ali-center">
-              {{ column.label }}
-              @switch (apiFilterKeyMap[column.key]) {
-                @case ("type") {
-                  <app-multi-select-filter
-                    [label]="column.label"
-                    [options]="tokenTypeFilterOptions()"
-                    [selected]="columnFilter.selectedValues('type')"
-                    (selectionChange)="columnFilter.setValues('type', $event)" />
-                }
-                @case ("realm") {
-                  <button
-                    [attr.aria-label]="column.label | filterByLabel"
-                    [matMenuTriggerFor]="realmMenu"
-                    class="filter-button"
-                    mat-icon-button>
-                    <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
-                  </button>
-                }
-                @default {
-                  <button
-                    (click)="onKeywordClick(apiFilterKeyMap[column.key])"
-                    [attr.aria-label]="column.label | filterByLabel"
-                    class="filter-button"
-                    mat-icon-button>
-                    <mat-icon class="keyword-button-icon margin-left-0">
-                      {{ columnFilter.iconName(apiFilterKeyMap[column.key]) }}
-                    </mat-icon>
-                  </button>
-                }
-              }
-              @if (sortableColumns.has(column.key)) {
-                <button
-                  (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
-                  [attr.aria-label]="column.label | sortByLabel"
-                  class="sort-button"
-                  mat-icon-button
-                  type="button">
-                  <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
-                </button>
-              }
-            </div>
+            <mat-checkbox
+              (change)="$event.checked ? selection.selectAllRows() : selection.deselectAllRows()"
+              aria-label="Select all tokens"
+              i18n-aria-label="@@token.selectAllTokens"
+              [checked]="selection.allRowsSelected()"
+              [disabled]="!selection.hasVisibleRows()"
+              [indeterminate]="selection.someRowsSelected()" />
           </th>
           <td
             *matCellDef="let token"
+            class="table-checkbox"
             mat-cell>
-            @switch (column.key) {
-              @case ("active") {
-                <span [class]="token.active ? 'highlight-true' : 'highlight-false'">
-                  @if (token.active) {
-                    <ng-container i18n="@@common.activeState">active</ng-container>
-                  } @else {
-                    <ng-container i18n="@@common.deactivated">deactivated</ng-container>
-                  }
-                </span>
-              }
-              @case ("container_serial") {
-                @if (isInThisContainer(token)) {
-                  <span i18n="@@container.inThisContainer">In this container</span>
-                } @else {
-                  {{ token.container_serial }}
-                }
-              }
-              @default {
-                {{ token[column.key] }}
-              }
-            }
+            <mat-checkbox
+              (change)="selection.setRowSelected(token, $event.checked)"
+              [aria-label]="selectRowLabel(token.serial)"
+              [checked]="selection.isRowSelected(token)"
+              [disabled]="isInThisContainer(token)" />
           </td>
         </ng-container>
-      }
 
-      <tr
-        *matHeaderRowDef="displayedColumns()"
-        mat-header-row></tr>
-      <tr
-        *matRowDef="let row; columns: displayedColumns()"
-        mat-row></tr>
-      <tr *matNoDataRow>
-        <td [attr.colspan]="displayedColumns().length">
-          <app-table-state
-            [hint]="emptyHint()"
-            [status]="tableState.rowStatus()"
-            [table]="tableState"
-            heading="No tokens to add"
-            i18n-heading="@@container.noTokensToAdd"
-            icon="remove_moderator" />
-        </td>
-      </tr>
-    </table>
+        @for (column of columns(); track column.key) {
+          <ng-container [matColumnDef]="column.key">
+            <th
+              *matHeaderCellDef
+              mat-header-cell>
+              <div class="flex ali-center">
+                {{ column.label }}
+                @switch (apiFilterKeyMap[column.key]) {
+                  @case ("type") {
+                    <app-multi-select-filter
+                      [label]="column.label"
+                      [options]="tokenTypeFilterOptions()"
+                      [selected]="columnFilter.selectedValues('type')"
+                      (selectionChange)="columnFilter.setValues('type', $event)" />
+                  }
+                  @case ("realm") {
+                    <button
+                      [attr.aria-label]="column.label | filterByLabel"
+                      [matMenuTriggerFor]="realmMenu"
+                      class="filter-button"
+                      mat-icon-button>
+                      <mat-icon class="keyword-button-icon margin-left-0 ms--filter-list"></mat-icon>
+                    </button>
+                  }
+                  @default {
+                    <button
+                      (click)="onKeywordClick(apiFilterKeyMap[column.key])"
+                      [attr.aria-label]="column.label | filterByLabel"
+                      class="filter-button"
+                      mat-icon-button>
+                      <mat-icon class="keyword-button-icon margin-left-0">
+                        {{ columnFilter.iconName(apiFilterKeyMap[column.key]) }}
+                      </mat-icon>
+                    </button>
+                  }
+                }
+                @if (sortableColumns.has(column.key)) {
+                  <button
+                    (click)="tableUtilsService.onSortButtonClick(column.key, sort)"
+                    [attr.aria-label]="column.label | sortByLabel"
+                    class="sort-button"
+                    mat-icon-button
+                    type="button">
+                    <mat-icon>{{ tableUtilsService.getSortIcon(column.key, sort()) }}</mat-icon>
+                  </button>
+                }
+              </div>
+            </th>
+            <td
+              *matCellDef="let token"
+              mat-cell>
+              @switch (column.key) {
+                @case ("active") {
+                  <span [class]="token.active ? 'highlight-true' : 'highlight-false'">
+                    @if (token.active) {
+                      <ng-container i18n="@@common.activeState">active</ng-container>
+                    } @else {
+                      <ng-container i18n="@@common.deactivated">deactivated</ng-container>
+                    }
+                  </span>
+                }
+                @case ("container_serial") {
+                  @if (isInThisContainer(token)) {
+                    <span i18n="@@container.inThisContainer">In this container</span>
+                  } @else {
+                    {{ token.container_serial }}
+                  }
+                }
+                @default {
+                  {{ token[column.key] }}
+                }
+              }
+            </td>
+          </ng-container>
+        }
+
+        <tr
+          *matHeaderRowDef="displayedColumns(); sticky: true"
+          mat-header-row></tr>
+        <tr
+          *matRowDef="let row; columns: displayedColumns()"
+          mat-row></tr>
+        <tr *matNoDataRow>
+          <td [attr.colspan]="displayedColumns().length">
+            <app-table-state
+              [hint]="emptyHint()"
+              [status]="tableState.rowStatus()"
+              [table]="tableState"
+              heading="No tokens to add"
+              i18n-heading="@@container.noTokensToAdd"
+              icon="remove_moderator" />
+          </td>
+        </tr>
+      </table>
+    </div>
   </div>
 </app-dialog-wrapper>
 
