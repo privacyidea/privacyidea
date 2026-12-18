@@ -732,7 +732,8 @@ describe("EditAdditionalConditionsComponent", () => {
 
     it("explains the section in general without pointing to the documentation", () => {
       expect(hintOf("Section").text()).toBe(
-        "The kind of data that the condition reads. Not every request has this data. For example, a request that lists tokens has no single token."
+        "The kind of data that the condition reads. Not every request has this data. For example, a " +
+        "request that lists tokens has no single token."
       );
     });
 
@@ -750,7 +751,9 @@ describe("EditAdditionalConditionsComponent", () => {
       setCondition({ section: "Request Data" });
       await flush();
       expect(hintOf("Section").text()).toBe(
-        "A parameter as the client sent it. Changes by privacyIDEA, like the realm of a set_realm policy, are not visible. A client can send any value, so never use this section to grant a right."
+        "A parameter as the client sent it. Changes by privacyIDEA, like the realm of a set_realm " +
+        "policy, are not visible. A client can send any value, so never use this section to grant a " +
+        "right."
       );
     });
 
@@ -758,7 +761,9 @@ describe("EditAdditionalConditionsComponent", () => {
       setCondition({ section: "token" });
       await flush();
       expect(hintOf("Section").text()).toBe(
-        "A value of the token of the request, like active or failcount. Compare numbers with Less than and Greater than. For yes-or-no values, yes is 1 and no is 0: active Less than 1 matches an inactive token."
+        "A value of the token of the request, like active or failcount. Compare numbers with Less than " +
+        "and Greater than. For yes-or-no values, yes is 1 and no is 0: active Less than 1 matches an " +
+        "inactive token."
       );
     });
 
@@ -785,7 +790,8 @@ describe("EditAdditionalConditionsComponent", () => {
       setCondition({ comparator: "string_contains" });
       await flush();
       expect(hintOf("Comparator").text()).toBe(
-        "True if the value contains the text. Upper and lower case do not matter. If the value is not text, the request stops with an error."
+        "True if the value contains the text. Upper and lower case do not matter. If the value is not " +
+        "text, the request stops with an error."
       );
     });
 
@@ -794,7 +800,9 @@ describe("EditAdditionalConditionsComponent", () => {
         setCondition({ comparator });
         await flush();
         expect(hintOf("Comparator").text()).toBe(
-          "True if the date is in the time span before now, like 7d. The units are s (seconds), m (minutes), h (hours), d (days) and y (years). A date in the future is not in this time span, so Within last is false and Not within last is true."
+          "True if the date is in the time span before now, like 7d. The units are s (seconds), m " +
+          "(minutes), h (hours), d (days) and y (years). A date in the future is not in this time span, so " +
+          "Within last is false and Not within last is true."
         );
       }
     });

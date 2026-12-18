@@ -75,7 +75,7 @@
   @if (infoText(); as text) {
     <app-info-hint
       matSuffix
-      [fieldLabel]="label() || ariaLabel()"
+      [fieldLabel]="label()"
       [text]="text" />
   }
   @if (errorText(); as text) {

@@ -144,12 +144,8 @@ describe("EditUserConditionsComponent", () => {
       setPolicy(["resolver1"], true);
       expect(checkbox().checked).toBe(true);
       expect(checkbox().disabled).toBe(false);
-      expect(checkbox().getAttribute("aria-describedby")).toContain("check-all-resolvers-description");
-      expect(description().classList).toContain("checkbox-hint");
-      expect(description().textContent!.trim()).toBe(
-        "Also match users who are contained in one of the selected resolvers, " +
-          "but were found in another resolver of the realm."
-      );
+      expect(checkbox().getAttribute("aria-describedby")).toBeFalsy();
+      expect(description()).toBeNull();
     });
 
     it("should disable the unchecked checkbox without resolvers", () => {
@@ -274,7 +270,10 @@ describe("EditUserConditionsComponent", () => {
 
     it("explains the check-all option in its info text, with and without a resolver", () => {
       const expected =
-        "Also matches users who are contained in one of the selected resolvers, but were found in another resolver of the realm. Select a resolver to use this option. An empty user, like an action on a token without an owner, does not match a policy with this option. A request without any user, like the WebUI start page, does not check it.";
+        "Also matches users who are contained in one of the selected resolvers, but were found in " +
+        "another resolver of the realm. Select a resolver to use this option. An empty user, like an " +
+        "action on a token without an owner, does not match a policy with this option. A request without " +
+        "any user, like the WebUI start page, does not check it.";
       const checkAllText = () => hintTexts()[2];
       expect(checkAllText()).toBe(expected);
 
@@ -286,7 +285,11 @@ describe("EditUserConditionsComponent", () => {
     it("explains the user name as a regular expression for the whole first login name", () => {
       const text = chipList().componentInstance.infoText();
       expect(text).toBe(
-        "The login name of the user of the request, never the administrator. privacyIDEA compares the first login name that the resolver returns, also if the user logs in with another one, like the email address. Each value is a regular expression that must match the whole name: corn.* matches cornelius, corn* does not. A value with a leading ! or - excludes exactly this name, without a regular expression."
+        "The login name of the user of the request, never the administrator. privacyIDEA compares the " +
+        "first login name that the resolver returns, also if the user logs in with another one, like the " +
+        "email address. Each value is a regular expression that must match the whole name: corn.* " +
+        "matches cornelius, corn* does not. A value with a leading ! or - excludes exactly this name, " +
+        "without a regular expression."
       );
     });
 

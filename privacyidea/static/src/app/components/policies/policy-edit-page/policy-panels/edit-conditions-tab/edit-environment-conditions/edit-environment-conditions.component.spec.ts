@@ -433,19 +433,24 @@ describe("EditEnvironmentConditionsComponent", () => {
 
     it("explains the valid time with one example", () => {
       expect(hintTexts()[1]).toBe(
-        "The local time of the privacyIDEA server. Both ends of a range count: 8-18 includes 18:00. For a whole day, use 0:00-23:59."
+        "The local time of the privacyIDEA server. Both ends of a range count: 8-18 includes 18:00. For " +
+        "a whole day, use 0:00-23:59."
       );
     });
 
     it("explains where to configure the original client and how to exclude one client", () => {
       expect(hintTexts()[2]).toBe(
-        "The IP address that sends the request to privacyIDEA. Behind a reverse proxy or a RADIUS server, this is the proxy or the server. To use the original client, set Override Authorization Clients in the system configuration. A field of only exclusions, like !10.2.0.1, matches no client. For every client except one, use 0.0.0.0/0, ::/0, !10.2.0.1."
+        "The IP address that sends the request to privacyIDEA. Behind a reverse proxy or a RADIUS " +
+        "server, this is the proxy or the server. To use the original client, set Override Authorization " +
+        "Clients in the system configuration. A field of only exclusions, like !10.2.0.1, matches no " +
+        "client. For every client except one, use 0.0.0.0/0, ::/0, !10.2.0.1."
       );
     });
 
     it("explains the user agent without the plugin sentence", () => {
       expect(hintTexts()[3]).toBe(
-        "The name at the start of the User-Agent header: PAM.module/1.0 has the name PAM. Case does not matter. A request without a user agent matches only policies without one."
+        "The name at the start of the User-Agent header: PAM.module/1.0 has the name PAM. Case does not " +
+        "matter. A request without a user agent matches only policies without one."
       );
     });
 
