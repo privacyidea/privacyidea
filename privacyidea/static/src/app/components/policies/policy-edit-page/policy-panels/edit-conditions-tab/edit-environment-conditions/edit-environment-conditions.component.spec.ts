@@ -17,16 +17,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { By } from "@angular/platform-browser";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect, MatSelectChange } from "@angular/material/select";
-import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { By } from "@angular/platform-browser";
 import { EditEnvironmentConditionsComponent } from "@components/policies/policy-edit-page/policy-panels/edit-conditions-tab/edit-environment-conditions/edit-environment-conditions.component";
+import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { ClientsDict, ClientsService } from "@services/clients/clients.service";
 import { IntegrationsService } from "@services/integrations/integrations.service";
 import { PolicyService } from "@services/policies/policies.service";
 import { SystemService } from "@services/system/system.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import {
   MockClientsService,
   MockIntegrationsService,
@@ -409,11 +411,83 @@ describe("EditEnvironmentConditionsComponent", () => {
     });
   });
 
-  it("passes the axe accessibility checks", async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    // axe only sees the clear buttons while a value is set
-    expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(2);
-    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-  }, AXE_TIMEOUT);
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains nodes, time, client, user agent and custom user agent", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("The node that handles the request"),
+        expect.stringContaining("The local time of the privacyIDEA server"),
+        expect.stringContaining("The IP address that sends the request to privacyIDEA"),
+        expect.stringContaining("The name at the start of the User-Agent header"),
+        expect.stringContaining("Enter only the name")
+      ]);
+    });
+
+    it("explains the nodes without the general rules", () => {
+      expect(hintTexts()[0]).toBe(
+        "The node that handles the request. Enter exact node names, without wildcards or exclusions."
+      );
+    });
+
+    it("explains the valid time with one example", () => {
+      expect(hintTexts()[1]).toBe(
+        "The local time of the privacyIDEA server. Both ends of a range count: 8-18 includes 18:00. For " +
+        "a whole day, use 0:00-23:59."
+      );
+    });
+
+    it("explains where to configure the original client and how to exclude one client", () => {
+      expect(hintTexts()[2]).toBe(
+        "The IP address that sends the request to privacyIDEA. Behind a reverse proxy or a RADIUS " +
+        "server, this is the proxy or the server. To use the original client, set Override Authorization " +
+        "Clients in the system configuration. A field of only exclusions, like !10.2.0.1, matches no " +
+        "client. For every client except one, use 0.0.0.0/0, ::/0, !10.2.0.1."
+      );
+    });
+
+    it("explains the user agent without the plugin sentence", () => {
+      expect(hintTexts()[3]).toBe(
+        "The name at the start of the User-Agent header: PAM.module/1.0 has the name PAM. Case does not " +
+        "matter. A request without a user agent matches only policies without one."
+      );
+    });
+
+    it("does not open the user agent select when its hint is clicked", () => {
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+      const hint = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        ".user-agent-select app-info-hint button"
+      )!;
+      hint.click();
+      fixture.detectChanges();
+      expect(select.panelOpen).toBe(false);
+    });
+
+    it("does not open the client suggestions or focus the client input when its hint is clicked", async () => {
+      const triggerElement = fixture.debugElement.query(By.directive(MatAutocompleteTrigger));
+      const trigger = triggerElement.injector.get(MatAutocompleteTrigger);
+      const input = triggerElement.nativeElement as HTMLInputElement;
+      const hint = input.closest("mat-form-field")!.querySelector<HTMLElement>("app-info-hint button")!;
+
+      hint.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(trigger.panelOpen).toBe(false);
+      expect(document.activeElement).not.toBe(input);
+    });
+  });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      // axe only sees the clear buttons while a value is set
+      expect(fixture.nativeElement.querySelectorAll("app-clear-button button").length).toBeGreaterThanOrEqual(2);
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

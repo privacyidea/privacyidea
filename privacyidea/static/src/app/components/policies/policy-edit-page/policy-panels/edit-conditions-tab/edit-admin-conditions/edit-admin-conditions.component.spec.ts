@@ -17,11 +17,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockRealmService } from "@testing/mock-services";
 import { EditAdminConditionsComponent } from "./edit-admin-conditions.component";
 
@@ -87,9 +88,30 @@ describe("EditAdminConditionsComponent", () => {
     expect(spy).toHaveBeenCalledWith({ adminuser: ["admin1", "admin3"] });
   });
 
-  it("passes the axe accessibility checks", async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-  }, AXE_TIMEOUT);
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains the admin realm and the admin name", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("has an empty realm"),
+        expect.stringContaining("A value with a leading ! or - excludes exactly this name")
+      ]);
+    });
+
+    it("renders each hint inside its own form field", () => {
+      const fields = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field"));
+      expect(fields.map((field) => field.querySelectorAll("app-info-hint").length)).toEqual([1, 1]);
+    });
+  });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

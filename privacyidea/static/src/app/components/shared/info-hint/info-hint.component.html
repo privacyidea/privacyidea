@@ -22,6 +22,8 @@
   class="info-hint-button"
   [matTooltip]="text()"
   matTooltipClass="info-hint-tooltip"
-  [attr.aria-label]="ariaLabel()">
+  #tooltip="matTooltip"
+  (click)="tooltip.show()"
+  [attr.aria-label]="name()">
   <mat-icon>info_outline</mat-icon>
 </button>

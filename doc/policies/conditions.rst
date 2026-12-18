@@ -233,6 +233,10 @@ each endpoint.
   :ref:`policy_setrealm`, to a value from :ref:`policy_mangle` or the
   :ref:`requestmanglerhandler`, and to the default realm. It also applies to the user and
   the realm that privacyIDEA sets for a user who manages their own tokens.
+* In the request ``/token/init``, ``type`` holds the type that the token gets. If the
+  request has the ``serial`` of an existing token, for example in a rollover, this is the
+  type of that token. Otherwise it is the sent type in lower case, or ``hotp`` if the
+  request sends no type.
 * When privacyIDEA creates the tokens of a container template, Request Data holds the
   values of the template for each token, as in a token enrollment. It does not hold the
   parameters of the request.

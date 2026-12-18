@@ -39,6 +39,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatSelect, MatSelectChange, MatSelectModule } from "@angular/material/select";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 
 /** Keys that carry nothing but a modifier: they never move the highlight, so the marker stays put. */
 const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
@@ -46,7 +47,15 @@ const MODIFIER_ONLY_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 @Component({
   selector: "app-multi-select-only",
   standalone: true,
-  imports: [MatFormFieldModule, MatSelectModule, MatButtonModule, MatTooltipModule, MatIconModule, ErrorStateDirective],
+  imports: [
+    MatFormFieldModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatTooltipModule,
+    MatIconModule,
+    InfoHintComponent,
+    ErrorStateDirective
+  ],
   templateUrl: "./multi-select-only.component.html",
   styleUrls: ["./multi-select-only.component.scss"]
 })
@@ -60,6 +69,8 @@ export class MultiSelectOnlyComponent<T = string | number> {
   readonly tooltipText = input<string>("");
   /** Text shown below the select, e.g. which items it offers. */
   readonly hint = input<string>("");
+  /** Explanation of the field, shown in a tooltip on an info icon inside the form field. No icon while empty. */
+  readonly infoText = input<string>("");
 
   /** Maps an item onto the text shown for it. Defaults to the item itself. */
   readonly itemLabel = input<(item: T) => string>((item: T) => String(item));
