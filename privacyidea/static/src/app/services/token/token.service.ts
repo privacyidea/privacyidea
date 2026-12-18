@@ -670,14 +670,14 @@ export class TokenService extends FilterableTableService implements TokenService
     }
   });
 
-  // The token endpoint filters by realm exactly, so an input without a realm keyword is
-  // pinned to the default realm rather than being sent unrestricted.
   override filterFromInput($event: Event): FilterValue {
     const input = $event.target as HTMLInputElement;
-    return withDefaultRealm(
-      this.activeFilter().copyWith({ value: input.value.trim() }),
-      this.realmService.defaultRealm()
-    );
+    return this.completeTypedFilter(this.activeFilter().copyWith({ value: input.value.trim() }));
+  }
+
+  // The backend looks up a user without a realm in the default realm.
+  protected override completeTypedFilter(filter: FilterValue): FilterValue {
+    return withDefaultRealm(filter, this.realmService.defaultRealm());
   }
 
   tokenDetailResource = httpResource<PiResponse<Tokens>>(() => {

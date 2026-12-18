@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { computed, Signal, signal } from "@angular/core";
+import { computed, linkedSignal, Signal, signal } from "@angular/core";
 import { Sort } from "@angular/material/sort";
 import { PiResponse } from "@app/app.component";
 import { EnrollmentResponse, EnrollmentResponseDetail } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
@@ -88,7 +88,8 @@ export class MockTokenService implements TokenServiceInterface {
   showOnlyTokenInContainer = signal(false);
   activeFilter = signal(new FilterValue());
   filterDebouncer = new Debouncer(this.activeFilter);
-  filterDraft = this.activeFilter;
+  // Follows the applied filter; a spec sets it on its own to simulate typed input that is not applied yet
+  filterDraft = linkedSignal(() => this.activeFilter());
   filterParams = signal<Record<string, string>>({});
   presetFilter = signal<FilterValue | null>(null);
   readonly tokenDetailResource = new MockHttpResourceRef<PiResponse<Tokens>>(makeTokenDetailResponse("hotp"));
@@ -144,6 +145,7 @@ export class MockTokenService implements TokenServiceInterface {
   clearFilter = jest.fn();
   filterFromInput = jest.fn();
   handleFilterInput = jest.fn();
+  holdFilterInput = jest.fn();
   applyFilterInput = jest.fn();
   setFilter = jest.fn().mockImplementation((filter: FilterValue) => {
     this.activeFilter.set(filter);

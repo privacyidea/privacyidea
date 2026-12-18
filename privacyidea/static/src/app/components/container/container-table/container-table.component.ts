@@ -188,12 +188,8 @@ export class ContainerTableComponent implements OnDestroy {
   );
   // The `user` and `realm` filters are exact values that the backend resolves against the user store, so
   // they are only applied when the input is confirmed with enter. All other filters are applied while typing.
-  protected readonly filterInputValue = linkedSignal({
-    source: () => this.containerService.activeFilter().filterString,
-    computation: (filterString) => filterString
-  });
   readonly showFilterHint = computed(() => {
-    const current = this.filterInputValue().trim().toLowerCase();
+    const current = this.containerService.filterDraft().filterString.trim().toLowerCase();
     const applied = this.containerService.activeFilter().filterString.trim().toLowerCase();
 
     if (current !== applied) {
@@ -355,12 +351,12 @@ export class ContainerTableComponent implements OnDestroy {
   }
 
   onFilterInput($event: Event) {
-    const input = $event.target as HTMLInputElement;
-    this.filterInputValue.set(input.value);
-    const value = input.value.toLowerCase();
+    const value = ($event.target as HTMLInputElement).value.toLowerCase();
     const hasUser = /(^|\s)user:/.test(value);
     const hasRealm = /(^|\s)realm:/.test(value);
-    if (!hasUser && !hasRealm) {
+    if (hasUser || hasRealm) {
+      this.containerService.holdFilterInput($event);
+    } else {
       this.containerService.handleFilterInput($event);
     }
   }

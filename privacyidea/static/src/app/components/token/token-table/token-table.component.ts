@@ -205,12 +205,8 @@ export class TokenTableComponent implements OnDestroy {
       }
     });
   }
-  protected readonly filterInputValue = linkedSignal({
-    source: () => this.tokenService.activeFilter().filterString,
-    computation: (v) => v
-  });
   protected readonly showFilterHint = computed(() => {
-    const current = this.filterInputValue().trim().toLowerCase();
+    const current = this.tokenService.filterDraft().filterString.trim().toLowerCase();
     const applied = this.tokenService.activeFilter().filterString.trim().toLowerCase();
 
     if (current !== applied) {
@@ -295,12 +291,12 @@ export class TokenTableComponent implements OnDestroy {
   }
 
   onFilterInput($event: Event) {
-    const input = $event.target as HTMLInputElement;
-    this.filterInputValue.set(input.value);
-    const value = input.value.toLowerCase();
+    const value = ($event.target as HTMLInputElement).value.toLowerCase();
     const hasUser = /(^|\s)user:/.test(value);
     const hasRealm = /(^|\s)realm:/.test(value);
-    if (!hasUser && !hasRealm) {
+    if (hasUser || hasRealm) {
+      this.tokenService.holdFilterInput($event);
+    } else {
       this.tokenService.handleFilterInput($event);
     }
   }

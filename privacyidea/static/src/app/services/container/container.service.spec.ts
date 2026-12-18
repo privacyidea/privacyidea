@@ -509,6 +509,25 @@ describe("ContainerService", () => {
 
       expect(containerService.filterDraft().filterMap.get("realm")).toBe("otherrealm");
     });
+
+    it("adds the default realm when a typed user is applied along with another change", () => {
+      containerService.holdFilterInput(filterInputEvent("user: alice"));
+
+      expect(containerService.filterDraft().hasKey("realm")).toBe(false);
+
+      containerService.updateFilter((current) => current.addEntry("type", "generic"));
+
+      expect(containerService.activeFilter().filterMap.get("user")).toBe("alice");
+      expect(containerService.activeFilter().filterMap.get("realm")).toBe("realm1");
+    });
+
+    it("keeps a realm picked together with a typed user", () => {
+      containerService.holdFilterInput(filterInputEvent("user: alice"));
+
+      containerService.updateFilter((current) => current.addEntry("realm", "otherrealm"));
+
+      expect(containerService.activeFilter().filterMap.get("realm")).toBe("otherrealm");
+    });
   });
 
   it("filterParams sends user and realm as exact values", () => {

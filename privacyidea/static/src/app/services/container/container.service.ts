@@ -414,11 +414,9 @@ export class ContainerService extends FilterableTableService implements Containe
     });
   }
 
-  // The container endpoint filters by realm exactly, so an input without a realm keyword
-  // is pinned to the default realm rather than being sent unrestricted.
-  override filterFromInput($event: Event): FilterValue {
-    const input = $event.target as HTMLInputElement;
-    return withDefaultRealm(this.activeFilter().copyWith({ value: input.value }), this.realmService.defaultRealm());
+  // The backend looks up a user without a realm in the default realm.
+  protected override completeTypedFilter(filter: FilterValue): FilterValue {
+    return withDefaultRealm(filter, this.realmService.defaultRealm());
   }
 
   private containerRequest(params: Record<string, string | number | boolean>) {

@@ -446,28 +446,31 @@ describe("ContainerTableComponent (Jest)", () => {
     });
 
     it("defers the user and the realm filter until the input is confirmed", () => {
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
+      const userEvent = { target: { value: "user: alice" } } as unknown as Event;
+      component.onFilterInput(userEvent);
       expect(containerService.handleFilterInput).not.toHaveBeenCalled();
+      expect(containerService.holdFilterInput).toHaveBeenCalledWith(userEvent);
 
-      component.onFilterInput({ target: { value: "realm: realm1" } } as unknown as Event);
+      const realmEvent = { target: { value: "realm: realm1" } } as unknown as Event;
+      component.onFilterInput(realmEvent);
       expect(containerService.handleFilterInput).not.toHaveBeenCalled();
+      expect(containerService.holdFilterInput).toHaveBeenCalledWith(realmEvent);
     });
 
     it("hints that the filter has to be confirmed while a user filter is typed", () => {
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
+      containerService.filterDraft.set(new FilterValue({ value: "user: alice" }));
 
       expect(component.showFilterHint()).toBe(true);
     });
 
     it("does not hint once the typed filter is the applied one", () => {
       containerService.activeFilter.set(new FilterValue({ value: "user: alice" }));
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
 
       expect(component.showFilterHint()).toBe(false);
     });
 
     it("does not hint for a filter that is applied while typing", () => {
-      component.onFilterInput({ target: { value: "type: generic" } } as unknown as Event);
+      containerService.filterDraft.set(new FilterValue({ value: "type: generic" }));
 
       expect(component.showFilterHint()).toBe(false);
     });

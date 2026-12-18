@@ -278,15 +278,18 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     const inputEvent = { target: { value: "type: hotp" } } as unknown as Event;
     table.onFilterInput(inputEvent);
     expect(tokenService.handleFilterInput).toHaveBeenCalledWith(inputEvent);
+    expect(tokenService.holdFilterInput).not.toHaveBeenCalled();
 
     jest.clearAllMocks();
     const inputEventWithUser = { target: { value: "user: admin" } } as unknown as Event;
     table.onFilterInput(inputEventWithUser);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
+    expect(tokenService.holdFilterInput).toHaveBeenCalledWith(inputEventWithUser);
 
     const inputEventWithRealm = { target: { value: "realm: default" } } as unknown as Event;
     table.onFilterInput(inputEventWithRealm);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
+    expect(tokenService.holdFilterInput).toHaveBeenCalledWith(inputEventWithRealm);
   });
 
   it("tokenDataSource/totalLength reflect tokenResource and are empty until it answers", () => {
@@ -386,15 +389,15 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
   it("shows a hint while user:/realm: filter syntax is typed but not yet applied", async () => {
     showsTokens();
 
-    table.onFilterInput({ target: { value: "user: bob" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue({ value: "user: bob" }));
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "realm: default" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue({ value: "realm: default" }));
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue());
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).not.toContain("Press enter to apply the filter");
   });

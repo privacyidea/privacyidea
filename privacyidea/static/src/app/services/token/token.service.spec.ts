@@ -736,6 +736,25 @@ describe("TokenService", () => {
     });
   });
 
+  describe("typed user without a realm", () => {
+    const filterInputEvent = (value: string): Event => ({ target: { value } as HTMLInputElement }) as unknown as Event;
+
+    it("gets the default realm when it is applied with enter", () => {
+      tokenService.applyFilterInput(filterInputEvent("user: alice"));
+
+      expect(tokenService.activeFilter().getValueOfKey("realm")).toBe("realm1");
+    });
+
+    it("gets the default realm when it is applied along with another change", () => {
+      tokenService.holdFilterInput(filterInputEvent("user: alice"));
+
+      tokenService.updateFilter((current) => current.addEntry("type", "hotp"));
+
+      expect(tokenService.activeFilter().getValueOfKey("user")).toBe("alice");
+      expect(tokenService.activeFilter().getValueOfKey("realm")).toBe("realm1");
+    });
+  });
+
   describe("tokenTypeOptions() ordering", () => {
     const flushRights = async (value: Record<string, string>) => {
       contentServiceMock.onTokensEnrollment = signal(true);

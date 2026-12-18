@@ -137,6 +137,35 @@ describe("FilterableTableService", () => {
     });
   });
 
+  describe("holdFilterInput", () => {
+    it("shows the typed value but never applies it by itself", () => {
+      service.holdFilterInput(inputEvent("user: alice"));
+
+      jest.advanceTimersByTime(DEBOUNCE_MS);
+
+      expect(service.filterDraft().value).toBe("user: alice");
+      expect(service.activeFilter().value).toBe("");
+    });
+
+    it("drops an earlier keystroke that waits for its delay", () => {
+      service.handleFilterInput(inputEvent("serial: OATH"));
+      service.holdFilterInput(inputEvent("serial: OATH user: alice"));
+
+      jest.advanceTimersByTime(DEBOUNCE_MS);
+
+      expect(service.activeFilter().value).toBe("");
+    });
+
+    it("is applied together with a filter change", () => {
+      service.holdFilterInput(inputEvent("user: alice"));
+
+      service.updateFilter((current) => current.addEntry("realm", "realm1"));
+
+      expect(service.activeFilter().getValueOfKey("user")).toBe("alice");
+      expect(service.activeFilter().getValueOfKey("realm")).toBe("realm1");
+    });
+  });
+
   describe("handleFilterInput", () => {
     it("shows the typed value at once but applies it only after the delay", () => {
       service.handleFilterInput(inputEvent("serial: OATH"));
