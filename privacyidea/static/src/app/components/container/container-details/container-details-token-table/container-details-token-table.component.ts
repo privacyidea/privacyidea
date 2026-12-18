@@ -130,6 +130,8 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   private readonly router = inject(Router);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  // Serial of the token whose Assign Owner button was used, until the reloaded row shows its owner.
+  private readonly ownerFocusSerial = signal<string | null>(null);
   // Set when tokens were added from the empty panel, whose Add Tokens button the table then replaces.
   private readonly addTokensFocusPending = signal(false);
 
@@ -333,6 +335,29 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     );
   });
 
+  // Assign Owner turns into the owner's name once the row shows the assignment, taking the focus with it. The focus
+  // goes to the name's link instead, or to the row's first control where the name is plain text. If the user has moved
+  // the focus elsewhere meanwhile, it stays there.
+  private readonly keepFocusAfterOwnerAssignment = effect(() => {
+    const serial = this.ownerFocusSerial();
+    if (!serial || !this.sortedData().find((token) => token.serial === serial)?.username) return;
+    afterNextRender(
+      () => {
+        this.ownerFocusSerial.set(null);
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const row = Array.from(this.host.querySelectorAll<HTMLElement>("tr[mat-row]")).find(
+          (candidate) => candidate.dataset["serial"] === serial
+        );
+        const target =
+          row?.querySelector<HTMLElement>(".mat-column-username a[href]") ??
+          row?.querySelector<HTMLElement>("a[href], button:not([disabled])");
+        target?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
+
   removeTokenFromContainer(containerSerial: string, tokenSerial: string) {
     this.dialogService
       .openDialog({
@@ -394,6 +419,7 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
       .subscribe({
         next: () => {
           this.notificationService.success($localize`:@@container.userAssignedToken:User assigned to token`);
+          this.ownerFocusSerial.set(token.serial);
           this.containerService.containerDetailsResource.reload();
         }
       });

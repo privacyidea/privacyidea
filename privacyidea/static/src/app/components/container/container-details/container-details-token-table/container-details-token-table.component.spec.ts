@@ -220,6 +220,23 @@ describe("ContainerDetailsTokenTableComponent", () => {
 
         expect(assignButton()).toBeNull();
       });
+
+      it("moves the focus to the owner's name once the row shows the assignment", async () => {
+        showOwnerlessToken(["assign"]);
+        assignButton()!.focus();
+
+        assignButton()!.click();
+        fixture.componentRef.setInput(
+          "containerTokenData",
+          new MatTableDataSource([
+            { serial: "T-1", tokentype: "hotp", active: true, username: "alice", user_realm: "r1" }
+          ] as ContainerDetailToken[])
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(fixture.nativeElement.querySelector("td.mat-column-username a"));
+      });
     });
 
     it.each(["admin", "user"] as const)("passes the axe accessibility checks for the %s", async (role) => {

@@ -258,6 +258,7 @@
             mat-header-row></tr>
           <tr
             *matRowDef="let row; columns: displayedColumns"
+            [attr.data-serial]="row.token.serial"
             mat-row></tr>
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
