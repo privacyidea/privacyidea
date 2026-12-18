@@ -529,12 +529,15 @@ show_android_privacyidea_authenticator
 
 type: ``bool``
 
-If this policy is activated, the enrollment page for HOTP, TOTP and Push tokens
+If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the Google Play Store where they can
 directly install the privacyIDEA Authenticator App for Android devices.
+The link above the code is named *Google Play*.
 
-.. note:: This applies to the previous WebUI only, which is served when ``pi.cfg`` selects it as
-   described in :ref:`legacy_webui`.
+The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 .. versionadded:: 3.3
 
@@ -543,12 +546,15 @@ show_ios_privacyidea_authenticator
 
 type: ``bool``
 
-If this policy is activated, the enrollment page for HOTP, TOTP and Push tokens
+If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the Apple App Store where they
 can directly install the privacyIDEA Authenticator App for iOS devices.
+The link above the code is named *App Store*.
 
-.. note:: This applies to the previous WebUI only, which is served when ``pi.cfg`` selects it as
-   described in :ref:`legacy_webui`.
+The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 .. versionadded:: 3.3
 
@@ -557,8 +563,14 @@ show_custom_authenticator
 
 type: ``string``
 
-If this policy is activated, the enrollment page for HOTP, TOTP and Push tokens
+If this policy is activated, the enrollment page for HOTP, TOTP, Day Password and Push tokens
 will contain a QR code that leads the user to the given URL.
+The link above the code shows the host of the URL.
+
+The dialog that shows the enrolled token contains the QR code too, in a collapsed panel.
+The token wizard shows the code below its form, if the token type it enrolls is HOTP, TOTP, Day Password or Push.
+This is the default token type, or HOTP if none is set.
+The dialog of the token enrolled in the wizard does not show the collapsed panel.
 
 An organization running privacyIDEA can create its own URL, which could be used
 to:
@@ -570,9 +582,6 @@ to:
   the user to another App in the Google Play Store or Apple App Store.
 
 Other scenarios are possible.
-
-.. note:: This applies to the previous WebUI only, which is served when ``pi.cfg`` selects it as
-   described in :ref:`legacy_webui`.
 
 .. versionadded:: 3.3
 

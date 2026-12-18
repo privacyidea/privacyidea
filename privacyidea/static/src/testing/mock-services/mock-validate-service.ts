@@ -57,6 +57,9 @@ export class MockAuthData implements AuthData {
   qr_image_android: string | null = null;
   qr_image_ios: string | null = null;
   qr_image_custom: string | null = null;
+  qr_url_android: string | null = null;
+  qr_url_ios: string | null = null;
+  qr_url_custom: string | null = null;
   logout_redirect_url = "";
   require_description: string[] = [];
   rss_age = 0;

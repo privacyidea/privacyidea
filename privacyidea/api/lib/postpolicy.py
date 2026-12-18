@@ -905,9 +905,12 @@ def get_webui_settings(request, response):
                                             user_object=user,
                                             user=username, realm=realm).action_values(unique=False)
 
-        qr_image_android = create_img(DEFAULT_ANDROID_APP_URL) if qr_android_authenticator else None
-        qr_image_ios = create_img(DEFAULT_IOS_APP_URL) if qr_ios_authenticator else None
-        qr_image_custom = create_img(list(qr_custom_authenticator_url)[0]) if qr_custom_authenticator_url else None
+        qr_url_android = DEFAULT_ANDROID_APP_URL if qr_android_authenticator else None
+        qr_url_ios = DEFAULT_IOS_APP_URL if qr_ios_authenticator else None
+        qr_url_custom = list(qr_custom_authenticator_url)[0] if qr_custom_authenticator_url else None
+        qr_image_android = create_img(qr_url_android) if qr_url_android else None
+        qr_image_ios = create_img(qr_url_ios) if qr_url_ios else None
+        qr_image_custom = create_img(qr_url_custom) if qr_url_custom else None
         audit_page_size = DEFAULT_AUDIT_PAGE_SIZE
         token_page_size = DEFAULT_PAGE_SIZE
         user_page_size = DEFAULT_PAGE_SIZE
@@ -981,6 +984,9 @@ def get_webui_settings(request, response):
         content["result"]["value"]["qr_image_android"] = qr_image_android
         content["result"]["value"]["qr_image_ios"] = qr_image_ios
         content["result"]["value"]["qr_image_custom"] = qr_image_custom
+        content["result"]["value"]["qr_url_android"] = qr_url_android
+        content["result"]["value"]["qr_url_ios"] = qr_url_ios
+        content["result"]["value"]["qr_url_custom"] = qr_url_custom
         content["result"]["value"]["logout_redirect_url"] = logout_redirect_url
         content["result"]["value"]["require_description"] = require_description
         rss_age(request, None)

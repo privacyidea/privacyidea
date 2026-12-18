@@ -96,6 +96,11 @@
           </mat-autocomplete>
         </mat-form-field>
       }
+      @if (showAuthenticatorApps()) {
+        <app-authenticator-app-qr-codes
+          heading="Authenticator App"
+          i18n-heading="@@token.authenticatorApp" />
+      }
     </div>
   </form>
 </div>
