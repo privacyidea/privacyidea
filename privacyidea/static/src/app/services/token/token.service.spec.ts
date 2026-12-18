@@ -567,6 +567,22 @@ describe("TokenService", () => {
     });
   });
 
+  it("loads the token list on the container details only while a dialog picks tokens from it", () => {
+    contentServiceMock.onTokens = signal(false);
+    contentServiceMock.onUserDetails = signal(false);
+    contentServiceMock.onContainersDetails = signal(true);
+    TestBed.tick();
+
+    mockBackend.expectNone((request) => request.url === "/token/");
+
+    tokenService.tokenPickerOpen.set(true);
+    TestBed.tick();
+
+    mockBackend
+      .expectOne((request) => request.url === "/token/")
+      .flush(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
+  });
+
   describe("token filter -> tokenResource request params", () => {
     it("wildcard-wraps non-ID filter fields in the outgoing request", () => {
       contentServiceMock.onTokens = signal(true);
@@ -879,6 +895,32 @@ describe("TokenService", () => {
       TestBed.tick();
 
       expect(hasContainerFilter()).toBe(false);
+    });
+
+    it("sends the empty hidden container_serial filter", () => {
+      contentServiceMock.routeUrl.set(containerRoute);
+      TestBed.tick();
+
+      expect(tokenService.filterParams()).toEqual({ container_serial: "" });
+    });
+
+    it("does not send a typed container_serial filter without a serial", () => {
+      contentServiceMock.routeUrl.set(containerRoute);
+      tokenService.showOnlyTokenInContainer.set(true);
+      TestBed.tick();
+
+      tokenService.activeFilter.set(tokenService.activeFilter().addKey("container_serial"));
+
+      expect(tokenService.filterParams()).toEqual({});
+    });
+
+    it("sends a typed container_serial filter without a serial on the token list", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+
+      tokenService.activeFilter.set(tokenService.activeFilter().addKey("container_serial"));
+
+      expect(tokenService.filterParams()).toEqual({ container_serial: "" });
     });
   });
 

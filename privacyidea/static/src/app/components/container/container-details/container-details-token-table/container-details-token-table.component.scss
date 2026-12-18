@@ -11,18 +11,6 @@
     ".table-scroll-container"
   );
 
-  .container-details-token-table {
-    .mat-mdc-row {
-      &.comparison-status-excess {
-        background-color: color-mix(in srgb, var(--yellow-light), transparent 40%);
-      }
-
-      &.comparison-status-missing {
-        background-color: color-mix(in srgb, var(--red-base), transparent 40%);
-      }
-    }
-  }
-
   // Two icon buttons (80px) and the cell padding.
   .col-actions {
     width: 118px;
@@ -30,27 +18,65 @@
     max-width: 118px;
   }
 
-  // The four data columns share what the l card leaves beside the actions column: its width less the card's 8px
-  // padding on each side, the actions column and the table's 2px of collapsed outer border (132px each).
-  .col-width-s {
-    $width: calc((var(--card-width-l) - 2 * 8px - 118px - 2px) / 4);
-    width: $width;
-    min-width: $width;
-    max-width: $width;
-  }
-
-  .container-details-action-row {
-    padding: 0 16px 0 32px;
+  // A size container, so the buttons can tell whether the row has room for them.
+  .container-token-actions-row {
+    container-type: inline-size;
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .container-details-action-column {
-    padding-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+
+    // Without any allowed action the row would only leave its margin behind.
+    &:not(:has(button)) {
+      display: none;
+    }
+  }
+
+  .container-token-add-buttons {
+    display: flex;
+    gap: 8px;
+
+    &:not(:has(button)) {
+      display: none;
+    }
+  }
+
+  // Shown only where the two buttons do not fit beside the actions menu: three l buttons and their gaps.
+  .container-token-add-menu {
+    display: none;
+  }
+
+  @container (max-width: 735.98px) {
+    .container-token-add-buttons:has(+ .container-token-add-menu) {
+      display: none;
+    }
+
+    .container-token-add-menu {
+      display: inline-flex;
+    }
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  // The data columns share what the actions column leaves. Below the width of an l card (xl with the realm column) they
+  // would get too narrow, so the table keeps that width and scrolls sideways in a narrower card.
+  .container-details-token-table {
+    table-layout: fixed;
+    min-width: calc(var(--card-width-l) - 2 * 8px);
+
+    &.container-details-token-table--realm {
+      min-width: calc(var(--card-width-xl) - 2 * 8px);
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .container-details-token-table-scroll {
+    overflow-x: auto;
   }
 }

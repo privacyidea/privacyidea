@@ -246,7 +246,6 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
   containerDetailsResource: HttpResourceRef<PiResponse<ContainerDetails> | undefined>;
   containerDetails: WritableSignal<ContainerDetails>;
   supportedTokenTypes: Signal<string[]>;
-  templateComparison: WritableSignal<TemplateComparisonResult | null>;
   compareContainersWithTemplates: (containers: ContainerDetailData[]) => Promise<ContainerTemplateComparisonRow[]>;
   addToken: (tokenSerial: string, containerSerial: string) => Observable<PiResponse<boolean>>;
   removeToken: (tokenSerial: string, containerSerial: string) => Observable<PiResponse<boolean>>;
@@ -263,10 +262,8 @@ export interface ContainerServiceInterface extends FilterableTableServiceInterfa
     username: string;
     userRealm: string;
   }) => Observable<PiResponse<boolean>>;
-  compareWithTemplate: () => Promise<void>;
   setContainerInfos: (containerSerial: string, infos: Record<string, string>) => Observable<PiResponse<boolean>>[];
   deleteInfo: (containerSerial: string, key: string) => Observable<PiResponse<boolean>>;
-  addTokenToContainer: (containerSerial: string, tokenSerial: string) => Observable<PiResponse<boolean>>;
   addTokensToContainer: (
     containerSerial: string,
     tokenSerials: string[],
@@ -350,7 +347,9 @@ export class ContainerService extends FilterableTableService implements Containe
     if (!details || !serial) {
       return null;
     }
-    return details.containers.find((container) => container.serial === serial) ?? null;
+    // The backend finds the serial in any letter case, so a link may name it in another one than the stored serial.
+    const wanted = serial.toLowerCase();
+    return details.containers.find((container) => container.serial.toLowerCase() === wanted) ?? null;
   });
   containerTemplateBaseUrl = environment.proxyUrl + "/container/template/";
 
@@ -1015,26 +1014,6 @@ export class ContainerService extends FilterableTableService implements Containe
       );
   }
 
-  addTokenToContainer(containerSerial: string, tokenSerial: string): Observable<PiResponse<boolean>> {
-    const headers = this.authService.getHeaders();
-    return this.http
-      .post<PiResponse<boolean>>(
-        `${this.containerBaseUrl}${encodeURIComponent(containerSerial)}/add`,
-        { serial: tokenSerial },
-        { headers }
-      )
-      .pipe(
-        catchError((error) => {
-          console.error("Failed to add token to container.", error);
-          const message = error.error?.result?.error?.message || "";
-          this.notificationService.error(
-            $localize`:@@container.failedToAddTokenTo:Failed to add token to container. ${message}:MESSAGE:`
-          );
-          return throwError(() => error);
-        })
-      );
-  }
-
   // Several tokens go in one request: parallel single adds each rewrite the whole token list of the
   // container, so the last one to commit drops the tokens the others added.
   addTokensToContainer(
@@ -1286,38 +1265,6 @@ export class ContainerService extends FilterableTableService implements Containe
     this.containerDetailsResource.reload();
   }
 
-  async compareWithTemplate() {
-    const serial = this.containerSerial();
-    const details = this.containerDetails();
-
-    const container = details?.containers.find((c) => c.serial === serial);
-    const templateName = container?.template;
-
-    if (!serial || !templateName) {
-      console.warn("Missing serial or template for comparison");
-      return;
-    }
-
-    const headers = this.authService.getHeaders();
-    const observable = this.http
-      .get<PiResponse<TemplateComparisonResult>>(
-        `${this.containerTemplateBaseUrl}${templateName}/compare?container_serial=${serial}`,
-        { headers }
-      )
-      .pipe(
-        catchError((error) => {
-          const message = error.error?.result?.error?.message || "";
-          this.notificationService.error(
-            $localize`:@@container.failedToCompare:Failed to compare: ${message}:MESSAGE:`
-          );
-          return of(null);
-        })
-      );
-
-    const result = await lastValueFrom(observable);
-    this.templateComparison.set(result?.result?.value ?? null);
-  }
-
   async compareContainersWithTemplates(containers: ContainerDetailData[]): Promise<ContainerTemplateComparisonRow[]> {
     return Promise.all(
       containers.map(async (container): Promise<ContainerTemplateComparisonRow> => {
@@ -1382,9 +1329,4 @@ export class ContainerService extends FilterableTableService implements Containe
     }
     return $localize`:@@container.unknownComparisonError:An unknown error occurred.`;
   }
-
-  readonly templateComparison = linkedSignal<string, TemplateComparisonResult | null>({
-    source: () => this.containerSerial(),
-    computation: () => null
-  });
 }

@@ -21,7 +21,7 @@ import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatTableDataSource } from "@angular/material/table";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerDetails, ContainerDetailToken, ContainerService } from "@services/container/container.service";
@@ -45,6 +45,7 @@ import {
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
 import { Subject, of } from "rxjs";
+import { ROUTE_PATHS } from "@app/route_paths";
 import { ContainerDetailsTokenTableComponent } from "./container-details-token-table.component";
 import { axe } from "@testing/axe";
 import { By } from "@angular/platform-browser";
@@ -114,6 +115,58 @@ describe("ContainerDetailsTokenTableComponent", () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  it.each<{ role: "admin" | "user"; shown: boolean }>([
+    { role: "admin", shown: true },
+    { role: "user", shown: false }
+  ])("shows the realm of the token's user only to an admin: $role", ({ role, shown }) => {
+    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+      ...MockAuthService.MOCK_AUTH_DATA,
+      role,
+      rights: ["container_list"]
+    });
+    const table = TestBed.createComponent(ContainerDetailsTokenTableComponent);
+    table.componentRef.setInput(
+      "containerTokenData",
+      new MatTableDataSource([{ serial: "T-1", username: "alice", user_realm: "realm1" }] as ContainerDetailToken[])
+    );
+    table.detectChanges();
+
+    const cells = Array.from<HTMLElement>(table.nativeElement.querySelectorAll("td.mat-mdc-cell")).map((cell) =>
+      cell.textContent!.trim()
+    );
+    expect(cells).toContain("alice");
+    expect(cells.includes("realm1")).toBe(shown);
+  });
+
+  describe("filtering by realm", () => {
+    const serialsMatching = (role: "admin" | "user", filter: string): string[] => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        role,
+        rights: ["container_list"]
+      });
+      const table = TestBed.createComponent(ContainerDetailsTokenTableComponent);
+      table.componentRef.setInput(
+        "containerTokenData",
+        new MatTableDataSource([
+          { serial: "T-1", username: "alice", user_realm: "north" },
+          { serial: "T-2", username: "bob", user_realm: "south" }
+        ] as ContainerDetailToken[])
+      );
+      table.detectChanges();
+      table.componentInstance.handleFilterInput({ target: { value: filter } } as unknown as Event);
+      return table.componentInstance.dataSource().filteredData.map((row) => row.token.serial);
+    };
+
+    it("finds a token by the realm of its user for an admin", () => {
+      expect(serialsMatching("admin", "north")).toEqual(["T-1"]);
+    });
+
+    it("does not match a self-service user's filter on the realm, whose column they do not see", () => {
+      expect(serialsMatching("user", "north")).toEqual([]);
+    });
+  });
+
   describe("token rows", () => {
     const showTokens = (role: "admin" | "user") => {
       (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
@@ -136,9 +189,10 @@ describe("ContainerDetailsTokenTableComponent", () => {
       );
 
     describe("assigning the container's user to a token without owner", () => {
-      const showOwnerlessToken = (rights: string[]): void => {
+      const showOwnerlessToken = (rights: string[], role: "admin" | "user" = "admin"): void => {
         (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
           ...MockAuthService.MOCK_AUTH_DATA,
+          role,
           rights: ["container_list", ...rights]
         });
         (TestBed.inject(ContainerService) as unknown as MockContainerService).containerDetails.set({
@@ -155,6 +209,15 @@ describe("ContainerDetailsTokenTableComponent", () => {
       };
       const assignButton = (): HTMLButtonElement | null =>
         fixture.nativeElement.querySelector("td.mat-column-username button");
+      const showAssignedToken = (): void => {
+        fixture.componentRef.setInput(
+          "containerTokenData",
+          new MatTableDataSource([
+            { serial: "T-1", tokentype: "hotp", active: true, username: "alice", user_realm: "r1" }
+          ] as ContainerDetailToken[])
+        );
+        fixture.detectChanges();
+      };
 
       it("offers the button with the assign right", () => {
         showOwnerlessToken(["assign"]);
@@ -166,6 +229,42 @@ describe("ContainerDetailsTokenTableComponent", () => {
         showOwnerlessToken([]);
 
         expect(assignButton()).toBeNull();
+      });
+
+      it("moves the focus to the owner's name once the row shows the assignment", async () => {
+        showOwnerlessToken(["assign"]);
+        assignButton()!.focus();
+
+        assignButton()!.click();
+        showAssignedToken();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(fixture.nativeElement.querySelector("td.mat-column-username a"));
+      });
+
+      it("moves the focus to the serial where the owner's name is no link", async () => {
+        showOwnerlessToken(["assign"], "user");
+        assignButton()!.focus();
+
+        assignButton()!.click();
+        showAssignedToken();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(linkWithText("T-1"));
+      });
+
+      it("leaves the focus where the user moved it meanwhile", async () => {
+        const elsewhere = document.createElement("button");
+        document.body.appendChild(elsewhere);
+        showOwnerlessToken(["assign"]);
+
+        assignButton()!.click();
+        elsewhere.focus();
+        showAssignedToken();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(elsewhere);
+        elsewhere.remove();
       });
     });
 
@@ -224,41 +323,307 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.tableState.status()).toBe("ready");
   });
 
-  it("gives every synthetic missing row its own row key and real tokens their serial", () => {
-    (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
-      ...MockAuthService.MOCK_AUTH_DATA,
-      rights: ["container_list"]
-    });
-    containerServiceMock.templateComparison.set({
-      [containerServiceMock.containerSerial()]: {
-        tokens: { equal: false, missing: ["hotp", "totp", "hotp"], additional: [] }
-      }
-    } as never);
-    fixture.detectChanges();
-
-    const rows = component.dataSource().data;
-    const keys = rows.map((row) => component["trackByTokenSerial"](0, row));
-    expect(rows.filter((row) => row.status === "missing").length).toBe(3);
-    expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toContain("Mock serial");
-  });
-
-  it("shows its title and the token actions in the card header, the actions only with rows", () => {
+  it("shows the actions on the tokens in the action row only while the container holds tokens", () => {
     (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
       ...MockAuthService.MOCK_AUTH_DATA,
       rights: ["container_list", "enable"]
     });
-    const header = (): HTMLElement => fixture.nativeElement.querySelector(".details-card-header");
+    const tokenActions = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector(".container-token-actions-row app-container-details-token-actions");
     fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
     fixture.detectChanges();
 
-    expect(header().querySelector(".details-card-title")!.textContent).toContain("Tokens in Container");
-    expect(header().querySelector(".details-card-actions app-container-details-token-actions")).not.toBeNull();
+    expect(tokenActions()).not.toBeNull();
 
     fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
     fixture.detectChanges();
 
-    expect(header().querySelector("app-container-details-token-actions")).toBeNull();
+    expect(tokenActions()).toBeNull();
+  });
+
+  describe("getting tokens into the container", () => {
+    const grant = (rights: string[], canEnroll: boolean) => {
+      const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+      auth.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights });
+      auth.tokenEnrollmentAllowed.mockReturnValue(canEnroll);
+    };
+    const showTokens = (tokens: ContainerDetailToken[]) => {
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource(tokens));
+      fixture.detectChanges();
+    };
+    const buttonLabels = (selector: string): string[] =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(`${selector} button`)).map(
+        (button) => button.textContent?.trim() ?? ""
+      );
+    const panel = (): HTMLElement => fixture.nativeElement.querySelector("app-table-state");
+
+    it("offers Enroll Token and Add Tokens in the action row while the container holds tokens", () => {
+      grant(["container_list", "container_add_token"], true);
+      showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+
+      expect(buttonLabels(".container-token-actions-row")).toEqual(
+        expect.arrayContaining([expect.stringContaining("Enroll Token"), expect.stringContaining("Add Tokens")])
+      );
+      expect(panel()).toBeNull();
+    });
+
+    describe("Add menu for a narrow row", () => {
+      const addMenuTrigger = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector(".container-token-add-menu");
+      const openAddMenu = (): HTMLButtonElement[] => {
+        addMenuTrigger()!.click();
+        fixture.detectChanges();
+        return Array.from(document.querySelectorAll<HTMLButtonElement>(".mat-mdc-menu-panel button[mat-menu-item]"));
+      };
+
+      it.each<{ name: string; rights: string[]; canEnroll: boolean; offered: boolean }>([
+        { name: "enroll and add", rights: ["container_list", "container_add_token"], canEnroll: true, offered: true },
+        { name: "only enroll", rights: ["container_list"], canEnroll: true, offered: false },
+        { name: "only add", rights: ["container_list", "container_add_token"], canEnroll: false, offered: false }
+      ])("is offered only for both enroll and add: $name", ({ rights, canEnroll, offered }) => {
+        grant(rights, canEnroll);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+
+        expect(addMenuTrigger() !== null).toBe(offered);
+      });
+
+      it("enrolls a token in this container from its first entry", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        const enroll = jest.spyOn(component, "enrollTokenInContainer").mockImplementation(() => undefined);
+
+        const [enrollItem] = openAddMenu();
+        expect(enrollItem.textContent).toContain("Enroll Token");
+        enrollItem.click();
+
+        expect(enroll).toHaveBeenCalled();
+      });
+
+      it("opens the Add Tokens dialog from its second entry", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        const openDialog = jest.spyOn(component, "openAddTokensDialog").mockResolvedValue();
+
+        const [, addItem] = openAddMenu();
+        expect(addItem.textContent).toContain("Add Tokens");
+        addItem.click();
+
+        expect(openDialog).toHaveBeenCalled();
+      });
+
+      it("returns the focus to the menu's button when its Add Tokens dialog closes", () => {
+        grant(["container_list", "container_add_token"], true);
+        showTokens([{ serial: "T-1" }] as ContainerDetailToken[]);
+        dialogServiceMock.openDialogAsync.mockResolvedValue(undefined);
+
+        const [, addItem] = openAddMenu();
+        addItem.click();
+
+        expect(dialogServiceMock.openDialogAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ configOverride: { restoreFocus: addMenuTrigger() } })
+        );
+      });
+    });
+
+    it("offers Enroll Token and Add Tokens in the empty panel, not in the action row, without tokens", () => {
+      grant(["container_list", "container_add_token"], true);
+      showTokens([]);
+
+      expect(buttonLabels(".container-token-actions-row")).toEqual([]);
+      expect(buttonLabels(".table-state-actions")).toEqual([
+        expect.stringContaining("Enroll Token"),
+        expect.stringContaining("Add Tokens")
+      ]);
+      expect(panel().querySelector(".table-state-icon")!.textContent!.trim()).toBe("remove_moderator");
+    });
+
+    it.each<{ name: string; rights: string[]; canEnroll: boolean; hint: string }>([
+      {
+        name: "enroll and add",
+        rights: ["container_list", "container_add_token"],
+        canEnroll: true,
+        hint: "Enroll a new token in this container, or add an existing one."
+      },
+      {
+        name: "only enroll",
+        rights: ["container_list"],
+        canEnroll: true,
+        hint: "Enroll a new token in this container."
+      },
+      {
+        name: "only add",
+        rights: ["container_list", "container_add_token"],
+        canEnroll: false,
+        hint: "Add an existing token to this container."
+      }
+    ])("names in the empty panel what the user may do: $name", ({ rights, canEnroll, hint }) => {
+      grant(rights, canEnroll);
+      showTokens([]);
+
+      expect(panel().querySelector(".table-state-hint")!.textContent!.trim()).toBe(hint);
+    });
+
+    it("shows no hint when the user may neither enroll nor add", () => {
+      grant(["container_list"], false);
+      showTokens([]);
+
+      expect(panel().querySelector(".table-state-hint")).toBeNull();
+      expect(buttonLabels(".table-state-actions")).toEqual([]);
+    });
+  });
+
+  describe("enrolling a token", () => {
+    const enrollButton = (): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((button) =>
+        button.textContent?.includes("Enroll Token")
+      );
+
+    it.each<{ allowed: boolean }>([{ allowed: true }, { allowed: false }])(
+      "offers Enroll Token when enrolling is allowed: $allowed",
+      ({ allowed }) => {
+        (TestBed.inject(AuthService) as unknown as MockAuthService).tokenEnrollmentAllowed.mockReturnValue(allowed);
+        fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+        fixture.detectChanges();
+
+        expect(enrollButton() !== undefined).toBe(allowed);
+      }
+    );
+
+    it("opens the enrollment with this container selected", () => {
+      const navigate = jest.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+
+      enrollButton()!.click();
+
+      expect(containerServiceMock.selectedContainerSerial()).toBe("CONT-1");
+      expect(navigate).toHaveBeenCalledWith(ROUTE_PATHS.TOKENS_ENROLLMENT);
+    });
+  });
+
+  describe("adding tokens", () => {
+    const addButton = (): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll("button")).find((button) =>
+        button.textContent?.includes("Add Tokens")
+      );
+    const grant = (rights: string[]) => {
+      (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights
+      });
+      fixture.detectChanges();
+    };
+
+    it.each<{ rights: string[]; shown: boolean }>([
+      { rights: ["container_list", "container_add_token"], shown: true },
+      { rights: ["container_list"], shown: false }
+    ])("offers Add Tokens with the rights $rights: $shown", ({ rights, shown }) => {
+      grant(rights);
+
+      expect(addButton() !== undefined).toBe(shown);
+    });
+
+    it("adds the chosen tokens in one request and reloads the container", async () => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1", "T-2"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(
+        of(MockPiResponse.fromValue({ "T-1": true, "T-2": true }))
+      );
+      const containerReload = jest.spyOn(containerServiceMock.containerDetailsResource, "reload");
+
+      await component.openAddTokensDialog();
+
+      expect(containerServiceMock.addTokensToContainer).toHaveBeenCalledWith("CONT-1", ["T-1", "T-2"]);
+      expect(containerReload).toHaveBeenCalled();
+      expect(TestBed.inject(NotificationService).error).not.toHaveBeenCalled();
+    });
+
+    it("names the tokens the server did not add", async () => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1", "T-2", "T-3"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(
+        of(MockPiResponse.fromValue({ "T-1": true, "T-2": false }))
+      );
+
+      await component.openAddTokensDialog();
+
+      expect(TestBed.inject(NotificationService).error).toHaveBeenCalledWith(
+        "These tokens could not be added: T-2, T-3"
+      );
+    });
+
+    it("moves the focus to Add Tokens in the action row after the first tokens were added", async () => {
+      grant(["container_list", "container_add_token"]);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      addButton()!.focus();
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(of(MockPiResponse.fromValue({ "T-1": true })));
+
+      await component.openAddTokensDialog();
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector(".container-token-actions-row .add-tokens-button")
+      );
+    });
+
+    it("leaves the focus where the user put it after the first tokens were added", async () => {
+      grant(["container_list", "container_add_token"]);
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(of(MockPiResponse.fromValue({ "T-1": true })));
+
+      await component.openAddTokensDialog();
+      elsewhere.focus();
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
+    it("moves the focus to the empty panel's first action when the last token leaves the container", async () => {
+      grant(["container_list", "container_add_token", "container_remove_token"]);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector("td button[aria-label='Remove Token from Container']").focus();
+
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector(".table-state-actions button"));
+    });
+
+    it("leaves the focus where the user put it when the last token leaves the container", async () => {
+      grant(["container_list", "container_add_token"]);
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      elsewhere.focus();
+
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
+    it.each<{ name: string; result: string[] | undefined }>([
+      { name: "cancelled", result: undefined },
+      { name: "empty", result: [] }
+    ])("sends nothing when the dialog is $name", async ({ result }) => {
+      dialogServiceMock.openDialogAsync.mockResolvedValue(result);
+
+      await component.openAddTokensDialog();
+
+      expect(containerServiceMock.addTokensToContainer).not.toHaveBeenCalled();
+    });
   });
 
   it("gates the table on its read right, row count and filter", () => {
@@ -357,55 +722,6 @@ describe("ContainerDetailsTokenTableComponent", () => {
     expect(component.filterValue()).toBe("testFilter");
     expect(component.dataSource().filter).toBe("testfilter");
     expect(component.containerTokenData().filter).toBe("testfilter");
-  });
-
-  it("isAssignableToAllToken true when assigned user is set and at least one token is unassigned", () => {
-    containerServiceMock.containerDetails.set({
-      containers: [
-        {
-          serial: "CONT-1",
-          users: [{ user_name: "alice", user_realm: "r1", user_resolver: "", user_id: "" }],
-          tokens: [],
-          realms: [],
-          states: [],
-          type: "",
-          select: "",
-          description: ""
-        }
-      ],
-      count: 1
-    });
-
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "bob", active: true },
-      { serial: "S2", username: "", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isAssignableToAllToken()).toBe(true);
-  });
-
-  it("isUnassignableFromAllToken true when any token has a username", () => {
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "", active: true },
-      { serial: "S2", username: "bob", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isUnassignableFromAllToken()).toBe(true);
-  });
-
-  it("isUnassignableFromAllToken false when all tokens are unassigned", () => {
-    const ds = component.containerTokenData();
-    ds.data = [
-      { serial: "S1", username: "", active: true },
-      { serial: "S2", username: "", active: true }
-    ] as ContainerDetailToken[];
-    fixture.detectChanges();
-
-    expect(component.isUnassignableFromAllToken()).toBe(false);
   });
 
   it("removeTokenFromContainer confirms and removes on confirm=true", () => {

@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
+import { NgTemplateOutlet } from "@angular/common";
 import {
   Component,
   computed,
@@ -38,7 +39,6 @@ import { ContainerDetailsActionsComponent } from "@components/container/containe
 import { ContainerDetailsRealmsComponent } from "@components/container/container-details/container-details-realms/container-details-realms.component";
 import { ContainerDetailsStatesComponent } from "@components/container/container-details/container-details-states/container-details-states.component";
 import { ContainerDetailsTokenTableComponent } from "@components/container/container-details/container-details-token-table/container-details-token-table.component";
-import { ContainerAddTokenComponent } from "@components/shared/container-add-token/container-add-token.component";
 import { DetailFieldComponent } from "@components/shared/details-shared/detail-field/detail-field.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 import { DetailsHeaderComponent } from "@components/shared/details-shared/details-header/details-header.component";
@@ -61,7 +61,6 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { PendingChangesService } from "@services/pending-changes/pending-changes.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
-import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { formatLocalDateTime } from "@utils/date-format.utils";
 import { StickyHeaderDirective } from "@components/shared/directives/sticky-header.directive";
@@ -80,17 +79,11 @@ const containerUserDetailsKeyMap = [
   { key: "user_id", label: $localize`:@@common.userId:User ID` }
 ];
 
-interface TokenOption {
-  serial: string;
-  tokentype: string;
-  active: boolean;
-  username: string;
-}
-
 @Component({
   selector: "app-container-details",
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     DetailsNotFoundComponent,
     StickyHeaderDirective,
     DetailsInfoCardComponent,
@@ -104,17 +97,17 @@ interface TokenOption {
     ContainerDetailsRealmsComponent,
     DetailsDescriptionCardComponent,
     DetailsUserCardComponent,
-    ContainerAddTokenComponent,
     MatProgressSpinner
   ],
   providers: [DetailsEditRegistry],
   templateUrl: "./container-details.component.html",
+  // Where the Tokens table has the realm column, the single column and its placeholders are as wide as a xl card.
+  host: { "[class.wide-tokens]": "!authService.isSelfServiceUser()" },
   styleUrls: ["./container-details.component.scss"]
 })
 export class ContainerDetailsComponent implements OnInit, OnDestroy {
   protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
   protected readonly realmService: RealmServiceInterface = inject(RealmService);
-  protected readonly tokenService: TokenServiceInterface = inject(TokenService);
   protected readonly userService: UserServiceInterface = inject(UserService);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -123,7 +116,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   private readonly pendingChangesService = inject(PendingChangesService);
   private readonly editRegistry = inject(DetailsEditRegistry);
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
-  private previousPageSize = 10;
   states = this.containerService.states;
   isEditingUser = signal(false);
   // The container details loaded when an assignment succeeded, null if none were; the form stays open until
@@ -132,7 +124,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   // From Save until the form closes or the assignment fails; a second Save meanwhile would assign the user again.
   readonly isAssigningUser = signal(false);
   isEditingInfo = signal(false);
-  tokenSerial = this.tokenService.tokenSerial;
   containerSerial = this.containerService.containerSerial;
   containerDetailResource = this.containerService.containerDetailsResource;
   protected readonly descriptionMaxLength = this.containerService.maxDescriptionLength;
@@ -214,9 +205,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
         this.isEditingUser.set(false);
       });
     });
-
-    this.previousPageSize = this.tokenService.pageSize();
-    this.tokenService.pageSize.set(5);
   }
 
   protected str(value: unknown): string {
@@ -377,15 +365,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  addTokenToContainer(option: TokenOption) {
-    this.containerService.addTokenToContainer(this.containerSerial(), option["serial"]).subscribe({
-      next: () => {
-        this.containerDetailResource.reload();
-        this.tokenService.tokenResource.reload();
-      }
-    });
-  }
-
   @ViewChild(DetailsInfoCardComponent) infoChild?: DetailsInfoCardComponent;
   @ViewChild(DetailsUserCardComponent) userChild?: DetailsUserCardComponent;
 
@@ -421,7 +400,6 @@ export class ContainerDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.tokenService.pageSize.set(this.previousPageSize);
     this.pendingChangesService.clearAllRegistrations();
   }
 

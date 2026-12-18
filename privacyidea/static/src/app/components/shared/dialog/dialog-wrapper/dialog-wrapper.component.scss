@@ -74,6 +74,27 @@
   height: min(var(--dialog-height-fixed), calc(100vh - 2 * 32px));
 }
 
+// The body hands its height down as a flex column instead of scrolling, so the content can scroll a part of itself.
+.pi-dialog.pi-dialog-fill-body {
+  .mat-mdc-dialog-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pi-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// Keeps its width while the content changes; the height follows the content.
+.pi-dialog.pi-dialog-fixed-width {
+  width: min(var(--pi-dialog-width), calc(100vw - 2 * 32px));
+}
+
 .pi-dialog-s {
   --pi-dialog-width: var(--dialog-width-s);
 }

@@ -391,6 +391,7 @@ export interface TokenServiceInterface extends FilterableTableServiceInterface {
   booleanKeys: Set<string>;
   caseNotes: Record<string, FilterCaseNote>;
   tokenResource: HttpResourceRef<PiResponse<Tokens> | undefined>;
+  tokenPickerOpen: WritableSignal<boolean>;
   tokenSerialResource: HttpResourceRef<PiResponse<Tokens> | undefined>;
   tokenResourceValue: Signal<Tokens | null>;
   tokenSelection: RowSelector<TokenDetails>;
@@ -562,14 +563,18 @@ export class TokenService extends FilterableTableService implements TokenService
     () => {
       const allowed = [...this.allFilterKeys(), "infokey", "infovalue"];
       const activeFilter = this.activeFilter();
+      const onContainerDetails = this.contentService.onContainersDetails();
       const entries = activeFilter.allEntries
         // Filter unknown keys, token types are handled by toTypeParams
         .filter(([key]) => allowed.includes(key) && key !== "type" && key !== "type_list")
         // Normalize values
         .map(([key, value]) => [key, (value ?? "").toString().trim()] as const)
-        // Remove empty values
-        .filter(([key, v]) =>
-          key === "container_serial" ? true : StringUtils.validFilterValue(splitExactMatch(v).text)
+        // Remove empty values. An empty container_serial limits the list to tokens in no container; on the container
+        // details only the hidden one does, the checkbox's, and a typed one waits for its serial.
+        .filter(
+          ([key, v]) =>
+            StringUtils.validFilterValue(splitExactMatch(v).text) ||
+            (key === "container_serial" && (!onContainerDetails || activeFilter.hiddenFilterMap.has(key)))
         )
         // Convert to query param values
         // A value handed over by another view counts exactly what that view counted.
@@ -759,6 +764,9 @@ export class TokenService extends FilterableTableService implements TokenService
   tokenIsRevoked = signal(true);
   readonly defaultSizeOptions = [5, 10, 25, 50];
 
+  // True while a dialog picks tokens from the list; the container details need the list only then.
+  readonly tokenPickerOpen = signal(false);
+
   tokenResource = httpResource<PiResponse<Tokens>>(() => {
     if (!this.canListTokens()) {
       return undefined;
@@ -767,7 +775,7 @@ export class TokenService extends FilterableTableService implements TokenService
     // Only load tokens on routes with a token list or selection.
     const onAllowedRoute =
       this.contentService.onTokens() ||
-      this.contentService.onContainersDetails() ||
+      (this.contentService.onContainersDetails() && this.tokenPickerOpen()) ||
       this.contentService.onUserDetails();
 
     if (!onAllowedRoute) {

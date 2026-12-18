@@ -121,6 +121,7 @@ export class MockTokenService implements TokenServiceInterface {
   caseNotes: Record<string, FilterCaseNote> = {};
   sort = signal<Sort>({ active: "serial", direction: "asc" });
   readonly pageIndex = signal(0);
+  readonly tokenPickerOpen = signal(false);
   readonly tokenResource = new MockHttpResourceRef<PiResponse<Tokens> | undefined>(undefined);
   tokenResourceValue = signal<Tokens | null>(null);
   readonly tokenSerialResource = new MockHttpResourceRef<PiResponse<Tokens> | undefined>(undefined);

@@ -17,26 +17,29 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { RouterLink } from "@angular/router";
-import { NgClass } from "@angular/common";
+import { Router, RouterLink } from "@angular/router";
+import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
+  afterNextRender,
   AfterViewInit,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
   ViewChild,
   WritableSignal
 } from "@angular/core";
-import { MatIconButton } from "@angular/material/button";
+import { MatButton, MatIconButton } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
+import { MatMenuModule } from "@angular/material/menu";
 import { MatInput } from "@angular/material/input";
 import { MatPaginator, MatPaginatorModule } from "@angular/material/paginator";
 import { MatFormField, MatLabel } from "@angular/material/select";
-import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { Sort } from "@angular/material/sort";
 import {
   MatCell,
@@ -48,6 +51,7 @@ import {
   MatTableModule
 } from "@angular/material/table";
 import { MatTooltipModule } from "@angular/material/tooltip";
+import { ContainerAddTokensDialogComponent } from "@components/container/container-details/container-add-tokens-dialog/container-add-tokens-dialog.component";
 import { ContainerDetailsTokenActionsComponent } from "@components/container/container-details/container-details-token-actions/container-details-token-actions.component";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
@@ -73,17 +77,16 @@ import { TruncationTooltipDirective } from "@components/shared/directives/trunca
 import { TokenActiveToggleComponent } from "@components/token/token-active-toggle/token-active-toggle.component";
 import { DetailsCardComponent } from "@components/shared/details-shared/details-card/details-card.component";
 
-type ComparisonStatus = "excess" | "missing" | "correct";
-
 interface ContainerDetailTokenData {
   token: ContainerDetailToken;
   columnKey: string;
-  status: ComparisonStatus;
 }
 
 @Component({
   selector: "app-container-details-token-table",
   imports: [
+    MatMenuModule,
+    NgTemplateOutlet,
     FocusAfterRowRemovalDirective,
     DetailsCardComponent,
     TruncationTooltipDirective,
@@ -100,6 +103,7 @@ interface ContainerDetailTokenData {
     MatRow,
     MatTable,
     MatTableModule,
+    MatButton,
     MatIconButton,
     CopyableComponent,
     MatPaginatorModule,
@@ -109,8 +113,7 @@ interface ContainerDetailTokenData {
     MatInput,
     ClearableInputComponent,
     ContainerDetailsTokenActionsComponent,
-    TableStateComponent,
-    PaginatorCompactRangeDirective
+    TableStateComponent
   ],
   templateUrl: "./container-details-token-table.component.html",
   styleUrl: "./container-details-token-table.component.scss"
@@ -124,21 +127,26 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   protected readonly ROUTE_PATHS = ROUTE_PATHS;
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
+  private readonly router = inject(Router);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  // Serial of the token whose Assign Owner button was used, until the reloaded row shows its owner.
+  private readonly ownerFocusSerial = signal<string | null>(null);
+  // Set when tokens were added from the empty panel, whose Add Tokens button the table then replaces.
+  private readonly addTokensFocusPending = signal(false);
 
-  readonly columnsKeyMap = this.tableUtilsService.pickColumns("serial", "tokentype", "active", "username");
-  // Width tier of each data column (see the col-width-* classes in styles.scss). In this table the stylesheet narrows
-  // the s columns, so that they and the 118px actions column fill the l card.
-  readonly columnWidths: Record<string, "s" | "m" | "l" | "xl"> = {
-    serial: "s",
-    tokentype: "s",
-    active: "s",
-    username: "s"
-  };
+  readonly columnsKeyMap = this.tableUtilsService.pickColumns(
+    "serial",
+    "tokentype",
+    "active",
+    "username",
+    "user_realm"
+  );
   readonly columnKeys = [...this.tableUtilsService.getColumnKeys(this.columnsKeyMap)];
-  displayedColumns: string[] = [...this.columnKeys, "actions"];
+  // A self-service user only sees their own tokens, so the realm column would only repeat theirs.
+  protected readonly showsRealm = !this.authService.isSelfServiceUser();
+  displayedColumns: string[] = [...this.columnKeys.filter((key) => this.showsRealm || key !== "user_realm"), "actions"];
   pageSize = 5;
-  pageSizeOptions = this.tableUtilsService.pageSizeOptions;
-  pageIndex = this.tokenService.pageIndex;
   containerTokenData = input.required<MatTableDataSource<ContainerDetailToken, MatPaginator>>();
 
   filterValue = signal("");
@@ -159,7 +167,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
         user_id: ""
       }
   });
-  tokenSerial = this.tokenService.tokenSerial;
   // The paginator shows only while there is more than one row, so it comes and goes with the rows. The table pages
   // with the one currently shown, and with none while it is hidden: added rows are then paged, and a paginator that
   // went away does not stay. A decorator query on purpose: the table renders its rows while the data source is
@@ -168,7 +175,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     this.tableDataSource.paginator = paginator ?? null;
   }
   sort = signal({ active: "serial", direction: "asc" } as Sort);
-  apiFilterKeys = this.tokenService.apiFilterKeys;
   @ViewChild("filterInput", { static: false }) filterInput!: ElementRef<HTMLInputElement>;
 
   protected readonly sortedData = computed(() => {
@@ -180,77 +186,15 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
   // The one data source of the table, which the computation below fills with the current rows.
   private readonly tableDataSource = new MatTableDataSource<ContainerDetailTokenData>([]);
   dataSource: WritableSignal<MatTableDataSource<ContainerDetailTokenData>> = linkedSignal({
-    source: () => {
-      return {
-        sortedData: this.sortedData(),
-        comparison: this.containerService.templateComparison(),
-        containerSerial: this.containerService.containerSerial()
-      };
-    },
+    source: () => this.sortedData(),
     // The rows are mutated on the kept data source rather than a new one being handed back, so the
     // default reference equality would report "unchanged" and leave the table state on a stale count.
     equal: () => false,
-    computation: (source) => {
-      const { sortedData, comparison, containerSerial } = source;
+    computation: (sortedData) => {
       const ds = this.tableDataSource;
-
-      if (!this.containerService.containerDetailsResource.hasValue()) {
-        ds.data = [];
-        return ds;
-      }
-
-      const comp = comparison?.[containerSerial];
-
-      if (!comp || comp.tokens.equal) {
-        ds.data = sortedData.map((token) => ({ token, columnKey: token.serial, status: "correct" }));
-        return ds;
-      }
-
-      const actualCounts = new Map<string, number>();
-      sortedData.forEach((t) => actualCounts.set(t.tokentype, (actualCounts.get(t.tokentype) ?? 0) + 1));
-
-      const trackedCounts = new Map<string, number>();
-      const mappedData: ContainerDetailTokenData[] = sortedData.map((token) => {
-        const type = token.tokentype;
-        const currentCount = (trackedCounts.get(type) ?? 0) + 1;
-        trackedCounts.set(type, currentCount);
-
-        let status: ComparisonStatus = "correct";
-        const excessCountForType = comp.tokens.additional.filter((t) => t === type).length;
-        const totalActualForType = actualCounts.get(type) ?? 0;
-
-        if (currentCount > totalActualForType - excessCountForType) {
-          status = "excess";
-        }
-        return { token, columnKey: token.serial, status };
-      });
-
-      // A missing row has no serial, so its row key is the missing type and its position among the missing rows.
-      const missingCounts = new Map<string, number>();
-      comp.tokens.missing.forEach((missingType) => {
-        const position = missingCounts.get(missingType) ?? 0;
-        missingCounts.set(missingType, position + 1);
-        mappedData.push({
-          token: { tokentype: missingType, serial: "MISSING" } as ContainerDetailToken,
-          columnKey: `missing:${missingType}:${position}`,
-          status: "missing"
-        });
-      });
-
-      const statusPriority: Record<ComparisonStatus, number> = {
-        missing: 1,
-        excess: 2,
-        correct: 3
-      };
-
-      mappedData.sort((a, b) => {
-        if (statusPriority[a.status] !== statusPriority[b.status]) {
-          return statusPriority[a.status] - statusPriority[b.status];
-        }
-        return a.token.tokentype.localeCompare(b.token.tokentype);
-      });
-
-      ds.data = mappedData;
+      ds.data = this.containerService.containerDetailsResource.hasValue()
+        ? sortedData.map((token) => ({ token, columnKey: token.serial }))
+        : [];
       return ds;
     }
   });
@@ -262,20 +206,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     resetFilter: () => this.clearFilter()
   });
 
-  isAssignableToAllToken = computed<boolean>(() => {
-    const assignedUser = this.assignedUser();
-    if (assignedUser.user_name === "") {
-      return false;
-    }
-    const tokens = this.containerTokenData().data;
-    return tokens.some((token) => token.username === "");
-  });
-
-  isUnassignableFromAllToken = computed<boolean>(() => {
-    const tokens = this.containerTokenData().data;
-    return tokens.some((token) => token.username !== "");
-  });
-
   containerHasSingleUser = computed<boolean>(
     () => this.containerService.containerDetails().containers.at(0)?.users.length === 1
   );
@@ -284,7 +214,16 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
     const dataSource = this.dataSource();
     dataSource.filterPredicate = (data: ContainerDetailTokenData, filter: string) => {
       const row = data.token;
-      const haystack = [row.serial, row.tokentype, row.username, String(row.active)].join(" ").toLowerCase();
+      // The realm only for those who see its column, so no row matches on something not shown.
+      const haystack = [
+        row.serial,
+        row.tokentype,
+        row.username,
+        this.showsRealm ? row.user_realm : "",
+        String(row.active)
+      ]
+        .join(" ")
+        .toLowerCase();
       return haystack.includes(filter);
     };
   }
@@ -305,6 +244,119 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
 
     this.containerTokenData().filter = "";
   }
+
+  // Both ways out of the empty state are rights-gated, so the hint only offers the ones the user has.
+  readonly emptyHint = computed(() => {
+    const canEnroll = this.authService.tokenEnrollmentAllowed();
+    const canAdd = this.authService.actionAllowed("container_add_token");
+    if (canEnroll && canAdd) {
+      return $localize`:@@container.enrollOrAddTokenHint:Enroll a new token in this container, or add an existing one.`;
+    }
+    if (canEnroll) {
+      return $localize`:@@container.enrollTokenOnlyHint:Enroll a new token in this container.`;
+    }
+    if (canAdd) {
+      return $localize`:@@container.addExistingTokenHint:Add an existing token to this container.`;
+    }
+    return "";
+  });
+
+  enrollTokenInContainer(): void {
+    this.containerService.selectedContainerSerial.set(this.containerSerial());
+    this.router.navigateByUrl(ROUTE_PATHS.TOKENS_ENROLLMENT);
+  }
+
+  // The Add menu is gone once its dialog closes, so the focus returns to the menu's button instead of the entry.
+  async openAddTokensDialog(fromAddMenu = false): Promise<void> {
+    const fromEmptyPanel = !this.tableState.showTable();
+    const serials = await this.dialogService.openDialogAsync<unknown, string[]>({
+      component: ContainerAddTokensDialogComponent,
+      configOverride: fromAddMenu
+        ? { restoreFocus: this.host.querySelector<HTMLElement>(".container-token-add-menu") ?? true }
+        : undefined
+    });
+    if (!serials?.length) {
+      return;
+    }
+    const containerSerial = this.containerSerial();
+    this.containerService.addTokensToContainer(containerSerial, serials).subscribe({
+      next: (response) => {
+        const added = response.result?.value ?? {};
+        const failed = serials.filter((serial) => added[serial] !== true);
+        if (failed.length > 0) {
+          const failedSerials = failed.join(", ");
+          this.notificationService.error(
+            $localize`:@@container.tokensNotAdded:These tokens could not be added: ${failedSerials}:SERIALS:`
+          );
+        }
+        this.addTokensFocusPending.set(fromEmptyPanel);
+        this.containerService.containerDetailsResource.reload();
+      }
+    });
+  }
+
+  // The dialog hands the focus back to the panel's Add Tokens button, which the table removes once the tokens are in;
+  // the browser then drops the focus to the page. It goes to Add Tokens in the action row instead, or to the Add menu
+  // where the row is too narrow. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private readonly restoreAddTokensFocus = effect(() => {
+    if (!this.addTokensFocusPending() || !this.tableState.showTable()) return;
+    afterNextRender(
+      () => {
+        this.addTokensFocusPending.set(false);
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const targets = this.host.querySelectorAll<HTMLElement>(
+          ".container-token-actions-row .add-tokens-button, .container-token-add-menu"
+        );
+        Array.from(targets)
+          .find((target) => target.checkVisibility?.() ?? true)
+          ?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
+
+  // Removing the last tokens, by a row's Remove or Delete or by Remove All or Delete All, replaces the table and the
+  // action row with the empty panel, taking the focused button with them. The focus then goes to the panel's first
+  // action instead of the page. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private tableWasShown = false;
+  private readonly keepFocusWhenEmptied = effect(() => {
+    const shown = this.tableState.showTable();
+    const wasShown = this.tableWasShown;
+    this.tableWasShown = shown;
+    if (shown || !wasShown) return;
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        this.host.querySelector<HTMLElement>(".table-state-actions button")?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
+
+  // Assign Owner turns into the owner's name once the row shows the assignment, taking the focus with it. The focus
+  // goes to the name's link instead, or to the row's first control where the name is plain text. If the user has moved
+  // the focus elsewhere meanwhile, it stays there.
+  private readonly keepFocusAfterOwnerAssignment = effect(() => {
+    const serial = this.ownerFocusSerial();
+    if (!serial || !this.sortedData().find((token) => token.serial === serial)?.username) return;
+    afterNextRender(
+      () => {
+        this.ownerFocusSerial.set(null);
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const row = Array.from(this.host.querySelectorAll<HTMLElement>("tr[mat-row]")).find(
+          (candidate) => candidate.dataset["serial"] === serial
+        );
+        const target =
+          row?.querySelector<HTMLElement>(".mat-column-username a[href]") ??
+          row?.querySelector<HTMLElement>("a[href], button:not([disabled])");
+        target?.focus();
+      },
+      { injector: this.injector }
+    );
+  });
 
   removeTokenFromContainer(containerSerial: string, tokenSerial: string) {
     this.dialogService
@@ -329,11 +381,6 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
           }
         }
       });
-  }
-
-  deleteAllTokens() {
-    const serialList = this.containerTokenData().data.map((token) => token.serial);
-    this.tokenService.bulkDeleteWithConfirmDialog(serialList, this.containerService.containerDetailsResource.reload);
   }
 
   deleteTokenFromContainer(tokenSerial: string) {
@@ -372,6 +419,7 @@ export class ContainerDetailsTokenTableComponent implements AfterViewInit {
       .subscribe({
         next: () => {
           this.notificationService.success($localize`:@@container.userAssignedToken:User assigned to token`);
+          this.ownerFocusSerial.set(token.serial);
           this.containerService.containerDetailsResource.reload();
         }
       });

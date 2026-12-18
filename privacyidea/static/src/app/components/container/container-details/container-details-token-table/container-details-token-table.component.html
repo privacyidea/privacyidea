@@ -16,19 +16,73 @@
 
  SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<ng-template #enrollAction>
+  @if (authService.tokenEnrollmentAllowed()) {
+    <button
+      (click)="enrollTokenInContainer()"
+      class="action-button-primary button-width-l"
+      mat-stroked-button>
+      <mat-icon>add_moderator</mat-icon>
+      <span i18n="@@common.enrollToken">Enroll Token</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #addAction>
+  @if (authService.actionAllowed("container_add_token")) {
+    <button
+      (click)="openAddTokensDialog()"
+      class="action-button-secondary button-width-l add-tokens-button"
+      mat-stroked-button>
+      <mat-icon>add_circle_outline</mat-icon>
+      <span i18n="@@container.addTokens">Add Tokens</span>
+    </button>
+  }
+</ng-template>
+
 <app-details-card
   title="Tokens in Container"
   i18n-title="@@container.tokensContainer">
-  <ng-container ngProjectAs="[cardActions]">
-    <!-- The actions all operate on existing tokens, so they go away with the table. -->
-    @if (tableState.showTable()) {
-      <app-container-details-token-actions
-        [containerSerial]="containerSerial()"
-        [user]="assignedUser()"
-        [tokenData]="containerTokenData()" />
-    }
-  </ng-container>
   <div class="container-details-token-table-layout">
+    <!-- Without rows the state panel offers enroll and add, so they show once. Where the row is too narrow for both
+         buttons beside the actions menu, they give way to one Add menu (container query in the stylesheet). -->
+    @if (tableState.showTable()) {
+      <div class="container-token-actions-row">
+        <div class="container-token-add-buttons">
+          <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
+          <ng-container *ngTemplateOutlet="addAction"></ng-container>
+        </div>
+        @if (authService.tokenEnrollmentAllowed() && authService.actionAllowed("container_add_token")) {
+          <button
+            [matMenuTriggerFor]="addMenu"
+            class="action-button-secondary button-width-l container-token-add-menu"
+            mat-stroked-button>
+            <mat-icon>add</mat-icon>
+            <span i18n="@@common.add">Add</span>
+            <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+          </button>
+          <mat-menu #addMenu="matMenu">
+            <button
+              (click)="enrollTokenInContainer()"
+              mat-menu-item>
+              <mat-icon>add_moderator</mat-icon>
+              <span i18n="@@common.enrollToken">Enroll Token</span>
+            </button>
+            <button
+              (click)="openAddTokensDialog(true)"
+              mat-menu-item>
+              <mat-icon>add_circle_outline</mat-icon>
+              <span i18n="@@container.addTokens">Add Tokens</span>
+            </button>
+          </mat-menu>
+        }
+        <span class="spacer"></span>
+        <app-container-details-token-actions
+          [containerSerial]="containerSerial()"
+          [user]="assignedUser()"
+          [tokenData]="containerTokenData()" />
+      </div>
+    }
     <div class="flex-column">
       @if (tableState.showTable()) {
         <div class="flex-row filter-paginator-container ali-center margin-top-16">
@@ -53,7 +107,6 @@
 
             <div class="flex-row ali-center margin-left-auto">
               <mat-paginator
-                appPaginatorCompactRange
                 [hidePageSize]="true"
                 [pageSize]="pageSize" />
             </div>
@@ -63,10 +116,11 @@
     </div>
 
     @if (tableState.showTable()) {
-      <div class="responsive-flex-row-1580">
+      <div class="container-details-token-table-scroll">
         <table
           [dataSource]="dataSource()"
           aria-label="Token of Container Data Table"
+          [class.container-details-token-table--realm]="showsRealm"
           class="container-details-token-table"
           i18n-aria-label="@@container.tokenContainer"
           appFocusAfterRowRemoval
@@ -77,7 +131,6 @@
               <th
                 [attr.aria-sort]="tableUtilsService.ariaSort(column.key, sort())"
                 *matHeaderCellDef
-                [ngClass]="'col-width-' + columnWidths[column.key]"
                 mat-header-cell>
                 <div class="flex ali-center">
                   {{ column.label }}
@@ -95,18 +148,14 @@
               </th>
               <td
                 *matCellDef="let element"
-                [ngClass]="'col-width-' + columnWidths[column.key]"
                 mat-cell>
                 <div
                   appScrollFocusable
                   [ngClass]="tableUtilsService.getClassForColumnKey(column.key)">
                   @switch (column.key) {
                     @case ("serial") {
-                      <app-copyable [copyText]="element.status !== 'missing' ? element.token.serial : ''">
-                        @if (
-                          element.status !== "missing" &&
-                          (element.token.username === authService.username() || authService.role() === "admin")
-                        ) {
+                      <app-copyable [copyText]="element.token.serial">
+                        @if (element.token.username === authService.username() || authService.role() === "admin") {
                           <a
                             [appTruncationTooltip]="element.token[column.key]"
                             [routerLink]="[ROUTE_PATHS.TOKENS_DETAILS, element.token.serial]"
@@ -123,46 +172,38 @@
                       </app-copyable>
                     }
                     @case ("active") {
-                      @if (element.status !== "missing") {
-                        <app-token-active-toggle
-                          (toggled)="containerService.containerDetailsResource.reload()"
-                          [token]="element.token" />
-                      }
+                      <app-token-active-toggle
+                        (toggled)="containerService.containerDetailsResource.reload()"
+                        [token]="element.token" />
                     }
                     @case ("username") {
                       <div class="flex-row ali-center">
-                        @if (element.status !== "missing") {
-                          @if (element.token[column.key]) {
-                            @if (authService.role() === "admin") {
-                              <a
-                                [queryParams]="{ realm: element.token['user_realm'] ?? '' }"
-                                [routerLink]="[ROUTE_PATHS.USERS_DETAILS, element.token[column.key]]">
-                                {{ element.token[column.key] }}
-                              </a>
-                            } @else {
-                              <span>{{ element.token[column.key] }}</span>
-                            }
-                          } @else if (containerHasSingleUser() && authService.actionAllowed("assign")) {
-                            <button
-                              mat-icon-button
-                              color="primary"
-                              (click)="assignUserToToken(element.token)"
-                              matTooltip="Assign Owner"
-                              aria-label="Assign Owner"
-                              i18n-aria-label="@@container.assignOwner"
-                              i18n-matTooltip="@@container.assignOwner">
-                              <mat-icon>person_add</mat-icon>
-                            </button>
+                        @if (element.token[column.key]) {
+                          @if (authService.role() === "admin") {
+                            <a
+                              [queryParams]="{ realm: element.token['user_realm'] ?? '' }"
+                              [routerLink]="[ROUTE_PATHS.USERS_DETAILS, element.token[column.key]]">
+                              {{ element.token[column.key] }}
+                            </a>
+                          } @else {
+                            <span>{{ element.token[column.key] }}</span>
                           }
+                        } @else if (containerHasSingleUser() && authService.actionAllowed("assign")) {
+                          <button
+                            mat-icon-button
+                            color="primary"
+                            (click)="assignUserToToken(element.token)"
+                            matTooltip="Assign Owner"
+                            aria-label="Assign Owner"
+                            i18n-aria-label="@@container.assignOwner"
+                            i18n-matTooltip="@@container.assignOwner">
+                            <mat-icon>person_add</mat-icon>
+                          </button>
                         }
                       </div>
                     }
                     @default {
-                      @if (element.status !== "missing") {
-                        <span> {{ element.token[column.key] }} </span>
-                      } @else if (column.key === "tokentype") {
-                        <span> {{ element.token.tokentype }} </span>
-                      }
+                      <span> {{ element.token[column.key] }} </span>
                     }
                   }
                 </div>
@@ -186,29 +227,27 @@
               class="col-actions"
               mat-cell>
               <div class="flex-row just-center">
-                @if (element.status !== "missing") {
-                  @if (authService.actionAllowed("container_remove_token")) {
-                    <button
-                      (click)="removeTokenFromContainer(containerSerial(), element.token.serial)"
-                      i18n-matTooltip="@@common.removeTokenFrom"
-                      mat-icon-button
-                      matTooltip="Remove Token from Container"
-                      aria-label="Remove Token from Container"
-                      i18n-aria-label="@@common.removeTokenFrom">
-                      <mat-icon>remove_circle_outline</mat-icon>
-                    </button>
-                  }
-                  @if (authService.actionAllowed("delete")) {
-                    <button
-                      (click)="deleteTokenFromContainer(element.token.serial)"
-                      i18n-matTooltip="@@common.deleteToken"
-                      mat-icon-button
-                      matTooltip="Delete Token"
-                      aria-label="Delete Token"
-                      i18n-aria-label="@@common.deleteToken">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
+                @if (authService.actionAllowed("container_remove_token")) {
+                  <button
+                    (click)="removeTokenFromContainer(containerSerial(), element.token.serial)"
+                    i18n-matTooltip="@@common.removeTokenFrom"
+                    mat-icon-button
+                    matTooltip="Remove Token from Container"
+                    aria-label="Remove Token from Container"
+                    i18n-aria-label="@@common.removeTokenFrom">
+                    <mat-icon>remove_circle_outline</mat-icon>
+                  </button>
+                }
+                @if (authService.actionAllowed("delete")) {
+                  <button
+                    (click)="deleteTokenFromContainer(element.token.serial)"
+                    i18n-matTooltip="@@common.deleteToken"
+                    mat-icon-button
+                    matTooltip="Delete Token"
+                    aria-label="Delete Token"
+                    i18n-aria-label="@@common.deleteToken">
+                    <mat-icon>delete</mat-icon>
+                  </button>
                 }
               </div>
             </td>
@@ -219,18 +258,18 @@
             mat-header-row></tr>
           <tr
             *matRowDef="let row; columns: displayedColumns"
-            [ngClass]="'comparison-status-' + row.status"
+            [attr.data-serial]="row.token.serial"
             mat-row></tr>
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length">
               <app-table-state
                 [headingLevel]="3"
+                [hint]="emptyHint()"
                 [status]="tableState.rowStatus()"
                 [table]="tableState"
                 heading="No tokens in this container"
-                hint="Add a token to this container to see it here."
                 i18n-heading="@@container.noTokensContainer"
-                i18n-hint="@@container.addTokenContainerHint" />
+                icon="remove_moderator" />
             </td>
           </tr>
         </table>
@@ -238,11 +277,16 @@
     } @else {
       <app-table-state
         [headingLevel]="3"
+        [hint]="emptyHint()"
         [table]="tableState"
         heading="No tokens in this container"
-        hint="Add a token to this container to see it here."
         i18n-heading="@@container.noTokensContainer"
-        i18n-hint="@@container.addTokenContainerHint" />
+        icon="remove_moderator">
+        <div class="table-state-actions">
+          <ng-container *ngTemplateOutlet="enrollAction"></ng-container>
+          <ng-container *ngTemplateOutlet="addAction"></ng-container>
+        </div>
+      </app-table-state>
     }
   </div>
 </app-details-card>

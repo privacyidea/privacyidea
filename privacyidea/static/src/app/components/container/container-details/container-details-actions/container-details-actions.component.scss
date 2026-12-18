@@ -1,18 +1,15 @@
-.actions-otp-container {
-  display: flex;
-  flex-direction: column;
-  padding: 0 16px;
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-// The row layout drops the heading and the divider in the template and arranges the buttons in one wrapping line.
-.actions-otp-container--row {
+// One row like the token details header; appOverflowNav moves what does not fit into "More".
+.container-actions-row {
+  display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-
-  .actions-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
+  overflow: hidden;
 }

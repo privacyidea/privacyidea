@@ -1,0 +1,64 @@
+/**
+ * (c) NetKnights GmbH 2026,  https://netknights.it
+ *
+ * This code is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ * as published by the Free Software Foundation; either
+ * version 3 of the License, or any later version.
+ *
+ * This code is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public
+ * License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ **/
+@use "table";
+
+@include table.base-table-structure(".add-tokens-table", ".add-tokens-filter");
+
+// The columns share the dialog's width evenly instead of following their content, so sorting, filtering and
+// paging do not move them. A value wider than its column wraps.
+.add-tokens-table {
+  table-layout: fixed;
+
+  td {
+    overflow-wrap: anywhere;
+  }
+}
+
+// Taller than the enrollment dialog's fixed height, so a page shows more rows before the list scrolls.
+:host {
+  --dialog-height-fixed: 840px;
+}
+
+// Only the rows scroll, under their header; the checkbox, the filter and the paginator stay in place.
+.add-tokens-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.add-tokens-scope {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.add-tokens-filter-row {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  // On the dialog surface, not a surface of its own.
+  mat-paginator {
+    margin-left: auto;
+    background: transparent;
+  }
+}

@@ -17,10 +17,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { Component, computed, effect, inject, input, signal, OnDestroy } from "@angular/core";
+import { Component, computed, effect, ElementRef, inject, input, signal, OnDestroy, untracked } from "@angular/core";
 import { MatButton } from "@angular/material/button";
-import { MatDivider } from "@angular/material/divider";
 import { MatIcon } from "@angular/material/icon";
+import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
+import { OverflowNavDirective } from "@components/shared/directives/overflow-nav/overflow-nav.directive";
+import { OverflowMoreMenuComponent } from "@components/shared/overflow-more-menu/overflow-more-menu.component";
 import { Router } from "@angular/router";
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
@@ -53,7 +55,7 @@ export interface ContainerRegisterFinalizeData {
 @Component({
   selector: "app-container-details-actions",
   templateUrl: "./container-details-actions.component.html",
-  imports: [MatButton, MatIcon, MatDivider],
+  imports: [MatButton, MatIcon, OverflowNavDirective, OverflowMoreMenuComponent],
   styleUrl: "./container-details-actions.component.scss"
 })
 export class ContainerDetailsActionsComponent implements OnDestroy {
@@ -64,11 +66,12 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
 
   private router = inject(Router);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  // Registration state when a registration or unregistration started, until the focus was looked after.
+  private registrationFocusFrom: string | null = null;
 
   containerSerial = input.required<string>();
   containerType = input.required<string>();
-  /** "column" stacks the actions under a heading with a divider; "row" lays them out in one wrapping line. */
-  layout = input<"column" | "row">("column");
 
   passphrasePrompt = "";
   passphraseResponse = "";
@@ -93,11 +96,16 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   unassignSelfAllowed = computed(
     () => this.authService.isSelfServiceUser() && this.authService.actionAllowed("container_unassign_user")
   );
+  templateComparisonAllowed = computed(
+    () =>
+      !!this.containerService.containerDetail()?.template && this.authService.actionAllowed("container_template_list")
+  );
   anyActionsAllowed = computed(() => {
     const container_delete_allowed = this.authService.actionAllowed("container_delete");
     return (
       container_delete_allowed ||
       this.unassignSelfAllowed() ||
+      this.templateComparisonAllowed() ||
       (this.containerType() === "smartphone" &&
         (this.registrationAllowed() || this.rolloverAllowed() || this.unregisterAllowed()))
     );
@@ -109,15 +117,43 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
         this.dialogService.closeAllDialogs();
       }
     });
+    effect(() => {
+      this.registrationState();
+      untracked(() => this.keepFocusAfterRegistrationChange());
+    });
+  }
+
+  // Registering, rolling over or unregistering swaps the registration buttons once the new state arrives, and the
+  // button that had the focus, or that a closing dialog returns it to, can be gone. The focus then goes to Unregister,
+  // which stays when a registration completes, else to the registration button now shown, to More where that button
+  // folded away, or else to the first action. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private keepFocusAfterRegistrationChange(): void {
+    const from = this.registrationFocusFrom;
+    if (from === null || from === this.registrationState() || this.dialogService.isAnyDialogOpen()) return;
+    setTimeout(() => {
+      this.registrationFocusFrom = null;
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      const row = this.host.querySelector<HTMLElement>(".container-actions-row");
+      const target =
+        row?.querySelector<HTMLElement>(".unregister-action") ??
+        row?.querySelector<HTMLElement>(".registration-action") ??
+        row?.querySelector<HTMLElement>("button:not(.overflow-more-btn)");
+      const shown = target?.classList.contains("sub-overflow-hidden")
+        ? row?.querySelector<HTMLElement>(".overflow-more-btn")
+        : target;
+      shown?.focus();
+    });
   }
 
   ngOnDestroy(): void {
     this.containerService.stopPolling();
   }
 
-  enrollTokenInContainer() {
-    this.containerService.selectedContainerSerial.set(this.containerSerial());
-    this.router.navigateByUrl(ROUTE_PATHS.TOKENS_ENROLLMENT);
+  openTemplateComparison(): void {
+    const container = this.containerService.containerDetail();
+    if (!container) return;
+    this.dialogService.openDialog({ component: ContainerTemplateComparisonDialogComponent, data: { container } });
   }
 
   deleteContainer() {
@@ -203,6 +239,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
     this.passphrasePrompt = passphrasePrompt ?? this.passphrasePrompt;
     this.passphraseResponse = passphraseResponse ?? this.passphraseResponse;
     if (!regenerate) {
+      this.registrationFocusFrom = this.registrationState();
       this.dialogService.closeAllDialogs();
     }
     this.containerService
@@ -224,6 +261,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   }
 
   unregisterContainer() {
+    this.registrationFocusFrom = this.registrationState();
     this.containerService
       .unregister(this.containerSerial())
       .subscribe((unregisterResponse: PiResponse<ContainerUnregisterData>) => {
@@ -250,6 +288,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
     });
     dialogRef.afterClosed().subscribe(() => {
       this.containerService.stopPolling();
+      this.keepFocusAfterRegistrationChange();
     });
   }
 }

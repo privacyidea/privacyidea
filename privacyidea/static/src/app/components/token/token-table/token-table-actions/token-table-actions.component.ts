@@ -16,12 +16,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { Component, computed, DOCUMENT, inject, LOCALE_ID } from "@angular/core";
+import { Component, computed, inject, LOCALE_ID } from "@angular/core";
 
 import { PiResponse } from "@app/app.component";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
-import { FilterValue } from "@core/models/filter_value/filter_value";
 import { AuditService, AuditServiceInterface } from "@services/audit/audit.service";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
@@ -36,7 +35,6 @@ import { ToggleActiveAction, ToggleActiveDialogComponent } from "./toggle-active
 import { Router } from "@angular/router";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { DocumentationService, DocumentationServiceInterface } from "@services/documentation/documentation.service";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { formatList, pluralize } from "@utils/i18n.utils";
 import { TableAction, TableActionsComponent } from "../../../shared/table-actions/table-actions.component";
 import { TableActionsHost } from "../../../shared/table-actions/table-actions-host";
@@ -51,8 +49,6 @@ export class TokenTableActionsComponent extends TableActionsHost {
   private readonly localeId: string = inject(LOCALE_ID);
   protected readonly authService: AuthServiceInterface = inject(AuthService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
-  protected readonly tableUtilsService: TableUtilsServiceInterface = inject(TableUtilsService);
-  private readonly document: Document = inject(DOCUMENT);
   protected readonly versioningService: VersioningServiceInterface = inject(VersioningService);
   protected readonly documentationService: DocumentationServiceInterface = inject(DocumentationService);
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
@@ -406,88 +402,6 @@ export class TokenTableActionsComponent extends TableActionsHost {
           }
         }
       });
-  }
-
-  isFilterSelected(filter: string): boolean {
-    const inputValue = this.tokenService.activeFilter();
-    if (filter === "infokey & infovalue") {
-      return inputValue.hasKey("infokey") && inputValue.hasKey("infovalue");
-    }
-    return inputValue.hasKey(filter);
-  }
-
-  getFilterIconName(keyword: string): string {
-    if (keyword === "active" || keyword === "assigned") {
-      const value = this.tokenService.activeFilter().booleanValueOfKey(keyword);
-      if (value === undefined) {
-        return "filter_alt";
-      }
-      return value ? "screen_rotation_alt" : "filter_alt_off";
-    } else {
-      const isSelected = this.isFilterSelected(keyword);
-      return isSelected ? "filter_alt_off" : "filter_alt";
-    }
-  }
-
-  onAdvancedFilterClick(filterKeyword: string): void {
-    this.toggleFilter(filterKeyword);
-    setTimeout(() => {
-      const elementById = this.document.getElementById("token-filter-input") as HTMLInputElement | null;
-      elementById?.focus();
-    });
-  }
-
-  private toggleFilter(filterKeyword: string): void {
-    this.tokenService.updateFilter((current) => this.toggledFilter(filterKeyword, current));
-  }
-
-  private toggledFilter(filterKeyword: string, current: FilterValue): FilterValue {
-    let newValue;
-    if (filterKeyword === "assigned") {
-      newValue = this.tableUtilsService.toggleBooleanInFilter({
-        keyword: filterKeyword,
-        currentValue: current
-      });
-    } else if (filterKeyword === "infokey & infovalue") {
-      const hasKey = current.hasKey("infokey");
-      const hasVal = current.hasKey("infovalue");
-
-      if (hasKey && hasVal) {
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infokey",
-          currentValue: current
-        });
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infovalue",
-          currentValue: newValue
-        });
-      } else if (!hasKey && !hasVal) {
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infokey",
-          currentValue: current
-        });
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infovalue",
-          currentValue: newValue
-        });
-      } else if (hasKey && !hasVal) {
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infovalue",
-          currentValue: current
-        });
-      } else {
-        newValue = this.tableUtilsService.toggleKeywordInFilter({
-          keyword: "infokey",
-          currentValue: current
-        });
-      }
-    } else {
-      newValue = this.tableUtilsService.toggleKeywordInFilter({
-        keyword: filterKeyword,
-        currentValue: current
-      });
-    }
-    return newValue;
   }
 
   private toggleSuccessMessage(action: ToggleActiveAction, count: number): string {

@@ -127,7 +127,6 @@ describe("ContainerDetailsComponent", () => {
         result: { value: { containers: { serial: string }[] } };
       }>
     ).value()!.result.value.containers[0].serial;
-    component.tokenSerial = signal(mockSerial);
     component.containerSerial = signal(mockSerial);
     userService = TestBed.inject(UserService);
     pendingChangesService = TestBed.inject(PendingChangesService) as unknown as MockPendingChangesService;
@@ -151,19 +150,6 @@ describe("ContainerDetailsComponent", () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector("app-details-user-card") !== null).toBe(shown);
-  });
-
-  it("addTokenToContainer calls service with correct params", () => {
-    component.containerSerial = signal("container1");
-
-    component.addTokenToContainer({
-      serial: "Mock Serial",
-      tokentype: "hotp",
-      active: true,
-      username: "username"
-    });
-
-    expect(containerService.addTokenToContainer).toHaveBeenCalledWith("container1", "Mock Serial");
   });
 
   it("saveInfo sends one request per entry and reloads the container", () => {
@@ -538,13 +524,6 @@ describe("ContainerDetailsComponent", () => {
       } as unknown as ContainerDetailData);
 
       expect(component["registrationStateDisplay"]()).toBe("");
-    });
-  });
-
-  describe("constructor effects", () => {
-    it("sets tokenService pageSize to 5", () => {
-      const tokenService = TestBed.inject(TokenService);
-      expect(tokenService.pageSize()).toBe(5);
     });
   });
 

@@ -276,16 +276,16 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
 
   it("onFilterInput should only update filter if user: and realm: are NOT in the input", () => {
     const inputEvent = { target: { value: "type: hotp" } } as unknown as Event;
-    table.onFilterInput(inputEvent);
+    table["columnFilter"].onFilterInput(inputEvent);
     expect(tokenService.handleFilterInput).toHaveBeenCalledWith(inputEvent);
 
     jest.clearAllMocks();
     const inputEventWithUser = { target: { value: "user: admin" } } as unknown as Event;
-    table.onFilterInput(inputEventWithUser);
+    table["columnFilter"].onFilterInput(inputEventWithUser);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
 
     const inputEventWithRealm = { target: { value: "realm: default" } } as unknown as Event;
-    table.onFilterInput(inputEventWithRealm);
+    table["columnFilter"].onFilterInput(inputEventWithRealm);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
   });
 
@@ -386,15 +386,15 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
   it("shows a hint while user:/realm: filter syntax is typed but not yet applied", async () => {
     showsTokens();
 
-    table.onFilterInput({ target: { value: "user: bob" } } as unknown as Event);
+    table["columnFilter"].onFilterInput({ target: { value: "user: bob" } } as unknown as Event);
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "realm: default" } } as unknown as Event);
+    table["columnFilter"].onFilterInput({ target: { value: "realm: default" } } as unknown as Event);
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "" } } as unknown as Event);
+    table["columnFilter"].onFilterInput({ target: { value: "" } } as unknown as Event);
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).not.toContain("Press enter to apply the filter");
   });
@@ -420,80 +420,6 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     authServiceMock.tokenEnrollmentAllowed.mockReturnValue(false);
     const freshFixture = TestBed.createComponent(TokenTableComponent);
     expect(freshFixture.componentInstance.emptyHint()).toBe("");
-  });
-
-  it("toggleFilter uses the boolean toggler for 'active' and the keyword toggler otherwise", () => {
-    const booleanResult = new FilterValue().addEntry("active", "true");
-    tableUtilsService.toggleBooleanInFilter.mockReturnValue(booleanResult);
-    table.toggleFilter("active");
-    expect(tableUtilsService.toggleBooleanInFilter).toHaveBeenCalledWith({
-      keyword: "active",
-      currentValue: expect.any(FilterValue)
-    });
-    expect(tokenService.activeFilter()).toBe(booleanResult);
-
-    const keywordResult = new FilterValue().addEntry("description", "foo");
-    tableUtilsService.toggleKeywordInFilter.mockReturnValue(keywordResult);
-    table.toggleFilter("description");
-    expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledWith({
-      keyword: "description",
-      currentValue: expect.any(FilterValue)
-    });
-    expect(tokenService.activeFilter()).toBe(keywordResult);
-  });
-
-  it("toggleFilter uses the boolean toggler for 'assigned' too, so its first click sets assigned: true", () => {
-    const booleanResult = new FilterValue().addEntry("assigned", "true");
-    tableUtilsService.toggleBooleanInFilter.mockReturnValue(booleanResult);
-    table.toggleFilter("assigned");
-    expect(tableUtilsService.toggleBooleanInFilter).toHaveBeenCalledWith({
-      keyword: "assigned",
-      currentValue: expect.any(FilterValue)
-    });
-    expect(tokenService.activeFilter()).toBe(booleanResult);
-  });
-
-  it("toggleFilter adds the default realm when a user filter without a realm is set", () => {
-    tableUtilsService.toggleKeywordInFilter.mockReturnValue(new FilterValue().addEntry("user", "bob"));
-
-    table.toggleFilter("user");
-
-    const result = tokenService.activeFilter();
-    expect(result.getValueOfKey("user")).toBe("bob");
-    expect(result.getValueOfKey("realm")).toBe("realm1");
-  });
-
-  it("toggleFilter does not override an already-present realm on a user filter", () => {
-    tableUtilsService.toggleKeywordInFilter.mockReturnValue(
-      new FilterValue().addEntry("user", "bob").addEntry("realm", "sub")
-    );
-
-    table.toggleFilter("user");
-
-    expect(tokenService.activeFilter().getValueOfKey("realm")).toBe("sub");
-  });
-
-  it("isFilterSelected reports whether a keyword is present in a filter value", () => {
-    const filter = new FilterValue().addEntry("active", "true");
-    expect(table.isFilterSelected("active", filter)).toBe(true);
-    expect(table.isFilterSelected("description", filter)).toBe(false);
-  });
-
-  it("getFilterIconName reflects the active/assigned boolean state and generic selection state", () => {
-    tokenService.activeFilter.set(new FilterValue());
-    expect(table.getFilterIconName("active")).toBe("filter_alt");
-
-    tokenService.activeFilter.set(new FilterValue().addEntry("active", "true"));
-    expect(table.getFilterIconName("active")).toBe("screen_rotation_alt");
-
-    tokenService.activeFilter.set(new FilterValue().addEntry("assigned", "false"));
-    expect(table.getFilterIconName("assigned")).toBe("filter_alt_off");
-
-    tokenService.activeFilter.set(new FilterValue());
-    expect(table.getFilterIconName("description")).toBe("filter_alt");
-
-    tokenService.activeFilter.set(new FilterValue().addEntry("description", "foo"));
-    expect(table.getFilterIconName("description")).toBe("filter_alt_off");
   });
 
   describe("inline cell filter", () => {
@@ -532,7 +458,6 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     showsTokens();
 
     authServiceMock.jwtData.set({ ...authServiceMock.jwtData(), rights: ["tokenlist"] } as JwtData);
-    tableUtilsService.toggleKeywordInFilter.mockReturnValue(new FilterValue().addEntry("user", "bob"));
     tableFixture.detectChanges();
 
     const focusSpy = jest.spyOn(table.filterInput.nativeElement, "focus");
@@ -541,7 +466,7 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
 
     table.onKeywordClick("user");
 
-    expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalled();
+    expect(tokenService.activeFilter().hasKey("user")).toBe(true);
     expect(focusSpy).toHaveBeenCalled();
 
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -552,7 +477,6 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     showsTokens();
 
     authServiceMock.jwtData.set({ ...authServiceMock.jwtData(), rights: ["tokenlist"] } as JwtData);
-    tableUtilsService.toggleKeywordInFilter.mockReturnValue(new FilterValue().addEntry("description", "foo"));
     tableFixture.detectChanges();
 
     const setSelectionRangeSpy = jest.spyOn(table.filterInput.nativeElement, "setSelectionRange");
@@ -573,27 +497,6 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
 
     table.onItemSelected("type", "");
     expect(tokenService.activeFilter().hasKey("type")).toBe(false);
-  });
-
-  it("selectedFilterValues splits a comma-separated filter value into its entries", () => {
-    tokenService.activeFilter.set(new FilterValue({ value: "type: hotp,totp" }));
-    expect(table.selectedFilterValues("type")).toEqual(["hotp", "totp"]);
-
-    tokenService.activeFilter.set(new FilterValue({ value: "type: hotp" }));
-    expect(table.selectedFilterValues("type")).toEqual(["hotp"]);
-
-    tokenService.activeFilter.set(new FilterValue());
-    expect(table.selectedFilterValues("type")).toEqual([]);
-  });
-
-  it("setFilterValues writes the selection as a comma-separated value and drops the key when empty", () => {
-    tokenService.activeFilter.set(new FilterValue());
-
-    table.setFilterValues("tokenrealm", ["realm1", "realm2"]);
-    expect(tokenService.activeFilter().getValueOfKey("tokenrealm")).toBe("realm1,realm2");
-
-    table.setFilterValues("tokenrealm", []);
-    expect(tokenService.activeFilter().hasKey("tokenrealm")).toBe(false);
   });
 
   it("tokenTypeFilterOptions offers all token types, not only the enrollable ones", () => {

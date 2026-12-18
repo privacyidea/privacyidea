@@ -23,7 +23,7 @@ import { Router } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { AuthService } from "@services/auth/auth.service";
 import {
-  ContainerDetails,
+  ContainerDetailData,
   ContainerRegisterData,
   ContainerService,
   ContainerUnregisterData
@@ -31,6 +31,7 @@ import {
 import { ContentService } from "@services/content/content.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
+import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
 import {
   MockContainerService,
   MockContentService,
@@ -40,7 +41,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
-import { of } from "rxjs";
+import { of, Subject } from "rxjs";
 import { ContainerDetailsActionsComponent } from "./container-details-actions.component";
 import { axe } from "@testing/axe";
 
@@ -52,6 +53,7 @@ describe("ContainerDetailsActionsComponent", () => {
   let mockNotificationService: MockNotificationService;
   let dialogOpen: jest.Mock;
   let dialogCloseAll: jest.Mock;
+  let openDialogs: unknown[];
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -60,6 +62,7 @@ describe("ContainerDetailsActionsComponent", () => {
       afterClosed: () => of({ confirmed: true })
     });
     dialogCloseAll = jest.fn();
+    openDialogs = [];
     await TestBed.configureTestingModule({
       imports: [ContainerDetailsActionsComponent],
       providers: [
@@ -68,7 +71,7 @@ describe("ContainerDetailsActionsComponent", () => {
         { provide: ContainerService, useClass: MockContainerService },
         { provide: NotificationService, useClass: MockNotificationService },
         { provide: ContentService, useClass: MockContentService },
-        { provide: MatDialog, useValue: { open: dialogOpen, closeAll: dialogCloseAll } },
+        { provide: MatDialog, useValue: { open: dialogOpen, closeAll: dialogCloseAll, openDialogs } },
         { provide: MAT_DIALOG_DATA, useValue: {} },
         { provide: MatDialogRef, useClass: MockMatDialogRef },
         { provide: Router, useClass: MockRouter },
@@ -90,48 +93,36 @@ describe("ContainerDetailsActionsComponent", () => {
     expect(component).toBeTruthy();
   });
 
-  it("should render actions if anyActionsAllowed is true", () => {
-    authServiceMock.actionAllowed.mockReturnValue(true);
+  it.each<{ allowed: boolean }>([{ allowed: true }, { allowed: false }])(
+    "shows the action row only if an action is allowed: $allowed",
+    ({ allowed }) => {
+      authServiceMock.actionAllowed.mockReturnValue(allowed);
+      fixture.detectChanges();
+
+      const row = (fixture.nativeElement as HTMLElement).querySelector(".container-actions-row");
+      expect(row !== null).toBe(allowed);
+    }
+  );
+
+  it("offers the comparison with the template to an admin who may do nothing else with the container", () => {
+    authServiceMock.actionAllowed.mockImplementation((action: string) => action === "container_template_list");
+    mockContainerService.containerDetail.set({ serial: "SMPH-1", template: "tpl" } as ContainerDetailData);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain("Container Actions");
+
+    const buttons = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(".container-actions-row button"));
+    expect(buttons.some((button) => button.textContent!.includes("Compare to Template"))).toBe(true);
   });
 
-  describe("layout", () => {
-    const registeredSmartphone = () => {
-      authServiceMock.actionAllowed.mockReturnValue(true);
-      mockContainerService.containerDetails.set({
-        containers: [{ info: { registration_state: "registered" } }],
-        count: 1
-      } as unknown as ContainerDetails);
-    };
+  it("opens the comparison with the container's template in a dialog", () => {
+    const container = { serial: "SMPH-1", template: "tpl", tokens: [] } as unknown as ContainerDetailData;
+    mockContainerService.containerDetail.set(container);
 
-    it("defaults to the column layout with heading and divider", () => {
-      registeredSmartphone();
-      fixture.detectChanges();
-      const root = (fixture.nativeElement as HTMLElement).querySelector(".actions-otp-container")!;
-      expect(component.layout()).toBe("column");
-      expect(root.classList).not.toContain("actions-otp-container--row");
-      expect(root.querySelector("h4")?.textContent).toContain("Container Actions");
-      expect(root.querySelector("mat-divider")).not.toBeNull();
-    });
+    component.openTemplateComparison();
 
-    it("renders one row without heading and divider for layout row", () => {
-      registeredSmartphone();
-      fixture.componentRef.setInput("layout", "row");
-      fixture.detectChanges();
-      const root = (fixture.nativeElement as HTMLElement).querySelector(".actions-otp-container")!;
-      expect(root.classList).toContain("actions-otp-container--row");
-      expect(root.querySelector("h4")).toBeNull();
-      expect(root.querySelector("mat-divider")).toBeNull();
-      expect(root.querySelectorAll("button").length).toBeGreaterThan(1);
-    });
-  });
-
-  it("should not render actions if no action is allowed", () => {
-    authServiceMock.actionAllowed.mockReturnValue(false);
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).not.toContain("Container Actions");
+    expect(dialogOpen).toHaveBeenCalledWith(
+      ContainerTemplateComparisonDialogComponent,
+      expect.objectContaining({ data: { container } })
+    );
   });
 
   it("should call deleteContainer and navigate on success", () => {
@@ -206,6 +197,97 @@ describe("ContainerDetailsActionsComponent", () => {
     jest.spyOn(mockNotificationService, "error");
     component.unregisterContainer();
     expect(mockNotificationService.error).toHaveBeenCalledWith("Failed to unregister container.");
+  });
+
+  describe("focus after the registration changed", () => {
+    const showRegistrationState = (state: string): void => {
+      mockContainerService.containerDetails.set({
+        containers: [{ serial: "SMPH-1", type: "smartphone", info: { registration_state: state } }],
+        count: 1
+      } as never);
+      fixture.detectChanges();
+    };
+    const headerButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".container-actions-row button")).find(
+        (button) => button.textContent?.includes(label)
+      );
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    beforeEach(() => authServiceMock.actionAllowed.mockReturnValue(true));
+
+    it("moves the focus to Register once Unregister has gone", async () => {
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+      headerButton("Unregister")!.focus();
+
+      headerButton("Unregister")!.click();
+      showRegistrationState("");
+      await settle();
+
+      expect(document.activeElement).toBe(headerButton("Register"));
+    });
+
+    it("moves the focus to More where Register folded away into it", async () => {
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+      headerButton("Unregister")!.focus();
+
+      headerButton("Unregister")!.click();
+      showRegistrationState("");
+      // What OverflowNavDirective does to an action that no longer fits the row.
+      headerButton("Register")!.classList.add("sub-overflow-hidden");
+      await settle();
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector(".overflow-more-btn"));
+    });
+
+    it("leaves the focus where the user moved it meanwhile", async () => {
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+
+      headerButton("Unregister")!.click();
+      elsewhere.focus();
+      showRegistrationState("");
+      await settle();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
+    it("moves the focus to Unregister once the registration completed and its dialog closed", async () => {
+      const finalizeClosed = new Subject<void>();
+      const finalizeDialog = { afterClosed: () => finalizeClosed };
+      dialogOpen.mockImplementation(() => {
+        openDialogs.push(finalizeDialog);
+        finalizeClosed.subscribe(() => openDialogs.splice(openDialogs.indexOf(finalizeDialog), 1));
+        return finalizeDialog;
+      });
+      showRegistrationState("client_wait");
+      headerButton("Register")!.focus();
+
+      component.registerContainer(false, "", "");
+      showRegistrationState("registered");
+      await settle();
+      // While the dialog is open the focus is the dialog's; it returns to the header only once the dialog closed.
+      expect(document.activeElement).toBe(document.body);
+
+      finalizeClosed.next();
+      finalizeClosed.complete();
+      await settle();
+
+      expect(document.activeElement).toBe(headerButton("Unregister"));
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

@@ -38,16 +38,17 @@ different actions on the container and the contained tokens.
 
    *Container Details*
 
-At the top of the page are container actions such as *Delete*, *Enroll Token* or *Register*. Below, the container
-information is grouped into cards, where further actions apply to the specific information, such as editing the states
-or assigning a user. Which actions are shown depends on the container type and the rights of the administrator.
+At the top of the page are container actions such as *Delete*, *Compare to Template* or *Register*. Actions that do not
+fit the width of the page are found in the *More* menu. Below, the container information is grouped into cards, where
+further actions apply to the specific information, such as editing the states or assigning a user. Which actions are
+shown depends on the container type and the rights of the administrator.
 
 Delete
 ......
 
 Clicking *Delete* deletes the container after a confirmation; the tokens it contains are kept. To delete the tokens
-as well, use *Delete All* in the *Actions* menu of the token list. Tokens the user is not allowed to manage will not be
-deleted.
+as well, use *Delete All* in the *Actions* menu of the *Tokens in Container* card. Tokens the user is not allowed to
+manage will not be deleted.
 
 States
 ......
@@ -83,10 +84,17 @@ Template
 If the container was created from a template, the template name is displayed.
 
 Additionally, the container can be compared to the template. This is useful if the template was changed after the
-container was created. Clicking *Compare to Template* marks the differences in the token list. The number of tokens of
-each token type is compared: for every token the template defines but the container lacks, a row with the serial
-``MISSING`` is added, and tokens beyond the number the template defines for their type are highlighted, also if the
-type is in the template.
+container was created. *Compare to Template* requires the policy action :ref:`policy_container_template_list` and opens
+a dialog with the result. The container does not record which of its tokens were enrolled from the template, so the
+comparison can only count the tokens of each token type. A sentence at the top states the result: the container holds
+the tokens its template defines, it holds all of them and additional ones, or tokens of the template are missing.
+Below, a table lists for each token type the number of tokens in the template and in the container, and the
+difference: *As in the template* in green, the number of additional tokens in yellow, or the number of missing tokens
+in red.
+
+If the container holds tokens the administrator or user is not allowed to see, their type is unknown on the page. The
+comparison still includes them, but the table then shows only the differences per token type, without the numbers of
+tokens, and a row *Unknown Type* with the number of these tokens.
 
 Click *Compare with templates* on the container list to compare all containers of the current page with their own
 templates. The button requires the admin right :ref:`policy_container_template_list`. While the comparison is visible,
@@ -160,13 +168,18 @@ the container to the container's user: tokens that belong to another user are un
 which also removes their OTP PIN. If another user's token is in the container, the user only sees its serial, and
 actions on that token are refused.
 
-There are two ways to add tokens to the container. Firstly, a new token can be enrolled. The user will be redirected to
-the enrollment page where the user of the container and the container are pre-selected. The second option is to add an
-existing token. Typing in the field *Add Token to Container* in the *Add Token* section searches all the tokens that the
-administrator or user is allowed to see. By default, only tokens that are not yet in a container are offered.
-Checking *Include tokens that are in a container* offers all tokens. Adding a token that is already in a container to
-another container removes it from the previous container. The field accepts filter queries such as
-``type: hotp serial: 123``.
+There are two ways to add tokens to the container, both at the top of the card: *Enroll Token* and *Add Tokens*. If the
+card is too narrow for both buttons, they are found in the *Add* menu. While the container holds no tokens, they are
+shown in the middle of the empty card. *Enroll Token* redirects to the enrollment page, where the user of the container
+and the container are pre-selected.
+
+*Add Tokens* opens a dialog that lists the tokens the administrator or user is allowed to see, limited to the token
+types the container type supports. By default, only tokens that are not yet in a container are listed. Checking *Include
+tokens that are in a container* lists all of them; adding a token that is already in a container removes it from the
+previous container. The list can be filtered with queries such as ``type: hotp serial: 123``, by the filter buttons in
+the column headers, and sorted. Select one or more tokens and click *Add* to add them to the container in one step. The
+button names the number of selected tokens. A selection only covers the tokens shown: a token that leaves the list by
+changing the page, the filter or the sort order is deselected.
 
 .. figure:: images/container_details_add_tokens.png
    :width: 500

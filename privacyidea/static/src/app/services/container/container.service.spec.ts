@@ -708,22 +708,20 @@ describe("ContainerService", () => {
     expect(authHeader).toMatch(/^Bearer /);
   });
 
-  it("addTokenToContainer/removeTokenFromContainer/assignUser/unassignUser errors surface a snackbar", async () => {
+  it("removeTokenFromContainer / assignUser / unassignUser error paths surface snackbar", async () => {
     jest
       .spyOn(http, "post")
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
-      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 
-    await expect(lastValueFrom(containerService.addTokenToContainer("c", "t"))).rejects.toBeDefined();
     await expect(lastValueFrom(containerService.removeTokenFromContainer("c", "t"))).rejects.toBeDefined();
     await expect(
       lastValueFrom(containerService.assignUser({ containerSerial: "c", username: "u", userRealm: "r" }))
     ).rejects.toBeDefined();
     await expect(lastValueFrom(containerService.unassignUser("c", "u", "r"))).rejects.toBeDefined();
 
-    expect(notificationServiceMock.error).toHaveBeenCalledTimes(4);
+    expect(notificationServiceMock.error).toHaveBeenCalledTimes(3);
   });
 
   it("deleteInfo / deleteAllTokens error paths surface snackbar", async () => {
@@ -974,6 +972,25 @@ describe("ContainerService", () => {
         count: 1,
         containers: [{ serial: "c1", type: "typeA", realms: [], states: [], tokens: [], users: [] }]
       });
+    });
+
+    it("finds the container of a serial given in another letter case", async () => {
+      authServiceMock.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["container_list"] });
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.CONTAINERS);
+      containerService.containerSerial.set("smph0001");
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url === "/container/" && r.params.get("container_serial") === "smph0001")
+        .flush(
+          MockPiResponse.fromValue({
+            count: 1,
+            containers: [{ serial: "SMPH0001", type: "smartphone", realms: [], states: [], tokens: [], users: [] }]
+          })
+        );
+      await Promise.resolve();
+
+      expect(containerService.containerDetail()?.serial).toBe("SMPH0001");
     });
 
     it("should handle error state from containerDetailResource", async () => {
@@ -1630,192 +1647,10 @@ describe("ContainerService", () => {
     });
   });
 
-  describe("compareWithTemplate", () => {
-    const containerWithTemplate = (serial: string, template: string | undefined): ContainerDetails => ({
-      count: 1,
-      containers: [{ serial, type: "", tokens: [], users: [], realms: [], states: [], template } as ContainerDetailData]
-    });
-
-    describe("compareContainersWithTemplates", () => {
-      it("compares templated containers and marks containers without a template", async () => {
-        const comparisonResult: TemplateComparisonResult = {
-          "CONT-1": { tokens: { additional: ["totp"], equal: false, missing: ["hotp"] } }
-        };
-        jest
-          .spyOn(http, "get")
-          .mockReturnValue(
-            of({ result: { value: comparisonResult } } as unknown as PiResponse<TemplateComparisonResult>)
-          );
-
-        const comparisons = await containerService.compareContainersWithTemplates([
-          {
-            serial: "CONT-1",
-            template: "baseline",
-            states: [],
-            realms: [],
-            tokens: [],
-            type: "",
-            users: []
-          },
-          { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] }
-        ]);
-
-        expect(comparisons).toEqual([
-          {
-            additional: ["totp"],
-            containerSerial: "CONT-1",
-            equal: false,
-            missing: ["hotp"],
-            templateName: "baseline"
-          },
-          {
-            additional: [],
-            containerSerial: "CONT-2",
-            equal: null,
-            missing: [],
-            templateName: ""
-          }
-        ]);
-        expect(http.get).toHaveBeenCalledWith(
-          `${containerService.containerTemplateBaseUrl}baseline/compare`,
-          expect.objectContaining({ params: { container_serial: "CONT-1" } })
-        );
-      });
-
-      it("sends no request for containers without a template", async () => {
-        const getSpy = jest.spyOn(http, "get");
-
-        const comparisons = await containerService.compareContainersWithTemplates([
-          { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] },
-          { serial: "CONT-3", states: [], realms: [], tokens: [], type: "", users: [] }
-        ]);
-
-        expect(getSpy).not.toHaveBeenCalled();
-        expect(comparisons).toEqual([
-          { additional: [], containerSerial: "CONT-2", equal: null, missing: [], templateName: "" },
-          { additional: [], containerSerial: "CONT-3", equal: null, missing: [], templateName: "" }
-        ]);
-      });
-
-      it("marks the row as failed when the response has no entry for the container serial", async () => {
-        jest
-          .spyOn(http, "get")
-          .mockReturnValue(of({ result: { value: {} } } as unknown as PiResponse<TemplateComparisonResult>));
-
-        const comparisons = await containerService.compareContainersWithTemplates([
-          { serial: "CONT-1", template: "baseline", states: [], realms: [], tokens: [], type: "", users: [] }
-        ]);
-
-        expect(comparisons).toEqual([
-          {
-            additional: [],
-            containerSerial: "CONT-1",
-            equal: null,
-            error: expect.any(String),
-            missing: [],
-            templateName: "baseline"
-          }
-        ]);
-        expect(comparisons[0].error).not.toBe("");
-      });
-
-      it("keeps the other rows when the comparison of one container fails", async () => {
-        const pending = containerService.compareContainersWithTemplates([
-          { serial: "CONT-LC-1", template: "live-check-a", states: [], realms: [], tokens: [], type: "", users: [] },
-          { serial: "CONT-LC-2", template: "live-check-b", states: [], realms: [], tokens: [], type: "", users: [] }
-        ]);
-
-        const compareUrl = (template: string) => `${containerService.containerTemplateBaseUrl}${template}/compare`;
-        httpMock
-          .expectOne((r) => r.url === compareUrl("live-check-a"))
-          .flush(
-            { result: { status: false, error: { message: "live-check-server-error" } } },
-            { status: 500, statusText: "Internal Server Error" }
-          );
-        httpMock
-          .expectOne((r) => r.url === compareUrl("live-check-b"))
-          .flush(
-            MockPiResponse.fromValue({
-              "CONT-LC-2": { tokens: { additional: [], equal: true, missing: [] } }
-            } as TemplateComparisonResult)
-          );
-
-        const comparisons = await pending;
-
-        expect(comparisons).toHaveLength(2);
-        expect(comparisons[0]).toEqual({
-          additional: [],
-          containerSerial: "CONT-LC-1",
-          equal: null,
-          error: expect.any(String),
-          missing: [],
-          templateName: "live-check-a"
-        });
-        expect(comparisons[0].error).not.toBe("");
-        expect(comparisons[1]).toEqual({
-          additional: [],
-          containerSerial: "CONT-LC-2",
-          equal: true,
-          missing: [],
-          templateName: "live-check-b"
-        });
-      });
-
-      it("sends exactly one request per templated container", async () => {
-        const getSpy = jest.spyOn(http, "get").mockImplementation(((
-          _url: string,
-          options?: { params?: Record<string, string> }
-        ) => {
-          const serial = options?.params?.["container_serial"] as string;
-          const value: TemplateComparisonResult = {
-            [serial]: { tokens: { equal: true, missing: [], additional: [] } }
-          };
-          return of({ result: { value } } as unknown as PiResponse<TemplateComparisonResult>);
-        }) as unknown as typeof http.get);
-
-        await containerService.compareContainersWithTemplates([
-          { serial: "CONT-1", template: "baseline", states: [], realms: [], tokens: [], type: "", users: [] },
-          { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] },
-          { serial: "CONT-3", template: "other", states: [], realms: [], tokens: [], type: "", users: [] }
-        ]);
-
-        expect(getSpy).toHaveBeenCalledTimes(2);
-        expect(getSpy).toHaveBeenCalledWith(
-          `${containerService.containerTemplateBaseUrl}baseline/compare`,
-          expect.objectContaining({ params: { container_serial: "CONT-1" } })
-        );
-        expect(getSpy).toHaveBeenCalledWith(
-          `${containerService.containerTemplateBaseUrl}other/compare`,
-          expect.objectContaining({ params: { container_serial: "CONT-3" } })
-        );
-      });
-    });
-
-    it("returns early when serial is empty", async () => {
-      containerService.containerSerial.set("");
-      const consoleSpy = jest.spyOn(console, "warn").mockImplementation();
-      await containerService.compareWithTemplate();
-      expect(consoleSpy).toHaveBeenCalled();
-      expect(containerService.templateComparison()).toBeNull();
-      consoleSpy.mockRestore();
-    });
-
-    it("returns early when container has no template", async () => {
-      containerService.containerSerial.set("CONT-1");
-      containerService.containerDetails.set(containerWithTemplate("CONT-1", undefined));
-      const consoleSpy = jest.spyOn(console, "warn").mockImplementation();
-      await containerService.compareWithTemplate();
-      expect(consoleSpy).toHaveBeenCalled();
-      expect(containerService.templateComparison()).toBeNull();
-      consoleSpy.mockRestore();
-    });
-
-    it("fetches comparison result and sets templateComparison", async () => {
-      containerService.containerSerial.set("CONT-1");
-      containerService.containerDetails.set(containerWithTemplate("CONT-1", "myTemplate"));
-
+  describe("compareContainersWithTemplates", () => {
+    it("compares templated containers and marks containers without a template", async () => {
       const comparisonResult: TemplateComparisonResult = {
-        "CONT-1": { tokens: { additional: [], equal: true, missing: [] } }
+        "CONT-1": { tokens: { additional: ["totp"], equal: false, missing: ["hotp"] } }
       };
       jest
         .spyOn(http, "get")
@@ -1823,26 +1658,147 @@ describe("ContainerService", () => {
           of({ result: { value: comparisonResult } } as unknown as PiResponse<TemplateComparisonResult>)
         );
 
-      await containerService.compareWithTemplate();
+      const comparisons = await containerService.compareContainersWithTemplates([
+        {
+          serial: "CONT-1",
+          template: "baseline",
+          states: [],
+          realms: [],
+          tokens: [],
+          type: "",
+          users: []
+        },
+        { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] }
+      ]);
 
+      expect(comparisons).toEqual([
+        {
+          additional: ["totp"],
+          containerSerial: "CONT-1",
+          equal: false,
+          missing: ["hotp"],
+          templateName: "baseline"
+        },
+        {
+          additional: [],
+          containerSerial: "CONT-2",
+          equal: null,
+          missing: [],
+          templateName: ""
+        }
+      ]);
       expect(http.get).toHaveBeenCalledWith(
-        expect.stringContaining("myTemplate/compare?container_serial=CONT-1"),
-        expect.anything()
+        `${containerService.containerTemplateBaseUrl}baseline/compare`,
+        expect.objectContaining({ params: { container_serial: "CONT-1" } })
       );
-      expect(containerService.templateComparison()).toEqual(comparisonResult);
     });
 
-    it("shows snackbar on HTTP error", async () => {
-      containerService.containerSerial.set("CONT-1");
-      containerService.containerDetails.set(containerWithTemplate("CONT-1", "myTemplate"));
+    it("sends no request for containers without a template", async () => {
+      const getSpy = jest.spyOn(http, "get");
 
+      const comparisons = await containerService.compareContainersWithTemplates([
+        { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] },
+        { serial: "CONT-3", states: [], realms: [], tokens: [], type: "", users: [] }
+      ]);
+
+      expect(getSpy).not.toHaveBeenCalled();
+      expect(comparisons).toEqual([
+        { additional: [], containerSerial: "CONT-2", equal: null, missing: [], templateName: "" },
+        { additional: [], containerSerial: "CONT-3", equal: null, missing: [], templateName: "" }
+      ]);
+    });
+
+    it("marks the row as failed when the response has no entry for the container serial", async () => {
       jest
         .spyOn(http, "get")
-        .mockReturnValue(throwError(() => ({ error: { result: { error: { message: "Comparison failed" } } } })));
+        .mockReturnValue(of({ result: { value: {} } } as unknown as PiResponse<TemplateComparisonResult>));
 
-      await containerService.compareWithTemplate();
-      expect(notificationServiceMock.error).toHaveBeenCalledWith("Failed to compare: Comparison failed");
-      expect(containerService.templateComparison()).toBeNull();
+      const comparisons = await containerService.compareContainersWithTemplates([
+        { serial: "CONT-1", template: "baseline", states: [], realms: [], tokens: [], type: "", users: [] }
+      ]);
+
+      expect(comparisons).toEqual([
+        {
+          additional: [],
+          containerSerial: "CONT-1",
+          equal: null,
+          error: expect.any(String),
+          missing: [],
+          templateName: "baseline"
+        }
+      ]);
+      expect(comparisons[0].error).not.toBe("");
+    });
+
+    it("keeps the other rows when the comparison of one container fails", async () => {
+      const pending = containerService.compareContainersWithTemplates([
+        { serial: "CONT-LC-1", template: "live-check-a", states: [], realms: [], tokens: [], type: "", users: [] },
+        { serial: "CONT-LC-2", template: "live-check-b", states: [], realms: [], tokens: [], type: "", users: [] }
+      ]);
+
+      const compareUrl = (template: string) => `${containerService.containerTemplateBaseUrl}${template}/compare`;
+      httpMock
+        .expectOne((r) => r.url === compareUrl("live-check-a"))
+        .flush(
+          { result: { status: false, error: { message: "live-check-server-error" } } },
+          { status: 500, statusText: "Internal Server Error" }
+        );
+      httpMock
+        .expectOne((r) => r.url === compareUrl("live-check-b"))
+        .flush(
+          MockPiResponse.fromValue({
+            "CONT-LC-2": { tokens: { additional: [], equal: true, missing: [] } }
+          } as TemplateComparisonResult)
+        );
+
+      const comparisons = await pending;
+
+      expect(comparisons).toHaveLength(2);
+      expect(comparisons[0]).toEqual({
+        additional: [],
+        containerSerial: "CONT-LC-1",
+        equal: null,
+        error: expect.any(String),
+        missing: [],
+        templateName: "live-check-a"
+      });
+      expect(comparisons[0].error).not.toBe("");
+      expect(comparisons[1]).toEqual({
+        additional: [],
+        containerSerial: "CONT-LC-2",
+        equal: true,
+        missing: [],
+        templateName: "live-check-b"
+      });
+    });
+
+    it("sends exactly one request per templated container", async () => {
+      const getSpy = jest.spyOn(http, "get").mockImplementation(((
+        _url: string,
+        options?: { params?: Record<string, string> }
+      ) => {
+        const serial = options?.params?.["container_serial"] as string;
+        const value: TemplateComparisonResult = {
+          [serial]: { tokens: { equal: true, missing: [], additional: [] } }
+        };
+        return of({ result: { value } } as unknown as PiResponse<TemplateComparisonResult>);
+      }) as unknown as typeof http.get);
+
+      await containerService.compareContainersWithTemplates([
+        { serial: "CONT-1", template: "baseline", states: [], realms: [], tokens: [], type: "", users: [] },
+        { serial: "CONT-2", states: [], realms: [], tokens: [], type: "", users: [] },
+        { serial: "CONT-3", template: "other", states: [], realms: [], tokens: [], type: "", users: [] }
+      ]);
+
+      expect(getSpy).toHaveBeenCalledTimes(2);
+      expect(getSpy).toHaveBeenCalledWith(
+        `${containerService.containerTemplateBaseUrl}baseline/compare`,
+        expect.objectContaining({ params: { container_serial: "CONT-1" } })
+      );
+      expect(getSpy).toHaveBeenCalledWith(
+        `${containerService.containerTemplateBaseUrl}other/compare`,
+        expect.objectContaining({ params: { container_serial: "CONT-3" } })
+      );
     });
   });
 
@@ -1884,28 +1840,6 @@ describe("ContainerService", () => {
         "Cannot save container states: at least one state must be selected."
       );
       expect(post).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("templateComparison", () => {
-    it("resets to null when containerSerial changes", () => {
-      containerService.containerSerial.set("CONT-A");
-      containerService.templateComparison.set({ "CONT-A": { tokens: { additional: [], equal: true, missing: [] } } });
-      expect(containerService.templateComparison()).not.toBeNull();
-
-      containerService.containerSerial.set("CONT-B");
-      expect(containerService.templateComparison()).toBeNull();
-    });
-
-    it("retains value while containerSerial is unchanged", () => {
-      containerService.containerSerial.set("CONT-A");
-      const result: TemplateComparisonResult = {
-        "CONT-A": { tokens: { additional: ["tok1"], equal: false, missing: [] } }
-      };
-      containerService.templateComparison.set(result);
-
-      containerService.containerSerial.set("CONT-A");
-      expect(containerService.templateComparison()).toEqual(result);
     });
   });
 });

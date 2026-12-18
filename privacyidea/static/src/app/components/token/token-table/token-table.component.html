@@ -34,7 +34,7 @@
               #filterHTMLInputElement
               [appRefocusAfterReload]="tokenResource.isLoading()"
               [appFilterAutocomplete]="filterKeywords"
-              (input)="onFilterInput($event)"
+              (input)="columnFilter.onFilterInput($event)"
               (keyup.enter)="tokenService.applyFilterInput($event)"
               [value]="tokenService.filterDraft().filterString"
               i18n-placeholder="@@token.exampleQueryType"
@@ -46,7 +46,7 @@
             matSuffix
             [text]="filterMatchInfo()" />
           <mat-hint>{{ filterHint }}</mat-hint>
-          @if (showFilterHint()) {
+          @if (columnFilter.waitsForEnter()) {
             <mat-hint
               align="end"
               i18n="@@common.pressEnterApply"
@@ -124,14 +124,14 @@
                         <app-multi-select-filter
                           [label]="column.label"
                           [options]="realmService.realmOptions()"
-                          [selected]="selectedFilterValues('tokenrealm')"
-                          (selectionChange)="setFilterValues('tokenrealm', $event)" />
+                          [selected]="columnFilter.selectedValues('tokenrealm')"
+                          (selectionChange)="columnFilter.setValues('tokenrealm', $event)" />
                       } @else if (apiFilterKeyMap[column.key] === "type") {
                         <app-multi-select-filter
                           [label]="column.label"
                           [options]="tokenTypeFilterOptions"
-                          [selected]="selectedFilterValues('type')"
-                          (selectionChange)="setFilterValues('type', $event)" />
+                          [selected]="columnFilter.selectedValues('type')"
+                          (selectionChange)="columnFilter.setValues('type', $event)" />
                       } @else if (apiFilterKeyMap[column.key] === "realm") {
                         <button
                           [matMenuTriggerData]="{ keyword: apiFilterKeyMap[column.key] }"
@@ -156,7 +156,7 @@
                           class="filter-button"
                           mat-icon-button>
                           <mat-icon class="keyword-button-icon margin-left-0">
-                            {{ getFilterIconName(apiFilterKeyMap[column.key]) }}
+                            {{ columnFilter.iconName(apiFilterKeyMap[column.key]) }}
                           </mat-icon>
                         </button>
                       }
@@ -361,7 +361,7 @@
     <button
       (click)="onKeywordClick(keyword)"
       mat-menu-item>
-      <mat-icon class="margin-right-16">{{ getFilterIconName(keyword) }}</mat-icon>
+      <mat-icon class="margin-right-16">{{ columnFilter.iconName(keyword) }}</mat-icon>
       {{ keyword }}
     </button>
   }

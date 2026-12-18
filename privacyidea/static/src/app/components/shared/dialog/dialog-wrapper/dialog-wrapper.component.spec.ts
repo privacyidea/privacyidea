@@ -106,6 +106,17 @@ describe("DialogWrapperComponent", () => {
     expect(dialog?.classList).not.toContain("pi-dialog-m");
   });
 
+  it("keeps only its width fixed when the caller asks for a fixed width", () => {
+    const classes = () => nativeElement.querySelector(".pi-dialog")!.classList;
+    expect(classes()).not.toContain("pi-dialog-fixed-width");
+
+    fixture.componentRef.setInput("fixedWidth", true);
+    fixture.detectChanges();
+
+    expect(classes()).toContain("pi-dialog-fixed-width");
+    expect(classes()).not.toContain("pi-dialog-fixed");
+  });
+
   it("should display the title", () => {
     const titleEl = nativeElement.querySelector("h3");
     expect(titleEl?.textContent).toContain("Test Title");

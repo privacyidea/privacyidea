@@ -47,7 +47,6 @@ import { TokenTableActionsComponent } from "./token-table-actions.component";
 import { DocumentationService } from "@services/documentation/documentation.service";
 import { DialogService } from "@services/dialog/dialog.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
-import { FilterValue } from "@core/models/filter_value/filter_value";
 import { axe } from "@testing/axe";
 
 describe("TokenTableActionsComponent", () => {
@@ -58,7 +57,6 @@ describe("TokenTableActionsComponent", () => {
   let dialogService: MockDialogService;
   let notificationService: jest.Mocked<NotificationServiceInterface>;
   let router: MockRouter;
-  let tableUtilsService: MockTableUtilsService;
 
   beforeEach(async () => {
     const dialogMock = {
@@ -97,7 +95,6 @@ describe("TokenTableActionsComponent", () => {
     }));
     notificationService = TestBed.inject(NotificationService) as unknown as jest.Mocked<NotificationServiceInterface>;
     router = TestBed.inject(Router) as unknown as MockRouter;
-    tableUtilsService = TestBed.inject(TableUtilsService) as unknown as MockTableUtilsService;
 
     fixture.detectChanges();
   });
@@ -389,160 +386,6 @@ describe("TokenTableActionsComponent", () => {
       component.resetFailcounterSelectedTokens();
 
       expect(notificationService.error).toHaveBeenCalledWith("An error occurred while resetting failcounters.");
-    });
-  });
-
-  describe("isFilterSelected()", () => {
-    it("should return true for infokey & infovalue when both keys are present", () => {
-      const filter = new FilterValue({ value: "infokey: key1 infovalue: val1" });
-      tokenService.activeFilter.set(filter);
-      expect(component.isFilterSelected("infokey & infovalue")).toBe(true);
-    });
-
-    it("should return false for infokey & infovalue when only one key is present", () => {
-      const filter = new FilterValue({ value: "infokey: key1" });
-      tokenService.activeFilter.set(filter);
-      expect(component.isFilterSelected("infokey & infovalue")).toBe(false);
-    });
-
-    it("should return true for a regular filter when key is present", () => {
-      const filter = new FilterValue({ value: "type: hotp" });
-      tokenService.activeFilter.set(filter);
-      expect(component.isFilterSelected("type")).toBe(true);
-    });
-
-    it("should return false for a regular filter when key is not present", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      expect(component.isFilterSelected("type")).toBe(false);
-    });
-  });
-
-  describe("getFilterIconName()", () => {
-    it("should return 'filter_alt' when active filter has no value", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("active")).toBe("filter_alt");
-    });
-
-    it("should return 'screen_rotation_alt' when active is 'true'", () => {
-      const filter = new FilterValue({ value: "active: true" });
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("active")).toBe("screen_rotation_alt");
-    });
-
-    it("should return 'filter_alt_off' when active is 'false'", () => {
-      const filter = new FilterValue({ value: "active: false" });
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("active")).toBe("filter_alt_off");
-    });
-
-    it("should return 'filter_alt' when active has an unknown value", () => {
-      const filter = new FilterValue({ value: "active: maybe" });
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("active")).toBe("filter_alt");
-    });
-
-    it("should return 'filter_alt_off' when a non-boolean keyword is selected", () => {
-      const filter = new FilterValue({ value: "type: hotp" });
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("type")).toBe("filter_alt_off");
-    });
-
-    it("should return 'filter_alt' when a non-boolean keyword is not selected", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("type")).toBe("filter_alt");
-    });
-
-    it("should work for 'assigned' keyword with 'true' value", () => {
-      const filter = new FilterValue({ value: "assigned: true" });
-      tokenService.activeFilter.set(filter);
-      expect(component.getFilterIconName("assigned")).toBe("screen_rotation_alt");
-    });
-  });
-
-  describe("onAdvancedFilterClick()", () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-    });
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
-    it("should call toggleBooleanInFilter for 'assigned' keyword", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("assigned");
-      expect(tableUtilsService.toggleBooleanInFilter).toHaveBeenCalledWith({
-        keyword: "assigned",
-        currentValue: filter
-      });
-    });
-
-    it("should add both infokey and infovalue when neither is present", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("infokey & infovalue");
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledWith({
-        keyword: "infokey",
-        currentValue: filter
-      });
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledTimes(2);
-    });
-
-    it("should remove both infokey and infovalue when both are present", () => {
-      const filter = new FilterValue({ value: "infokey: k infovalue: v" });
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("infokey & infovalue");
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledTimes(2);
-    });
-
-    it("should add infovalue when only infokey is present", () => {
-      const filter = new FilterValue({ value: "infokey: k" });
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("infokey & infovalue");
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledWith({
-        keyword: "infovalue",
-        currentValue: filter
-      });
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledTimes(1);
-    });
-
-    it("should add infokey when only infovalue is present", () => {
-      const filter = new FilterValue({ value: "infovalue: v" });
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("infokey & infovalue");
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledWith({
-        keyword: "infokey",
-        currentValue: filter
-      });
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledTimes(1);
-    });
-
-    it("should call toggleKeywordInFilter for generic keywords", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      component.onAdvancedFilterClick("type");
-      expect(tableUtilsService.toggleKeywordInFilter).toHaveBeenCalledWith({
-        keyword: "type",
-        currentValue: filter
-      });
-    });
-
-    it("should focus the filter input after toggle", () => {
-      const filter = new FilterValue();
-      tokenService.activeFilter.set(filter);
-      const mockInput = document.createElement("input");
-      mockInput.id = "token-filter-input";
-      document.body.appendChild(mockInput);
-      const focusSpy = jest.spyOn(mockInput, "focus");
-
-      component.onAdvancedFilterClick("type");
-      jest.advanceTimersByTime(10);
-
-      expect(focusSpy).toHaveBeenCalled();
-      document.body.removeChild(mockInput);
     });
   });
 

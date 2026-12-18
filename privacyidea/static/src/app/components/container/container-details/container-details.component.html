@@ -44,7 +44,6 @@
     #scrollContainer
     appScrollToTop
     class="details-container">
-    <div class="details-flex-layout flex-column">
     <app-details-header
       [serial]="containerSerial()"
       entityLabel="Container"
@@ -58,75 +57,88 @@
       [appStickyHeader]="scrollContainer">
       <app-container-details-actions
         [containerSerial]="containerSerial()"
-        [containerType]="containerType()"
-        layout="row"></app-container-details-actions>
+        [containerType]="containerType()" />
     </div>
-    <div class="details-grid">
-      <app-details-card
-        class="details-card--group"
-        title="Status"
-        i18n-title="@@common.status">
-        <div class="details-field-list">
-          <app-container-details-states
-            [states]="selectedStates()"
-            [blockEditing]="isAnyEditing()" />
-          @if (lastAuthenticationDisplay()) {
+    <!-- Column A holds the container itself, column B what it is linked to; the Tokens card spans both. In one column
+         B continues below A. A self-service user has no User card, so the description moves to B to balance them. -->
+    <div class="details-grid margin-bottom-16">
+      <div class="details-column">
+        <app-details-card
+          title="Status"
+          i18n-title="@@common.status">
+          <div class="details-field-list">
             <app-detail-field
-              label="Last Authentication"
-              i18n-label="@@common.lastAuthentication"
-              [displayText]="lastAuthenticationDisplay()" />
-          }
-          @if (lastSynchronizationDisplay()) {
+              label="Type"
+              i18n-label="@@common.type"
+              [displayText]="str(containerDetails().type)" />
+            <app-container-details-states
+              [states]="selectedStates()"
+              [blockEditing]="isAnyEditing()" />
+            @if (registrationStateDisplay()) {
+              <app-detail-field
+                label="Registration State"
+                i18n-label="@@container.registrationState"
+                [displayText]="registrationStateDisplay()" />
+            }
+            <app-container-details-realms
+              [realms]="selectedRealms()"
+              [userRealm]="userRealm()"
+              [blockEditing]="isAnyEditing()" />
+            @if (lastAuthenticationDisplay()) {
+              <app-detail-field
+                label="Last Authentication"
+                i18n-label="@@common.lastAuthentication"
+                [displayText]="lastAuthenticationDisplay()" />
+            }
+            @if (lastSynchronizationDisplay()) {
+              <app-detail-field
+                label="Last Synchronization"
+                i18n-label="@@container.lastSynchronization"
+                [displayText]="lastSynchronizationDisplay()" />
+            }
             <app-detail-field
-              label="Last Synchronization"
-              i18n-label="@@container.lastSynchronization"
-              [displayText]="lastSynchronizationDisplay()" />
-          }
-          @if (registrationStateDisplay()) {
-            <app-detail-field
-              label="Registration State"
-              i18n-label="@@container.registrationState"
-              [displayText]="registrationStateDisplay()" />
-          }
-        </div>
-      </app-details-card>
-
-      <app-details-card
-        class="details-card--group"
-        title="Container"
-        i18n-title="@@common.container">
-        <div class="details-field-list">
-          <app-detail-field
-            label="Type"
-            i18n-label="@@common.type"
-            [displayText]="str(containerDetails().type)" />
-          <app-detail-field
-            label="Template"
-            i18n-label="@@container.template"
-            [displayText]="str(containerDetails().template)" />
-          <app-container-details-realms
-            [realms]="selectedRealms()"
-            [userRealm]="userRealm()"
-            [blockEditing]="isAnyEditing()" />
-        </div>
-      </app-details-card>
-
-      <!-- A user only sees their own containers, so the card would only repeat who they are. -->
-      @if (!authService.isSelfServiceUser()) {
-        <app-details-user-card
-          class="details-card--user"
-          userKey="user_name"
-          [userData]="userData()"
-          [assignAllowed]="authService.actionAllowed('container_assign_user')"
-          [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+              label="Template"
+              i18n-label="@@container.template"
+              [displayText]="str(containerDetails().template)" />
+          </div>
+        </app-details-card>
+        @if (!authService.isSelfServiceUser()) {
+          <ng-container [ngTemplateOutlet]="descriptionCard" />
+        }
+      </div>
+      <div class="details-column">
+        <!-- A user only sees their own containers, so the card would only repeat who they are. -->
+        @if (!authService.isSelfServiceUser()) {
+          <app-details-user-card
+            userKey="user_name"
+            [userData]="userData()"
+            [assignAllowed]="authService.actionAllowed('container_assign_user')"
+            [unassignAllowed]="authService.actionAllowed('container_unassign_user')"
+            [blockEditing]="isAnyEditing()"
+            [(isEditing)]="isEditingUser"
+            [saving]="isAssigningUser()"
+            (assign)="saveUser()"
+            (unassign)="unassignUser()" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="descriptionCard" />
+        }
+        <app-details-info-card
+          [info]="containerInfo()"
+          [hiddenKeys]="hiddenInfoKeys"
+          [readonlyKeys]="internalInfoKeys()"
+          [undeletableKeys]="internalInfoKeys()"
+          [editable]="authService.actionAllowed('container_info')"
           [blockEditing]="isAnyEditing()"
-          [(isEditing)]="isEditingUser"
-          [saving]="isAssigningUser()"
-          (assign)="saveUser()"
-          (unassign)="unassignUser()" />
-      }
+          [(isEditing)]="isEditingInfo"
+          (save)="saveInfo($event)"
+          (deleteEntry)="deleteInfo($event)" />
+      </div>
+      <app-container-details-token-table
+        class="details-card--tokens"
+        [containerTokenData]="containerTokenData()" />
+    </div>
 
-
+    <ng-template #descriptionCard>
       <app-details-description-card
         i18n-label="@@container.descriptionLabel"
         label="Container Description"
@@ -135,29 +147,6 @@
         [editable]="authService.actionAllowed('container_description')"
         [blockEditing]="isAnyEditing()"
         [save]="saveDescription" />
-
-      <div class="token-pair">
-        <app-details-card class="details-card--add-token">
-          <app-container-add-token (addToken)="addTokenToContainer($event)"></app-container-add-token>
-        </app-details-card>
-
-        <app-container-details-token-table
-          class="details-card--tokens"
-          [containerTokenData]="containerTokenData()" />
-      </div>
-
-      <app-details-info-card
-        class="details-info-area"
-        [info]="containerInfo()"
-        [hiddenKeys]="hiddenInfoKeys"
-        [readonlyKeys]="internalInfoKeys()"
-        [undeletableKeys]="internalInfoKeys()"
-        [editable]="authService.actionAllowed('container_info')"
-        [blockEditing]="isAnyEditing()"
-        [(isEditing)]="isEditingInfo"
-        (save)="saveInfo($event)"
-        (deleteEntry)="deleteInfo($event)" />
-    </div>
-  </div>
+    </ng-template>
   </div>
 }

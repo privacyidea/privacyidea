@@ -4,19 +4,29 @@
 :host {
   display: flex;
   justify-content: center;
+  flex: 1;
   min-width: 0;
   width: 100%;
 }
 
+// The width of the page area (its size container) from which the cards take two columns: two m cards, the gap and the
+// panel's padding. Container queries cannot read custom properties, so it is a literal.
+$two-columns: 1104px;
+
+// As wide as the columns of .details-grid: they have fixed widths, so the browser can size the panel to them.
 .details-container {
   @include styles.main-component-style;
   display: flex;
   flex-direction: column;
-  width: table.details-panel-width(m, l, m);
-  box-sizing: border-box;
+  width: fit-content;
 
   :host-context(body.self-service-layout) & {
     max-height: none;
+  }
+
+  // The header takes the width of the columns instead of widening the panel.
+  :is(app-details-header, .container-actions-bar) {
+    contain: inline-size;
   }
 
   .mat-mdc-select-value-text {
@@ -24,18 +34,26 @@
   }
 }
 
-// The pre-data state: the same box as the loaded page (via .details-container, shared above) so
-// the panel does not resize once the data arrives, just centering the spinner in it meanwhile.
+// The pre-data and not-found states have no columns to size them, so they take the width of the loaded page.
+.details-container--loading,
+.details-container--not-found {
+  min-height: 15rem;
+  width: table.details-panel-width(l);
+
+  @container (max-width: #{$two-columns - 0.02px}) {
+    :host(.wide-tokens) & {
+      width: table.details-panel-width(xl);
+    }
+  }
+
+  @container (min-width: #{$two-columns}) {
+    width: table.details-panel-width(m, m);
+  }
+}
+
 .details-container--loading {
   align-items: center;
   justify-content: center;
-  min-height: 15rem;
-}
-
-// The not-found state: the same box as the loading state, so the panel keeps its size when the notice replaces the
-// spinner.
-.details-container--not-found {
-  min-height: 15rem;
 }
 
 .container-actions-bar {
@@ -44,48 +62,46 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 16px;
-
 }
 
+// Columns A and B side by side where the page is wide enough, otherwise B below A, each up to an m card. The Tokens
+// card spans both. In one column it stays as wide as its table needs (an l card, xl with the realm column), so the
+// table only scrolls sideways where the page is narrower than that; the other cards keep their m width beside it.
 .details-grid {
-  @include table.details-cards-flex;
-  margin-top: 8px;
-}
+  display: grid;
+  grid-template-columns: minmax(0, var(--card-width-l));
 
-// Scoped under .details-grid so this beats the grid's `> *` flex rule.
-.details-grid > .details-info-area {
-  @include table.card-width(m);
-}
-
-// The Status and Container cards: a pair of compact fact groups, narrower than the description and table cards.
-.details-grid > .details-card--group {
-  @include table.card-width(s);
-}
-
-// Scoped under .details-grid so this beats the grid's `> *` flex rule (which,
-// after view-encapsulation attributes, is more specific than a lone class).
-// Wide enough for the user input and its save and cancel buttons in one row.
-.details-grid > .details-card--user {
-  @include table.card-width(m);
-}
-
-// Add-token + token-table are a fixed-width pair kept together in one grid item,
-// so they always share a row and wrap to the next row together when they don't
-// fit. `flex: 0 0 auto` (with no shrink) keeps the pair at its two cards' width.
-.details-grid > .token-pair {
-  display: flex;
+  @container (max-width: #{$two-columns - 0.02px}) {
+    :host(.wide-tokens) & {
+      grid-template-columns: minmax(0, var(--card-width-xl));
+    }
+  }
+  align-items: start;
   gap: 16px;
-  // Explicit combined width (not `auto`) so flex-wrap treats the pair as one
-  // fixed-width unit: it drops to the next row when it can't fit beside another
-  // card, and fits on a row alone without overflow.
-  flex: 0 0 calc(var(--card-width-m) + var(--card-width-l) + 16px);
+  margin-top: 8px;
+
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: repeat(2, var(--card-width-m));
+  }
+
+  > .details-card--tokens {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
 }
 
-.token-pair > .details-card--add-token {
-  @include table.card-width(m);
-  height: 232px;
-}
+.details-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  max-width: var(--card-width-m);
 
-.token-pair > .details-card--tokens {
-  @include table.card-width(l);
+  // All cards take the column's width, whatever width tier they have elsewhere.
+  > * {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
 }
