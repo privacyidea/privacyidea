@@ -23,11 +23,13 @@ import { MatTableDataSource } from "@angular/material/table";
 import { SimpleConfirmationDialogComponent } from "@components/shared/dialog/confirmation-dialog/confirmation-dialog.component";
 import { AuthService } from "@services/auth/auth.service";
 import { ContainerDetailToken, ContainerService } from "@services/container/container.service";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { TokenService } from "@services/token/token.service";
 import {
   MockContainerService,
   MockLocalService,
   MockNotificationService,
+  MockPiResponse,
   MockTokenService
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
@@ -255,6 +257,30 @@ describe("ContainerDetailsTokenActionsComponent", () => {
     component.toggleAll("activate");
     expect(mockContainerService.toggleAll).toHaveBeenCalledWith("activate");
     expect(mockContainerService.containerDetailsResource.reload).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["activate", true],
+    ["deactivate", false]
+  ] as const)("toggleAll(%s) announces how many tokens it changed", (action, nowActive) => {
+    const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "tokensActiveChanged").mockImplementation();
+    // A revoked token is skipped and answered with null.
+    mockContainerService.toggleAll.mockReturnValue(
+      of([MockPiResponse.fromValue(true), null, MockPiResponse.fromValue(true)])
+    );
+
+    component.toggleAll(action);
+
+    expect(announce).toHaveBeenCalledWith(2, nowActive);
+  });
+
+  it("toggleAll announces nothing when no token was changed", () => {
+    const announce = jest.spyOn(TestBed.inject(StateAnnouncerService), "tokensActiveChanged").mockImplementation();
+    mockContainerService.toggleAll.mockReturnValue(of(null));
+
+    component.toggleAll("activate");
+
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it("removeAll opens confirm and removes when confirm=true", () => {

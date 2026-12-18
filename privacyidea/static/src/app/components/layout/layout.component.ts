@@ -55,7 +55,6 @@ export class LayoutComponent implements OnInit, OnDestroy {
   protected readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly renderer = inject(Renderer2);
   // Instantiated for its effect: it opens the dialog that points an administrator to the realm management.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   private readonly noRealmDialog = inject(NoRealmDialogService);
   private readonly document = inject(DOCUMENT);
   showProgressBar = signal(false);

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -143,7 +144,41 @@ describe("NewSmtpServerComponent", () => {
 
       expect(success).toBe(false);
       expect(notificationService.warning).toHaveBeenCalledTimes(1);
-      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.");
+      expect(notificationService.warning).toHaveBeenCalledWith("Please fill in all required fields.", {
+        persistent: false
+      });
+    });
+
+    it("warns with the invalid-entries text when Save is refused for an invalid sender", async () => {
+      component.smtpModel.update((m) => ({ ...m, identifier: "test", server: "smtp.test.com", sender: "foo" }));
+
+      const success = await component.save();
+
+      expect(success).toBe(false);
+      expect(smtpServiceMock.postSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
+    });
+
+    it("warns once with the invalid-entries text when Test is refused for an invalid recipient", async () => {
+      component.smtpModel.update((m) => ({
+        ...m,
+        identifier: "test",
+        server: "smtp.test.com",
+        sender: "test@test.com"
+      }));
+      expect(component.smtpForm().valid()).toBe(true);
+      component.recipientModel.set({ recipient: "not-an-email" });
+
+      await component.test();
+
+      expect(smtpServiceMock.testSmtpServer).not.toHaveBeenCalled();
+      expect(notificationService.warning).toHaveBeenCalledTimes(1);
+      expect(notificationService.warning).toHaveBeenCalledWith("Please correct invalid entries.", {
+        persistent: false
+      });
     });
 
     it("should call save when form is valid", async () => {
@@ -275,8 +310,9 @@ describe("NewSmtpServerComponent", () => {
       ["smime", "S/MIME signing"],
       ["dont_send_on_error", "Don't send on signing error"]
     ] as const)("should mark the form dirty when the %s checkbox is toggled", (field, label) => {
-      const checkbox = Array.from(fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>)
-        .find((element) => element.textContent?.trim() === label);
+      const checkbox = Array.from(
+        fixture.nativeElement.querySelectorAll("mat-checkbox") as NodeListOf<HTMLElement>
+      ).find((element) => element.textContent?.trim() === label);
       const before = component.smtpModel()[field];
 
       checkbox!.querySelector("input")!.click();
@@ -698,4 +734,10 @@ describe("NewSmtpServerComponent bound controls", () => {
       expect(fixture.nativeElement.textContent).toContain("Enter a valid number");
     });
   });
+
+  it("passes the axe accessibility checks", async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+  }, AXE_TIMEOUT);
 });

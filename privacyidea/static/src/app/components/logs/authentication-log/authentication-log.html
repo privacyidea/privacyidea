@@ -137,6 +137,7 @@
         @for (column of visibleColumns(); track column.key) {
         <ng-container [matColumnDef]="column.key">
           <th
+            [attr.aria-sort]="column.sortable ? tableUtilsService.ariaSort(column.key, sort()) : null"
             *matHeaderCellDef
             mat-header-cell
             [ngClass]="columnWidthClass(column)">

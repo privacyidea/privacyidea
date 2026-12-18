@@ -32,7 +32,6 @@
     (submit)="$event.preventDefault(); enrollToken()">
     <app-token-enrollment-type-selector
       [canReopenDialog]="canReopenEnrollmentDialog()"
-      [enrollBlocked]="!!enrollmentBlockedReason()"
       [enrolling]="enrolling()"
       [enrollBlockedReason]="enrollmentBlockedReason()"
       [scrollContainer]="scrollContainer"

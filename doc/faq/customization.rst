@@ -173,14 +173,20 @@ Put your logo at the following location:
 
     privacyidea/static/public
 
+The WebUI uses ``PI_PAGE_TITLE`` as the alternative text of a custom logo, which screen readers
+announce instead of the image. Set it to the name the logo shows, for example::
+
+    PI_PAGE_TITLE = "Example Corp Login"
+
+Without ``PI_PAGE_TITLE`` the custom logo is announced as "privacyIDEA".
+
 Page title
 ~~~~~~~~~~
 
-.. note:: This applies to the previous WebUI only, which is served when ``pi.cfg`` selects it as
-   described in :ref:`legacy_webui`. The WebUI privacyIDEA serves does not read ``PI_PAGE_TITLE``.
-
 You can configure the page title by setting ``PI_PAGE_TITLE`` in the
-``pi.cfg`` file.
+``pi.cfg`` file. The previous WebUI shows it as the title of the browser tab. The WebUI privacyIDEA
+serves names its browser tabs after the current page and uses ``PI_PAGE_TITLE`` only as the
+alternative text of a custom logo (see :ref:`customize_logo`).
 
 .. _customize_menu:
 

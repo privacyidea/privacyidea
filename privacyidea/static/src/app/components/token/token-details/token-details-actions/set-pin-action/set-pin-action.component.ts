@@ -57,7 +57,7 @@ export class SetPinActionComponent {
   setPin() {
     if (!this.repeatPinForm().valid()) {
       this.revealInvalid(this.repeatPinForm);
-      this.notificationService.warning($localize`:@@common.pinsDoNotMatch:PINs do not match.`);
+      this.notificationService.warning($localize`:@@common.pinsDoNotMatch:PINs do not match.`, { persistent: false });
       return;
     }
     this.tokenService.setPin(this.tokenService.tokenSerial(), this.setPinValue()).subscribe({

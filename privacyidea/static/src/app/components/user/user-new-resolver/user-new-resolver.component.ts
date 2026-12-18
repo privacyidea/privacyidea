@@ -263,7 +263,9 @@ export class UserNewResolverComponent implements OnDestroy {
     const name = this.resolverNameModel().resolverName.trim();
     if (!name) {
       this._revealInvalidFields(this._revealInvalidSilent);
-      this._notificationService.warning($localize`:@@resolver.pleaseEnterResolver:Please enter a resolver name.`);
+      this._notificationService.warning($localize`:@@resolver.pleaseEnterResolver:Please enter a resolver name.`, {
+        persistent: false
+      });
       return false;
     }
     if (!this.resolverNameForm.resolverName().valid()) {
@@ -271,7 +273,9 @@ export class UserNewResolverComponent implements OnDestroy {
       return false;
     }
     if (!this.resolverType()) {
-      this._notificationService.warning($localize`:@@resolver.pleaseSelectResolver:Please select a resolver type.`);
+      this._notificationService.warning($localize`:@@resolver.pleaseSelectResolver:Please select a resolver type.`, {
+        persistent: false
+      });
       return false;
     }
     if (this.isAdditionalFieldsInvalid) {
@@ -360,7 +364,9 @@ export class UserNewResolverComponent implements OnDestroy {
 
   private _runTest(quick: boolean): void {
     if (!this.resolverType()) {
-      this._notificationService.warning($localize`:@@resolver.pleaseSelectResolver:Please select a resolver type.`);
+      this._notificationService.warning($localize`:@@resolver.pleaseSelectResolver:Please select a resolver type.`, {
+        persistent: false
+      });
       return;
     }
 

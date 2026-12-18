@@ -74,6 +74,8 @@
         aria-label="API Clients"
         i18n-aria-label="@@common.apiClients"
         [dataSource]="apiClientDataSource()"
+        appFocusAfterRowRemoval
+        [trackBy]="trackByApiClientId"
         class="api-clients-table"
         mat-table
         matSort>
@@ -230,6 +232,8 @@
               <button
                 (click)="rotateKey(client)"
                 matTooltip="Rotate Key"
+                aria-label="Rotate Key"
+                i18n-aria-label="@@apiClient.rotateKey"
                 i18n-matTooltip="@@apiClient.rotateKey"
                 mat-icon-button>
                 <mat-icon>refresh</mat-icon>
@@ -239,6 +243,8 @@
               <button
                 (click)="deleteClient(client)"
                 matTooltip="Delete"
+                aria-label="Delete"
+                i18n-aria-label="@@common.delete"
                 i18n-matTooltip="@@common.delete"
                 mat-icon-button>
                 <mat-icon>delete</mat-icon>

@@ -31,7 +31,8 @@
       (click)="auditClick.emit()"
       [routerLink]="[auditRoute()]"
       mat-icon-button
-      [matTooltip]="auditTooltip()">
+      [matTooltip]="auditTooltip()"
+      [attr.aria-label]="auditTooltip()">
       <mat-icon>receipt_long</mat-icon>
     </button>
   }

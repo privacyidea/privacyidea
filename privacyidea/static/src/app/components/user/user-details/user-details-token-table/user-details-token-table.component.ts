@@ -16,6 +16,8 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
+import { StateAnnouncerService } from "@services/state-announcer/state-announcer.service";
 import { NgClass, NgTemplateOutlet } from "@angular/common";
 import {
   Component,
@@ -64,7 +66,11 @@ import {
   ContainerPickerResult
 } from "@components/shared/dialog/container-picker-dialog/container-picker-dialog.component";
 import { RowSelector } from "@services/table-utils/row-selector";
-import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import {
+  TableUtilsService,
+  TableUtilsServiceInterface,
+  trackBySerial
+} from "@services/table-utils/table-utils.service";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { catchError, forkJoin, map, Observable, of, switchMap } from "rxjs";
@@ -95,6 +101,7 @@ type BulkAction = "unassign" | "toggleActive" | "resetFailCount" | "addToContain
 @Component({
   selector: "app-user-details-token-table",
   imports: [
+    FocusAfterRowRemovalDirective,
     RouterLink,
     TokenActiveToggleComponent,
     ScrollFocusableDirective,
@@ -137,6 +144,8 @@ export class UserDetailsTokenTableComponent {
   protected readonly containerService: ContainerServiceInterface = inject(ContainerService);
   private readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly tokenService: TokenServiceInterface = inject(TokenService);
+  private readonly stateAnnouncer = inject(StateAnnouncerService);
+  protected readonly trackBySerial = trackBySerial;
   protected readonly userService: UserServiceInterface = inject(UserService);
   private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   readonly columnsKeyMap = this.tableUtilsService.pickColumns(
@@ -303,7 +312,10 @@ export class UserDetailsTokenTableComponent {
   resetFailCount(tokenDetails: TokenDetails): void {
     if (!tokenDetails.revoked && !tokenDetails.locked && this.authService.actionAllowed("reset")) {
       this.tokenService.resetFailCount(tokenDetails.serial).subscribe({
-        next: () => this.tokenService.userTokenResource.reload()
+        next: () => {
+          this.stateAnnouncer.failCountReset(tokenDetails.serial);
+          this.tokenService.userTokenResource.reload();
+        }
       });
     }
   }
@@ -317,6 +329,13 @@ export class UserDetailsTokenTableComponent {
 
   private finishBulkAction(action: BulkAction, results: BulkActionResult[]): void {
     this.tokenService.userTokenResource.reload();
+    // A successful bulk change only updates the status cells, so its result is announced to screen readers.
+    const succeeded = results.filter((r) => r.ok).length;
+    if (succeeded > 0 && action === "toggleActive") {
+      this.stateAnnouncer.tokensActiveToggled(succeeded);
+    } else if (succeeded > 0 && action === "resetFailCount") {
+      this.stateAnnouncer.tokensFailCountReset(succeeded);
+    }
     const failed = results.filter((r) => !r.ok).map((r) => r.serial);
     if (failed.length > 0) {
       this.notificationService.error(this.bulkFailureMessage(action, failed, results.length));

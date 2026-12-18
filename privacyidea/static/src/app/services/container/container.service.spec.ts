@@ -197,7 +197,7 @@ describe("ContainerService", () => {
     containerService.containerDetails.set(details);
     const r = await lastValueFrom(containerService.toggleAll("activate"));
     expect(r).toBeNull();
-    expect(notificationServiceMock.warning).toHaveBeenCalledWith("No tokens for action.");
+    expect(notificationServiceMock.warning).toHaveBeenCalledWith("No tokens for action.", { persistent: false });
   });
 
   it("removeAll posts combined serial list", async () => {
@@ -672,7 +672,7 @@ describe("ContainerService", () => {
     });
     const res = await lastValueFrom(containerService.removeAll("c9"));
     expect(res).toBeNull();
-    expect(notificationServiceMock.warning).toHaveBeenCalledWith("No tokens to remove.");
+    expect(notificationServiceMock.warning).toHaveBeenCalledWith("No tokens to remove.", { persistent: false });
   });
 
   it("filterParams wildcards non-ID fields", () => {

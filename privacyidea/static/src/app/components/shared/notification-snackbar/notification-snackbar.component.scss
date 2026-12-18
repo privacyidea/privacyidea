@@ -1,0 +1,28 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+// A message can hold a long URL without spaces; it wraps at any character so it never pushes the close button out.
+// Many lines scroll within half the window height, as in the built-in snackbar, so the first ones stay readable.
+.notification-message {
+  min-width: 0;
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid var(--status-ink);
+    outline-offset: -2px;
+  }
+}
+
+.notification-actions {
+  flex-shrink: 0;
+}
+
+.notification-close {
+  color: var(--status-ink);
+}

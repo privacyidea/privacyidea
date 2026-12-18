@@ -42,7 +42,9 @@
           <span i18n="@@machine.editMachineResolver">Edit Machine Resolver</span>
           <span>:&nbsp;</span>
           <span class="blue-base">{{ nameForm.resolvername().value() }}</span>
-          <app-copy-button [copyText]="nameForm.resolvername().value()"></app-copy-button>
+          <app-copy-button
+            [copyText]="nameForm.resolvername().value()"
+            [label]="nameForm.resolvername().value()" />
         }
       </h3>
 
