@@ -53,7 +53,7 @@
       @if (registrationAllowed()) {
         <button
           (click)="openRegisterInitDialog(false)"
-          class="action-button-secondary button-width-l"
+          class="action-button-secondary button-width-l registration-action"
           mat-stroked-button>
           <mat-icon>phonelink</mat-icon>
           <span i18n="@@container.register">Register</span>
@@ -61,7 +61,7 @@
       } @else if (rolloverAllowed()) {
         <button
           (click)="openRegisterInitDialog(true)"
-          class="action-button-secondary button-width-l"
+          class="action-button-secondary button-width-l registration-action"
           mat-stroked-button>
           <mat-icon>sync</mat-icon>
           <span i18n="@@common.rollover">Rollover</span>
@@ -70,7 +70,7 @@
       @if (unregisterAllowed()) {
         <button
           (click)="unregisterContainer()"
-          class="action-button-secondary button-width-l"
+          class="action-button-secondary button-width-l registration-action unregister-action"
           mat-stroked-button>
           <mat-icon>phonelink_off</mat-icon>
           <span i18n="@@container.unregister">Unregister</span>

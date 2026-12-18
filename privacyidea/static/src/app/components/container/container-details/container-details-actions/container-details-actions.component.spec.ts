@@ -41,7 +41,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockPiResponse } from "@testing/mock-services/mock-utils";
-import { of } from "rxjs";
+import { of, Subject } from "rxjs";
 import { ContainerDetailsActionsComponent } from "./container-details-actions.component";
 import { axe } from "@testing/axe";
 
@@ -53,6 +53,7 @@ describe("ContainerDetailsActionsComponent", () => {
   let mockNotificationService: MockNotificationService;
   let dialogOpen: jest.Mock;
   let dialogCloseAll: jest.Mock;
+  let openDialogs: unknown[];
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -61,6 +62,7 @@ describe("ContainerDetailsActionsComponent", () => {
       afterClosed: () => of({ confirmed: true })
     });
     dialogCloseAll = jest.fn();
+    openDialogs = [];
     await TestBed.configureTestingModule({
       imports: [ContainerDetailsActionsComponent],
       providers: [
@@ -69,7 +71,7 @@ describe("ContainerDetailsActionsComponent", () => {
         { provide: ContainerService, useClass: MockContainerService },
         { provide: NotificationService, useClass: MockNotificationService },
         { provide: ContentService, useClass: MockContentService },
-        { provide: MatDialog, useValue: { open: dialogOpen, closeAll: dialogCloseAll } },
+        { provide: MatDialog, useValue: { open: dialogOpen, closeAll: dialogCloseAll, openDialogs } },
         { provide: MAT_DIALOG_DATA, useValue: {} },
         { provide: MatDialogRef, useClass: MockMatDialogRef },
         { provide: Router, useClass: MockRouter },
@@ -195,6 +197,64 @@ describe("ContainerDetailsActionsComponent", () => {
     jest.spyOn(mockNotificationService, "error");
     component.unregisterContainer();
     expect(mockNotificationService.error).toHaveBeenCalledWith("Failed to unregister container.");
+  });
+
+  describe("focus after the registration changed", () => {
+    const showRegistrationState = (state: string): void => {
+      mockContainerService.containerDetails.set({
+        containers: [{ serial: "SMPH-1", type: "smartphone", info: { registration_state: state } }],
+        count: 1
+      } as never);
+      fixture.detectChanges();
+    };
+    const headerButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll(".container-actions-row button")).find(
+        (button) => button.textContent?.includes(label)
+      );
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    beforeEach(() => authServiceMock.actionAllowed.mockReturnValue(true));
+
+    it("moves the focus to Register once Unregister has gone", async () => {
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+      headerButton("Unregister")!.focus();
+
+      headerButton("Unregister")!.click();
+      showRegistrationState("");
+      await settle();
+
+      expect(document.activeElement).toBe(headerButton("Register"));
+    });
+
+    it("moves the focus to Unregister once the registration completed and its dialog closed", async () => {
+      const finalizeClosed = new Subject<void>();
+      const finalizeDialog = { afterClosed: () => finalizeClosed };
+      dialogOpen.mockImplementation(() => {
+        openDialogs.push(finalizeDialog);
+        finalizeClosed.subscribe(() => openDialogs.splice(openDialogs.indexOf(finalizeDialog), 1));
+        return finalizeDialog;
+      });
+      showRegistrationState("client_wait");
+      headerButton("Register")!.focus();
+
+      component.registerContainer(false, "", "");
+      showRegistrationState("registered");
+      await settle();
+      // While the dialog is open the focus is the dialog's; it returns to the header only once the dialog closed.
+      expect(document.activeElement).toBe(document.body);
+
+      finalizeClosed.next();
+      finalizeClosed.complete();
+      await settle();
+
+      expect(document.activeElement).toBe(headerButton("Unregister"));
+    });
   });
 
   it("passes the axe accessibility checks", async () => {

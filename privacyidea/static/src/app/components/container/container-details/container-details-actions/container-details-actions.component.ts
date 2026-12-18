@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { Component, computed, effect, inject, input, signal, OnDestroy } from "@angular/core";
+import { Component, computed, effect, ElementRef, inject, input, signal, OnDestroy, untracked } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
 import { ContainerTemplateComparisonDialogComponent } from "@components/container/container-details/container-template-comparison-dialog/container-template-comparison-dialog.component";
@@ -66,6 +66,9 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
 
   private router = inject(Router);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  // Registration state when a registration or unregistration started, until the focus was looked after.
+  private registrationFocusFrom: string | null = null;
 
   containerSerial = input.required<string>();
   containerType = input.required<string>();
@@ -113,6 +116,33 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
       if (!this.containerService.isPollingActive()) {
         this.dialogService.closeAllDialogs();
       }
+    });
+    effect(() => {
+      this.registrationState();
+      untracked(() => this.keepFocusAfterRegistrationChange());
+    });
+  }
+
+  // Registering, rolling over or unregistering swaps the registration buttons once the new state arrives, and the
+  // button that had the focus, or that a closing dialog returns it to, can be gone. The focus then goes to Unregister,
+  // which stays when a registration completes, else to the registration button now shown, to More where that button
+  // folded away, or else to the first action. If the user has moved the focus elsewhere meanwhile, it stays there.
+  private keepFocusAfterRegistrationChange(): void {
+    const from = this.registrationFocusFrom;
+    if (from === null || from === this.registrationState() || this.dialogService.isAnyDialogOpen()) return;
+    setTimeout(() => {
+      this.registrationFocusFrom = null;
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      const row = this.host.querySelector<HTMLElement>(".container-actions-row");
+      const target =
+        row?.querySelector<HTMLElement>(".unregister-action") ??
+        row?.querySelector<HTMLElement>(".registration-action") ??
+        row?.querySelector<HTMLElement>("button:not(.overflow-more-btn)");
+      const shown = target?.classList.contains("sub-overflow-hidden")
+        ? row?.querySelector<HTMLElement>(".overflow-more-btn")
+        : target;
+      shown?.focus();
     });
   }
 
@@ -209,6 +239,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
     this.passphrasePrompt = passphrasePrompt ?? this.passphrasePrompt;
     this.passphraseResponse = passphraseResponse ?? this.passphraseResponse;
     if (!regenerate) {
+      this.registrationFocusFrom = this.registrationState();
       this.dialogService.closeAllDialogs();
     }
     this.containerService
@@ -230,6 +261,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
   }
 
   unregisterContainer() {
+    this.registrationFocusFrom = this.registrationState();
     this.containerService
       .unregister(this.containerSerial())
       .subscribe((unregisterResponse: PiResponse<ContainerUnregisterData>) => {
@@ -256,6 +288,7 @@ export class ContainerDetailsActionsComponent implements OnDestroy {
     });
     dialogRef.afterClosed().subscribe(() => {
       this.containerService.stopPolling();
+      this.keepFocusAfterRegistrationChange();
     });
   }
 }
