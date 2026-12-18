@@ -563,16 +563,18 @@ export class TokenService extends FilterableTableService implements TokenService
     () => {
       const allowed = [...this.allFilterKeys(), "infokey", "infovalue"];
       const activeFilter = this.activeFilter();
+      const onContainerDetails = this.contentService.onContainersDetails();
       const entries = activeFilter.allEntries
         // Filter unknown keys, token types are handled by toTypeParams
         .filter(([key]) => allowed.includes(key) && key !== "type" && key !== "type_list")
         // Normalize values
         .map(([key, value]) => [key, (value ?? "").toString().trim()] as const)
-        // Remove empty values; an empty hidden container_serial limits the list to tokens in no container
+        // Remove empty values. An empty container_serial limits the list to tokens in no container; on the container
+        // details only the hidden one does, the checkbox's, and a typed one waits for its serial.
         .filter(
           ([key, v]) =>
             StringUtils.validFilterValue(splitExactMatch(v).text) ||
-            (key === "container_serial" && activeFilter.hiddenFilterMap.has(key))
+            (key === "container_serial" && (!onContainerDetails || activeFilter.hiddenFilterMap.has(key)))
         )
         // Convert to query param values
         // A value handed over by another view counts exactly what that view counted.

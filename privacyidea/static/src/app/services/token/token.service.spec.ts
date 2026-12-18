@@ -913,6 +913,15 @@ describe("TokenService", () => {
 
       expect(tokenService.filterParams()).toEqual({});
     });
+
+    it("sends a typed container_serial filter without a serial on the token list", () => {
+      contentServiceMock.routeUrl.set(ROUTE_PATHS.TOKENS);
+      TestBed.tick();
+
+      tokenService.activeFilter.set(tokenService.activeFilter().addKey("container_serial"));
+
+      expect(tokenService.filterParams()).toEqual({ container_serial: "" });
+    });
   });
 
   describe("revokeToken()", () => {
