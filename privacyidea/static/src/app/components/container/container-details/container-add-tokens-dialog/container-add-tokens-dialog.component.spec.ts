@@ -262,6 +262,33 @@ describe("ContainerAddTokensDialogComponent", () => {
     expect(fixture.nativeElement.textContent).toContain("removes it from its previous container");
   });
 
+  it("drops the container filter when tokens in a container are no longer included", () => {
+    setup([free], () => {
+      tokenService.showOnlyTokenInContainer.set(true);
+      tokenService.activeFilter.set(new FilterValue({ value: "container_serial: CONT-2 type: hotp" }));
+    });
+    const checkboxInput = () => fixture.nativeElement.querySelector(".add-tokens-scope input") as HTMLInputElement;
+
+    checkboxInput().click();
+    fixture.detectChanges();
+
+    expect(tokenService.showOnlyTokenInContainer()).toBe(false);
+    expect(tokenService.activeFilter().hasKey("container_serial")).toBe(false);
+    expect(tokenService.activeFilter().hasKey("type")).toBe(true);
+  });
+
+  it("names the checkbox at the filter while a container filter cannot apply", () => {
+    const needsInclude = 'Tick "Include tokens that are in a container" to filter by container';
+    setup([free], () => tokenService.activeFilter.set(new FilterValue({ value: "container_serial: CONT-2" })));
+
+    expect(fixture.nativeElement.querySelector("mat-hint")?.textContent).toContain(needsInclude);
+
+    tokenService.showOnlyTokenInContainer.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain(needsInclude);
+  });
+
   it("describes the include checkbox with the move hint while it is shown", () => {
     setup([free]);
     const checkboxInput = () => fixture.nativeElement.querySelector(".add-tokens-scope input") as HTMLInputElement;

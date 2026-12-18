@@ -100,6 +100,10 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   // The checkbox is phrased positively, so checked means the list also holds tokens that are already in a container.
   protected readonly includeTokensInContainer = this.tokenService.showOnlyTokenInContainer;
   protected readonly moveHintId = "add-tokens-move-hint";
+  // Without tokens in a container, the scope lists only tokens in no container, whatever container the filter names.
+  protected readonly containerFilterIgnored = computed(
+    () => !this.includeTokensInContainer() && this.tokenService.filterDraft().hasKey("container_serial")
+  );
 
   protected readonly rows = loadedRows(this.tokenService.tokenResource, (response) => response.result?.value?.tokens);
   // A reload clears the value until the answer arrives; the paginator keeps the previous total meanwhile.
@@ -211,12 +215,21 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   }
 
   protected isInThisContainer(token: TokenDetails): boolean {
-// The details page also opens for the serial in another letter case.
+    // The details page also opens for the serial in another letter case.
     return token.container_serial?.toLowerCase() === this.containerSerial().toLowerCase();
   }
 
   protected selectRowLabel(serial: string): string {
     return $localize`:@@token.selectTokenNamed:Select token ${serial}:SERIAL:`;
+  }
+
+  // Unticking hides the Container column, so a container filter from it goes as well instead of naming a container the
+  // list no longer shows.
+  protected onIncludeTokensChange(include: boolean): void {
+    this.includeTokensInContainer.set(include);
+    if (!include && this.tokenService.filterDraft().hasKey("container_serial")) {
+      this.tokenService.updateFilter((filter) => filter.removeKey("container_serial"));
+    }
   }
 
   protected onItemSelected(keyword: string, value: string): void {

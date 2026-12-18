@@ -27,7 +27,7 @@
     <mat-checkbox
       [aria-describedby]="includeTokensInContainer() ? moveHintId : ''"
       [checked]="includeTokensInContainer()"
-      (change)="includeTokensInContainer.set($event.checked)">
+      (change)="onIncludeTokensChange($event.checked)">
       <span i18n="@@container.includeTokens">Include tokens that are in a container</span>
     </mat-checkbox>
     @if (includeTokensInContainer()) {
@@ -58,6 +58,13 @@
             matInput
             placeholder="Example query: 'type: hotp serial: 123'" />
         </app-clearable-input>
+        @if (containerFilterIgnored()) {
+          <mat-hint
+            align="start"
+            i18n="@@container.containerFilterNeedsInclude"
+            >Tick "Include tokens that are in a container" to filter by container</mat-hint
+          >
+        }
         @if (columnFilter.waitsForEnter()) {
           <mat-hint
             align="end"
