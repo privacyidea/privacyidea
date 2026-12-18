@@ -95,7 +95,7 @@ describe("EditAdminConditionsComponent", () => {
     it("explains the admin realm and the admin name", () => {
       expect(hintTexts()).toEqual([
         expect.stringContaining("has an empty realm"),
-        expect.stringContaining("A leading ! or - excludes exactly that name")
+        expect.stringContaining("A value with a leading ! or - excludes exactly this name")
       ]);
     });
 

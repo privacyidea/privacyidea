@@ -41,7 +41,7 @@
     i18n-label="@@policy.adminName"
     gridLabel="Admin users"
     i18n-gridLabel="@@policy.adminUsersGrid"
-    infoText="The login name of the administrator. A leading ! or - excludes exactly that name, without a regular expression. Other values are regular expressions for the whole name. Group alternatives, like (a|b). Only exclusions match no administrator."
+    infoText="The login name of the administrator. Each value is a regular expression that must match the whole name. A value with a leading ! or - excludes exactly this name, without a regular expression. A field of only exclusions matches no administrator."
     i18n-infoText="@@policy.conditionInfo.adminName"
     [values]="selectedAdmins()"
     (valuesChange)="updatePolicy({ adminuser: $event })" />
