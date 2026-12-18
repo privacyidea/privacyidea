@@ -245,7 +245,6 @@ export class ContainerAddTokensDialogComponent extends AbstractDialogComponent<u
   }
 
   onPageEvent(event: PageEvent): void {
-    this.tokenService.eventPageSize.set(event.pageSize);
     this.tokenService.pageIndex.set(event.pageIndex);
   }
 

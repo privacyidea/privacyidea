@@ -91,6 +91,14 @@ describe("ContainerAddTokensDialogComponent", () => {
     fixture.nativeElement.querySelector('input[aria-label="Select all tokens"]');
   const filterButton = (label: string): HTMLButtonElement =>
     fixture.nativeElement.querySelector(`th button[aria-label="Filter by ${label}"]`);
+  const clickButton = (label: string) => {
+    const button = Array.from(fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLButtonElement>).find(
+      (candidate) => candidate.textContent?.trim().endsWith(label)
+    );
+    expect(button).toBeDefined();
+    button!.click();
+    fixture.detectChanges();
+  };
   // The label only: the text node before the filter control in the header cell.
   const headers = (): string[] =>
     Array.from(fixture.nativeElement.querySelectorAll("th > div") as NodeListOf<HTMLElement>).map((cell) =>
@@ -144,6 +152,35 @@ describe("ContainerAddTokensDialogComponent", () => {
 
     expect(tokenService.tokenPickerOpen()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain("The data could not be loaded");
+  });
+
+  it("tries the container types again when they failed to load", () => {
+    setup([], () => failResourceLoad(containerService.containerTypesResource, new Error("types failed")));
+
+    clickButton("Try Again");
+
+    expect(containerService.containerTypesResource.reload).toHaveBeenCalledTimes(1);
+    expect(tokenService.tokenResource.reload).not.toHaveBeenCalled();
+  });
+
+  it("tries the token list again when it failed to load", () => {
+    setup([free]);
+    tokenService.tokenResource.error.set(new Error("unknown realm"));
+    fixture.detectChanges();
+
+    clickButton("Try Again");
+
+    expect(tokenService.tokenResource.reload).toHaveBeenCalledTimes(1);
+    expect(containerService.containerTypesResource.reload).not.toHaveBeenCalled();
+  });
+
+  it("resets the filter from the empty list it filtered", () => {
+    setup([], () => tokenService.activeFilter.set(new FilterValue({ value: "serial: NONE" })));
+    tokenService.clearFilter.mockClear();
+
+    clickButton("Reset Filter");
+
+    expect(tokenService.clearFilter).toHaveBeenCalledTimes(1);
   });
 
   // tokenlist only exists in the admin policy scope, so a user never has it.
@@ -236,6 +273,14 @@ describe("ContainerAddTokensDialogComponent", () => {
     fixture.detectChanges();
 
     expect(rangeLabel()).toContain("of 45");
+  });
+
+  it("moves the token list to the page picked in the paginator", () => {
+    setup([free], () => tokenService.tokenResourceValue.set({ count: 45, current: 1, tokens: [free] }));
+
+    (fixture.nativeElement.querySelector(".mat-mdc-paginator-navigation-next") as HTMLButtonElement).click();
+
+    expect(tokenService.pageIndex()).toBe(1);
   });
 
   it("shows no total once the token list has no value and is not loading", () => {

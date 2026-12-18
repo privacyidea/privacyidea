@@ -189,9 +189,10 @@ describe("ContainerDetailsTokenTableComponent", () => {
       );
 
     describe("assigning the container's user to a token without owner", () => {
-      const showOwnerlessToken = (rights: string[]): void => {
+      const showOwnerlessToken = (rights: string[], role: "admin" | "user" = "admin"): void => {
         (TestBed.inject(AuthService) as unknown as MockAuthService).authData.set({
           ...MockAuthService.MOCK_AUTH_DATA,
+          role,
           rights: ["container_list", ...rights]
         });
         (TestBed.inject(ContainerService) as unknown as MockContainerService).containerDetails.set({
@@ -208,6 +209,15 @@ describe("ContainerDetailsTokenTableComponent", () => {
       };
       const assignButton = (): HTMLButtonElement | null =>
         fixture.nativeElement.querySelector("td.mat-column-username button");
+      const showAssignedToken = (): void => {
+        fixture.componentRef.setInput(
+          "containerTokenData",
+          new MatTableDataSource([
+            { serial: "T-1", tokentype: "hotp", active: true, username: "alice", user_realm: "r1" }
+          ] as ContainerDetailToken[])
+        );
+        fixture.detectChanges();
+      };
 
       it("offers the button with the assign right", () => {
         showOwnerlessToken(["assign"]);
@@ -226,16 +236,35 @@ describe("ContainerDetailsTokenTableComponent", () => {
         assignButton()!.focus();
 
         assignButton()!.click();
-        fixture.componentRef.setInput(
-          "containerTokenData",
-          new MatTableDataSource([
-            { serial: "T-1", tokentype: "hotp", active: true, username: "alice", user_realm: "r1" }
-          ] as ContainerDetailToken[])
-        );
-        fixture.detectChanges();
+        showAssignedToken();
         await fixture.whenStable();
 
         expect(document.activeElement).toBe(fixture.nativeElement.querySelector("td.mat-column-username a"));
+      });
+
+      it("moves the focus to the serial where the owner's name is no link", async () => {
+        showOwnerlessToken(["assign"], "user");
+        assignButton()!.focus();
+
+        assignButton()!.click();
+        showAssignedToken();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(linkWithText("T-1"));
+      });
+
+      it("leaves the focus where the user moved it meanwhile", async () => {
+        const elsewhere = document.createElement("button");
+        document.body.appendChild(elsewhere);
+        showOwnerlessToken(["assign"]);
+
+        assignButton()!.click();
+        elsewhere.focus();
+        showAssignedToken();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(elsewhere);
+        elsewhere.remove();
       });
     });
 
@@ -535,6 +564,25 @@ describe("ContainerDetailsTokenTableComponent", () => {
       expect(document.activeElement).toBe(
         fixture.nativeElement.querySelector(".container-token-actions-row .add-tokens-button")
       );
+    });
+
+    it("leaves the focus where the user put it after the first tokens were added", async () => {
+      grant(["container_list", "container_add_token"]);
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([] as never[]));
+      fixture.detectChanges();
+      dialogServiceMock.openDialogAsync.mockResolvedValue(["T-1"]);
+      containerServiceMock.addTokensToContainer.mockReturnValue(of(MockPiResponse.fromValue({ "T-1": true })));
+
+      await component.openAddTokensDialog();
+      elsewhere.focus();
+      fixture.componentRef.setInput("containerTokenData", new MatTableDataSource([{ serial: "T-1" }] as never[]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
     });
 
     it("moves the focus to the empty panel's first action when the last token leaves the container", async () => {

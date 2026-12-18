@@ -232,6 +232,39 @@ describe("ContainerDetailsActionsComponent", () => {
       expect(document.activeElement).toBe(headerButton("Register"));
     });
 
+    it("moves the focus to More where Register folded away into it", async () => {
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+      headerButton("Unregister")!.focus();
+
+      headerButton("Unregister")!.click();
+      showRegistrationState("");
+      // What OverflowNavDirective does to an action that no longer fits the row.
+      headerButton("Register")!.classList.add("sub-overflow-hidden");
+      await settle();
+
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector(".overflow-more-btn"));
+    });
+
+    it("leaves the focus where the user moved it meanwhile", async () => {
+      const elsewhere = document.createElement("button");
+      document.body.appendChild(elsewhere);
+      showRegistrationState("registered");
+      mockContainerService.unregister.mockReturnValue(
+        of(MockPiResponse.fromValue<ContainerUnregisterData>({ success: true }))
+      );
+
+      headerButton("Unregister")!.click();
+      elsewhere.focus();
+      showRegistrationState("");
+      await settle();
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
+    });
+
     it("moves the focus to Unregister once the registration completed and its dialog closed", async () => {
       const finalizeClosed = new Subject<void>();
       const finalizeDialog = { afterClosed: () => finalizeClosed };
