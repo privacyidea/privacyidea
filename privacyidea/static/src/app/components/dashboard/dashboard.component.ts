@@ -290,7 +290,19 @@ export class DashboardComponent implements OnDestroy {
       this.moveByKey(widget, dx, dy);
     }
     const element = event.currentTarget as HTMLElement;
-    afterNextRender(() => element.scrollIntoView?.({ block: "nearest" }), { injector: this.injector });
+    afterNextRender(() => this.revealWidget(element), { injector: this.injector });
+  }
+
+  /**
+   * Scrolls a widget the keyboard moved or resized into view, its focus ring included (the field's scroll padding). A
+   * widget taller than the visible field shows its top, with its title; "nearest" would line up its bottom edge.
+   */
+  private revealWidget(element: HTMLElement): void {
+    const scroller = this.fieldScroll().nativeElement;
+    const style = getComputedStyle(scroller);
+    const padding = (parseFloat(style.scrollPaddingTop) || 0) + (parseFloat(style.scrollPaddingBottom) || 0);
+    const room = scroller.clientHeight - padding;
+    element.scrollIntoView?.({ block: element.offsetHeight > room ? "start" : "nearest" });
   }
 
   private moveByKey(widget: WidgetInstance, dx: number, dy: number): void {

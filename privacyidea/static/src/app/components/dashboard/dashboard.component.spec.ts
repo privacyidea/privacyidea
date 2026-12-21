@@ -541,6 +541,25 @@ describe("DashboardComponent", () => {
       expect(lastAnnouncement()).toBe("Token Usage moved to column 2, row 2");
     });
 
+    it("scrolls the moved widget into view, from its top when it is taller than the visible field", () => {
+      stubScroll(0, 300, 2000);
+      const tokens = cell("tokens-1");
+      const scrollIntoView = jest.fn();
+      tokens.scrollIntoView = scrollIntoView;
+
+      Object.defineProperty(tokens, "offsetHeight", { value: 200, configurable: true });
+      press(tokens, "ArrowDown");
+      TestBed.tick();
+
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+
+      Object.defineProperty(tokens, "offsetHeight", { value: 400, configurable: true });
+      press(tokens, "ArrowUp");
+      TestBed.tick();
+
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "start" });
+    });
+
     it("moves past a widget in the way to the next free position", () => {
       layoutService.widgets.update((widgets) => [
         ...widgets,
