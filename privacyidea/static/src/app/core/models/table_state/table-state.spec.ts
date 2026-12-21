@@ -276,5 +276,54 @@ describe("TableState", () => {
       expect(state.showTable()).toBe(false);
       expect(state.filterRejection()).toBeUndefined();
     });
+
+    describe("followed by a reload", () => {
+      const reloadAfterFailure = () => {
+        const resource = fakeResource();
+        const count = signal(50);
+        const cancel = jest.fn();
+        const state = new TableState({
+          resource,
+          count: () => count(),
+          filterActive: () => true,
+          filterInRequest: true,
+          cancel
+        });
+        resource.resolve();
+        expect(state.status()).toBe("ready");
+        resource.startReload();
+        resource.fail(rejection(905, "Invalid realm"));
+        count.set(0);
+        expect(state.status()).toBe("rejected");
+        resource.startReload();
+        return { resource, count, state };
+      };
+
+      it("keeps the table and loads in its body, whose rows the failure cleared", () => {
+        const { state } = reloadAfterFailure();
+
+        expect(state.rowStatus()).toBe("loading");
+        expect(state.showTable()).toBe(true);
+      });
+
+      it("reads as cancelled in the body when that reload is cancelled", () => {
+        const { state } = reloadAfterFailure();
+
+        state.cancel();
+
+        expect(state.rowStatus()).toBe("cancelled");
+        expect(state.showTable()).toBe(true);
+      });
+
+      it("shows the rows once they arrive", () => {
+        const { resource, count, state } = reloadAfterFailure();
+
+        count.set(3);
+        resource.resolve();
+
+        expect(state.status()).toBe("ready");
+        expect(state.rowStatus()).toBe("filtered");
+      });
+    });
   });
 });

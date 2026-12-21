@@ -79,8 +79,19 @@ export class TableState {
     computation: (sourceActive, previous) => sourceActive ?? previous?.value ?? false
   });
 
+  /**
+   * Whether the last load failed and no value has arrived since. The tables clear their rows on a failure, so the
+   * count frozen from before it no longer describes the rows on screen during the reload that follows.
+   */
+  private readonly failedSinceLastValue: Signal<boolean> = linkedSignal({
+    source: () => (this.options.resource.error() != null ? true : this.options.resource.hasValue() ? false : undefined),
+    computation: (failed, previous) => failed ?? previous?.value ?? false
+  });
+
   constructor(private readonly options: TableStateOptions) {
     this.status = computed(() => {
+      // Read unconditionally, like the snapshots below, so that it holds the failure once the reload clears the error.
+      this.failedSinceLastValue();
       if (this.options.allowed?.() === false) {
         return "denied";
       }
@@ -100,7 +111,14 @@ export class TableState {
       }
       return filterActive ? "filtered" : "empty";
     });
-    this.rowStatus = computed(() => (this.status() === "ready" ? "filtered" : this.status()));
+    this.rowStatus = computed(() => {
+      const status = this.status();
+      // The table stays for the reload after a failure, but its rows are gone: the body speaks for the load.
+      if (this.failedSinceLastValue() && (status === "ready" || status === "filtered" || status === "empty")) {
+        return this.cancelled() ? "cancelled" : "loading";
+      }
+      return status === "ready" ? "filtered" : status;
+    });
     this.isFiltered = computed(() => this.options.filterActive?.() ?? false);
     this.showTable = computed(() => {
       const status = this.status();
