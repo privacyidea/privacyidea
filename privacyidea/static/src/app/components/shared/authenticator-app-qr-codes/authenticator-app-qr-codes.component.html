@@ -1,0 +1,66 @@
+<!--
+ (c) NetKnights GmbH 2026,  https://netknights.it
+
+ This code is free software; you can redistribute it and/or
+ modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+ as published by the Free Software Foundation; either
+ version 3 of the License, or any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+
+ You should have received a copy of the GNU Affero General Public
+ License along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+ SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+@if (qrCodes().length > 0) {
+  @if (heading()) {
+    <h4>{{ heading() }}</h4>
+  }
+  <p
+    class="authenticator-app-qr-intro"
+    i18n="@@authenticatorAppQr.intro"
+    >Scan a QR code with your phone or open a link to get the authenticator app.</p
+  >
+  <ul
+    class="authenticator-app-qr-codes"
+    role="list">
+    @for (qrCode of qrCodes(); track qrCode.store) {
+      <li class="authenticator-app-qr-code">
+        <span class="authenticator-app-qr-caption">
+          @if (qrCode.url) {
+            <a
+              class="authenticator-app-qr-link"
+              [attr.href]="qrCode.url"
+              rel="noopener noreferrer"
+              target="_blank">
+              @if (qrCode.icon) {
+                <mat-icon aria-hidden="true">{{ qrCode.icon }}</mat-icon>
+              }
+              <span>{{ qrCode.linkText }}</span>
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>
+              <span
+                class="visually-hidden"
+                i18n="@@authenticatorAppQr.opensInNewTab"
+                >(opens in a new tab)</span
+              >
+            </a>
+          } @else if (qrCode.icon) {
+            <span class="authenticator-app-qr-link-text">
+              <mat-icon aria-hidden="true">{{ qrCode.icon }}</mat-icon>
+              <span>{{ qrCode.linkText }}</span>
+            </span>
+          }
+        </span>
+        <img
+          [src]="qrCode.image"
+          [alt]="qrCode.alt"
+          [height]="size()"
+          [width]="size()" />
+      </li>
+    }
+  </ul>
+}

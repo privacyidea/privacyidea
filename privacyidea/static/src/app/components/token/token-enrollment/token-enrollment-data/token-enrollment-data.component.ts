@@ -26,6 +26,7 @@ import {
   TokenEnrollmentData
 } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { ApplspecEnrollmentData } from "@app/mappers/token-api-payload/applspec-token-api-payload.mapper";
+import { AuthenticatorAppPanelComponent } from "@components/shared/authenticator-app-panel/authenticator-app-panel.component";
 import { CertificateDataComponent } from "@components/token/token-enrollment/token-enrollment-data/certificate-data/certificate-data.component";
 import { EnrollmentSecretComponent } from "@components/token/token-enrollment/token-enrollment-data/enrollment-secret/enrollment-secret.component";
 import { OtpKeyComponent } from "@components/token/token-enrollment/token-enrollment-data/otp-key/otp-key.component";
@@ -44,6 +45,7 @@ import { EnrollTokenArguments, TokenService, TokenServiceInterface } from "@serv
 @Component({
   selector: "app-token-enrollment-data",
   imports: [
+    AuthenticatorAppPanelComponent,
     MatButton,
     MatIcon,
     CertificateDataComponent,

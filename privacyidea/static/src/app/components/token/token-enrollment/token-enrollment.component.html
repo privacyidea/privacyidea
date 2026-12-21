@@ -169,6 +169,11 @@
           </mat-expansion-panel>
         </mat-accordion>
       </div>
+      @if (showAuthenticatorApps()) {
+        <app-authenticator-app-qr-codes
+          heading="Authenticator App"
+          i18n-heading="@@token.authenticatorApp" />
+      }
     </div>
   </form>
 </div>

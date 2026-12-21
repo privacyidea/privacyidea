@@ -20,9 +20,11 @@ import { TestBed } from "@angular/core/testing";
 import { PiResponse } from "@app/app.component";
 import { EnrollmentResponse } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
 import { ENROLLMENT_CANCELLED } from "@components/token/token-enrollment/token-enrollment.constants";
+import { AuthService } from "@services/auth/auth.service";
 import { NotificationService } from "@services/notification/notification.service";
 import { TokenDetails, Tokens, TokenService } from "@services/token/token.service";
 import { axe } from "@testing/axe";
+import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockEnrollmentStepHost, mockEnrollmentStepHost } from "@testing/enrollment-step-host";
 import { MockNotificationService, MockTokenService } from "@testing/mock-services";
 import { NEVER, Observable, of, Subject, throwError } from "rxjs";
@@ -52,18 +54,26 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
 
   const setup = (
     poll: Observable<PiResponse<Tokens>> = NEVER,
-    options: { response?: EnrollmentResponse; reopened?: boolean } = {}
+    options: { response?: EnrollmentResponse; reopened?: boolean; wizard?: boolean; qrCode?: boolean } = {}
   ) => {
     TestBed.resetTestingModule();
-    host = mockEnrollmentStepHost({ tokenType: "push", response: options.response ?? initResponse() }, options);
+    host = mockEnrollmentStepHost(
+      { tokenType: "push", response: options.response ?? initResponse(), wizard: options.wizard },
+      options
+    );
     TestBed.configureTestingModule({
       imports: [TokenCompleteEnrollmentPushComponent],
       providers: [
+        { provide: AuthService, useClass: MockAuthService },
         { provide: TokenService, useClass: MockTokenService },
         { provide: NotificationService, useClass: MockNotificationService },
         host.provider
       ]
     });
+    if (options.qrCode) {
+      const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+      authService.authData.set({ ...authService.authData()!, qr_image_android: "data:image/png;base64,AAA" });
+    }
     tokenService = TestBed.inject(TokenService) as unknown as MockTokenService;
     notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     tokenService.pollTokenRolloutState.mockReturnValue(poll);
@@ -89,6 +99,15 @@ describe("TokenCompleteEnrollmentPushComponent", () => {
     expect(element.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,QR");
     expect(element.textContent).toContain("Please scan the QR code with the privacyIDEA Authenticator App");
     expect(element.querySelector("a")).toBeTruthy();
+  });
+
+  it.each([
+    [false, true],
+    [true, false]
+  ])("offers the authenticator app panel only outside of the wizard (wizard %s)", (wizard, offered) => {
+    const element: HTMLElement = setup(NEVER, { wizard, qrCode: true }).nativeElement;
+
+    expect(element.querySelector("app-authenticator-app-panel") !== null).toBe(offered);
   });
 
   it("gives the user time to scan before the first poll, but checks at once after a reopen", () => {
