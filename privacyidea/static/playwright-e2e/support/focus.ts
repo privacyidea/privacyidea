@@ -36,8 +36,8 @@ const painted = (page: Page) =>
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   });
 
-// The box of the focused control once two frames in a row agree on it. A text field marks focus on its own box (its
-// underline or outline), so for an input that box is the control.
+// The box of the focused control once two frames in a row agree on it. A form field marks the focus of its control on
+// its own box (its underline or outline), so for an input or a select inside one that box is the control.
 async function settledRect(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
   const measure = () =>
     page.evaluate(
@@ -45,7 +45,7 @@ async function settledRect(page: Page): Promise<{ x: number; y: number; width: n
         new Promise<{ x: number; y: number; width: number; height: number }>((done) =>
           requestAnimationFrame(() => {
             const e = document.activeElement as HTMLElement;
-            const field = e.matches("input, textarea") ? e.closest(".mat-mdc-text-field-wrapper") : null;
+            const field = e.matches("input, textarea, mat-select") ? e.closest(".mat-mdc-text-field-wrapper") : null;
             const r = (field ?? e).getBoundingClientRect();
             done({ x: r.left, y: r.top, width: r.width, height: r.height });
           })
@@ -105,6 +105,11 @@ export async function focusIndicatorMisses(page: Page, wanted = 40, maxStops = 1
         height: Math.min(at.height + 16, 400)
       };
       const focused = await page.screenshot({ clip, animations: "disabled" });
+      // A field with suggestions opens their panel on focus and closes it on the Tab key, not on blur(): left open, the
+      // panel would cover the next controls and hide their focus. Escape closes it as the keyboard would.
+      if (await page.locator(".mat-mdc-autocomplete-panel").count()) {
+        await page.keyboard.press("Escape");
+      }
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       await painted(page);
       const plain = await page.screenshot({ clip, animations: "disabled" });
