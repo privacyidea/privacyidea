@@ -47,6 +47,7 @@ import {
   TableUtilsServiceInterface,
   trackBySerial
 } from "@services/table-utils/table-utils.service";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
@@ -103,6 +104,7 @@ const columnKeysMap = [
   selector: "app-token-table",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     FocusAfterRowRemovalDirective,
     TokenActiveToggleComponent,
     TableActionsTriggerComponent,
@@ -250,6 +252,7 @@ export class TokenTableComponent implements OnDestroy {
     resource: this.tokenResource,
     count: () => this.totalLength(),
     filterActive: () => !this.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("tokenlist"),
     resetFilter: () => this.tokenService.clearFilter()
   });

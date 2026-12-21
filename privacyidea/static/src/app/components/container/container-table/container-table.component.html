@@ -36,6 +36,7 @@
               [appFilterAutocomplete]="filterKeywords"
               (input)="onFilterInput($event)"
               (keyup.enter)="containerService.applyFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="containerService.filterDraft().filterString"
               i18n-placeholder="@@container.exampleQueryType"
               id="container-filter-input"
@@ -52,6 +53,9 @@
               i18n="@@common.pressEnterApply"
               >Press enter to apply the filter</mat-hint
             >
+          }
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
           }
         </mat-form-field>
         <button

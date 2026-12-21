@@ -53,6 +53,7 @@ import {
   TableUtilsServiceInterface,
   trackBySerial
 } from "@services/table-utils/table-utils.service";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
@@ -115,6 +116,7 @@ const comparisonColumnsKeyMap = [
   selector: "app-container-table",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     FocusAfterRowRemovalDirective,
     TableActionsTriggerComponent,
     ScrollFocusableDirective,
@@ -206,9 +208,17 @@ export class ContainerTableComponent implements OnDestroy {
 
   readonly containerStateOptions = CONTAINER_STATE_OPTIONS;
 
+  // The resource throws on reading its value while it failed, which a filtered table stays mounted for
+  private readonly containerResourceValue = computed(() =>
+    this.containerResource.hasValue() ? this.containerResource.value() : undefined
+  );
+
   containerDataSource: WritableSignal<MatTableDataSource<ContainerDetailData>> = linkedSignal({
-    source: this.containerResource.value,
-    computation: (containerResource, previous) => {
+    source: () => ({ containerResource: this.containerResourceValue(), error: this.containerResource.error() }),
+    computation: ({ containerResource, error }, previous) => {
+      if (error) {
+        return new MatTableDataSource<ContainerDetailData>([]);
+      }
       if (containerResource && containerResource.result?.value) {
         const processedData =
           containerResource.result?.value?.containers.map((item) => ({
@@ -226,8 +236,11 @@ export class ContainerTableComponent implements OnDestroy {
   });
 
   total: WritableSignal<number> = linkedSignal({
-    source: this.containerResource.value,
-    computation: (containerResource, previous) => {
+    source: () => ({ containerResource: this.containerResourceValue(), error: this.containerResource.error() }),
+    computation: ({ containerResource, error }, previous) => {
+      if (error) {
+        return 0;
+      }
       if (containerResource) {
         return containerResource.result?.value?.count ?? 0;
       }
@@ -242,6 +255,7 @@ export class ContainerTableComponent implements OnDestroy {
     resource: this.containerResource,
     count: () => this.total(),
     filterActive: () => !this.containerService.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("container_list"),
     resetFilter: () => this.containerService.clearFilter()
   });
@@ -320,7 +334,7 @@ export class ContainerTableComponent implements OnDestroy {
       this.containerService.activeFilter()
     ];
     const loading = this.containerService.containerResource.isLoading();
-    this.containerService.containerResource.value();
+    this.containerResourceValue();
     const changed = state.some((part, i) => part !== this.lastListState[i]);
     if (!changed || (this.comparisonVisible() && loading)) {
       return;

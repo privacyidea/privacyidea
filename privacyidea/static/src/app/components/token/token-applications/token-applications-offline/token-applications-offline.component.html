@@ -40,6 +40,7 @@
               #filterInput
               [appRefocusAfterReload]="machineService.tokenApplicationResource.isLoading()"
               (input)="machineService.handleFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="machineService.filterDraft().filterString"
               i18n-placeholder="@@token.exampleQuerySerial"
               id="offline-filter-input"
@@ -50,6 +51,9 @@
             matSuffix
             [text]="filterMatchInfo()" />
           <mat-hint>{{ filterHint }}</mat-hint>
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
+          }
         </mat-form-field>
       </div>
       <mat-paginator

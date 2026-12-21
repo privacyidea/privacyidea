@@ -162,6 +162,28 @@ describe("TableStateComponent", () => {
     expect(buttonLabelled("Try Again")).toBeUndefined();
   });
 
+  it("says in the table body that the filter was rejected and offers to reset it", () => {
+    error.set(
+      new HttpErrorResponse({
+        status: 400,
+        error: { result: { status: false, error: { code: 905, message: "Invalid realm" } } }
+      })
+    );
+    filterActive.set(true);
+    const state = new TableState({
+      resource: { hasValue: () => false, error: () => error(), isLoading: () => false, reload: jest.fn() },
+      count: () => 0,
+      filterActive: () => filterActive(),
+      filterInRequest: true,
+      resetFilter: jest.fn()
+    });
+    render(state);
+
+    expect(state.status()).toBe("rejected");
+    expect(text()).toContain("The filter was rejected");
+    expect(buttonLabelled("Reset Filter")).toBeDefined();
+  });
+
   describe("when the request failed", () => {
     const connectionHint = "Check the connection to the privacyIDEA server";
 

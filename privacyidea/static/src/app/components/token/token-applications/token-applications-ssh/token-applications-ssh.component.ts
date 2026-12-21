@@ -41,6 +41,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { exactMatch } from "@utils/filter.utils";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -52,6 +53,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
   selector: "app-token-applications-ssh",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     RouterLink,
     ScrollFocusableDirective,
     FilterByLabelPipe,
@@ -113,6 +115,7 @@ export class TokenApplicationsSshComponent {
     resource: this.machineService.tokenApplicationResource,
     count: () => this.length(),
     filterActive: () => !this.machineService.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("manage_machine_tokens"),
     resetFilter: () => this.machineService.clearFilter()
   });

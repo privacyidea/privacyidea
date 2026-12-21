@@ -360,10 +360,7 @@ export class ContainerService extends FilterableTableService implements Containe
       this.notificationService.handleResourceError(this.containerDetailsResource.error(), "container details");
     });
     effect(() => {
-      if (this.containerResource.error()) {
-        const error = this.containerResource.error() as HttpErrorResponse;
-        this.notificationService.error(error.message);
-      }
+      this.notificationService.handleResourceError(this.containerResource.error(), "containers");
     });
 
     effect(() => {

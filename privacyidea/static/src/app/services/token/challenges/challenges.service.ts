@@ -17,9 +17,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import { computed, inject, Injectable, linkedSignal, signal } from "@angular/core";
+import { computed, effect, inject, Injectable, linkedSignal, signal } from "@angular/core";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
+import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { Observable } from "rxjs";
 
@@ -67,6 +68,7 @@ export class ChallengesService extends FilterableTableService implements Challen
   private readonly authService: AuthServiceInterface = inject(AuthService);
   private readonly contentService: ContentServiceInterface = inject(ContentService);
   private readonly http = inject(HttpClient);
+  private readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   readonly apiFilterKeys = apiFilterKeys;
   readonly activeFilter = linkedSignal({
     source: this.contentService.routeUrl,
@@ -120,6 +122,11 @@ export class ChallengesService extends FilterableTableService implements Challen
       }
     };
   });
+
+  constructor() {
+    super();
+    effect(() => this.notificationService.handleResourceError(this.challengesResource.error(), "challenges"));
+  }
 
   deleteExpiredChallenges(): Observable<PiResponse<{ status: boolean; deleted: number }>> {
     return this.http.delete<PiResponse<{

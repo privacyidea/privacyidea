@@ -45,10 +45,7 @@ import {
   ApiClientServiceInterface,
   ClientRememberedDevicesQuery,
   RememberedDevice,
-  RememberedDeviceSortColumn,
-  PARAMETER_ERROR_CODE,
-  POLICY_ERROR_CODE,
-  RememberedDevicesLoadError
+  RememberedDeviceSortColumn
 } from "@services/api-client/api-client.service";
 import { RememberedDevicesList } from "@services/api-client/remembered-devices-list";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -68,8 +65,6 @@ const EXACT_FILTER_KEYS = new Set(["user", "realm"]);
 const REVOKE_ALL_KEYS = new Set(["realm", "user"]);
 // The order the backend lists the devices in when no sort is sent
 const DEFAULT_SORT: Sort = { active: "created_at", direction: "desc" };
-// The error codes the backend answers a filter with that matches nothing: an invalid parameter, a realm out of scope
-const FILTER_REJECTION_CODES = new Set([PARAMETER_ERROR_CODE, POLICY_ERROR_CODE]);
 // The keys whose values are looked up, so a change to them is applied with enter only
 const ENTER_ONLY_KEYS = ["user", "realm"];
 
@@ -196,19 +191,7 @@ export class ApiClientRememberedDevicesComponent {
       query.sortDir = sort.direction === "asc" ? "asc" : "desc";
       return { clientId: this.clientId(), query };
     },
-    // A filter the backend answers with a rejection matches no device: an invalid parameter, like a realm that does not
-    // exist, or a realm the admin may not see, which the policy check refuses. The service's notification says why,
-    // and the table shows its empty state for the filter. Every other error, like an unreachable user store, is a
-    // failed load, and so is a rejection of a request without a filter, like a list right revoked after login.
-    load: ({ clientId, query }, page) =>
-      this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }).catch((error: unknown) => {
-        const code = error instanceof RememberedDevicesLoadError ? error.code : undefined;
-        const filtered = [query.realm, query.username, query.ipAddress, query.userAgent].some(Boolean);
-        if (filtered && code !== undefined && FILTER_REJECTION_CODES.has(code)) {
-          return { devices: [], count: 0, prev: null, next: null };
-        }
-        throw error;
-      }),
+    load: ({ clientId, query }, page) => this.apiClientService.getRememberedDevices(clientId, { ...page, ...query }),
     pageSize: 50
   });
 
@@ -234,6 +217,7 @@ export class ApiClientRememberedDevicesComponent {
     resource: this.list.resource,
     count: () => this.count(),
     filterActive: () => this.filterActive(),
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("remembered_device_list"),
     resetFilter: () => this.clearFilter()
   });
@@ -244,7 +228,7 @@ export class ApiClientRememberedDevicesComponent {
     effect(() => {
       const filterInput = this.filterMatInput();
       if (!filterInput) return;
-      filterInput.errorState = this.filterInvalid();
+      filterInput.errorState = this.filterInvalid() || this.tableState.filterRejection() !== undefined;
       filterInput.stateChanges.next();
     });
   }

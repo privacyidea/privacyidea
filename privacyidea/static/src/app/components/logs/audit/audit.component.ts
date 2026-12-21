@@ -19,7 +19,7 @@
 import { MatSuffix } from "@angular/material/form-field";
 import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { Component, computed, ElementRef, inject, linkedSignal, ViewChild, WritableSignal } from "@angular/core";
-import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
+import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatPaginator, PageEvent } from "@angular/material/paginator";
 import {
   MatCell,
@@ -39,6 +39,7 @@ import { AuditData, AuditService, AuditServiceInterface } from "@services/audit/
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 
 import { DatePipe, NgClass } from "@angular/common";
@@ -139,6 +140,7 @@ export const columnKeysMap: { key: string; label: string; width?: "s" | "m" | "l
 @Component({
   selector: "app-audit",
   imports: [
+    ErrorStateDirective,
     TooltipAriaLabelDirective,
     FilterByLabelPipe,
     InfoHintComponent,
@@ -147,6 +149,7 @@ export const columnKeysMap: { key: string; label: string; width?: "s" | "m" | "l
     FilterAutocompleteDirective,
     MatCardModule,
     MatCell,
+    MatError,
     MatFormField,
     MatHint,
     MatInput,
@@ -205,14 +208,26 @@ export class AuditComponent {
   filterInput!: ElementRef<HTMLInputElement>;
 
   totalLength: WritableSignal<number> = linkedSignal({
-    source: () => (this.auditService.auditResource.hasValue() ? this.auditService.auditResource.value() : undefined),
-    computation: (auditResource, previous) => {
+    source: () => ({
+      auditResource: this.auditService.auditResource.hasValue() ? this.auditService.auditResource.value() : undefined,
+      error: this.auditService.auditResource.error()
+    }),
+    computation: ({ auditResource, error }, previous) => {
+      if (error) {
+        return 0;
+      }
       return auditResource?.result?.value?.count ?? previous?.value ?? 0;
     }
   });
   auditDataSource: WritableSignal<MatTableDataSource<AuditData>> = linkedSignal({
-    source: () => (this.auditService.auditResource.hasValue() ? this.auditService.auditResource.value() : undefined),
-    computation: (auditResource, previous) => {
+    source: () => ({
+      auditResource: this.auditService.auditResource.hasValue() ? this.auditService.auditResource.value() : undefined,
+      error: this.auditService.auditResource.error()
+    }),
+    computation: ({ auditResource, error }, previous) => {
+      if (error) {
+        return new MatTableDataSource<AuditData>([]);
+      }
       if (auditResource) {
         return new MatTableDataSource(auditResource.result?.value?.auditdata);
       }
@@ -226,6 +241,7 @@ export class AuditComponent {
     resource: this.auditService.auditResource,
     count: () => this.totalLength(),
     filterActive: () => !this.auditService.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("auditlog"),
     resetFilter: () => this.auditService.clearFilter()
   });

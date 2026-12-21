@@ -59,6 +59,7 @@
                 [appRefocusAfterReload]="userService.usersResource.isLoading()"
                 [appFilterAutocomplete]="filterKeywords()"
                 (input)="userService.handleFilterInput($event)"
+                [appErrorState]="tableState.filterRejection() !== undefined"
                 [value]="userService.filterDraft().filterString"
                 i18n-placeholder="@@user.searchAllColumns"
                 matInput
@@ -68,6 +69,9 @@
               matSuffix
               [text]="filterMatchInfo()" />
             <mat-hint>{{ filterHint }}</mat-hint>
+            @if (tableState.filterRejection(); as rejection) {
+              <mat-error>{{ rejection }}</mat-error>
+            }
           </mat-form-field>
           <app-table-actions-trigger [menu]="userTableActions.actionsMenu()" />
         </div>

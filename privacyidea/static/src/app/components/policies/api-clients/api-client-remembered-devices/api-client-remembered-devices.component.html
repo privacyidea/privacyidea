@@ -50,6 +50,8 @@
               [text]="filterMatchInfo" />
             @if (userFilterWithoutRealm()) {
               <mat-error i18n="@@apiClient.userFilterNeedsRealmKeyword">Add a realm to filter by user</mat-error>
+            } @else if (tableState.filterRejection(); as rejection) {
+              <mat-error>{{ rejection }}</mat-error>
             } @else {
               <mat-hint>{{ filterHint }}</mat-hint>
             }

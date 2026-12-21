@@ -21,6 +21,9 @@ import { HttpErrorResponse } from "@angular/common/http";
 
 // No connection at all, or a proxy in front of the privacyIDEA server that could not get an answer from it
 const UNREACHABLE_STATUSES = new Set([0, 502, 503, 504]);
+// The privacyIDEA error codes of a request that is wrong in itself: an invalid or missing parameter, a user that
+// does not exist in the given realm, a realm or other value the admin's policies do not allow
+const REJECTION_CODES = new Set([905, 9051, 904, 303]);
 
 /**
  * A failed load that keeps what the backend answered, for loaders that do not hand on the
@@ -49,6 +52,11 @@ export class LoadErrorDetails {
   /** Whether the privacyIDEA server could not answer at all, the one case in which retrying is likely to help. */
   get unreachable(): boolean {
     return this.status !== undefined && UNREACHABLE_STATUSES.has(this.status);
+  }
+
+  /** Whether the server refused the request as wrong in itself, which for a filtered list means the filter. */
+  get rejectsFilter(): boolean {
+    return this.code !== undefined && REJECTION_CODES.has(this.code);
   }
 }
 

@@ -700,19 +700,35 @@ describe("ApiClientRememberedDevicesComponent", () => {
       });
     });
 
-    it.each([
-      ["a realm that does not exist", 400, 905],
-      ["a realm the admin may not see", 403, 303]
-    ])("should show the empty state for a filter the backend rejects: %s", async (_, status, code) => {
-      apiClientServiceMock.getRememberedDevices.mockRejectedValue(new RememberedDevicesLoadError(status, code));
-      component.applyFilterInput(inputEvent("realm: nosuchrealm"));
-      await settle();
+    describe("a filter the backend rejects", () => {
+      const rejectFilter = async (status: number, code: number, message: string) => {
+        const error = new RememberedDevicesLoadError(status, code, message);
+        apiClientServiceMock.getRememberedDevices.mockRejectedValue(error);
+        component.applyFilterInput(inputEvent("realm: nosuchrealm"));
+        await settle();
+      };
+      const filterInput = (): HTMLInputElement =>
+        (fixture.nativeElement as HTMLElement).querySelector("input[matInput]") as HTMLInputElement;
 
-      expect(lastQuery()).toEqual(expect.objectContaining({ realm: "nosuchrealm" }));
-      expect(component.filterInvalid()).toBe(false);
-      expect(component.devices()).toEqual([]);
-      expect(component.tableState.status()).toBe("filtered");
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain("No entries match the filter");
+      it("keeps the filter in reach, marked with the server's reason, for a realm that does not exist", async () => {
+        await rejectFilter(400, 905, "The realm nosuchrealm does not exist");
+
+        expect(lastQuery()).toEqual(expect.objectContaining({ realm: "nosuchrealm" }));
+        expect(component.devices()).toEqual([]);
+        expect(component.tableState.status()).toBe("rejected");
+        expect(component.tableState.showTable()).toBe(true);
+        expect(filterInput().getAttribute("aria-invalid")).toBe("true");
+        expect((fixture.nativeElement as HTMLElement).querySelector("mat-error")?.textContent).toContain(
+          "The realm nosuchrealm does not exist"
+        );
+      });
+
+      it("treats a realm the admin may not see the same way", async () => {
+        await rejectFilter(403, 303, "You are not allowed to see realm nosuchrealm");
+
+        expect(component.tableState.status()).toBe("rejected");
+        expect(filterInput().getAttribute("aria-invalid")).toBe("true");
+      });
     });
 
     it.each([
@@ -738,6 +754,7 @@ describe("ApiClientRememberedDevicesComponent", () => {
       await settle();
 
       expect(component.tableState.status()).toBe("error");
+      expect(component.tableState.showTable()).toBe(true);
     });
 
     it("should offer to revoke all in the realm while only a realm filter is applied", async () => {

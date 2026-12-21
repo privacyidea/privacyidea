@@ -68,6 +68,26 @@ describe("loadErrorDetails", () => {
     });
   });
 
+  describe("rejectsFilter", () => {
+    const rejects = (code: number): boolean =>
+      loadErrorDetails(httpError(400, privacyideaError(code, "refused"))).rejectsFilter;
+
+    it("holds for a request that is wrong in itself", () => {
+      expect(rejects(905)).toBe(true);
+      expect(rejects(9051)).toBe(true);
+      expect(rejects(904)).toBe(true);
+    });
+
+    it("holds for a value the admin's policies do not allow", () => {
+      expect(rejects(303)).toBe(true);
+    });
+
+    it("does not hold for a failure of the server or its user stores", () => {
+      expect(rejects(907)).toBe(false);
+      expect(rejects(902)).toBe(false);
+    });
+  });
+
   it("leaves out what a body that is no privacyIDEA response does not carry", () => {
     const details = loadErrorDetails(httpError(502, "<html>Bad Gateway</html>"));
 

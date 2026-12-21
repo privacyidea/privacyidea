@@ -34,6 +34,7 @@
               [appRefocusAfterReload]="auditService.auditResource.isLoading()"
               [appFilterAutocomplete]="filterKeys"
               (input)="auditService.handleFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="auditService.filterDraft().value"
               i18n-placeholder="@@audit.exampleQueryAction"
               matInput
@@ -43,6 +44,9 @@
             matSuffix
             [text]="filterMatchInfo()" />
           <mat-hint>{{ filterHint }}</mat-hint>
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
+          }
         </mat-form-field>
         @if (authService.actionAllowed("auditlog_download")) {
           <button

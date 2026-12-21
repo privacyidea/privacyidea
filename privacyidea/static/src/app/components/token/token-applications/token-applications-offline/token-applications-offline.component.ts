@@ -28,7 +28,7 @@ import { MatPaginatorModule } from "@angular/material/paginator";
 import { MatFormField, MatLabel } from "@angular/material/select";
 import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { MatTabsModule } from "@angular/material/tabs";
-import { MatHint } from "@angular/material/form-field";
+import { MatError, MatHint } from "@angular/material/form-field";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { FilterValueButtonComponent } from "@components/shared/filter-value-button/filter-value-button.component";
@@ -41,6 +41,7 @@ import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-u
 import { TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
 import { exactMatch } from "@utils/filter.utils";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { FilterByLabelPipe, SortByLabelPipe } from "@components/shared/pipes/aria-label.pipe";
@@ -52,6 +53,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
   selector: "app-token-applications-offline",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     RouterLink,
     ScrollFocusableDirective,
     FilterByLabelPipe,
@@ -62,6 +64,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
     MatTabsModule,
     MatTableModule,
     MatPaginatorModule,
+    MatError,
     MatFormField,
     MatInput,
     MatLabel,
@@ -118,6 +121,7 @@ export class TokenApplicationsOfflineComponent {
     resource: this.machineService.tokenApplicationResource,
     count: () => this.length(),
     filterActive: () => !this.machineService.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("manage_machine_tokens"),
     resetFilter: () => this.machineService.clearFilter()
   });

@@ -33,6 +33,7 @@
               #filterHTMLInputElement
               [appRefocusAfterReload]="challengesService.challengesResource.isLoading()"
               (input)="challengesService.handleFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="challengesService.filterDraft().filterString"
               i18n-placeholder="@@token.exampleQueryTransaction"
               matInput
@@ -42,6 +43,9 @@
             matSuffix
             [text]="filterMatchInfo()" />
           <mat-hint>{{ filterHint }}</mat-hint>
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
+          }
         </mat-form-field>
         <app-table-actions-trigger [menu]="challengesTableActions.actionsMenu()" />
       </div>

@@ -42,6 +42,7 @@ export class TableStateComponent {
   protected readonly headings = {
     filtered: $localize`:@@common.noEntriesMatchTheFilter:No entries match the filter`,
     error: $localize`:@@common.theDataCouldNotBe:The data could not be loaded`,
+    rejected: $localize`:@@common.theFilterWasRejected:The filter was rejected`,
     cancelled: $localize`:@@common.loadingCancelled:Loading cancelled`,
     denied: $localize`:@@common.notAllowed:Not allowed`
   };
@@ -67,6 +68,7 @@ export class TableStateComponent {
   private static readonly STATUS_ICONS: Partial<Record<TableStatus, string>> = {
     filtered: "search_off",
     error: "error_outline",
+    rejected: "error_outline",
     cancelled: "update_disabled",
     denied: "lock"
   };

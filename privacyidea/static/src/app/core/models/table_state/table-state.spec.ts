@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { HttpErrorResponse } from "@angular/common/http";
 import { signal } from "@angular/core";
 import { TableState, TableStateResource } from "./table-state";
 
@@ -202,5 +203,60 @@ describe("TableState", () => {
 
     expect(state.status()).toBe("cancelled");
     expect(state.showTable()).toBe(false);
+  });
+
+  describe("a failed request", () => {
+    const rejection = (code: number, message?: string) =>
+      new HttpErrorResponse({ status: 400, error: { result: { status: false, error: { code, message } } } });
+    const failedState = (options: { filterInRequest?: boolean; filterActive: boolean }, error: unknown): TableState => {
+      const resource = fakeResource();
+      const state = new TableState({
+        resource,
+        count: () => 0,
+        filterActive: () => options.filterActive,
+        filterInRequest: options.filterInRequest
+      });
+      resource.resolve();
+      resource.startReload();
+      resource.fail(error);
+      return state;
+    };
+
+    it("reads as rejected and keeps the table when the server refuses the filter the request carried", () => {
+      const state = failedState({ filterInRequest: true, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("rejected");
+      expect(state.showTable()).toBe(true);
+      expect(state.filterRejection()).toBe("Invalid realm");
+    });
+
+    it("names a generic reason for a refused filter when the server gives none", () => {
+      const state = failedState({ filterInRequest: true, filterActive: true }, rejection(904));
+
+      expect(state.filterRejection()).toBe("The server rejected the filter.");
+    });
+
+    it("keeps the table for any other error of a filtered request, without blaming the filter", () => {
+      const error = rejection(907, "User store unavailable");
+      const state = failedState({ filterInRequest: true, filterActive: true }, error);
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(true);
+      expect(state.filterRejection()).toBeUndefined();
+    });
+
+    it("gives way to the panel when no filter was set", () => {
+      const state = failedState({ filterInRequest: true, filterActive: false }, rejection(905, "Invalid parameter"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+    });
+
+    it("gives way to the panel where the request does not carry the filter", () => {
+      const state = failedState({ filterActive: true }, rejection(905, "Invalid parameter"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+    });
   });
 });

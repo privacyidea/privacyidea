@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { HttpClient, HttpErrorResponse, HttpParams, httpResource, HttpResourceRef } from "@angular/common/http";
+import { HttpClient, HttpParams, httpResource, HttpResourceRef } from "@angular/common/http";
 import {
   computed,
   effect,
@@ -609,20 +609,8 @@ export class TokenService extends FilterableTableService implements TokenService
   constructor() {
     super();
     reloadOnNavigation(this.tokenTypesResource);
-    effect(() => {
-      if (this.tokenResource.error()) {
-        const tokensResourceError = this.tokenResource.error() as HttpErrorResponse;
-        console.error("Failed to get token data.", tokensResourceError.error.result.error.message);
-        this.notificationService.error(tokensResourceError.error.result.error.message);
-      }
-    });
-    effect(() => {
-      if (this.tokenTypesResource.error()) {
-        const tokenTypesResourceError = this.tokenTypesResource.error() as HttpErrorResponse;
-        console.error("Failed to get token type data.", tokenTypesResourceError.error.result.error.message);
-        this.notificationService.error(tokenTypesResourceError.error.result.error.message);
-      }
-    });
+    effect(() => this.notificationService.handleResourceError(this.tokenResource.error(), "tokens"));
+    effect(() => this.notificationService.handleResourceError(this.tokenTypesResource.error(), "token types"));
   }
 
   readonly maxDescriptionLength = 80;
