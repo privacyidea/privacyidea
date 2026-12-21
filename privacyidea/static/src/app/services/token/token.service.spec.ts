@@ -20,7 +20,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams, provideHttpClie
 import { lastValueFrom, Observable, of, throwError } from "rxjs";
 
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { ApplicationRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { PiResponse } from "@app/app.component";
 import { TokenApiPayloadMapper, TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
@@ -564,6 +564,22 @@ describe("TokenService", () => {
       TestBed.tick();
 
       mockBackend.expectNone((r) => r.url === "/token/");
+    });
+  });
+
+  describe("a failed token list load", () => {
+    it("reports a request that got no answer in a snackbar, without throwing", async () => {
+      contentServiceMock.onTokens = signal(true);
+      TestBed.tick();
+
+      mockBackend.expectOne((r) => r.url === "/token/").error(new ProgressEvent("error"));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(tokenService.tokenResource.error()).toBeDefined();
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 0 }),
+        "tokens"
+      );
     });
   });
 

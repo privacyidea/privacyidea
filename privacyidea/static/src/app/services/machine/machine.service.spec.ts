@@ -456,5 +456,22 @@ describe("MachineService resources and signals", () => {
 
       expect(machineService.tokenApplications()).toBeUndefined();
     });
+
+    it("reports a failed load in a snackbar", async () => {
+      const handleResourceError = jest
+        .spyOn(TestBed.inject(NotificationService), "handleResourceError")
+        .mockImplementation(() => undefined);
+      authService.actionAllowed = jest.fn().mockReturnValue(true);
+      contentService.onTokensApplications = signal(true);
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url.includes("/machine/token"))
+        .flush(MockPiResponse.fromError({ message: "Permission denied" }), { status: 403, statusText: "Forbidden" });
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect(handleResourceError).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }), "token applications");
+    });
   });
 });

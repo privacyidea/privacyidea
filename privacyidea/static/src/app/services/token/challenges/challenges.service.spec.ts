@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { ApplicationRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 
 import { provideHttpClient } from "@angular/common/http";
@@ -93,6 +94,25 @@ describe("ChallengesService", () => {
       TestBed.tick();
 
       httpMock.expectNone((r) => r.url.includes("challenges"));
+    });
+
+    it("reports a failed load in a snackbar", async () => {
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["getchallenges"] });
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url.endsWith("challenges/"))
+        .flush({ result: { status: false, error: { code: 905, message: "Invalid serial" } } }, {
+          status: 400,
+          statusText: "Bad Request"
+        });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 400 }),
+        "challenges"
+      );
     });
   });
 });
