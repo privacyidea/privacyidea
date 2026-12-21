@@ -18,6 +18,7 @@
  **/
 import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { CdkDrag, CdkDragEnd, CdkDragMove, CdkDragStart } from "@angular/cdk/drag-drop";
+import { MatIcon } from "@angular/material/icon";
 import {
   afterNextRender,
   afterRenderEffect,
@@ -86,7 +87,7 @@ const ARROW_STEPS: Record<string, [number, number]> = {
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CdkDrag, WidgetFrameComponent],
+  imports: [CdkDrag, MatIcon, WidgetFrameComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.scss"
 })

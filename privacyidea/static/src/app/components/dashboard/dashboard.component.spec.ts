@@ -508,7 +508,7 @@ describe("DashboardComponent", () => {
 
     it("makes a widget a focusable, named group described by the keyboard hint in edit mode", () => {
       const tokens = cell("tokens-1");
-      const hint = fixture.nativeElement.querySelector(".dashboard-keyboard-hint") as HTMLElement;
+      const hint = fixture.nativeElement.querySelector(".dashboard-keyboard-hint-text") as HTMLElement;
 
       expect(tokens.getAttribute("tabindex")).toBe("0");
       expect(tokens.getAttribute("role")).toBe("group");
