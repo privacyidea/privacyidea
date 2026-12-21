@@ -61,6 +61,12 @@
   align-items: center;
   justify-content: flex-end;
   gap: max(0px, calc(var(--input-width-l) - var(--input-width-m) - var(--button-width-xs)));
+
+  // An outlined field keeps the room for its label above its outline, so the add button beside it takes the same room
+  // and centres on the outline.
+  &:has(.mat-form-field-appearance-outline) > button {
+    margin-top: var(--form-field-label-room);
+  }
 }
 
 // Fixed-width value slot. Always reserved (even when empty) so the description
