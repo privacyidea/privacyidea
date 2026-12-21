@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { provideRouter } from "@angular/router";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
@@ -51,7 +51,7 @@ import { of } from "rxjs";
 import { TokenTableComponent } from "./token-table.component";
 import { TokenTableSelfServiceComponent } from "./token-table.self-service.component";
 import { expectsTableStateGating } from "@testing/table-state-gating";
-import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { failResourceLoad, MockPiResponse } from "@testing/mock-services/mock-utils";
 import { tokenTypes } from "@utils/token.utils";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
 
@@ -278,15 +278,18 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
     const inputEvent = { target: { value: "type: hotp" } } as unknown as Event;
     table.onFilterInput(inputEvent);
     expect(tokenService.handleFilterInput).toHaveBeenCalledWith(inputEvent);
+    expect(tokenService.holdFilterInput).not.toHaveBeenCalled();
 
     jest.clearAllMocks();
     const inputEventWithUser = { target: { value: "user: admin" } } as unknown as Event;
     table.onFilterInput(inputEventWithUser);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
+    expect(tokenService.holdFilterInput).toHaveBeenCalledWith(inputEventWithUser);
 
     const inputEventWithRealm = { target: { value: "realm: default" } } as unknown as Event;
     table.onFilterInput(inputEventWithRealm);
     expect(tokenService.handleFilterInput).not.toHaveBeenCalled();
+    expect(tokenService.holdFilterInput).toHaveBeenCalledWith(inputEventWithRealm);
   });
 
   it("tokenDataSource/totalLength reflect tokenResource and are empty until it answers", () => {
@@ -386,15 +389,15 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
   it("shows a hint while user:/realm: filter syntax is typed but not yet applied", async () => {
     showsTokens();
 
-    table.onFilterInput({ target: { value: "user: bob" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue({ value: "user: bob" }));
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "realm: default" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue({ value: "realm: default" }));
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).toContain("Press enter to apply the filter");
 
-    table.onFilterInput({ target: { value: "" } } as unknown as Event);
+    tokenService.filterDraft.set(new FilterValue());
     tableFixture.detectChanges();
     expect(tableFixture.nativeElement.textContent).not.toContain("Press enter to apply the filter");
   });
@@ -405,6 +408,40 @@ describe("TokenTableComponent + TokenTableSelfServiceComponent", () => {
 
     expect(table.tokenDataSource().data).toEqual([]);
     expect(table.totalLength()).toBe(0);
+  });
+
+  describe("when the filtered request fails", () => {
+    const failWith = (code: number, message: string) => {
+      showsTokens();
+      tokenService.activeFilter.set(new FilterValue({ value: "user: alice realm: realm1" }));
+      const response = { result: { status: false, error: { code, message } } };
+      failResourceLoad(
+        tokenService.tokenResource,
+        new HttpErrorResponse({ status: 400, error: response }) as unknown as Error
+      );
+      tableFixture.detectChanges();
+    };
+    const filterInput = (): HTMLInputElement =>
+      tableFixture.nativeElement.querySelector("#token-filter-input") as HTMLInputElement;
+
+    it("keeps the filter, marked with the server's reason, when the server rejects it", () => {
+      failWith(905, "Unknown realm realm1");
+
+      expect(filterInput()).not.toBeNull();
+      expect(filterInput().getAttribute("aria-invalid")).toBe("true");
+      expect(tableFixture.nativeElement.querySelector("mat-error")?.textContent).toContain("Unknown realm realm1");
+      expect(table.tokenDataSource().data).toEqual([]);
+      expect(tableFixture.nativeElement.textContent).toContain("The filter was rejected");
+    });
+
+    it("keeps the filter but leaves it unmarked for another error, which the table body names", () => {
+      failWith(907, "The user store is not available");
+
+      expect(filterInput().getAttribute("aria-invalid")).not.toBe("true");
+      expect(tableFixture.nativeElement.textContent).toContain(
+        "The server answered with an error: The user store is not available"
+      );
+    });
   });
 
   it("totalLength starts at 0 before any value has ever loaded", () => {

@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { ApplicationRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 
 import { provideHttpClient } from "@angular/common/http";
@@ -25,7 +26,8 @@ import { FilterValue } from "@core/models/filter_value/filter_value";
 import { ChallengesService } from "./challenges.service";
 import { AuthService } from "@services/auth/auth.service";
 import { TokenService } from "@services/token/token.service";
-import { MockAuthService, MockContentService, MockTokenService } from "@testing/mock-services";
+import { MockAuthService, MockContentService, MockNotificationService, MockTokenService } from "@testing/mock-services";
+import { NotificationService } from "@services/notification/notification.service";
 import { ContentService } from "@services/content/content.service";
 
 describe("ChallengesService", () => {
@@ -39,7 +41,8 @@ describe("ChallengesService", () => {
         ChallengesService,
         { provide: AuthService, useClass: MockAuthService },
         { provide: TokenService, useClass: MockTokenService },
-        { provide: ContentService, useClass: MockContentService }
+        { provide: ContentService, useClass: MockContentService },
+        { provide: NotificationService, useClass: MockNotificationService }
       ]
     });
     challengesService = TestBed.inject(ChallengesService);
@@ -91,6 +94,25 @@ describe("ChallengesService", () => {
       TestBed.tick();
 
       httpMock.expectNone((r) => r.url.includes("challenges"));
+    });
+
+    it("reports a failed load in a snackbar", async () => {
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["getchallenges"] });
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url.endsWith("challenges/"))
+        .flush({ result: { status: false, error: { code: 905, message: "Invalid serial" } } }, {
+          status: 400,
+          statusText: "Bad Request"
+        });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 400 }),
+        "challenges"
+      );
     });
   });
 });

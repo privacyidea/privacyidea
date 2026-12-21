@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { HttpClient, HttpErrorResponse, HttpParams, httpResource, HttpResourceRef } from "@angular/common/http";
+import { HttpClient, HttpParams, httpResource, HttpResourceRef } from "@angular/common/http";
 import {
   computed,
   effect,
@@ -609,20 +609,8 @@ export class TokenService extends FilterableTableService implements TokenService
   constructor() {
     super();
     reloadOnNavigation(this.tokenTypesResource);
-    effect(() => {
-      if (this.tokenResource.error()) {
-        const tokensResourceError = this.tokenResource.error() as HttpErrorResponse;
-        console.error("Failed to get token data.", tokensResourceError.error.result.error.message);
-        this.notificationService.error(tokensResourceError.error.result.error.message);
-      }
-    });
-    effect(() => {
-      if (this.tokenTypesResource.error()) {
-        const tokenTypesResourceError = this.tokenTypesResource.error() as HttpErrorResponse;
-        console.error("Failed to get token type data.", tokenTypesResourceError.error.result.error.message);
-        this.notificationService.error(tokenTypesResourceError.error.result.error.message);
-      }
-    });
+    effect(() => this.notificationService.handleResourceError(this.tokenResource.error(), "tokens"));
+    effect(() => this.notificationService.handleResourceError(this.tokenTypesResource.error(), "token types"));
   }
 
   readonly maxDescriptionLength = 80;
@@ -670,14 +658,14 @@ export class TokenService extends FilterableTableService implements TokenService
     }
   });
 
-  // The token endpoint filters by realm exactly, so an input without a realm keyword is
-  // pinned to the default realm rather than being sent unrestricted.
   override filterFromInput($event: Event): FilterValue {
     const input = $event.target as HTMLInputElement;
-    return withDefaultRealm(
-      this.activeFilter().copyWith({ value: input.value.trim() }),
-      this.realmService.defaultRealm()
-    );
+    return this.completeTypedFilter(this.activeFilter().copyWith({ value: input.value.trim() }));
+  }
+
+  // The backend looks up a user without a realm in the default realm.
+  protected override completeTypedFilter(filter: FilterValue): FilterValue {
+    return withDefaultRealm(filter, this.realmService.defaultRealm());
   }
 
   tokenDetailResource = httpResource<PiResponse<Tokens>>(() => {

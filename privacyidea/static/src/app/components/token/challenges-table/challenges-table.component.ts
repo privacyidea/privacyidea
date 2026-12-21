@@ -32,6 +32,7 @@ import { MatTableDataSource, MatTableModule } from "@angular/material/table";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
 import { CopyableComponent } from "@components/shared/copyable/copyable.component";
 import { FilterValueButtonComponent } from "@components/shared/filter-value-button/filter-value-button.component";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { PaginatorPageSizeTooltipDirective } from "@components/shared/directives/paginator-page-size-tooltip.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
@@ -73,6 +74,7 @@ const columnKeysMap = [
   selector: "app-challenges-table",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     RouterLink,
     TableActionsTriggerComponent,
     ScrollFocusableDirective,
@@ -127,20 +129,30 @@ export class ChallengesTableComponent {
   pageIndex = this.challengesService.pageIndex;
   sort = this.challengesService.sort;
   length: WritableSignal<number> = linkedSignal({
-    source: () =>
-      this.challengesService.challengesResource.hasValue()
+    source: () => ({
+      challengesResource: this.challengesService.challengesResource.hasValue()
         ? this.challengesService.challengesResource.value()
         : undefined,
-    computation: (challengesResource, prev) => {
+      error: this.challengesService.challengesResource.error()
+    }),
+    computation: ({ challengesResource, error }, prev) => {
+      if (error) {
+        return 0;
+      }
       return challengesResource?.result?.value?.count ?? prev?.value ?? 0;
     }
   });
   challengesDataSource: WritableSignal<MatTableDataSource<Challenge>> = linkedSignal({
-    source: () =>
-      this.challengesService.challengesResource.hasValue()
+    source: () => ({
+      challengesResource: this.challengesService.challengesResource.hasValue()
         ? this.challengesService.challengesResource.value()
         : undefined,
-    computation: (challengesResource, previous) => {
+      error: this.challengesService.challengesResource.error()
+    }),
+    computation: ({ challengesResource, error }, previous) => {
+      if (error) {
+        return new MatTableDataSource<Challenge>([]);
+      }
       if (challengesResource) {
         return new MatTableDataSource(challengesResource.result?.value?.challenges);
       }
@@ -154,6 +166,7 @@ export class ChallengesTableComponent {
     resource: this.challengesService.challengesResource,
     count: () => this.length(),
     filterActive: () => !this.challengesService.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("getchallenges"),
     resetFilter: () => this.challengesService.clearFilter()
   });

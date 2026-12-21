@@ -100,19 +100,45 @@ export abstract class FilterableTableService {
     this.filterDebouncer.set(filter);
   }
 
+  /**
+   * Applies a change, computed from what the user sees. Typed input that is not applied yet is
+   * applied along with it, completed as if the user had pressed enter.
+   */
   updateFilter(computeFilter: (current: FilterValue) => FilterValue): void {
-    this.filterDebouncer.update(computeFilter);
+    const typedInputPending = this.filterDraft() !== this.activeFilter();
+    this.filterDebouncer.update((current) => {
+      const next = computeFilter(current);
+      return typedInputPending ? this.completeTypedFilter(next) : next;
+    });
   }
 
   /** The filter a keystroke in the filter input produces. */
   filterFromInput($event: Event): FilterValue {
     const input = $event.target as HTMLInputElement;
-    return this.activeFilter().copyWith({ value: input.value });
+    return this.completeTypedFilter(this.activeFilter().copyWith({ value: input.value }));
+  }
+
+  /**
+   * Adds to typed input what the backend would assume for it, like a default realm, so that
+   * the input shows what is filtered.
+   */
+  protected completeTypedFilter(filter: FilterValue): FilterValue {
+    return filter;
   }
 
   /** Typed input, applied once the user stopped typing. */
   handleFilterInput($event: Event): void {
     this.filterDebouncer.schedule(this.filterFromInput($event));
+  }
+
+  /**
+   * Typed input that waits for enter. It is shown, but never applied by itself; a filter menu or
+   * button applies it together with its own change. It is not run through `filterFromInput`, so
+   * that additions like a default realm do not show up in the input while the user is typing.
+   */
+  holdFilterInput($event: Event): void {
+    const input = $event.target as HTMLInputElement;
+    this.filterDebouncer.hold(this.activeFilter().copyWith({ value: input.value }));
   }
 
   /** Typed input, applied at once - for the enter key, which skips the delay. */

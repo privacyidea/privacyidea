@@ -28,7 +28,7 @@ import { Component, computed, ElementRef, inject, linkedSignal, ViewChild } from
 import { PiResponse } from "@app/app.component";
 import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
-import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
+import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatIconModule } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatPaginatorModule, PageEvent } from "@angular/material/paginator";
@@ -40,6 +40,7 @@ import { ROUTE_PATHS } from "@app/route_paths";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { ADMIN_INTERNAL_ROLE } from "@core/models/user_role/user-role";
 import { ClearableInputComponent } from "@components/shared/clearable-input/clearable-input.component";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { PaginatorPageSizeTooltipDirective } from "@components/shared/directives/paginator-page-size-tooltip.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
@@ -76,6 +77,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
   templateUrl: "./locked-users.component.html",
   styleUrl: "./locked-users.component.scss",
   imports: [
+    ErrorStateDirective,
     TableActionsComponent,
     TableActionsTriggerComponent,
     TooltipAriaLabelDirective,
@@ -91,6 +93,7 @@ import { TooltipAriaLabelDirective } from "@components/shared/directives/tooltip
     ExpandableMessageComponent,
     MatCheckboxModule,
     MatPaginatorModule,
+    MatError,
     MatFormField,
     MatLabel,
     MatHint,
@@ -140,11 +143,17 @@ export class LockedUsersComponent {
   // Alias for the template (sort icon + sort handler fallback).
   readonly sort = this.casService.lockedUsersSort;
 
+  // The resource throws on reading its value while it failed, which a filtered table stays mounted for
+  private readonly lockedUsersPage = computed(() => ({
+    resource: this.casService.lockedUsersResource.hasValue() ? this.casService.lockedUsersResource.value() : undefined,
+    error: this.casService.lockedUsersResource.error()
+  }));
+
   // Keep the previous total visible while a reload is in flight (mirrors the dataSource keep-previous).
-  readonly totalLength = linkedSignal<PiResponse<LockedUsersPage> | undefined, number>({
-    source: () =>
-      this.casService.lockedUsersResource.hasValue() ? this.casService.lockedUsersResource.value() : undefined,
-    computation: (resource, previous) => resource?.result?.value?.count ?? previous?.value ?? 0
+  readonly totalLength = linkedSignal({
+    source: this.lockedUsersPage,
+    computation: ({ resource, error }, previous: { value: number } | undefined) =>
+      error ? 0 : (resource?.result?.value?.count ?? previous?.value ?? 0)
   });
 
   readonly pageSizeOptions = computed(() => {
@@ -167,10 +176,12 @@ export class LockedUsersComponent {
   ];
 
   // Keep the previously loaded rows visible while a reload is in flight
-  readonly dataSource = linkedSignal<PiResponse<LockedUsersPage> | undefined, MatTableDataSource<LockedUserEntry>>({
-    source: () =>
-      this.casService.lockedUsersResource.hasValue() ? this.casService.lockedUsersResource.value() : undefined,
-    computation: (resource, previous) => {
+  readonly dataSource = linkedSignal({
+    source: this.lockedUsersPage,
+    computation: ({ resource, error }, previous: { value: MatTableDataSource<LockedUserEntry> } | undefined) => {
+      if (error) {
+        return new MatTableDataSource<LockedUserEntry>([]);
+      }
       if (resource) {
         return new MatTableDataSource(resource.result?.value?.locked_users ?? []);
       }
@@ -302,6 +313,7 @@ export class LockedUsersComponent {
     resource: this.casService.lockedUsersResource,
     count: () => this.totalLength(),
     filterActive: () => this.casService.lockedUsersFilter().isNotEmpty,
+    filterInRequest: true,
     resetFilter: () => this.clearFilter()
   });
 

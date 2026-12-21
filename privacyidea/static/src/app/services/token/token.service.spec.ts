@@ -20,7 +20,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams, provideHttpClie
 import { lastValueFrom, Observable, of, throwError } from "rxjs";
 
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { ApplicationRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { PiResponse } from "@app/app.component";
 import { TokenApiPayloadMapper, TokenEnrollmentData } from "@app/mappers/token-api-payload/_token-api-payload.mapper";
@@ -567,6 +567,22 @@ describe("TokenService", () => {
     });
   });
 
+  describe("a failed token list load", () => {
+    it("reports a request that got no answer in a snackbar, without throwing", async () => {
+      contentServiceMock.onTokens = signal(true);
+      TestBed.tick();
+
+      mockBackend.expectOne((r) => r.url === "/token/").error(new ProgressEvent("error"));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(tokenService.tokenResource.error()).toBeDefined();
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 0 }),
+        "tokens"
+      );
+    });
+  });
+
   describe("token filter -> tokenResource request params", () => {
     it("wildcard-wraps non-ID filter fields in the outgoing request", () => {
       contentServiceMock.onTokens = signal(true);
@@ -733,6 +749,25 @@ describe("TokenService", () => {
       const req = mockBackend.expectOne((r) => r.url === "/token/");
       expect(req.request.params.get("assigned")).toBe("False");
       req.flush(MockPiResponse.fromValue({ count: 0, current: 1, tokens: [] }));
+    });
+  });
+
+  describe("typed user without a realm", () => {
+    const filterInputEvent = (value: string): Event => ({ target: { value } as HTMLInputElement }) as unknown as Event;
+
+    it("gets the default realm when it is applied with enter", () => {
+      tokenService.applyFilterInput(filterInputEvent("user: alice"));
+
+      expect(tokenService.activeFilter().getValueOfKey("realm")).toBe("realm1");
+    });
+
+    it("gets the default realm when it is applied along with another change", () => {
+      tokenService.holdFilterInput(filterInputEvent("user: alice"));
+
+      tokenService.updateFilter((current) => current.addEntry("type", "hotp"));
+
+      expect(tokenService.activeFilter().getValueOfKey("user")).toBe("alice");
+      expect(tokenService.activeFilter().getValueOfKey("realm")).toBe("realm1");
     });
   });
 

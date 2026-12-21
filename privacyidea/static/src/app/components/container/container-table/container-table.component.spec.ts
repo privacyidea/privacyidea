@@ -16,7 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { PageEvent } from "@angular/material/paginator";
@@ -33,6 +33,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { RealmService } from "@services/realm/realm.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 
+import { ContainerTableActionsComponent } from "@components/container/container-table/container-table-actions/container-table-actions.component";
 import { ContainerTableComponent } from "@components/container/container-table/container-table.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { TokenService } from "@services/token/token.service";
@@ -50,7 +51,7 @@ import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockRealmService } from "@testing/mock-services/mock-realm-service";
 import { ContainerTemplateService } from "@services/container-template/container-template.service";
 import { MockContainerTemplateService } from "@testing/mock-services/mock-container-template-service";
-import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { failResourceLoad, MockPiResponse } from "@testing/mock-services/mock-utils";
 import { grantRights } from "@testing/toolbar-actions";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
 
@@ -373,6 +374,29 @@ describe("ContainerTableComponent (Jest)", () => {
         expect(containerService.compareContainersWithTemplates).not.toHaveBeenCalled();
         expect(fixture.nativeElement.querySelector("th.mat-column-differences")).not.toBeNull();
       });
+
+      it("ends the comparison without an error when the filtered list fails to load", async () => {
+        compareFirst();
+        const actions: ContainerTableActionsComponent = fixture.debugElement.query(
+          By.directive(ContainerTableActionsComponent)
+        ).componentInstance;
+        const compare = jest.spyOn(actions, "compareDisplayedContainers");
+
+        containerService.activeFilter.set(new FilterValue({ value: "realm: nosuchrealm" }));
+        const response = { result: { status: false, error: { code: 905, message: "Unknown realm nosuchrealm" } } };
+        failResourceLoad(
+          containerService.containerResource,
+          new HttpErrorResponse({ status: 400, error: response }) as unknown as Error
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(compare).toHaveBeenCalledTimes(1);
+        await expect(compare.mock.results[0].value).resolves.toBeUndefined();
+        expect(actions.comparingContainers()).toBe(false);
+        expect(containerService.compareContainersWithTemplates).not.toHaveBeenCalled();
+        expect(component.comparisonByContainerSerial()).toEqual({});
+      });
     });
   });
 
@@ -446,30 +470,69 @@ describe("ContainerTableComponent (Jest)", () => {
     });
 
     it("defers the user and the realm filter until the input is confirmed", () => {
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
+      const userEvent = { target: { value: "user: alice" } } as unknown as Event;
+      component.onFilterInput(userEvent);
       expect(containerService.handleFilterInput).not.toHaveBeenCalled();
+      expect(containerService.holdFilterInput).toHaveBeenCalledWith(userEvent);
 
-      component.onFilterInput({ target: { value: "realm: realm1" } } as unknown as Event);
+      const realmEvent = { target: { value: "realm: realm1" } } as unknown as Event;
+      component.onFilterInput(realmEvent);
       expect(containerService.handleFilterInput).not.toHaveBeenCalled();
+      expect(containerService.holdFilterInput).toHaveBeenCalledWith(realmEvent);
     });
 
     it("hints that the filter has to be confirmed while a user filter is typed", () => {
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
+      containerService.filterDraft.set(new FilterValue({ value: "user: alice" }));
 
       expect(component.showFilterHint()).toBe(true);
     });
 
     it("does not hint once the typed filter is the applied one", () => {
       containerService.activeFilter.set(new FilterValue({ value: "user: alice" }));
-      component.onFilterInput({ target: { value: "user: alice" } } as unknown as Event);
 
       expect(component.showFilterHint()).toBe(false);
     });
 
     it("does not hint for a filter that is applied while typing", () => {
-      component.onFilterInput({ target: { value: "type: generic" } } as unknown as Event);
+      containerService.filterDraft.set(new FilterValue({ value: "type: generic" }));
 
       expect(component.showFilterHint()).toBe(false);
+    });
+  });
+
+  describe("when the filtered request fails", () => {
+    const failWith = (code: number, message: string) => {
+      grantRights(["container_list"]);
+      containerService.activeFilter.set(new FilterValue({ value: "user: alice realm: realm1" }));
+      const response = { result: { status: false, error: { code, message } } };
+      failResourceLoad(
+        containerService.containerResource,
+        new HttpErrorResponse({ status: 400, error: response }) as unknown as Error
+      );
+      fixture.detectChanges();
+    };
+    const filterInput = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector("#container-filter-input") as HTMLInputElement;
+
+    it("keeps the filter, marked with the server's reason, when the server rejects it", () => {
+      failWith(904, "User alice does not exist in realm realm1");
+
+      expect(filterInput()).not.toBeNull();
+      expect(filterInput().getAttribute("aria-invalid")).toBe("true");
+      expect(fixture.nativeElement.querySelector("mat-error")?.textContent).toContain(
+        "User alice does not exist in realm realm1"
+      );
+      expect(component.containerDataSource().data).toEqual([]);
+      expect(fixture.nativeElement.textContent).toContain("The filter was rejected");
+    });
+
+    it("keeps the filter but leaves it unmarked for another error, which the table body names", () => {
+      failWith(907, "The user store is not available");
+
+      expect(filterInput().getAttribute("aria-invalid")).not.toBe("true");
+      expect(fixture.nativeElement.textContent).toContain(
+        "The server answered with an error: The user store is not available"
+      );
     });
   });
 

@@ -33,6 +33,7 @@
               #filterHTMLInputElement
               [appRefocusAfterReload]="authenticationLogService.authenticationLogResource.isLoading()"
               (input)="authenticationLogService.handleFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="authenticationLogService.authenticationLogFilter().value"
               i18n-placeholder="@@authLog.exampleQueryUsernameAlice"
               matInput
@@ -45,6 +46,9 @@
             >The search is case-insensitive. Use * as a wildcard. Wrap the filter value in quotation marks if it contains
             colons or spaces.
           </mat-hint>
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
+          }
         </mat-form-field>
         <!-- Everything in the action row below is a filter, so its scroll-collapsed trigger is a "More Filter" one. -->
         <button

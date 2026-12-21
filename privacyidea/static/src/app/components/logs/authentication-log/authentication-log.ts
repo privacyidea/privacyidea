@@ -44,7 +44,7 @@ import {
   MatCalendar,
   MatDatepickerModule
 } from "@angular/material/datepicker";
-import { MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
+import { MatError, MatFormField, MatHint, MatLabel } from "@angular/material/form-field";
 import { MatIcon, MatIconModule } from "@angular/material/icon";
 import { MatInput } from "@angular/material/input";
 import { MatMenuModule, MatMenuTrigger } from "@angular/material/menu";
@@ -79,6 +79,7 @@ import { CopyableComponent } from "@components/shared/copyable/copyable.componen
 import { FilterValueButtonComponent } from "@components/shared/filter-value-button/filter-value-button.component";
 import { ScrollToTopDirective } from "@components/shared/directives/app-scroll-to-top.directive";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { PaginatorCompactRangeDirective } from "@components/shared/directives/paginator-compact-range.directive";
 import { PaginatorPageSizeTooltipDirective } from "@components/shared/directives/paginator-page-size-tooltip.directive";
 import { ScrollEdgesDirective } from "@components/shared/directives/scroll-edges.directive";
@@ -301,6 +302,7 @@ const TRUNCATED_COLUMN_CLASSES: Record<string, string> = {
 @Component({
   selector: "app-authentication-log",
   imports: [
+    ErrorStateDirective,
     TooltipAriaLabelDirective,
     FilterByLabelPipe,
     SortByLabelPipe,
@@ -309,6 +311,7 @@ const TRUNCATED_COLUMN_CLASSES: Record<string, string> = {
     TableStateComponent,
     RefocusAfterReloadDirective,
     MatCell,
+    MatError,
     MatFormField,
     MatHint,
     MatInput,
@@ -621,11 +624,14 @@ export class AuthenticationLog {
   filterInput!: ElementRef<HTMLInputElement>;
 
   totalLength: WritableSignal<number> = linkedSignal({
-    source: () =>
-      this.authenticationLogService.authenticationLogResource.hasValue()
+    source: () => ({
+      resource: this.authenticationLogService.authenticationLogResource.hasValue()
         ? this.authenticationLogService.authenticationLogResource.value()
         : undefined,
-    computation: (resource, previous) => resource?.result?.value?.count ?? previous?.value ?? 0
+      error: this.authenticationLogService.authenticationLogResource.error()
+    }),
+    computation: ({ resource, error }, previous) =>
+      error ? 0 : (resource?.result?.value?.count ?? previous?.value ?? 0)
   });
   emptyResource: WritableSignal<AuthenticationLogEntry[]> = linkedSignal({
     source: this.authenticationLogService.pageSize,
@@ -636,11 +642,16 @@ export class AuthenticationLog {
       )
   });
   dataSource: WritableSignal<MatTableDataSource<AuthenticationLogEntry>> = linkedSignal({
-    source: () =>
-      this.authenticationLogService.authenticationLogResource.hasValue()
+    source: () => ({
+      resource: this.authenticationLogService.authenticationLogResource.hasValue()
         ? this.authenticationLogService.authenticationLogResource.value()
         : undefined,
-    computation: (resource, previous) => {
+      error: this.authenticationLogService.authenticationLogResource.error()
+    }),
+    computation: ({ resource, error }, previous) => {
+      if (error) {
+        return new MatTableDataSource<AuthenticationLogEntry>([]);
+      }
       if (resource) {
         return new MatTableDataSource(resource.result?.value?.auth_logs);
       }
@@ -747,6 +758,7 @@ export class AuthenticationLog {
       this.authenticationLogService.authenticationLogFilter().isNotEmpty ||
       !!this.authenticationLogService.timestampFrom() ||
       !!this.authenticationLogService.timestampTo(),
+    filterInRequest: true,
     resetFilter: () => this.clearAllFilters()
   });
 

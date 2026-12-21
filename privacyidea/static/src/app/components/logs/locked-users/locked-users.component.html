@@ -33,6 +33,7 @@
               #filterHTMLInputElement
               [appRefocusAfterReload]="casService.lockedUsersResource.isLoading()"
               (input)="handleFilterInput($event)"
+              [appErrorState]="tableState.filterRejection() !== undefined"
               [value]="casService.lockedUsersFilter().value"
               i18n-placeholder="@@lockedUsers.exampleQueryUsernamesAlice"
               matInput
@@ -44,6 +45,9 @@
           <mat-hint i18n="@@lockedUsers.useWildcardWrapFilter">
             Use * as a wildcard. Wrap the filter value in quotation marks if it contains colons or spaces.
           </mat-hint>
+          @if (tableState.filterRejection(); as rejection) {
+            <mat-error>{{ rejection }}</mat-error>
+          }
         </mat-form-field>
         @if (pageActions.hasMenuActions()) {
           <app-table-actions-trigger [menu]="pageActions.menu()" />

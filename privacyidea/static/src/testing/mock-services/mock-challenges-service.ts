@@ -62,6 +62,7 @@ export class MockChallengesService implements ChallengesServiceInterface {
   handleFilterInput = jest.fn().mockImplementation(($event: Event) => {
     this.activeFilter.set(this.filterFromInput($event));
   });
+  holdFilterInput = jest.fn();
   applyFilterInput = jest.fn().mockImplementation(($event: Event) => {
     this.activeFilter.set(this.filterFromInput($event));
   });

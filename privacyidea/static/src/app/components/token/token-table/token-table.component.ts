@@ -47,6 +47,7 @@ import {
   TableUtilsServiceInterface,
   trackBySerial
 } from "@services/table-utils/table-utils.service";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { FocusAfterRowRemovalDirective } from "@components/shared/directives/focus-after-row-removal.directive";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
@@ -103,6 +104,7 @@ const columnKeysMap = [
   selector: "app-token-table",
   standalone: true,
   imports: [
+    ErrorStateDirective,
     FocusAfterRowRemovalDirective,
     TokenActiveToggleComponent,
     TableActionsTriggerComponent,
@@ -205,12 +207,8 @@ export class TokenTableComponent implements OnDestroy {
       }
     });
   }
-  protected readonly filterInputValue = linkedSignal({
-    source: () => this.tokenService.activeFilter().filterString,
-    computation: (v) => v
-  });
   protected readonly showFilterHint = computed(() => {
-    const current = this.filterInputValue().trim().toLowerCase();
+    const current = this.tokenService.filterDraft().filterString.trim().toLowerCase();
     const applied = this.tokenService.activeFilter().filterString.trim().toLowerCase();
 
     if (current !== applied) {
@@ -254,6 +252,7 @@ export class TokenTableComponent implements OnDestroy {
     resource: this.tokenResource,
     count: () => this.totalLength(),
     filterActive: () => !this.activeFilter().isEmpty,
+    filterInRequest: true,
     allowed: () => this.authService.actionAllowed("tokenlist"),
     resetFilter: () => this.tokenService.clearFilter()
   });
@@ -295,12 +294,12 @@ export class TokenTableComponent implements OnDestroy {
   }
 
   onFilterInput($event: Event) {
-    const input = $event.target as HTMLInputElement;
-    this.filterInputValue.set(input.value);
-    const value = input.value.toLowerCase();
+    const value = ($event.target as HTMLInputElement).value.toLowerCase();
     const hasUser = /(^|\s)user:/.test(value);
     const hasRealm = /(^|\s)realm:/.test(value);
-    if (!hasUser && !hasRealm) {
+    if (hasUser || hasRealm) {
+      this.tokenService.holdFilterInput($event);
+    } else {
       this.tokenService.handleFilterInput($event);
     }
   }

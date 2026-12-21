@@ -41,7 +41,7 @@
   } @else {
     @if (resolvedIcon()) {
       <span
-        [class.table-state-icon-frame-error]="currentStatus() === 'error'"
+        [class.table-state-icon-frame-error]="currentStatus() === 'error' || currentStatus() === 'rejected'"
         class="table-state-icon-frame">
         <mat-icon
           aria-hidden="true"
@@ -78,11 +78,27 @@
       }
       @case ("error") {
         <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.error }" />
-        <p
-          class="table-state-hint"
-          i18n="@@common.theRequestFailedCheckThe"
-          >The request failed. Check the connection to the privacyIDEA server and try again.</p
-        >
+        <!-- Only a request that got no answer from the privacyIDEA server points at the connection; any other failure
+             was answered, usually by an error of a user store or of the request itself, which the server names. -->
+        @if (table().errorDetails()?.unreachable) {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theRequestFailedCheckThe"
+            >The request failed. Check the connection to the privacyIDEA server and try again.</p
+          >
+        } @else if (table().errorDetails()?.message; as message) {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theServerAnsweredWithMessage"
+            >The server answered with an error: {{ message }}</p
+          >
+        } @else {
+          <p
+            class="table-state-hint"
+            i18n="@@common.theServerAnsweredWithAnError"
+            >The server answered with an error.</p
+          >
+        }
         <div class="table-state-actions">
           <button
             (click)="table().retry()"
@@ -91,8 +107,8 @@
             <mat-icon>refresh</mat-icon>
             <span i18n="@@common.tryAgain">Try Again</span>
           </button>
-          <!-- Where the request carries the filter, retrying alone repeats whatever failed and the
-             filter itself is unreachable, since the state panel replaces the filter row. -->
+          <!-- A filter may have caused the failure, which retrying alone repeats. Where this panel replaces the filter
+               row, this button is the only way to reset it. -->
           @if (table().canResetFilter && table().isFiltered()) {
             <button
               (click)="table().resetFilter()"
@@ -103,6 +119,24 @@
             </button>
           }
         </div>
+      }
+      @case ("rejected") {
+        <!-- The server's reason stands under the filter input, the field it is about. -->
+        <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.rejected }" />
+        <p
+          class="table-state-hint"
+          i18n="@@common.correctTheFilterOrReset"
+          >Correct the filter or reset it to see entries.</p
+        >
+        @if (table().canResetFilter) {
+          <button
+            (click)="table().resetFilter()"
+            class="action-button-secondary button-width-m"
+            mat-stroked-button>
+            <mat-icon>filter_alt_off</mat-icon>
+            <span i18n="@@common.resetFilter">Reset Filter</span>
+          </button>
+        }
       }
       @case ("cancelled") {
         <ng-container *ngTemplateOutlet="stateHeading; context: { $implicit: headings.cancelled }" />

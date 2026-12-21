@@ -17,8 +17,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { computed, linkedSignal, Signal, WritableSignal } from "@angular/core";
+import { LoadErrorDetails, loadErrorDetails } from "@utils/load-error.utils";
 
-export type TableStatus = "denied" | "loading" | "cancelled" | "error" | "empty" | "filtered" | "ready";
+export type TableStatus = "denied" | "loading" | "cancelled" | "error" | "rejected" | "empty" | "filtered" | "ready";
 
 export interface TableStateResource {
   hasValue(): boolean;
@@ -31,6 +32,9 @@ export interface TableStateOptions {
   readonly resource: TableStateResource;
   readonly count: () => number;
   readonly filterActive?: () => boolean;
+  // True where the request carries the filter, so that a failed request may be the filter's fault. A function where
+  // only a part of the filter is sent and the rest is applied in the browser: true while the sent part is not empty.
+  readonly filterInRequest?: boolean | (() => boolean);
   readonly allowed?: () => boolean;
   readonly resetFilter?: () => void;
   readonly cancel?: () => void;
@@ -75,13 +79,24 @@ export class TableState {
     computation: (sourceActive, previous) => sourceActive ?? previous?.value ?? false
   });
 
+  /**
+   * Whether the last load failed and no value has arrived since. The tables clear their rows on a failure, so the
+   * count frozen from before it no longer describes the rows on screen during the reload that follows.
+   */
+  private readonly failedSinceLastValue: Signal<boolean> = linkedSignal({
+    source: () => (this.options.resource.error() != null ? true : this.options.resource.hasValue() ? false : undefined),
+    computation: (failed, previous) => failed ?? previous?.value ?? false
+  });
+
   constructor(private readonly options: TableStateOptions) {
     this.status = computed(() => {
+      // Read unconditionally, like the snapshots below, so that it holds the failure once the reload clears the error.
+      this.failedSinceLastValue();
       if (this.options.allowed?.() === false) {
         return "denied";
       }
       if (this.options.resource.error() != null) {
-        return "error";
+        return this.failedWithFilter() && this.errorDetails()?.rejectsFilter ? "rejected" : "error";
       }
       // Both read unconditionally, not just when hasValue() is false: linkedSignal only snapshots a
       // value when it is actually read, so skipping this while hasValue() is true would leave it
@@ -96,11 +111,22 @@ export class TableState {
       }
       return filterActive ? "filtered" : "empty";
     });
-    this.rowStatus = computed(() => (this.status() === "ready" ? "filtered" : this.status()));
+    this.rowStatus = computed(() => {
+      const status = this.status();
+      // The table stays for the reload after a failure, but its rows are gone: the body speaks for the load.
+      if (this.failedSinceLastValue() && (status === "ready" || status === "filtered" || status === "empty")) {
+        return this.cancelled() ? "cancelled" : "loading";
+      }
+      return status === "ready" ? "filtered" : status;
+    });
     this.isFiltered = computed(() => this.options.filterActive?.() ?? false);
     this.showTable = computed(() => {
       const status = this.status();
-      if (status === "empty" || status === "denied" || status === "error" || status === "cancelled") {
+      // A failed request that carried a filter keeps the filter in reach, since the filter is its likeliest cause
+      if (status === "error" || status === "rejected") {
+        return this.failedWithFilter();
+      }
+      if (status === "empty" || status === "denied" || status === "cancelled") {
         return false;
       }
       // A table of placeholder rows is shaped like data, so ending the load on the empty panel
@@ -116,6 +142,32 @@ export class TableState {
    * request cannot clear it.
    */
   readonly isFiltered: Signal<boolean>;
+
+  /**
+   * What the server said about a filter it rejected, for the error of the filter input. Undefined unless the
+   * status is `rejected`.
+   */
+  readonly filterRejection: Signal<string | undefined> = computed(() =>
+    this.status() === "rejected"
+      ? (this.errorDetails()?.message ??
+        $localize`:@@common.theServerRejectedTheFilter:The server rejected the filter.`)
+      : undefined
+  );
+
+  private readonly failedWithFilter: Signal<boolean> = computed(
+    () => this.filterInRequest() && this.options.resource.error() != null && this.isFiltered()
+  );
+
+  private filterInRequest(): boolean {
+    const filterInRequest = this.options.filterInRequest;
+    return typeof filterInRequest === "function" ? filterInRequest() : filterInRequest === true;
+  }
+
+  /** What the failed request tells about its cause, for the error panel. Undefined while no request failed. */
+  readonly errorDetails: Signal<LoadErrorDetails | undefined> = computed(() => {
+    const error = this.options.resource.error();
+    return error == null ? undefined : loadErrorDetails(error);
+  });
 
   get canResetFilter(): boolean {
     return this.options.resetFilter !== undefined;

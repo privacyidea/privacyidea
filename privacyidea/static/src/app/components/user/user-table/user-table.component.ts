@@ -50,12 +50,13 @@ import { ContentService, ContentServiceInterface } from "@services/content/conte
 import { TableUtilsService, TableUtilsServiceInterface } from "@services/table-utils/table-utils.service";
 import { UserData, UserService, UserServiceInterface } from "@services/user/user.service";
 import { filterMatchTooltip, inlineFilterHint } from "@utils/filter-hint.utils";
+import { ErrorStateDirective } from "@components/shared/directives/error-state.directive";
 import { RefocusAfterReloadDirective } from "@components/shared/directives/refocus-after-reload.directive";
 
 import { NgClass } from "@angular/common";
 import { MatIconButton } from "@angular/material/button";
 import { MatIcon } from "@angular/material/icon";
-import { MatFormField, MatHint, MatInput, MatLabel } from "@angular/material/input";
+import { MatError, MatFormField, MatHint, MatInput, MatLabel } from "@angular/material/input";
 import { MatPaginator } from "@angular/material/paginator";
 import { Sort } from "@angular/material/sort";
 import { MatMenuModule } from "@angular/material/menu";
@@ -109,6 +110,7 @@ const userFilterOptions: FilterOption<UserData>[] = columnKeysMap.map(
 @Component({
   selector: "app-user-table",
   imports: [
+    ErrorStateDirective,
     TableActionsTriggerComponent,
     FilterByLabelPipe,
     SortByLabelPipe,
@@ -119,6 +121,7 @@ const userFilterOptions: FilterOption<UserData>[] = columnKeysMap.map(
     FilterAutocompleteDirective,
     MatCell,
     MatCellDef,
+    MatError,
     MatFormField,
     MatHint,
     MatLabel,
@@ -197,6 +200,7 @@ export class UserTableComponent implements OnDestroy {
   // Free-text-filtered users, computed once and shared by both the row list and the total count so the
   // full list is not filtered twice per change.
   private readonly filteredUsers = computed<UserData[] | undefined>(() => {
+    if (this.userService.usersResource.error()) return [];
     const userRes = this.userService.usersResource.hasValue() ? this.userService.usersResource.value() : undefined;
     if (!userRes) return undefined;
     return this.applyFreeText(userRes.result?.value ?? [], this.freeTextTerms());
@@ -213,6 +217,8 @@ export class UserTableComponent implements OnDestroy {
     resource: this.userService.usersResource,
     count: () => this.totalLength(),
     filterActive: () => !this.userService.activeFilter().isEmpty,
+    // Free-text terms are matched in the browser, only the keyword filters go into the request.
+    filterInRequest: () => Object.keys(this.userService.filterParams()).length > 0,
     allowed: () => this.authService.actionAllowed("userlist"),
     resetFilter: () => this.userService.clearFilter(),
     // Aborts the request in flight. The resource is shared, so this empties the user list app-wide

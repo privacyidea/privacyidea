@@ -96,7 +96,10 @@ export class ContainerTableActionsComponent extends TableActionsHost {
       width: "l",
       icon: "compare_arrows",
       visible: this.authService.actionAllowed("container_template_list"),
-      disabled: this.comparingContainers(),
+      // A list that failed to load has no rows to compare, but a comparison still open can be hidden.
+      disabled:
+        this.comparingContainers() ||
+        (!this.comparisonActive() && this.containerService.containerResource.error() != null),
       run: () => void this.toggleComparison()
     }
   ]);
@@ -161,7 +164,9 @@ export class ContainerTableActionsComponent extends TableActionsHost {
   private latestCompareRequest = 0;
 
   async compareDisplayedContainers(): Promise<void> {
-    const displayedContainers = this.containerService.containerResource.value()?.result?.value?.containers ?? [];
+    const resource = this.containerService.containerResource;
+    // A failed load has no value to read, and no rows to compare.
+    const displayedContainers = (resource.hasValue() ? resource.value() : undefined)?.result?.value?.containers ?? [];
     // A newer request wins, the result of an older one is dropped.
     const request = ++this.latestCompareRequest;
     if (displayedContainers.length === 0) {

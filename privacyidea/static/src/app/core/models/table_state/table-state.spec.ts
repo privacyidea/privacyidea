@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { HttpErrorResponse } from "@angular/common/http";
 import { signal } from "@angular/core";
 import { TableState, TableStateResource } from "./table-state";
 
@@ -202,5 +203,127 @@ describe("TableState", () => {
 
     expect(state.status()).toBe("cancelled");
     expect(state.showTable()).toBe(false);
+  });
+
+  describe("a failed request", () => {
+    const rejection = (code: number, message?: string) =>
+      new HttpErrorResponse({ status: 400, error: { result: { status: false, error: { code, message } } } });
+    const failedState = (
+      options: { filterInRequest?: boolean | (() => boolean); filterActive: boolean },
+      error: unknown
+    ): TableState => {
+      const resource = fakeResource();
+      const state = new TableState({
+        resource,
+        count: () => 0,
+        filterActive: () => options.filterActive,
+        filterInRequest: options.filterInRequest
+      });
+      resource.resolve();
+      resource.startReload();
+      resource.fail(error);
+      return state;
+    };
+
+    it("reads as rejected and keeps the table when the server refuses the filter the request carried", () => {
+      const state = failedState({ filterInRequest: true, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("rejected");
+      expect(state.showTable()).toBe(true);
+      expect(state.filterRejection()).toBe("Invalid realm");
+    });
+
+    it("names a generic reason for a refused filter when the server gives none", () => {
+      const state = failedState({ filterInRequest: true, filterActive: true }, rejection(904));
+
+      expect(state.filterRejection()).toBe("The server rejected the filter.");
+    });
+
+    it("keeps the table for any other error of a filtered request, without blaming the filter", () => {
+      const error = rejection(907, "User store unavailable");
+      const state = failedState({ filterInRequest: true, filterActive: true }, error);
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(true);
+      expect(state.filterRejection()).toBeUndefined();
+    });
+
+    it("gives way to the panel when no filter was set", () => {
+      const state = failedState({ filterInRequest: true, filterActive: false }, rejection(905, "Invalid parameter"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+    });
+
+    it("gives way to the panel where the request does not carry the filter", () => {
+      const state = failedState({ filterActive: true }, rejection(905, "Invalid parameter"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+    });
+
+    it("reads as rejected where the request carries the part of the filter that is set", () => {
+      const state = failedState({ filterInRequest: () => true, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("rejected");
+      expect(state.showTable()).toBe(true);
+    });
+
+    it("gives way to the panel where only the part of the filter applied in the browser is set", () => {
+      const state = failedState({ filterInRequest: () => false, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+      expect(state.filterRejection()).toBeUndefined();
+    });
+
+    describe("followed by a reload", () => {
+      const reloadAfterFailure = () => {
+        const resource = fakeResource();
+        const count = signal(50);
+        const cancel = jest.fn();
+        const state = new TableState({
+          resource,
+          count: () => count(),
+          filterActive: () => true,
+          filterInRequest: true,
+          cancel
+        });
+        resource.resolve();
+        expect(state.status()).toBe("ready");
+        resource.startReload();
+        resource.fail(rejection(905, "Invalid realm"));
+        count.set(0);
+        expect(state.status()).toBe("rejected");
+        resource.startReload();
+        return { resource, count, state };
+      };
+
+      it("keeps the table and loads in its body, whose rows the failure cleared", () => {
+        const { state } = reloadAfterFailure();
+
+        expect(state.rowStatus()).toBe("loading");
+        expect(state.showTable()).toBe(true);
+      });
+
+      it("reads as cancelled in the body when that reload is cancelled", () => {
+        const { state } = reloadAfterFailure();
+
+        state.cancel();
+
+        expect(state.rowStatus()).toBe("cancelled");
+        expect(state.showTable()).toBe(true);
+      });
+
+      it("shows the rows once they arrive", () => {
+        const { resource, count, state } = reloadAfterFailure();
+
+        count.set(3);
+        resource.resolve();
+
+        expect(state.status()).toBe("ready");
+        expect(state.rowStatus()).toBe("filtered");
+      });
+    });
   });
 });

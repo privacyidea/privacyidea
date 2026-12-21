@@ -64,6 +64,7 @@ export class MockMachineService implements MachineServiceInterface {
 
   filterFromInput = jest.fn();
   handleFilterInput = jest.fn();
+  holdFilterInput = jest.fn();
   applyFilterInput = jest.fn();
   setFilter = jest.fn().mockImplementation((filter: FilterValue) => {
     this.activeFilter.set(filter);

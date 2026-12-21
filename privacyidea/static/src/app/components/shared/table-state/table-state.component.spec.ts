@@ -16,6 +16,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
+import { HttpErrorResponse } from "@angular/common/http";
 import { Component, signal, WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { TableState } from "@core/models/table_state/table-state";
@@ -161,7 +162,59 @@ describe("TableStateComponent", () => {
     expect(buttonLabelled("Try Again")).toBeUndefined();
   });
 
+  it("says in the table body that the filter was rejected and offers to reset it", () => {
+    error.set(
+      new HttpErrorResponse({
+        status: 400,
+        error: { result: { status: false, error: { code: 905, message: "Invalid realm" } } }
+      })
+    );
+    filterActive.set(true);
+    const state = new TableState({
+      resource: { hasValue: () => false, error: () => error(), isLoading: () => false, reload: jest.fn() },
+      count: () => 0,
+      filterActive: () => filterActive(),
+      filterInRequest: true,
+      resetFilter: jest.fn()
+    });
+    render(state);
+
+    expect(state.status()).toBe("rejected");
+    expect(text()).toContain("The filter was rejected");
+    expect(buttonLabelled("Reset Filter")).toBeDefined();
+  });
+
   describe("when the request failed", () => {
+    const connectionHint = "Check the connection to the privacyIDEA server";
+
+    it("points at the connection when the privacyIDEA server gave no answer", () => {
+      error.set(new HttpErrorResponse({ status: 0 }));
+      render(buildState());
+
+      expect(text()).toContain(connectionHint);
+    });
+
+    it("names the error the server answered with instead of the connection", () => {
+      error.set(
+        new HttpErrorResponse({
+          status: 400,
+          error: { result: { status: false, error: { code: 907, message: "The user store is not available" } } }
+        })
+      );
+      render(buildState());
+
+      expect(text()).toContain("The server answered with an error: The user store is not available");
+      expect(text()).not.toContain(connectionHint);
+    });
+
+    it("says that the server answered with an error when the error names no cause", () => {
+      error.set(new HttpErrorResponse({ status: 500, error: "Internal Server Error" }));
+      render(buildState());
+
+      expect(text()).toContain("The server answered with an error.");
+      expect(text()).not.toContain(connectionHint);
+    });
+
     it("offers a retry", () => {
       error.set(new Error("boom"));
       const state = buildState();

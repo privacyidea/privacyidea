@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { computed, Signal, signal, WritableSignal } from "@angular/core";
+import { computed, linkedSignal, Signal, signal, WritableSignal } from "@angular/core";
 import { Sort } from "@angular/material/sort";
 import { PiResponse } from "@app/app.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
@@ -65,7 +65,8 @@ export class MockContainerService implements ContainerServiceInterface {
   readonly sort = signal<Sort>({ active: "serial", direction: "asc" });
   readonly activeFilter = signal<FilterValue>(new FilterValue());
   filterDebouncer = new Debouncer(this.activeFilter);
-  readonly filterDraft = this.activeFilter;
+  // Follows the applied filter; a spec sets it on its own to simulate typed input that is not applied yet
+  readonly filterDraft = linkedSignal(() => this.activeFilter());
   readonly filterParams = signal<Record<string, string>>({});
   pageSize = signal<number>(10);
   pageIndex = signal<number>(0);
@@ -157,6 +158,7 @@ export class MockContainerService implements ContainerServiceInterface {
   containerBelongsToUser = jest.fn().mockReturnValue(false);
   filterFromInput = jest.fn();
   handleFilterInput = jest.fn();
+  holdFilterInput = jest.fn();
   applyFilterInput = jest.fn();
   setFilter = jest.fn().mockImplementation((filter: FilterValue) => {
     this.activeFilter.set(filter);

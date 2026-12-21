@@ -19,7 +19,7 @@
 import { WritableSignal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
-import { provideHttpClient } from "@angular/common/http";
+import { HttpErrorResponse, provideHttpClient } from "@angular/common/http";
 import { ActivatedRoute } from "@angular/router";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { FilterValue } from "@core/models/filter_value/filter_value";
@@ -39,7 +39,7 @@ import {
 } from "@testing/mock-services";
 import { MockAuthService } from "@testing/mock-services/mock-auth-service";
 import { MockResolverService } from "@testing/mock-services/mock-resolver-service";
-import { MockPiResponse } from "@testing/mock-services/mock-utils";
+import { failResourceLoad, MockHttpResourceRef, MockPiResponse } from "@testing/mock-services/mock-utils";
 import { expectsTableStateGating } from "@testing/table-state-gating";
 import { of } from "rxjs";
 import { UserTableComponent } from "./user-table.component";
@@ -259,6 +259,34 @@ describe("UserTableComponent", () => {
       fixture.detectChanges();
 
       expect(mockUserService.presetFilter()).toBe(filter);
+    });
+  });
+
+  describe("when the request fails while a filter is set", () => {
+    const failWith = (filter: string, sentParams: Record<string, string>) => {
+      const authService = TestBed.inject(AuthService) as unknown as MockAuthService;
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["userlist"] });
+      mockUserService.activeFilter.set(new FilterValue({ value: filter }));
+      mockUserService.filterParams.set(sentParams);
+      const response = { result: { status: false, error: { code: 907, message: "The user store is not available" } } };
+      failResourceLoad(
+        mockUserService.usersResource as MockHttpResourceRef<unknown>,
+        new HttpErrorResponse({ status: 400, error: response }) as unknown as Error
+      );
+    };
+
+    it("shows the panel when only a free-text term is set, which the request did not carry", () => {
+      failWith("alice", {});
+
+      expect(component.tableState.status()).toBe("error");
+      expect(component.tableState.showTable()).toBe(false);
+    });
+
+    it("keeps the table when a keyword filter that the request carried is set", () => {
+      failWith("alice resolver: ldap", { resolver: "ldap" });
+
+      expect(component.tableState.status()).toBe("error");
+      expect(component.tableState.showTable()).toBe(true);
     });
   });
 
