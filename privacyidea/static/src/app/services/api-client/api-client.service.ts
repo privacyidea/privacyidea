@@ -62,11 +62,6 @@ export interface IssuedApiKey {
   apiKey: string;
 }
 
-/** The code of the backend's PolicyError, a request the admin's policies do not allow */
-export const POLICY_ERROR_CODE = 303;
-/** The code of the backend's ParameterError, a request the backend understood but rejects as invalid */
-export const PARAMETER_ERROR_CODE = 905;
-
 /** A failed listing of remembered devices, after the service has notified the user of it */
 export class RememberedDevicesLoadError extends LoadError {}
 

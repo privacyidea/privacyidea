@@ -107,8 +107,8 @@
             <mat-icon>refresh</mat-icon>
             <span i18n="@@common.tryAgain">Try Again</span>
           </button>
-          <!-- Where the request carries the filter, retrying alone repeats whatever failed and the
-             filter itself is unreachable, since the state panel replaces the filter row. -->
+          <!-- A filter may have caused the failure, which retrying alone repeats. Where this panel replaces the filter
+               row, this button is the only way to reset it. -->
           @if (table().canResetFilter && table().isFiltered()) {
             <button
               (click)="table().resetFilter()"
