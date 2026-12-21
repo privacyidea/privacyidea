@@ -33,6 +33,7 @@ import { NotificationService } from "@services/notification/notification.service
 import { RealmService } from "@services/realm/realm.service";
 import { TableUtilsService } from "@services/table-utils/table-utils.service";
 
+import { ContainerTableActionsComponent } from "@components/container/container-table/container-table-actions/container-table-actions.component";
 import { ContainerTableComponent } from "@components/container/container-table/container-table.component";
 import { FilterValue } from "@core/models/filter_value/filter_value";
 import { TokenService } from "@services/token/token.service";
@@ -372,6 +373,29 @@ describe("ContainerTableComponent (Jest)", () => {
         expect(component.comparisonByContainerSerial()["C-1"]).toBeDefined();
         expect(containerService.compareContainersWithTemplates).not.toHaveBeenCalled();
         expect(fixture.nativeElement.querySelector("th.mat-column-differences")).not.toBeNull();
+      });
+
+      it("ends the comparison without an error when the filtered list fails to load", async () => {
+        compareFirst();
+        const actions: ContainerTableActionsComponent = fixture.debugElement.query(
+          By.directive(ContainerTableActionsComponent)
+        ).componentInstance;
+        const compare = jest.spyOn(actions, "compareDisplayedContainers");
+
+        containerService.activeFilter.set(new FilterValue({ value: "realm: nosuchrealm" }));
+        const response = { result: { status: false, error: { code: 905, message: "Unknown realm nosuchrealm" } } };
+        failResourceLoad(
+          containerService.containerResource,
+          new HttpErrorResponse({ status: 400, error: response }) as unknown as Error
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(compare).toHaveBeenCalledTimes(1);
+        await expect(compare.mock.results[0].value).resolves.toBeUndefined();
+        expect(actions.comparingContainers()).toBe(false);
+        expect(containerService.compareContainersWithTemplates).not.toHaveBeenCalled();
+        expect(component.comparisonByContainerSerial()).toEqual({});
       });
     });
   });

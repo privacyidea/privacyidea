@@ -125,6 +125,16 @@ describe("ContainerTableActionsComponent", () => {
       expect(compareAction()?.disabled).toBe(false);
     });
 
+    it("disables Compare while the container list failed to load, but keeps Hide comparison enabled", () => {
+      containerService.containerResource.error.set(new HttpErrorResponse({ status: 400 }) as unknown as Error);
+      fixture.detectChanges();
+      expect(compareAction()?.disabled).toBe(true);
+
+      fixture.componentRef.setInput("comparisonActive", true);
+      fixture.detectChanges();
+      expect(compareAction()?.disabled).toBe(false);
+    });
+
     it("emits the comparison results of all containers on the page", async () => {
       const selected = [
         { serial: "CONT-1", template: "baseline" },
