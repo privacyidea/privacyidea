@@ -68,7 +68,7 @@
           [repeatPinControl]="repeatPinForm" />
       }
 
-      @if (authService.actionAllowed("container_list")) {
+      @if (authService.actionAllowed("container_add_token")) {
         <h4 i18n="@@token.addTokenContainer">Add Token to a Container</h4>
         <mat-form-field class="input-width-l">
           <app-clearable-input

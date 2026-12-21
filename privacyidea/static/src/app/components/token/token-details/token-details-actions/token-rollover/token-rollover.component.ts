@@ -29,6 +29,7 @@ import { TokenEnrollmentSuccessComponent } from "@components/token/token-enrollm
 import { DialogAction } from "@models/dialog";
 import { DialogService, DialogServiceInterface } from "@services/dialog/dialog.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { SystemService, SystemServiceInterface } from "@services/system/system.service";
 import { TokenDetails, TokenService, TokenServiceInterface } from "@services/token/token.service";
 import { UserService, UserServiceInterface } from "@services/user/user.service";
 import { Observable, lastValueFrom } from "rxjs";
@@ -51,6 +52,7 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
   protected readonly notificationService: NotificationServiceInterface = inject(NotificationService);
   protected readonly dialogService: DialogServiceInterface = inject(DialogService);
   protected readonly userService: UserServiceInterface = inject(UserService);
+  private readonly systemService: SystemServiceInterface = inject(SystemService);
 
   token: WritableSignal<TokenEnrollmentData | null> = signal(null);
   title = computed(() => $localize`:@@token.rolloverToken:Rollover Token ${this.token()?.serial || ""}:SERIAL:`);
@@ -76,6 +78,8 @@ export class TokenRolloverComponent extends AbstractDialogComponent<
 
   constructor() {
     super();
+    // The enrollment form of the token's type reads its defaults from the system config.
+    this.systemService.useSystemConfigWhile(signal(true));
     const mapperObject = getTokenApiPayloadMapper(this.data.token.tokentype);
     if (!mapperObject) {
       return;

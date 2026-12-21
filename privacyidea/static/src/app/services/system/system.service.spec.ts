@@ -193,6 +193,23 @@ describe("SystemService", () => {
 
       httpMock.expectOne((r) => r.url === "/system/").flush(MockPiResponse.fromValue({}));
     });
+
+    it("loads outside its routes only while a form needs it, and without the RADIUS servers or CA connectors", () => {
+      authService.authData.set({
+        ...MockAuthService.MOCK_AUTH_DATA,
+        rights: ["configread", "enrollRADIUS", "enrollCERTIFICATE"]
+      });
+      const needed = signal(false);
+      TestBed.runInInjectionContext(() => service.useSystemConfigWhile(needed));
+      TestBed.tick();
+      expect(httpMock.match((r) => r.url.startsWith("/system/"))).toEqual([]);
+
+      needed.set(true);
+      TestBed.tick();
+      const requests = httpMock.match((r) => r.url.startsWith("/system/"));
+      expect(requests.map((r) => r.request.url)).toEqual(["/system/"]);
+      requests.forEach((r) => r.flush(MockPiResponse.fromValue({})));
+    });
   });
 
   describe("nodesResource", () => {

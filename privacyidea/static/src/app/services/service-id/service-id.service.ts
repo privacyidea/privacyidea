@@ -23,6 +23,7 @@ import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
 import { ContentService, ContentServiceInterface } from "@services/content/content.service";
 import { NotificationService, NotificationServiceInterface } from "@services/notification/notification.service";
+import { NeedRegistry } from "@utils/need-registry.utils";
 import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 import { lastValueFrom } from "rxjs";
 
@@ -44,6 +45,7 @@ export interface ServiceIdServiceInterface {
   serviceIds: WritableSignal<ServiceId[]>;
   readonly canListServiceIds: Signal<boolean>;
   readonly serviceIdsUnavailableReason: Signal<string | null>;
+  useServiceIdsWhile(needed: Signal<boolean>): void;
 
   postServiceId(serviceId: ServiceId): Promise<void>;
 
@@ -66,11 +68,25 @@ export class ServiceIdService implements ServiceIdServiceInterface {
       : $localize`:@@serviceId.unavailableNeedsListRight:Application specific password tokens cannot be enrolled: selecting the service ID needs the serviceid_list right.`
   );
 
+  // The application specific password forms on screen, each with whether it needs the service IDs right now.
+  private readonly formNeedsServiceIds = new NeedRegistry();
+
+  /**
+   * Loads the service IDs while `needed` is true, until the calling component is destroyed. The enrollment form of the
+   * application specific password token calls it from its injection context, wherever it shows: enrollment, wizard,
+   * container templates and the rollover dialog.
+   *
+   * @param needed Whether the form currently needs the service IDs.
+   */
+  useServiceIdsWhile(needed: Signal<boolean>): void {
+    this.formNeedsServiceIds.register(needed);
+  }
+
   serviceIdResource = httpResource<PiResponse<ServiceIds>>(() => {
-    // On the enrollment pages only the application specific password token uses the list.
+    // Outside the service ID page only the application specific password form uses the list.
     const onPageUsingTheList =
       this.contentService.onExternalServiceIds() ||
-      (this.contentService.onTokenEnrollmentLikely() && this.authService.actionAllowed("enrollAPPLSPEC"));
+      (this.formNeedsServiceIds.anyNeeded() && this.authService.actionAllowed("enrollAPPLSPEC"));
     if (!onPageUsingTheList || !this.canListServiceIds()) {
       return undefined;
     }

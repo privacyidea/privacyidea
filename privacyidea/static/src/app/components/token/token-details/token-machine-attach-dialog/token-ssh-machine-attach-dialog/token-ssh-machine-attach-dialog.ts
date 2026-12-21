@@ -77,6 +77,8 @@ export class TokenSshMachineAssignDialogComponent extends AbstractDialogComponen
   };
   constructor() {
     super();
+    this.userService.useUserListWhile(signal(true));
+    this.machineService.useMachinesWhile(signal(true));
     effect(() => {
       const value = this.selectedMachineValue();
       this.activeFilter.set(

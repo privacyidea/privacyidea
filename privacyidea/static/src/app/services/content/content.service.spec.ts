@@ -305,7 +305,7 @@ describe("ContentService", () => {
     expect(service.onTokenEnrollmentLikely()).toBe(true);
 
     emitNav(ROUTE_PATHS.TOKENS_DETAILS + "/SER1");
-    expect(service.onTokenEnrollmentLikely()).toBe(true);
+    expect(service.onTokenEnrollmentLikely()).toBe(false);
 
     emitNav(ROUTE_PATHS.CONTAINERS_TEMPLATES);
     expect(service.onTokenEnrollmentLikely()).toBe(true);

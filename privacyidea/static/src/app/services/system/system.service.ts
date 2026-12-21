@@ -26,6 +26,7 @@ import { Observable } from "rxjs";
 
 import { environment } from "@env/environment";
 import { CaConnectors } from "@services/ca-connector/ca-connector.service";
+import { NeedRegistry } from "@utils/need-registry.utils";
 import { reloadOnNavigation } from "@utils/reload-on-navigation.utils";
 
 export interface NodeInfo {
@@ -132,6 +133,7 @@ export interface SystemServiceInterface {
   nodes: Signal<NodeInfo[]>;
   radiusServers: Signal<string[]>;
   canListRadiusServers: Signal<boolean>;
+  useSystemConfigWhile(needed: Signal<boolean>): void;
 
   saveSystemConfig(config: Record<string, unknown>): Observable<PiResponse<Record<string, "insert" | "update">>>;
 
@@ -163,8 +165,22 @@ export class SystemService implements SystemServiceInterface {
     );
   });
 
+  // The forms outside the routes above that need the system config, such as the rollover dialog, each with whether it
+  // needs it right now.
+  private readonly formNeedsSystemConfig = new NeedRegistry();
+
+  /**
+   * Loads the system config while `needed` is true, until the calling component is destroyed. A form outside the
+   * enrollment and configuration routes calls it from its injection context.
+   *
+   * @param needed Whether the form currently needs the system config.
+   */
+  useSystemConfigWhile(needed: Signal<boolean>): void {
+    this.formNeedsSystemConfig.register(needed);
+  }
+
   systemConfigResource = httpResource<SystemConfigResponse>(() => {
-    if (!this.onAllowedRoutes()) {
+    if (!this.onAllowedRoutes() && !this.formNeedsSystemConfig.anyNeeded()) {
       return undefined;
     }
     // /system/ requires configread from admins only; users always pass.

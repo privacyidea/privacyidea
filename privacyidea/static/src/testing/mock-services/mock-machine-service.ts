@@ -59,6 +59,7 @@ export class MockMachineService implements MachineServiceInterface {
   sort = signal<Sort>({ active: "", direction: "" });
   pageIndex = signal(0);
   machinesResource = new MockHttpResourceRef(MockPiResponse.fromValue<Machines>([]));
+  useMachinesWhile = jest.fn();
   tokenApplicationResource = new MockHttpResourceRef(MockPiResponse.fromValue([]));
 
   filterFromInput = jest.fn();

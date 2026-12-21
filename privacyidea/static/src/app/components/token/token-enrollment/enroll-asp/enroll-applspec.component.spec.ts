@@ -60,6 +60,11 @@ describe("EnrollAspComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("needs the service IDs while it is shown", () => {
+    expect(serviceIdService.useServiceIdsWhile).toHaveBeenCalledTimes(1);
+    expect(serviceIdService.useServiceIdsWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("should offer the configured service IDs in a select when they can be listed", () => {
     serviceIdService.serviceIds.set([
       { servicename: "mail", description: "" },

@@ -91,6 +91,12 @@ describe("TokenRolloverComponent", () => {
     expect(component).toBeDefined();
   });
 
+  it("needs the system config while it is open", () => {
+    const systemService = TestBed.inject(SystemService) as unknown as MockSystemService;
+    expect(systemService.useSystemConfigWhile).toHaveBeenCalledTimes(1);
+    expect(systemService.useSystemConfigWhile.mock.calls[0][0]()).toBe(true);
+  });
+
   it("should include the token serial in the dialog title", () => {
     component.token.set({ type: "hotp", serial: "ABC123" });
     expect(component.title()).toBe("Rollover Token ABC123");

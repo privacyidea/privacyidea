@@ -86,6 +86,7 @@ export class UserAssignmentComponent {
   );
 
   constructor() {
+    this.userService.useUserListWhile(signal(true));
     // A type that does not offer "Only add to the realm" must not keep it from another type: it would keep the user
     // field disabled and send the flag along.
     effect(() => {

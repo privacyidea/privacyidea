@@ -18,6 +18,7 @@
  **/
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ROUTE_PATHS } from "@app/route_paths";
 import { environment } from "@env/environment";
@@ -59,6 +60,9 @@ describe("ServiceIdService", () => {
   afterEach(() => {
     httpMock.verify();
   });
+
+  // What the application specific password form does once it is on screen.
+  const showApplspecForm = (): void => TestBed.runInInjectionContext(() => service.useServiceIdsWhile(signal(true)));
 
   it("should be created", () => {
     expect(service).toBeTruthy();
@@ -143,13 +147,12 @@ describe("ServiceIdService", () => {
     await testLoadResource();
 
     contentService.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
-    contentService.onTokenEnrollmentLikely.set(true);
+    showApplspecForm();
     await testLoadResource();
   });
 
   it("Should handle http error of serviceIdResource", async () => {
-    contentService.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
-    contentService.onTokenEnrollmentLikely.set(true);
+    showApplspecForm();
 
     TestBed.tick();
     const req = httpMock.expectOne(`${environment.proxyUrl}/serviceid/`);
@@ -219,8 +222,7 @@ describe("ServiceIdService", () => {
       role: "user",
       rights: ["serviceid_list", "enrollAPPLSPEC"]
     });
-    contentService.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
-    contentService.onTokenEnrollmentLikely.set(true);
+    showApplspecForm();
     TestBed.tick();
 
     httpMock.expectOne(`${environment.proxyUrl}/serviceid/`);
@@ -235,11 +237,18 @@ describe("ServiceIdService", () => {
     expect(service.serviceIds()).toEqual([]);
   });
 
-  // Only the application specific password token type uses the list during enrollment.
-  it("serviceIdResource should not request the service IDs on enrollment without enrollAPPLSPEC", () => {
-    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["serviceid_list"] });
+  it("serviceIdResource should not request the service IDs on enrollment without the applspec form", () => {
     contentService.routeUrl.set(ROUTE_PATHS.TOKENS_ENROLLMENT);
     contentService.onTokenEnrollmentLikely.set(true);
+    TestBed.tick();
+
+    httpMock.expectNone(`${environment.proxyUrl}/serviceid/`);
+  });
+
+  // Only the application specific password token type uses the list during enrollment.
+  it("serviceIdResource should not request the service IDs for the form without enrollAPPLSPEC", () => {
+    authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["serviceid_list"] });
+    showApplspecForm();
     TestBed.tick();
 
     httpMock.expectNone(`${environment.proxyUrl}/serviceid/`);
