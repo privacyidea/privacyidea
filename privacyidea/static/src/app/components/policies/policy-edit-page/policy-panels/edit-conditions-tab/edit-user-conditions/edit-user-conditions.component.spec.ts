@@ -17,13 +17,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 
-import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatCheckbox } from "@angular/material/checkbox";
 import { By } from "@angular/platform-browser";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { RealmService } from "@services/realm/realm.service";
 import { ResolverService } from "@services/resolver/resolver.service";
+import { AXE_TIMEOUT, axe } from "@testing/axe";
 import { MockRealmService } from "@testing/mock-services";
 import { MockResolverService } from "@testing/mock-services/mock-resolver-service";
 import { EditUserConditionsComponent } from "./edit-user-conditions.component";
@@ -139,24 +140,18 @@ describe("EditUserConditionsComponent", () => {
       expect(spy).toHaveBeenCalledWith({ resolver: [] });
     });
 
-    it("should enable the checkbox and explain the option while resolvers are selected", () => {
+    it("should enable the checkbox while resolvers are selected", () => {
       setPolicy(["resolver1"], true);
       expect(checkbox().checked).toBe(true);
       expect(checkbox().disabled).toBe(false);
-      expect(checkbox().getAttribute("aria-describedby")).toContain("check-all-resolvers-description");
-      expect(description().classList).toContain("checkbox-hint");
-      expect(description().textContent!.trim()).toBe(
-        "Also match users who are contained in one of the selected resolvers, " +
-          "but were found in another resolver of the realm."
-      );
+      expect(checkbox().getAttribute("aria-describedby")).toBeFalsy();
+      expect(description()).toBeNull();
     });
 
     it("should disable the unchecked checkbox without resolvers", () => {
       setPolicy([], false);
       expect(checkbox().checked).toBe(false);
       expect(checkbox().disabled).toBe(true);
-      expect(description().classList).toContain("checkbox-hint");
-      expect(description().textContent!.trim()).toBe("Select a resolver to use this option.");
     });
 
     it("should warn and let the option be cleared while it is set without resolvers", () => {
@@ -167,6 +162,22 @@ describe("EditUserConditionsComponent", () => {
       expect(description().textContent!.trim()).toBe(
         "Without a resolver, a policy with this option matches no user. Select a resolver or clear this option."
       );
+    });
+
+    it("shows only the error below the check-all checkbox", () => {
+      setPolicy(["resolver1"], false);
+      expect(description()).toBeNull();
+      expect(checkbox().getAttribute("aria-describedby")).toBeFalsy();
+
+      setPolicy([], false);
+      expect(description()).toBeNull();
+      expect(checkbox().getAttribute("aria-describedby")).toBeFalsy();
+
+      setPolicy([], true);
+      expect(description().textContent!.trim()).toBe(
+        "Without a resolver, a policy with this option matches no user. Select a resolver or clear this option."
+      );
+      expect(checkbox().getAttribute("aria-describedby")).toBe("check-all-resolvers-description");
     });
   });
 
@@ -244,9 +255,63 @@ describe("EditUserConditionsComponent", () => {
     });
   });
 
-  it("passes the axe accessibility checks", async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(await axe(fixture.nativeElement)).toHaveNoViolations();
-  }, AXE_TIMEOUT);
+  describe("info hints", () => {
+    const hintTexts = (): string[] =>
+      fixture.debugElement.queryAll(By.directive(InfoHintComponent)).map((hint) => hint.componentInstance.text());
+
+    it("explains realms, resolvers, the check-all option and the user name", () => {
+      expect(hintTexts()).toEqual([
+        expect.stringContaining("The realm of the request's user"),
+        expect.stringContaining("the one with the lowest priority number wins"),
+        expect.stringContaining("Also matches users who are contained in one of the selected resolvers"),
+        expect.stringContaining("The login name of the user of the request")
+      ]);
+    });
+
+    it("explains the check-all option in its info text, with and without a resolver", () => {
+      const expected =
+        "Also matches users who are contained in one of the selected resolvers, but were found in " +
+        "another resolver of the realm. Select a resolver to use this option. An empty user, like an " +
+        "action on a token without an owner, does not match a policy with this option. A request without " +
+        "any user, like the WebUI start page, does not check it.";
+      const checkAllText = () => hintTexts()[2];
+      expect(checkAllText()).toBe(expected);
+
+      fixture.componentRef.setInput("policy", { realm: ["realm1"], resolver: [], check_all_resolvers: false });
+      fixture.detectChanges();
+      expect(checkAllText()).toBe(expected);
+    });
+
+    it("explains the user name as a regular expression for the whole first login name", () => {
+      const text = chipList().componentInstance.infoText();
+      expect(text).toBe(
+        "The login name of the user of the request, never the administrator. privacyIDEA compares the " +
+        "first login name that the resolver returns, also if the user logs in with another one, like the " +
+        "email address. Each value is a regular expression that must match the whole name: corn.* " +
+        "matches cornelius, corn* does not. A value with a leading ! or - excludes exactly this name, " +
+        "without a regular expression."
+      );
+    });
+
+    it("places the check-all hint next to the checkbox", () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const wrapper = root.querySelector(".check-all-resolvers")!;
+      const checkbox = wrapper.querySelector("mat-checkbox")!;
+      const hint = wrapper.querySelector("app-info-hint")!;
+      expect(checkbox).not.toBeNull();
+      expect(hint).not.toBeNull();
+      expect(hint.parentElement).toBe(checkbox.parentElement);
+      expect(hint.parentElement!.classList).toContain("check-all-row");
+    });
+  });
+
+  it(
+    "passes the axe accessibility checks",
+    async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(await axe(fixture.nativeElement)).toHaveNoViolations();
+    },
+    AXE_TIMEOUT
+  );
 });

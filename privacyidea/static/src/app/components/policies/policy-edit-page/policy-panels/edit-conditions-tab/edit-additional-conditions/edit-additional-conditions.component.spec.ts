@@ -18,8 +18,10 @@
  **/
 
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatAutocompleteTrigger } from "@angular/material/autocomplete";
 import { MatSelect } from "@angular/material/select";
 import { By } from "@angular/platform-browser";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { DialogService } from "@services/dialog/dialog.service";
 import { AdditionalCondition, PolicyService, SectionOptionKey } from "@services/policies/policies.service";
 import { AXE_TIMEOUT, axe } from "@testing/axe";
@@ -27,6 +29,12 @@ import { MockDialogService } from "@testing/mock-services/mock-dialog-service";
 import { MockPolicyService } from "@testing/mock-services/mock-policies-service";
 import { MockMatDialogRef } from "@testing/mock-mat-dialog-ref";
 import { of } from "rxjs";
+import {
+  COMPARATOR_INFO,
+  GENERAL_COMPARATOR_INFO,
+  GENERAL_SECTION_INFO,
+  SECTION_INFO
+} from "../policy-condition-info-texts";
 import { EditAdditionalConditionsComponent } from "./edit-additional-conditions.component";
 
 describe("EditAdditionalConditionsComponent", () => {
@@ -41,7 +49,13 @@ describe("EditAdditionalConditionsComponent", () => {
     component.condition.update((condition) => ({ ...condition, ...values }));
 
   const fillRequiredFields = () =>
-    setCondition({ section: "token", comparator: "equals", handleMissingData: "condition_is_false", key: "serial" });
+    setCondition({
+      section: "token",
+      comparator: "equals",
+      handleMissingData: "condition_is_false",
+      key: "serial",
+      value: "live-check-value"
+    });
 
   const flush = async () => {
     fixture.detectChanges();
@@ -469,9 +483,16 @@ describe("EditAdditionalConditionsComponent", () => {
       expect(component.canSaveCondition()).toBe(true);
     });
 
-    it("is true when the value is empty", () => {
+    it("is false when the value is empty", () => {
       fillRequiredFields();
       setCondition({ value: "" });
+      expect(component.canSaveCondition()).toBe(false);
+      expect(kinds(component.conditionForm.value())).toEqual(["required"]);
+    });
+
+    it("is true when the value is only a space, as the server accepts it", () => {
+      fillRequiredFields();
+      setCondition({ value: " " });
       expect(component.canSaveCondition()).toBe(true);
     });
 
@@ -665,8 +686,196 @@ describe("EditAdditionalConditionsComponent", () => {
       saveButton().click();
 
       expect(spy).toHaveBeenCalledWith({
-        conditions: [mockCondition, ["token", "serial", "equals", "", true, "condition_is_false"]]
+        conditions: [mockCondition, ["token", "serial", "equals", "live-check-value", true, "condition_is_false"]]
       });
+    });
+
+    it("should show that the value is required once the empty value field is touched", async () => {
+      fillRequiredFields();
+      setCondition({ value: "" });
+      component.conditionForm.value().markAsTouched();
+      await flush();
+
+      const valueField = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")
+      ).find((candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Value")!;
+      expect(valueField.querySelector("mat-error")?.textContent).toContain("Value is required");
+    });
+  });
+
+  describe("info hints", () => {
+    const hints = () => fixture.debugElement.queryAll(By.directive(InfoHintComponent));
+    const hintOf = (label: string): InfoHintComponent => {
+      const field = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === label
+      );
+      expect(field).toBeTruthy();
+      return hints().find((hint) => field!.contains(hint.nativeElement))!.componentInstance;
+    };
+
+    beforeEach(async () => {
+      component.showAddConditionForm.set(true);
+      await flush();
+    });
+
+    it("shows one hint each for section, key, comparator, value and missing data", () => {
+      expect(hints()).toHaveLength(5);
+      for (const label of ["Section", "Key", "Comparator", "Value", "If Data Missing"]) {
+        expect(hintOf(label).text()).toBeTruthy();
+      }
+    });
+
+    it("shows the general section and comparator text without a selection", () => {
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("explains the section in general without pointing to the documentation", () => {
+      expect(hintOf("Section").text()).toBe(
+        "The kind of data that the condition reads. Not every request has this data. For example, a " +
+        "request that lists tokens has no single token."
+      );
+    });
+
+    it("follows the selected section", async () => {
+      setCondition({ section: "userinfo" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(SECTION_INFO["userinfo"]);
+
+      setCondition({ section: "Request Data" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(SECTION_INFO["Request Data"]);
+    });
+
+    it("explains the Request Data section without the token type", async () => {
+      setCondition({ section: "Request Data" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(
+        "A parameter as the client sent it. Changes by privacyIDEA, like the realm of a set_realm " +
+        "policy, are not visible. A client can send any value, so never use this section to grant a " +
+        "right."
+      );
+    });
+
+    it("explains how to compare numbers and yes-or-no values of a token", async () => {
+      setCondition({ section: "token" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(
+        "A value of the token of the request, like active or failcount. Compare numbers with Less than " +
+        "and Greater than. For yes-or-no values, yes is 1 and no is 0: active Less than 1 matches an " +
+        "inactive token."
+      );
+    });
+
+    it("follows the selected comparator and shares the text of a pair", async () => {
+      setCondition({ comparator: "matches" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["matches"]);
+
+      setCondition({ comparator: "!matches" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["matches"]);
+    });
+
+    it("says that a future date is not within the time span for both within-last comparators", async () => {
+      for (const comparator of ["!date_within_last", "date_within_last"] as const) {
+        setCondition({ comparator });
+        await flush();
+        expect(hintOf("Comparator").text()).toBe(COMPARATOR_INFO["!date_within_last"]);
+        expect(hintOf("Comparator").text()).toContain("Not within last is true");
+      }
+    });
+
+    it("explains string_contains without the other comparators", async () => {
+      setCondition({ comparator: "string_contains" });
+      await flush();
+      expect(hintOf("Comparator").text()).toBe(
+        "True if the value contains the text. Upper and lower case do not matter. If the value is not " +
+        "text, the request stops with an error."
+      );
+    });
+
+    it("spells out the time units for both within-last comparators", async () => {
+      for (const comparator of ["!date_within_last", "date_within_last"] as const) {
+        setCondition({ comparator });
+        await flush();
+        expect(hintOf("Comparator").text()).toBe(
+          "True if the date is in the time span before now, like 7d. The units are s (seconds), m " +
+          "(minutes), h (hours), d (days) and y (years). A date in the future is not in this time span, so " +
+          "Within last is false and Not within last is true."
+        );
+      }
+    });
+
+    it("explains the value without repeating that it is required", () => {
+      expect(hintOf("Value").text()).toBe("The text that the comparator compares with.");
+    });
+
+    it("falls back to the general text when the selection is cleared", async () => {
+      setCondition({ section: "token", comparator: "equals" });
+      await flush();
+      setCondition({ section: "", comparator: "" });
+      await flush();
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("shows the general text for a section or comparator it has no text for", async () => {
+      // Values the backend may send but the WebUI has no text for, so cast past the known keys.
+      setCondition({ section: "live-check-section" as never, comparator: "live-check-comparator" as never });
+      await flush();
+      expect(hintOf("Section").text()).toBe(GENERAL_SECTION_INFO);
+      expect(hintOf("Comparator").text()).toBe(GENERAL_COMPARATOR_INFO);
+    });
+
+    it("does not open a select when its hint is clicked", async () => {
+      const selects = fixture.debugElement.queryAll(By.directive(MatSelect));
+      expect(selects).toHaveLength(3);
+      for (const select of selects) {
+        const field = (select.nativeElement as HTMLElement).closest("mat-form-field")!;
+        field.querySelector<HTMLElement>("app-info-hint button")!.click();
+        await flush();
+        expect((select.componentInstance as MatSelect).panelOpen).toBe(false);
+      }
+    });
+
+    it("does not open the key suggestions or focus the key input when its hint is clicked", async () => {
+      const field = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Key"
+      )!;
+      const input = field.querySelector<HTMLInputElement>("input")!;
+      const trigger = fixture.debugElement
+        .queryAll(By.directive(MatAutocompleteTrigger))
+        .find((debugElement) => debugElement.nativeElement === input)!.injector.get(MatAutocompleteTrigger);
+
+      field.querySelector<HTMLElement>("app-info-hint button")!.click();
+      await flush();
+
+      expect(trigger.panelOpen).toBe(false);
+      expect(document.activeElement).not.toBe(input);
+    });
+
+    it("names the hint of a field after the field", () => {
+      const keyField = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("mat-form-field")).find(
+        (candidate) => candidate.querySelector("mat-label")?.textContent?.trim() === "Key"
+      )!;
+      expect(keyField.querySelector("app-info-hint button")!.getAttribute("aria-label")).toBe(
+        "More information: Key"
+      );
+    });
+
+    it("gives every hint button of the add form its own accessible name", () => {
+      const names = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("app-info-hint button")).map(
+        (button) => button.getAttribute("aria-label")
+      );
+      expect(names).toHaveLength(5);
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it("has no hint on the Active column header", async () => {
+      await flush();
+      const header = (fixture.nativeElement as HTMLElement).querySelector(".additional-condition-header")!;
+      expect(header.querySelector("app-info-hint")).toBeNull();
     });
   });
 });

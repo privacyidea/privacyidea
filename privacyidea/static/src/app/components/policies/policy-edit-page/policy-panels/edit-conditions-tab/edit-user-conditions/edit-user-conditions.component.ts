@@ -24,6 +24,7 @@ import { MatButtonModule } from "@angular/material/button";
 import { MatCheckboxModule } from "@angular/material/checkbox";
 import { MatIconModule } from "@angular/material/icon";
 import { ChipListInputComponent } from "@components/shared/chip-list-input/chip-list-input.component";
+import { InfoHintComponent } from "@components/shared/info-hint/info-hint.component";
 import { MultiSelectOnlyComponent } from "@components/shared/multi-select-only/multi-select-only.component";
 import { checkAllResolversWithoutResolver, PolicyDetail } from "@services/policies/policies.service";
 import { RealmService, RealmServiceInterface } from "@services/realm/realm.service";
@@ -38,7 +39,8 @@ import { ResolverService, ResolverServiceInterface } from "@services/resolver/re
     MatButtonModule,
     MultiSelectOnlyComponent,
     MatCheckboxModule,
-    ChipListInputComponent
+    ChipListInputComponent,
+    InfoHintComponent
   ],
   templateUrl: "./edit-user-conditions.component.html",
   styleUrl: "./edit-user-conditions.component.scss"
