@@ -122,7 +122,18 @@ interface FieldMeasurement {
 
 // The pages that show no labelled outlined field. On every other page a check that measures no field has lost track
 // of Material's markup (a renamed class) and would pass without checking anything.
-const PAGES_WITHOUT_LABELLED_FIELDS = new Set<string>(["dashboard", "subscription", "ui settings", "news"]);
+const PAGES_WITHOUT_LABELLED_FIELDS = new Set<string>([
+  "dashboard",
+  "subscription",
+  "ui settings",
+  "news",
+  // The self-service lists carry a heading where the administrator's lists have their filter field; the user's own
+  // details and the news show text only.
+  "self tokens",
+  "self containers",
+  "self user",
+  "self news"
+]);
 
 // A table page whose list is empty shows its empty state instead of the filter field, so it may have no field at all.
 async function showsList(page: Page, route: PageRoute): Promise<boolean> {
