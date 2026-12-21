@@ -36,8 +36,23 @@ const painted = (page: Page) =>
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   });
 
-// The box of the focused control once two frames in a row agree on it. A text field marks focus on its own box (its
-// underline or outline), so for an input that box is the control.
+// Closes the suggestions of the focused field with Escape, as the keyboard would; the field keeps its focus. The panel
+// is attached on focus, before its suggestions arrive and show it, so an attached panel is closed whether shown or not.
+async function closeSuggestions(page: Page): Promise<void> {
+  if (await page.locator(".mat-mdc-autocomplete-panel").count()) {
+    await page.keyboard.press("Escape");
+  }
+}
+
+// Moves the focus with Tab or Shift+Tab from a field without open suggestions. The panel follows its field in the
+// document, and until its suggestions arrive the field lets Tab through, so Tab would land in the panel.
+async function moveFocus(page: Page, key: "Tab" | "Shift+Tab"): Promise<void> {
+  await closeSuggestions(page);
+  await page.keyboard.press(key);
+}
+
+// The box of the focused control once two frames in a row agree on it. A form field marks the focus of its control on
+// its own box (its underline or outline), so for an input or a select inside one that box is the control.
 async function settledRect(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
   const measure = () =>
     page.evaluate(
@@ -45,7 +60,7 @@ async function settledRect(page: Page): Promise<{ x: number; y: number; width: n
         new Promise<{ x: number; y: number; width: number; height: number }>((done) =>
           requestAnimationFrame(() => {
             const e = document.activeElement as HTMLElement;
-            const field = e.matches("input, textarea") ? e.closest(".mat-mdc-text-field-wrapper") : null;
+            const field = e.matches("input, textarea, mat-select") ? e.closest(".mat-mdc-text-field-wrapper") : null;
             const r = (field ?? e).getBoundingClientRect();
             done({ x: r.left, y: r.top, width: r.width, height: r.height });
           })
@@ -75,7 +90,7 @@ export async function focusIndicatorMisses(page: Page, wanted = 40, maxStops = 1
 
   try {
     for (let i = 0; i < maxStops && checkedControls.size < wanted; i++) {
-      await page.keyboard.press("Tab");
+      await moveFocus(page, "Tab");
       const target = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement | null;
         if (!e || e === document.body || !e.matches(":focus-visible") || !e.closest(".admin-content")) {
@@ -95,6 +110,9 @@ export async function focusIndicatorMisses(page: Page, wanted = 40, maxStops = 1
         continue;
       }
       checkedControls.add(String(target.index));
+      // A field with suggestions opens their panel on focus. The panel hangs below the field, inside the clip, so it is
+      // closed before both captures: left in one of them, it would tell the two apart without any focus indicator.
+      await closeSuggestions(page);
       // The page may still be scrolling the control into view; the clip follows it once it stands still.
       const at = await settledRect(page);
       await painted(page);
@@ -105,6 +123,9 @@ export async function focusIndicatorMisses(page: Page, wanted = 40, maxStops = 1
         height: Math.min(at.height + 16, 400)
       };
       const focused = await page.screenshot({ clip, animations: "disabled" });
+      // blur() leaves a panel open, and an open panel covers the next controls and hides their focus: one that opened
+      // after the first close is closed here.
+      await closeSuggestions(page);
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       await painted(page);
       const plain = await page.screenshot({ clip, animations: "disabled" });
@@ -112,8 +133,8 @@ export async function focusIndicatorMisses(page: Page, wanted = 40, maxStops = 1
         invisible.push(target.name);
       }
       // Back on the same control, as the keyboard would have it.
-      await page.keyboard.press("Shift+Tab");
-      await page.keyboard.press("Tab");
+      await moveFocus(page, "Shift+Tab");
+      await moveFocus(page, "Tab");
     }
   } finally {
     await style.evaluate((node) => (node as Element).remove());

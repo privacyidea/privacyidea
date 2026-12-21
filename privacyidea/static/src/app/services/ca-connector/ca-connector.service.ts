@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import { inject, Injectable, linkedSignal, WritableSignal } from "@angular/core";
+import { effect, inject, Injectable, linkedSignal, WritableSignal } from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -86,6 +86,9 @@ export class CaConnectorService implements CaConnectorServiceInterface {
 
   constructor() {
     reloadOnNavigation(this.caConnectorResource);
+    effect(() => {
+      this.notificationService.handleResourceError(this.caConnectorResource.error(), "CA connectors");
+    });
   }
 
   caConnectors: WritableSignal<CaConnectors> = linkedSignal({

@@ -301,6 +301,7 @@ describe("MachineService resources and signals", () => {
   let machineService: MachineService;
   let authService: MockAuthService;
   let contentService: MockContentService;
+  let notificationService: MockNotificationService;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
@@ -314,6 +315,7 @@ describe("MachineService resources and signals", () => {
         { provide: ContentService, useClass: MockContentService },
         { provide: AuthService, useClass: MockAuthService },
         { provide: TokenService, useClass: MockTokenService },
+        { provide: NotificationService, useClass: MockNotificationService },
         MachineService
       ]
     });
@@ -323,6 +325,7 @@ describe("MachineService resources and signals", () => {
     machineService = TestBed.inject(MachineService);
     authService = TestBed.inject(AuthService) as unknown as MockAuthService;
     contentService = TestBed.inject(ContentService) as unknown as MockContentService;
+    notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -384,8 +387,13 @@ describe("MachineService resources and signals", () => {
         statusText: "Permission denied"
       });
       await Promise.resolve();
+      TestBed.tick();
 
       expect(machineService.machines()).toBeUndefined();
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 403 }),
+        "machines"
+      );
     });
 
     it("should reset to undefined when machinesResource errors after successful load", async () => {

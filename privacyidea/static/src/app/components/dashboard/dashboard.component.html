@@ -18,15 +18,6 @@
 -->
 
 <div class="dashboard-page">
-  @if (layoutService.editMode()) {
-    <p
-      class="dashboard-keyboard-hint"
-      [id]="keyboardHintId"
-      i18n="@@dashboard.keyboardHint">
-      Drag a widget by its header and resize it by its edges. With the keyboard, Tab to a widget, then press the arrow
-      keys to move it and Shift + arrow keys to resize it.
-    </p>
-  }
   <div class="dashboard-scroll-wrapper">
     <div
       class="dashboard-field-scroll"
@@ -99,4 +90,17 @@
       [class.dashboard-bottom-fade--hidden]="atBottom()"
       aria-hidden="true"></div>
   </div>
+  <!-- Below the field, so the widgets keep their place on screen when edit mode starts. -->
+  @if (layoutService.editMode()) {
+    <p class="dashboard-keyboard-hint">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <span
+        class="dashboard-keyboard-hint-text"
+        [id]="keyboardHintId"
+        i18n="@@dashboard.keyboardHint">
+        Drag a widget by its header and resize it by its edges. With the keyboard, Tab to a widget, then press the
+        arrow keys to move it and Shift + arrow keys to resize it.
+      </span>
+    </p>
+  }
 </div>

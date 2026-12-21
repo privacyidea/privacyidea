@@ -19,7 +19,7 @@
 
 import { test as base } from "@playwright/test";
 import { BASE_URL } from "./env";
-import { login, restoreSession } from "./session";
+import { login, restoreSession, useDefaultStatusColors } from "./session";
 
 export { expect } from "@playwright/test";
 
@@ -52,6 +52,7 @@ export const selfTest = base.extend<object, { selfSession: string }>({
     if (selfSession) {
       await restoreSession(context, selfSession);
     }
+    await useDefaultStatusColors(context);
     await use(context);
     await context.close();
   },

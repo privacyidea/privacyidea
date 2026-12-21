@@ -25,8 +25,9 @@ import { FilterValue } from "@core/models/filter_value/filter_value";
 import { ChallengesService } from "./challenges.service";
 import { AuthService } from "@services/auth/auth.service";
 import { TokenService } from "@services/token/token.service";
-import { MockAuthService, MockContentService, MockTokenService } from "@testing/mock-services";
+import { MockAuthService, MockContentService, MockNotificationService, MockTokenService } from "@testing/mock-services";
 import { ContentService } from "@services/content/content.service";
+import { NotificationService } from "@services/notification/notification.service";
 
 describe("ChallengesService", () => {
   let challengesService: ChallengesService;
@@ -39,7 +40,8 @@ describe("ChallengesService", () => {
         ChallengesService,
         { provide: AuthService, useClass: MockAuthService },
         { provide: TokenService, useClass: MockTokenService },
-        { provide: ContentService, useClass: MockContentService }
+        { provide: ContentService, useClass: MockContentService },
+        { provide: NotificationService, useClass: MockNotificationService }
       ]
     });
     challengesService = TestBed.inject(ChallengesService);
@@ -91,6 +93,23 @@ describe("ChallengesService", () => {
       TestBed.tick();
 
       httpMock.expectNone((r) => r.url.includes("challenges"));
+    });
+
+    it("reports a failed challenges request to the notification service", async () => {
+      authService.authData.set({ ...MockAuthService.MOCK_AUTH_DATA, rights: ["getchallenges"] });
+      TestBed.tick();
+
+      httpMock
+        .expectOne((r) => r.url.endsWith("challenges/"))
+        .flush({ result: { status: false, error: { message: "Forced" } } }, { status: 500, statusText: "Error" });
+      await Promise.resolve();
+      TestBed.tick();
+
+      const notificationService = TestBed.inject(NotificationService) as unknown as MockNotificationService;
+      expect(notificationService.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 500 }),
+        "challenges"
+      );
     });
   });
 });

@@ -261,8 +261,13 @@ describe("RadiusServerService", () => {
         statusText: "Permission denied"
       });
       await Promise.resolve();
+      TestBed.tick();
 
       expect(service.radiusServers()).toEqual([]);
+      expect(notificationServiceMock.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 403 }),
+        "RADIUS servers"
+      );
     });
 
     it("should not request the servers without radiusserver_read", () => {

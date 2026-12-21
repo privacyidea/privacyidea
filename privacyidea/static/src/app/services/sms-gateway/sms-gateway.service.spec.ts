@@ -151,8 +151,13 @@ describe("SmsGatewayService", () => {
         statusText: "Permission denied"
       });
       await Promise.resolve();
+      TestBed.tick();
 
       expect(service.smsGateways()).toEqual([]);
+      expect(notifyMock.handleResourceError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 403 }),
+        "SMS gateways"
+      );
 
       httpMock.expectOne((r) => r.url === "/smsgateway/providers");
     });

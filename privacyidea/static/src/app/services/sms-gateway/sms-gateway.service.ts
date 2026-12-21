@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, httpResource, HttpResourceRef } from "@angular/common/http";
-import { computed, inject, Injectable, Signal } from "@angular/core";
+import { computed, effect, inject, Injectable, Signal } from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -100,6 +100,9 @@ export class SmsGatewayService implements SmsGatewayServiceInterface {
 
   constructor() {
     reloadOnNavigation(this.smsGatewayResource);
+    effect(() => {
+      this.notificationService.handleResourceError(this.smsGatewayResource.error(), "SMS gateways");
+    });
   }
 
   readonly smsProvidersResource = httpResource<PiResponse<SmsProviders>>(() => {

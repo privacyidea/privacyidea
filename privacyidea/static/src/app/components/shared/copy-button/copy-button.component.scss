@@ -1,3 +1,9 @@
+:host {
+  // Holds the visually hidden "Copied" status in place: without it the absolute status takes its spot relative to the
+  // page, not to the table scroll region around the button, and widens the page at every zoom.
+  position: relative;
+}
+
 .copy-button {
   // Visibility hook: a parent can hide/reveal the copy button by setting --copy-button-opacity on an ancestor
   // (custom properties cross the component boundary). Defaults to fully visible.

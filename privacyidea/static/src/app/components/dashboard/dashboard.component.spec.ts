@@ -508,7 +508,7 @@ describe("DashboardComponent", () => {
 
     it("makes a widget a focusable, named group described by the keyboard hint in edit mode", () => {
       const tokens = cell("tokens-1");
-      const hint = fixture.nativeElement.querySelector(".dashboard-keyboard-hint") as HTMLElement;
+      const hint = fixture.nativeElement.querySelector(".dashboard-keyboard-hint-text") as HTMLElement;
 
       expect(tokens.getAttribute("tabindex")).toBe("0");
       expect(tokens.getAttribute("role")).toBe("group");
@@ -539,6 +539,25 @@ describe("DashboardComponent", () => {
 
       expect(widget("tokens-1")).toMatchObject({ x: 1, y: 1 });
       expect(lastAnnouncement()).toBe("Token Usage moved to column 2, row 2");
+    });
+
+    it("scrolls the moved widget into view, from its top when it is taller than the visible field", () => {
+      stubScroll(0, 300, 2000);
+      const tokens = cell("tokens-1");
+      const scrollIntoView = jest.fn();
+      tokens.scrollIntoView = scrollIntoView;
+
+      Object.defineProperty(tokens, "offsetHeight", { value: 200, configurable: true });
+      press(tokens, "ArrowDown");
+      TestBed.tick();
+
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+
+      Object.defineProperty(tokens, "offsetHeight", { value: 400, configurable: true });
+      press(tokens, "ArrowUp");
+      TestBed.tick();
+
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "start" });
     });
 
     it("moves past a widget in the way to the next free position", () => {

@@ -37,10 +37,21 @@
 }
 
 .dashboard-keyboard-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  padding: 12px 16px 8px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  padding: 10px 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
+
+  // The size of the text's line, so the icon's middle meets the text's.
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
 }
 
 .dashboard-scroll-wrapper {
@@ -48,6 +59,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  // Holds the bottom fade at the bottom of the field, above the keyboard hint that edit mode adds below it.
+  position: relative;
 }
 
 .dashboard-field-scroll {

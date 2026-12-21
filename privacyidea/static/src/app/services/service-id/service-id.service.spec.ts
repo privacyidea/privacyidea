@@ -162,9 +162,14 @@ describe("ServiceIdService", () => {
       statusText: "Permission denied"
     });
     await lastValueFrom(of({})); // Wait for async updates
+    TestBed.tick();
 
     expect(service.serviceIdResource.hasValue()).toEqual(false);
     expect(service.serviceIds()).toEqual([]);
+    expect(notifyMock.handleResourceError).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 403 }),
+      "service IDs"
+    );
   });
 
   it("should reset to empty array when serviceIdResource errors after successful load", async () => {

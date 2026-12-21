@@ -17,7 +17,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  **/
 import { HttpClient, HttpErrorResponse, httpResource, HttpResourceRef } from "@angular/common/http";
-import { inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
+import { effect, inject, Injectable, linkedSignal, Signal, WritableSignal } from "@angular/core";
 import { PiResponse } from "@app/app.component";
 import { environment } from "@env/environment";
 import { AuthService, AuthServiceInterface } from "@services/auth/auth.service";
@@ -74,6 +74,9 @@ export class RadiusServerService implements RadiusServerServiceInterface {
 
   constructor() {
     reloadOnNavigation(this.radiusServerResource);
+    effect(() => {
+      this.notificationService.handleResourceError(this.radiusServerResource.error(), "RADIUS servers");
+    });
   }
 
   radiusServers: WritableSignal<RadiusServer[]> = linkedSignal({
