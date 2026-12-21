@@ -217,7 +217,8 @@ export class UserTableComponent implements OnDestroy {
     resource: this.userService.usersResource,
     count: () => this.totalLength(),
     filterActive: () => !this.userService.activeFilter().isEmpty,
-    filterInRequest: true,
+    // Free-text terms are matched in the browser, only the keyword filters go into the request.
+    filterInRequest: () => Object.keys(this.userService.filterParams()).length > 0,
     allowed: () => this.authService.actionAllowed("userlist"),
     resetFilter: () => this.userService.clearFilter(),
     // Aborts the request in flight. The resource is shared, so this empties the user list app-wide

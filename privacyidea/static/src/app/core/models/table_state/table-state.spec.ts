@@ -208,7 +208,10 @@ describe("TableState", () => {
   describe("a failed request", () => {
     const rejection = (code: number, message?: string) =>
       new HttpErrorResponse({ status: 400, error: { result: { status: false, error: { code, message } } } });
-    const failedState = (options: { filterInRequest?: boolean; filterActive: boolean }, error: unknown): TableState => {
+    const failedState = (
+      options: { filterInRequest?: boolean | (() => boolean); filterActive: boolean },
+      error: unknown
+    ): TableState => {
       const resource = fakeResource();
       const state = new TableState({
         resource,
@@ -257,6 +260,21 @@ describe("TableState", () => {
 
       expect(state.status()).toBe("error");
       expect(state.showTable()).toBe(false);
+    });
+
+    it("reads as rejected where the request carries the part of the filter that is set", () => {
+      const state = failedState({ filterInRequest: () => true, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("rejected");
+      expect(state.showTable()).toBe(true);
+    });
+
+    it("gives way to the panel where only the part of the filter applied in the browser is set", () => {
+      const state = failedState({ filterInRequest: () => false, filterActive: true }, rejection(905, "Invalid realm"));
+
+      expect(state.status()).toBe("error");
+      expect(state.showTable()).toBe(false);
+      expect(state.filterRejection()).toBeUndefined();
     });
   });
 });

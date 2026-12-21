@@ -32,8 +32,9 @@ export interface TableStateOptions {
   readonly resource: TableStateResource;
   readonly count: () => number;
   readonly filterActive?: () => boolean;
-  // True where the request carries the filter, so that a failed request may be the filter's fault
-  readonly filterInRequest?: boolean;
+  // True where the request carries the filter, so that a failed request may be the filter's fault. A function where
+  // only a part of the filter is sent and the rest is applied in the browser: true while the sent part is not empty.
+  readonly filterInRequest?: boolean | (() => boolean);
   readonly allowed?: () => boolean;
   readonly resetFilter?: () => void;
   readonly cancel?: () => void;
@@ -136,8 +137,13 @@ export class TableState {
   );
 
   private readonly failedWithFilter: Signal<boolean> = computed(
-    () => this.options.filterInRequest === true && this.options.resource.error() != null && this.isFiltered()
+    () => this.filterInRequest() && this.options.resource.error() != null && this.isFiltered()
   );
+
+  private filterInRequest(): boolean {
+    const filterInRequest = this.options.filterInRequest;
+    return typeof filterInRequest === "function" ? filterInRequest() : filterInRequest === true;
+  }
 
   /** What the failed request tells about its cause, for the error panel. Undefined while no request failed. */
   readonly errorDetails: Signal<LoadErrorDetails | undefined> = computed(() => {
