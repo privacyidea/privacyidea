@@ -250,8 +250,9 @@ export async function holdApi(page: Page, mode: "error" | "loading"): Promise<vo
     (route) => {
       const request = route.request();
       const endpoint = apiEndpoint(new URL(request.url())) as string;
+      // Passed on to the context's routes, not straight to the network: the session rewrites the user settings there.
       if (request.method() !== "GET" || SHELL_ENDPOINTS.some((e) => endpoint.startsWith(e))) {
-        return route.continue();
+        return route.fallback();
       }
       if (mode === "error") {
         return route.fulfill({
