@@ -64,3 +64,38 @@ export async function restoreSession(context: BrowserContext, entries: string): 
     }
   }, entries);
 }
+
+// The status colour level of the UI settings comes from the logged-in user's stored settings, and level "A" gives no
+// contrast guarantee by design. Reading the default level ("aa") in place of the stored one makes the contrast checks
+// audit what every new user sees, whatever the account running the suite has chosen. The level reaches the page twice:
+// from the appearance cookie the app reads at startup (the saved browser state carries the administrator's) and from
+// the settings it loads after the login. Nothing is written back.
+export async function useDefaultStatusColors(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const match = document.cookie.match(/(?:^|;\s*)pi_ui_appearance=([^;]*)/);
+    if (!match) {
+      return;
+    }
+    try {
+      const appearance = JSON.parse(decodeURIComponent(match[1]));
+      appearance.status_colors = "aa";
+      document.cookie = `pi_ui_appearance=${encodeURIComponent(JSON.stringify(appearance))}; path=/; SameSite=Lax`;
+    } catch {
+      // Not the app's JSON: the app falls back to the default level itself.
+    }
+  });
+  await context.route(
+    (url) => url.pathname.endsWith("/user/settings"),
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        return route.fallback();
+      }
+      const response = await route.fetch();
+      const body = await response.json().catch(() => undefined);
+      if (body?.result?.value && typeof body.result.value === "object") {
+        body.result.value.status_colors = "aa";
+      }
+      return route.fulfill({ response, json: body });
+    }
+  );
+}

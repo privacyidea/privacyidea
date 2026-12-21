@@ -19,7 +19,7 @@
 
 import { Browser, BrowserContext, Page, TestInfo, test as base } from "@playwright/test";
 import * as fs from "fs";
-import { ADMIN_SESSION_FILE, restoreSession } from "./session";
+import { ADMIN_SESSION_FILE, restoreSession, useDefaultStatusColors } from "./session";
 
 export { expect } from "@playwright/test";
 
@@ -28,6 +28,7 @@ const adminSession = () => fs.readFileSync(ADMIN_SESSION_FILE, "utf8");
 export const test = base.extend({
   context: async ({ context }, use) => {
     await restoreSession(context, adminSession());
+    await useDefaultStatusColors(context);
     await use(context);
   }
 });
@@ -45,6 +46,7 @@ export async function newAdminContext(browser: Browser, testInfo: TestInfo): Pro
     colorScheme
   });
   await restoreSession(context, adminSession());
+  await useDefaultStatusColors(context);
   return context;
 }
 
