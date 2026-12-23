@@ -29,7 +29,7 @@ import logging
 import secrets
 from dataclasses import dataclass, field
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from flask import has_request_context
 
@@ -37,13 +37,17 @@ from privacyidea.lib.conditional_access.authentication_event_types import (AuthE
                                                                            CA_ENFORCEMENT_EVENT_TYPES,
                                                                            CLIENT_SIGNAL_EVENT_TYPES,
                                                                            REASON_DETAIL_INFO_KEY)
-from privacyidea.lib.conditional_access.authentication_log import (PendingAuthEvent, update_authentication_events,
+from privacyidea.lib.conditional_access.authentication_log import (PendingAuthEvent, event_serials, token_types_of,
+                                                                   update_authentication_events,
                                                                    write_authentication_events)
-from privacyidea.lib.conditional_access.context import CAContext
+from privacyidea.lib.conditional_access.context import CAContext, TokenTypeFilter
 from privacyidea.lib.conditional_access.outcome_log import record_outcomes
 from privacyidea.lib.framework import get_request_local_store
 from privacyidea.lib.user import User
 from privacyidea.models import ConditionalAccessOutcome
+
+if TYPE_CHECKING:
+    from privacyidea.lib.tokenclass import TokenClass
 
 log = logging.getLogger(__name__)
 
@@ -138,6 +142,10 @@ class ConditionalAccessContext:
         # The gate this request passed, kept so it can be run again when a pre-event handler changes who the request
         # is for (see recheck_conditional_access_gate).
         self.gate_check: GateCheck | None = None
+        self.token_filters: tuple[TokenTypeFilter, ...] = ()
+        # The type of every token this request selected candidates from, by serial, so the authentication log records
+        # a token's type even when the request deleted the token (a registration token is removed by its own check).
+        self.token_types_by_serial: dict[str, str] = {}
 
     def claim_message(self, message: str) -> None:
         """
@@ -402,8 +410,8 @@ class ConditionalAccessContext:
 
         :return: whether everything staged is now stored as the events describe it
         """
-        inserted = write_authentication_events(self.unwritten)
-        updated = update_authentication_events(self.amended)
+        inserted = write_authentication_events(self.unwritten, self.token_types_by_serial)
+        updated = update_authentication_events(self.amended, self.token_types_by_serial)
         recorded = self._record_outcomes()
         return inserted and updated and recorded
 
@@ -531,10 +539,12 @@ class ConditionalAccessContext:
         # an earlier one's), so attempt_id alone would also name rows an earlier request already contributed and
         # a previous evaluation already counted.
         own_row_ids = tuple(staged.row_id for staged in self.pending if staged.row_id is not None)
-        context = CAContext(user=self.principal.user or None, username=event.username, source_ip=self.source_ip,
-                            user_role=event.user_role, endpoint=event.endpoint,
-                            own_row_ids=own_row_ids or None)
         try:
+            # The token types of the row being judged, read like its token rows were written.
+            token_types = frozenset(token_types_of(event_serials(event.serial), self.token_types_by_serial).values())
+            context = CAContext(user=self.principal.user or None, username=event.username, source_ip=self.source_ip,
+                                user_role=event.user_role, endpoint=event.endpoint,
+                                own_row_ids=own_row_ids or None, token_types=token_types)
             outcomes = evaluate_conditional_access_policies(context, event.event_type)
         except Exception as ex:
             log.warning(f"Conditional-access policy evaluation failed: {ex!r}")
@@ -563,6 +573,38 @@ def get_ca_context() -> ConditionalAccessContext:
         context = ConditionalAccessContext()
         store[_CONTEXT_KEY] = context
     return context
+
+
+def _request_token_filters() -> tuple[TokenTypeFilter, ...]:
+    context = peek_ca_context() if has_request_context() else None
+    return context.token_filters if context else ()
+
+
+def authentication_token_filter_active() -> bool:
+    """Whether a credential shortcut would bypass a matching token restriction."""
+    return bool(_request_token_filters())
+
+
+def authentication_token_type_permitted(token_type: str) -> bool:
+    """Check a challenge type when there is no individual token to select yet."""
+    return all(rule.permits(token_type) for rule in _request_token_filters())
+
+
+def filter_authentication_tokens(tokens: list["TokenClass"]) -> list["TokenClass"]:
+    """
+    Apply the gate's server-side filters, preserving the candidate order.
+
+    Every candidate's type is remembered for the authentication log, which records the tokens a request names with
+    their type (see :attr:`ConditionalAccessContext.token_types_by_serial`).
+    """
+    if has_request_context() and tokens:
+        known = get_ca_context().token_types_by_serial
+        for token in tokens:
+            known.setdefault(token.get_serial(), token.get_tokentype().lower())
+    filters = _request_token_filters()
+    if not filters:
+        return tokens
+    return [token for token in tokens if all(rule.permits(token.get_type()) for rule in filters)]
 
 
 def continue_attempt(transaction_id: str | None) -> None:

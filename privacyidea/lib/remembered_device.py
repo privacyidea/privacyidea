@@ -223,10 +223,11 @@ def token_usability(user: "User") -> TokenUsability:
     """
     # Imported lazily: privacyidea.lib.token pulls in a large part of the library, and this module is imported early
     # through the policy evaluators.
+    from privacyidea.lib.conditional_access.request_context import filter_authentication_tokens
     from privacyidea.lib.token import get_tokens
     usable = []
     unusable = {}
-    for token in get_tokens(user=user):
+    for token in filter_authentication_tokens(get_tokens(user=user)):
         if not token.verifies_login:
             unusable[token.get_serial()] = f"Token type {token.get_tokentype()} cannot verify a login"
             continue

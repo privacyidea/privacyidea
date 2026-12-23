@@ -616,12 +616,54 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
       stages: [{ failure_threshold: 0, actions: [] }]
     });
     expect(component.canSave()).toBe(false);
+    // A stage at threshold 0 counts nothing, so no tracked event type is asked for.
     expect(component.saveBlockers()).toEqual([
       "Name is required.",
       "Priority is required.",
-      "At least one tracked event type is required.",
-      "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY."
+      "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."
     ]);
+  });
+
+  describe("a policy whose stages all have threshold 0", () => {
+    const restrict = {
+      action_type: "RESTRICT_TOKEN_TYPES" as const,
+      action_value: { mode: "allow", token_types: ["hotp"] }
+    };
+
+    it("needs no tracked event types and disables what it would count with", () => {
+      patchPolicy(component, { counter_types_to_track: [], stages: [{ failure_threshold: 0, actions: [restrict] }] });
+      expect(component.counting()).toBe(false);
+      expect(component.saveBlockers()).toEqual([]);
+      const f = component.policyForm;
+      for (const field of [f.counter_types_to_track, f.time_window_value, f.time_window_unit, f.count_mode]) {
+        expect(field().disabled()).toBe(true);
+      }
+      expect(f.reset_on_success().disabled()).toBe(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain("Not counted: every stage has a threshold of 0");
+    });
+
+    it("refuses a token type condition, which only selects what is counted", () => {
+      patchPolicy(component, {
+        counter_types_to_track: [],
+        stages: [{ failure_threshold: 0, actions: [restrict] }],
+        conditions: [{ condition_type: "TOKEN_TYPE", operator: "IN", value: ["sms"] }]
+      });
+      expect(component.canSave()).toBe(false);
+      expect(component.saveBlockers()).toEqual([
+        'The token type condition selects which authentications count, but every stage has a threshold of 0 and nothing is counted. Use "User has token type", or raise a threshold.'
+      ]);
+      patchPolicy(component, { conditions: [{ condition_type: "USER_TOKEN_TYPE", operator: "IN", value: ["sms"] }] });
+      expect(component.saveBlockers()).toEqual([]);
+    });
+
+    it("asks for tracked event types again once a stage counts", () => {
+      patchPolicy(component, { counter_types_to_track: [], stages: [{ failure_threshold: 0, actions: [restrict] }] });
+      setStages(component, [{ failure_threshold: 3, actions: [restrict] }]);
+      expect(component.counting()).toBe(true);
+      expect(component.policyForm.counter_types_to_track().disabled()).toBe(false);
+      expect(component.saveBlockers()).toEqual(["At least one tracked event type is required."]);
+    });
   });
 
   it("should become invalid when stages is emptied", () => {
@@ -993,7 +1035,7 @@ describe("ConditionalAccessEditPageComponent — edit mode", () => {
         expect.arrayContaining([ERR.parse, ERR.required])
       );
       expect(component.saveBlockers()).toEqual([
-        "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY."
+        "Every stage needs a failure threshold of at least 1 - or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."
       ]);
     });
 

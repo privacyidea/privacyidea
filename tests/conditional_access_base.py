@@ -47,6 +47,7 @@ from privacyidea.lib.user import User
 from privacyidea.models import Challenge, ConditionalAccessOutcome, db
 from privacyidea.models.authentication_log import AuthenticationLog
 from privacyidea.models.authentication_log_reason import AuthenticationLogReason
+from privacyidea.models.authentication_log_token import AuthenticationLogToken
 from privacyidea.models.conditional_access_policy import (
     BlockList,
     ConditionalAccessPolicy,
@@ -80,7 +81,8 @@ class ConditionalAccessFixtureMixin:
     #: Everything a conditional-access test may write, wiped around each test. Children first: a bulk delete runs no
     #: ORM cascade and SQLite does not enforce the foreign key, so orphaned rows would attach themselves to the next
     #: row that reuses the freed id (SQLite hands out max(rowid)+1).
-    ca_tables: tuple = (ConditionalAccessOutcome, AuthenticationLogReason, UserLockState, BlockList,
+    ca_tables: tuple = (ConditionalAccessOutcome, AuthenticationLogReason, AuthenticationLogToken, UserLockState,
+                        BlockList,
                         ConditionalAccessStageAction, ConditionalAccessPolicyStage,
                         ConditionalAccessPolicyCondition, ConditionalAccessPolicyCounterType,
                         ConditionalAccessPolicy, AuthenticationLog)

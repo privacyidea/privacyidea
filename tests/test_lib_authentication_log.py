@@ -48,7 +48,8 @@ from privacyidea.lib.conditional_access.engine import (ConditionalAccessAction, 
 from privacyidea.lib.conditional_access.outcome_log import get_outcomes, record_outcomes
 from privacyidea.lib.conditional_access.session import get_ca_session
 from privacyidea.lib.error import ParameterError
-from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, ConditionalAccessOutcome, db,
+from privacyidea.models import (AuthenticationLog, AuthenticationLogReason, AuthenticationLogToken,
+                                ConditionalAccessOutcome, db,
                                 authentication_log_column_length)
 from privacyidea.models.utils import utc_now
 
@@ -76,6 +77,7 @@ class AuthenticationLogTestCase(MyTestCase):
     def tearDown(self):
         from privacyidea.models import db
         from privacyidea.models.authentication_log import AuthenticationLog
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()
@@ -702,6 +704,7 @@ class AuthenticationLogDBTestCase(MyTestCase):
     def tearDown(self):
         from privacyidea.models import db
         from privacyidea.models.authentication_log import AuthenticationLog
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()
@@ -765,6 +768,7 @@ class AuthenticationLogPaginateTestCase(MyTestCase):
         from privacyidea.models.authentication_log import AuthenticationLog
         # Children first: nothing cascades on SQLite.
         db.session.query(ConditionalAccessOutcome).delete()
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()
@@ -958,6 +962,7 @@ class AuthenticationLogDeleteTestCase(MyTestCase):
         from privacyidea.models.authentication_log import AuthenticationLog
         # Children first: nothing cascades on SQLite.
         db.session.query(ConditionalAccessOutcome).delete()
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()
@@ -998,6 +1003,7 @@ class AuthenticationLogOutcomeJoinTestCase(MyTestCase):
 
     def tearDown(self):
         db.session.query(ConditionalAccessOutcome).delete()
+        db.session.query(AuthenticationLogToken).delete()
         db.session.query(AuthenticationLogReason).delete()
         db.session.query(AuthenticationLog).delete()
         db.session.commit()

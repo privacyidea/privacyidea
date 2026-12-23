@@ -6,7 +6,8 @@ Conditional Access
 
 .. versionadded:: 3.14
 
-Conditional access refuses an authentication request because of what happened
+Conditional access can :ref:`limit which token types participate in a request
+<conditional_access_token_filter>`, or refuse a request because of what happened
 *before* it.
 
 Every authentication request is classified and written to the

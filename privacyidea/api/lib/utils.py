@@ -313,7 +313,9 @@ def request_endpoint() -> str | None:
     """
     if not has_request_context():
         return None
-    return request.path.rstrip("/") or request.path
+    path = request.path.rstrip("/") or request.path
+    # The ttype dispatcher resolves token classes case-insensitively. All spellings must match the same policy.
+    return path.lower() if request.blueprint == "ttype_blueprint" else path
 
 
 def pop_auth_event_reason(details: dict | None) -> tuple[list[str], dict | None]:

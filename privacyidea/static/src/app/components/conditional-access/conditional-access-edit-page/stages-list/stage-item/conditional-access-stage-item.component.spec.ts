@@ -136,7 +136,7 @@ describe("ConditionalAccessStageItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toContain(ERR.parse);
-      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY."]);
+      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."]);
     });
 
     // Clearing first leaves the threshold missing while the unparsable text is in the field, so the required and
@@ -153,7 +153,7 @@ describe("ConditionalAccessStageItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toEqual(expect.arrayContaining([ERR.parse, ERR.required]));
-      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY."]);
+      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."]);
     });
 
     it("should reject a negative threshold", () => {
@@ -179,7 +179,7 @@ describe("ConditionalAccessStageItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toEqual([CA_ERR.notInteger]);
-      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY."]);
+      expect(messages()).toEqual(["Enter a whole number of at least 1, or 0 on a stage carrying only DENY or RESTRICT_TOKEN_TYPES."]);
     });
 
     // A threshold counts failures, so the minimum is 1 unless every action on the stage is a standing
@@ -219,7 +219,7 @@ describe("ConditionalAccessStageItemComponent", () => {
           .errors()
           .map((error) => error.kind)
       ).toEqual([CA_ERR.stageThreshold]);
-      expect(messages()).toEqual(['A threshold of 0 means "always" and needs a stage carrying only DENY.']);
+      expect(messages()).toEqual(['A threshold of 0 means "always" and needs a stage carrying only DENY or RESTRICT_TOKEN_TYPES.']);
     });
 
     it("should not flag a threshold of 1 or more whatever the actions are", () => {

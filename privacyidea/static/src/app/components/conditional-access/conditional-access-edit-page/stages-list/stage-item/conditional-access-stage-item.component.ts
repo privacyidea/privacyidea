@@ -206,7 +206,7 @@ leave the message empty.`;
     this.editingName.set(false);
   }
 
-  // The hint under the threshold: only a stage carrying nothing but a standing DENY verdict may use 0, so the hint
+  // The hint under the threshold: only a stage carrying nothing but standing verdicts (DENY, RESTRICT_TOKEN_TYPES) may use 0, so the hint
   // says what 0 means for such a stage and names the minimum for the others. The rule itself is stageThresholdAllowed.
   readonly zeroThresholdHint = computed(() => stageThresholdAllowed({ failure_threshold: 0, actions: this.actions() }));
 

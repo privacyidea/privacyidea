@@ -323,6 +323,8 @@ class TiqrTokenClass(OcraTokenClass):
 
             return "plain", res
         elif action == API_ACTIONS.AUTHENTICATION:
+            from privacyidea.api.lib.conditional_access import ttype_token_permitted
+
             res = "FAIL"
             get_required(params, "userId")
             session = get_required(params, "sessionKey")
@@ -341,6 +343,8 @@ class TiqrTokenClass(OcraTokenClass):
                     # correct response was given.
                     token = get_one_token(serial=challenge.serial)
                     if token.type.lower() == "tiqr":
+                        if not ttype_token_permitted(token):
+                            continue
                         # We found a TiQR token with a valid challenge with the given transaction ID
                         r = token.verify_response(
                             challenge=challenge.challenge, passw=passw)

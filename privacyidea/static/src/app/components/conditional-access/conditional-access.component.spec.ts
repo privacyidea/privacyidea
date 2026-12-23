@@ -195,6 +195,31 @@ describe("ConditionalAccessComponent", () => {
     expect(toggle.checked).toBe(true);
   });
 
+  describe("a policy whose stages all have threshold 0", () => {
+    const standing: ConditionalAccessPolicy = {
+      ...samplePolicy,
+      counter_types_to_track: [],
+      stages: [{ failure_threshold: 0, actions: [{ action_type: "DENY", action_value: null }] }]
+    };
+
+    it("counts nothing, so turning dry run off asks nothing", async () => {
+      dialogServiceMock.openDialogAsync = jest.fn();
+      expect(component.countsEvents(standing)).toBe(false);
+      await component.onToggleDryRun({ ...standing, dry_run: true });
+      expect(dialogServiceMock.openDialogAsync).not.toHaveBeenCalled();
+      expect(policyServiceMock.setDryRun).toHaveBeenCalledWith(1, false);
+    });
+
+    it("still turns dry run on", async () => {
+      await component.onToggleDryRun({ ...standing, dry_run: false });
+      expect(policyServiceMock.setDryRun).toHaveBeenCalledWith(1, true);
+    });
+
+    it("counts again once a stage has a threshold above 0", () => {
+      expect(component.countsEvents(samplePolicy)).toBe(true);
+    });
+  });
+
   it("should join all stage thresholds for display", () => {
     const multiStage: ConditionalAccessPolicy = {
       ...samplePolicy,

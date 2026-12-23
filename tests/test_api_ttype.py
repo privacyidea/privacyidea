@@ -15,7 +15,9 @@ from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from privacyidea.lib.challenge import get_challenges
-from privacyidea.lib.config import (set_privacyidea_config)
+from privacyidea.lib.conditional_access.conditions import AUTHENTICATING_ENDPOINTS
+from privacyidea.lib.conditional_access.policy import create_conditional_access_policy
+from privacyidea.lib.config import delete_privacyidea_config, set_privacyidea_config
 from privacyidea.lib.crypto import geturandom
 from privacyidea.lib.framework import get_app_local_store
 from privacyidea.lib.policies.conditions import ConditionHandleMissingData, ConditionSection
@@ -24,6 +26,7 @@ from privacyidea.lib.smsprovider.FirebaseProvider import FirebaseConfig
 from privacyidea.lib.smsprovider.SMSProvider import set_smsgateway
 from privacyidea.lib.token import (create_challenge, get_tokens, init_token, remove_token)
 from privacyidea.lib.tokenclass import ChallengeSession
+from privacyidea.lib.tokens.ocra import OCRA
 from privacyidea.lib.tokens.pushtoken import (PushAction,
                                               strip_pem_headers,
                                               PUBLIC_KEY_SMARTPHONE, PRIVATE_KEY_SERVER,
@@ -33,6 +36,7 @@ from privacyidea.lib.user import (User)
 from privacyidea.lib.utils import b32encode_and_unicode, to_bytes, to_unicode
 from privacyidea.lib.utils.compare import PrimaryComparators
 from .base import MyApiTestCase
+from .conditional_access_base import ConditionalAccessApiTestCase
 from .test_lib_tokens_push import _check_firebase_params, _create_credential_mock
 
 PWFILE = "tests/testdata/passwords"
@@ -144,6 +148,76 @@ class TtypeAPITestCase(MyApiTestCase):
             res = self.app.full_dispatch_request()
             self.assertEqual(res.status_code, 200)
             self.assertIn(b"status=OK", res.data)
+
+
+class TtypeTokenRestrictionTestCase(ConditionalAccessApiTestCase):
+    def _exclude(self, ttype):
+        path = f"/ttype/{ttype}"
+        self.assertNotIn(path, AUTHENTICATING_ENDPOINTS)  # Not an authentication-log filter choice.
+        create_conditional_access_policy(
+            name="exclude", priority=1, target="user", time_window_seconds=600, counter_types_to_track=["MFA_FAIL"],
+            stages=[{"failure_threshold": 0, "actions": [{"action_type": "RESTRICT_TOKEN_TYPES",
+                                                          "action_value": {"mode": "exclude",
+                                                                           "token_types": [ttype]}}]}],
+            conditions=[{"condition_type": "ENDPOINT", "operator": "IN", "value": [path]},
+                        {"condition_type": "USER_REALM", "operator": "IN", "value": [self.realm1]}])
+
+    def _request(self, path, **data):
+        with self.app.test_request_context(path, method="POST", data=data):
+            res = self.app.full_dispatch_request()
+            self.assertEqual(200, res.status_code, res.data)
+            return res
+
+    def _token(self, user, **params):
+        token = init_token(params, user)
+        self.addCleanup(remove_token, token.get_serial())
+        return token
+
+    def test_yubikey_filters_each_prefix_candidate_before_consuming_otp(self):
+        self._exclude("yubikey")
+        self.setUp_user_realm2()
+        params = {"type": "yubikey", "otpkey": "000102030405060708090a0b0c0d0e0f",
+                  "otplen": 44, "yubikey.prefix": "vvungrrdhvtk"}
+        denied = self._token(self.user, **params)
+        set_privacyidea_config("yubikey.apiid.filter", b64encode(b"filter-test").decode())
+        self.addCleanup(delete_privacyidea_config, "yubikey.apiid.filter")
+        data = {"id": "filter", "otp": "vvungrrdhvtkdvgtiblfkbgturecfllberrvkinnctnn",
+                "nonce": "filter-test-nonce", "realm": self.realm2}
+        self.assertIn(b"status=BAD_OTP", self._request("/ttype/YubiKey", **data).data)
+
+        other = User(self.username, self.realm2)
+        allowed = self._token(other, **params)
+        self._lock_user_for(user=other)  # This protocol does not apply CA lock gates.
+        self.assertIn(b"status=OK", self._request("/ttype/yubikey", **data).data)
+        self.assertGreater(allowed.get_otp_count(), 0)
+        self.assertEqual(0, denied.get_otp_count())
+        self.assertEqual(0, denied.get_failcount())
+
+    def test_tiqr_filters_only_live_answers_by_challenge_owner(self):
+        self._exclude("tiqr")
+        self.setUp_user_realm2()
+        token = self._token(self.user, type="tiqr")
+        token.get_init_detail()
+        enroll = {"serial": token.get_serial(), "session": token.get_tokeninfo("session")}
+        key = b"12345678901234567890"
+        self.assertIn("identity", self._request("/ttype/tiqr", action="metadata", **enroll).json)
+        self.assertEqual(b"OK", self._request("/ttype/tiqr", action="enrollment", secret=key.hex(), **enroll).data)
+
+        _, _, tid, _ = token.create_challenge()
+        challenge = get_challenges(serial=token.get_serial(), transaction_id=tid)[0]
+        ocra = OCRA(token.get_tokeninfo("ocrasuite"), key=key)
+        answer = {"operation": "login", "userId": f"{self.username}_{self.realm2}", "sessionKey": tid}
+        self.assertEqual(b"INVALID_CHALLENGE", self._request(
+            "/ttype/tiqr", response=ocra.get_response(challenge.challenge), **answer).data)
+
+        other = self._token(User(self.username, self.realm2), type="tiqr", otpkey=key.hex())
+        other.create_challenge(transactionid=tid)
+        allowed = get_challenges(serial=other.get_serial(), transaction_id=tid)[0]
+        self.assertEqual(b"OK", self._request(
+            "/ttype/tiqr", response=ocra.get_response(allowed.challenge), **answer).data)
+        self.assertFalse(challenge.otp_valid)
+        self.assertTrue(allowed.otp_valid)
+        self.assertEqual(0, token.get_failcount())
 
 
 class TtypePushAPITestCase(MyApiTestCase):
